@@ -181,10 +181,10 @@ const platformRoles: TestingCredential[] = [
 function LoginPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [selectedRole, setSelectedRole] = useState<string>('SUPER_ADMIN');
+  const [selectedRole, setSelectedRole] = useState<string>('');
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const [studentId, setStudentId] = useState('admin@isml.edu');
-  const [password, setPassword] = useState('SuperAdmin@2026!');
+  const [studentId, setStudentId] = useState('');
+  const [password, setPassword] = useState('');
   const [showPwd, setShowPwd] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [loading, setLoading] = useState(false);
@@ -455,7 +455,7 @@ function LoginPageContent() {
       // 3. Fallback: Call authApi.login
       let result: any = null;
       try {
-        result = await authApi.login(studentId, password, selectedRole);
+        result = await authApi.login(studentId, password, selectedRole || undefined);
       } catch (fetchErr) {
         // Backend API unreachable or not found
       }
@@ -500,7 +500,7 @@ function LoginPageContent() {
     }
   };
 
-  const currentRoleObj = platformRoles.find((r) => r.id === selectedRole) || platformRoles[0];
+  const currentRoleObj = platformRoles.find((r) => r.id === selectedRole) || null;
 
   return (
     <div 
@@ -557,20 +557,20 @@ function LoginPageContent() {
             <div className="p-3 bg-gradient-to-r from-blue-50/80 to-indigo-50/80 border border-blue-200/80 rounded-2xl flex items-center justify-between">
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="w-9 h-9 rounded-xl bg-white border border-blue-200 text-blue-700 flex items-center justify-center text-sm font-black shadow-xs shrink-0">
-                  {React.createElement(currentRoleObj.icon, { className: 'w-4 h-4 text-blue-600' })}
+                  {React.createElement(currentRoleObj ? currentRoleObj.icon : ShieldCheck, { className: 'w-4 h-4 text-blue-600' })}
                 </div>
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
-                    <span className="text-xs font-black text-slate-900">{currentRoleObj.name}</span>
-                    <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-md ${currentRoleObj.badgeBg}`}>
-                      {currentRoleObj.roleBadge}
+                    <span className="text-xs font-black text-slate-900">{currentRoleObj ? currentRoleObj.name : 'Common Portal Sign In'}</span>
+                    <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-md ${currentRoleObj ? currentRoleObj.badgeBg : 'bg-blue-100 text-blue-800'}`}>
+                      {currentRoleObj ? currentRoleObj.roleBadge : 'Auto-Detect Role'}
                     </span>
                   </div>
-                  <p className="text-[10px] text-slate-500 font-mono truncate">{currentRoleObj.portal}</p>
+                  <p className="text-[10px] text-slate-500 font-mono truncate">{currentRoleObj ? currentRoleObj.portal : 'Redirects to your assigned portal'}</p>
                 </div>
               </div>
               <span className="text-[10px] font-bold text-blue-700 bg-white px-2 py-1 rounded-lg border border-blue-200 shadow-2xs shrink-0">
-                Active Role
+                {currentRoleObj ? 'Active Role' : 'Auto'}
               </span>
             </div>
 
@@ -601,7 +601,7 @@ function LoginPageContent() {
                     Password
                   </label>
                   <span className="text-[10px] text-blue-600 font-mono font-medium">
-                    Default: {currentRoleObj.defaultPwd}
+                    {currentRoleObj ? `Default: ${currentRoleObj.defaultPwd}` : 'Enter your password'}
                   </span>
                 </div>
                 <div className="relative flex items-center">
@@ -647,7 +647,7 @@ function LoginPageContent() {
                   <span>Authenticating...</span>
                 ) : (
                   <>
-                    <span>Sign In to {currentRoleObj.name}</span>
+                    <span>{currentRoleObj ? `Sign In to ${currentRoleObj.name}` : 'Sign In'}</span>
                     <ArrowRight className="w-4 h-4" />
                   </>
                 )}
