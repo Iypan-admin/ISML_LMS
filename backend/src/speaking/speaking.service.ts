@@ -139,7 +139,7 @@ export class SpeakingService {
     // Persist session to PostgreSQL
     let dbSession: any = null;
     try {
-      dbSession = await this.prisma.speakingPracticeSessions.create({
+      dbSession = await (this.prisma as any).speakingPracticeSessions.create({
         data: {
           id: cleanSessionId,
           tenantId: cleanTenantId,
@@ -208,7 +208,7 @@ export class SpeakingService {
     let session = this.sessionCache.get(sessionId);
     if (!session) {
       try {
-        session = await this.prisma.speakingPracticeSessions.findFirst({
+        session = await (this.prisma as any).speakingPracticeSessions.findFirst({
           where: {
             OR: [{ id: sessionId }, { roomName: sessionId }],
           },
@@ -370,7 +370,7 @@ export class SpeakingService {
       if (session.roomName) this.sessionCache.set(session.roomName, session);
 
       // Persist asynchronously in background so voice response returns immediately
-      void this.prisma.speakingPracticeSessions
+      void (this.prisma as any).speakingPracticeSessions
         .update({
           where: { id: session.id },
           data: {
@@ -606,13 +606,13 @@ Coaching Rules:
    * Concludes a speaking session and marks it COMPLETED or ABANDONED.
    */
   async endSession(sessionId: string, dto: EndSpeakingSessionDto) {
-    let session = await this.prisma.speakingPracticeSessions.findUnique({
+    let session = await (this.prisma as any).speakingPracticeSessions.findUnique({
       where: { id: sessionId },
     });
 
     if (!session) {
       // Also try matching by room name if full room name was passed
-      session = await this.prisma.speakingPracticeSessions.findUnique({
+      session = await (this.prisma as any).speakingPracticeSessions.findUnique({
         where: { roomName: sessionId },
       });
     }
@@ -629,7 +629,7 @@ Coaching Rules:
 
     try {
       if (session) {
-        const updated = await this.prisma.speakingPracticeSessions.update({
+        const updated = await (this.prisma as any).speakingPracticeSessions.update({
           where: { id: session.id },
           data: {
             status: updatedStatus,
@@ -660,12 +660,12 @@ Coaching Rules:
    * detailed speech evaluation scores and AI feedback.
    */
   async saveEvaluation(sessionId: string, dto: SpeakingEvaluationWebhookDto) {
-    let session = await this.prisma.speakingPracticeSessions.findUnique({
+    let session = await (this.prisma as any).speakingPracticeSessions.findUnique({
       where: { id: sessionId },
     });
 
     if (!session && dto.sessionId) {
-      session = await this.prisma.speakingPracticeSessions.findUnique({
+      session = await (this.prisma as any).speakingPracticeSessions.findUnique({
         where: { id: dto.sessionId },
       });
     }
@@ -696,7 +696,7 @@ Coaching Rules:
     };
 
     if (session) {
-      const updated = await this.prisma.speakingPracticeSessions.update({
+      const updated = await (this.prisma as any).speakingPracticeSessions.update({
         where: { id: session.id },
         data: dataToUpdate,
       });
@@ -709,7 +709,7 @@ Coaching Rules:
       const cleanStudentId = dto.studentId || 'student';
       const roomName = `speaking_${cleanTenantId}_${cleanStudentId}_${cleanSessionId}`;
 
-      const created = await this.prisma.speakingPracticeSessions.create({
+      const created = await (this.prisma as any).speakingPracticeSessions.create({
         data: {
           id: cleanSessionId,
           tenantId: cleanTenantId,
@@ -741,7 +741,7 @@ Coaching Rules:
       if (effectiveStudentId) where.studentUserId = effectiveStudentId;
       if (effectiveTenantId) where.tenantId = effectiveTenantId;
 
-      const sessions = await this.prisma.speakingPracticeSessions.findMany({
+      const sessions = await (this.prisma as any).speakingPracticeSessions.findMany({
         where,
         orderBy: { startedAt: 'desc' },
         take: limit,
@@ -762,7 +762,7 @@ Coaching Rules:
    * Retrieves single session details.
    */
   async getSession(sessionId: string) {
-    const session = await this.prisma.speakingPracticeSessions.findFirst({
+    const session = await (this.prisma as any).speakingPracticeSessions.findFirst({
       where: {
         OR: [{ id: sessionId }, { roomName: sessionId }],
       },
