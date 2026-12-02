@@ -128,7 +128,7 @@ export class PortalsDataController {
             }
           }
         });
-      } catch {}
+      } catch { }
 
       // 3. Aggregate Batches from DB
       try {
@@ -162,7 +162,7 @@ export class PortalsDataController {
             }
           }
         });
-      } catch {}
+      } catch { }
 
       // 4. Aggregate Admissions from DB
       try {
@@ -202,7 +202,7 @@ export class PortalsDataController {
             }
           }
         });
-      } catch {}
+      } catch { }
 
       // 5. Also merge any fresh in-memory approval submissions
       PortalsDataController.inMemoryApprovals.forEach((mem) => {
@@ -879,7 +879,7 @@ export class PortalsDataController {
             where: { currentStatus: 'PENDING' },
           }).catch(() => 0);
           const totalPending = pendingApprovalsCount > 0 ? pendingApprovalsCount : memPendingCount;
-          
+
           // Count genuine registered Students and Tutors from Users table in Supabase
           const realStudentsCount = await this.prisma.users.count({
             where: {
@@ -1012,7 +1012,7 @@ export class PortalsDataController {
                 }));
               }
             }
-          } catch {}
+          } catch { }
           return [];
         }
       },
@@ -2670,7 +2670,7 @@ export class PortalsDataController {
           if (parsedDesc?.durationDays && Number(parsedDesc.durationDays) > 0) {
             durationDays = Number(parsedDesc.durationDays);
           }
-        } catch {}
+        } catch { }
         let pattern = await this.prisma.courseDurationPatterns.findFirst({ where: { courseId } }).catch(() => null);
         const instId = (newBatch.institutionId && newBatch.institutionId !== 'ALL')
           ? newBatch.institutionId
@@ -2693,8 +2693,8 @@ export class PortalsDataController {
         const stuIds = Array.isArray(payload.studentIds)
           ? payload.studentIds
           : Array.isArray(payload.selectedStudentIds)
-          ? payload.selectedStudentIds
-          : [];
+            ? payload.selectedStudentIds
+            : [];
         if (dbBatch && stuIds.length > 0 && instId) {
           await this.prisma.studentBatchEnrollments.createMany({
             data: stuIds.map((sid: string, idx: number) => ({
@@ -2706,7 +2706,7 @@ export class PortalsDataController {
               status: 'ACTIVE',
             })),
             skipDuplicates: true,
-          }).catch(() => {});
+          }).catch(() => { });
         }
 
         if (dbBatch) {
@@ -2754,7 +2754,7 @@ export class PortalsDataController {
             });
           }
           if (sessions.length > 0) {
-            await this.prisma.liveClasses.createMany({ data: sessions, skipDuplicates: true }).catch(() => {});
+            await this.prisma.liveClasses.createMany({ data: sessions, skipDuplicates: true }).catch(() => { });
           }
           BackendCacheService.invalidate('batches_master');
           BackendCacheService.invalidate('live_classes_list');
@@ -3050,7 +3050,7 @@ export class PortalsDataController {
           });
         }
       });
-    } catch {}
+    } catch { }
 
     return {
       status: 'success',
@@ -3086,7 +3086,7 @@ export class PortalsDataController {
 
     try {
       const existingTutorDb = await this.prisma.users.findFirst({
-        where: { 
+        where: {
           email: { equals: email, mode: 'insensitive' },
           userType: 'TUTOR'
         },
@@ -3194,7 +3194,7 @@ export class PortalsDataController {
           submittedPayload: tutorApprovalRequest.submittedPayload,
         },
       }).catch(() => null);
-    } catch {}
+    } catch { }
 
     // Broadcast APPROVAL_SUBMITTED so Super Admin receives sound & badge
     PortalsDataController.broadcastEvent('APPROVAL_SUBMITTED', tutorApprovalRequest);
@@ -3734,7 +3734,7 @@ export class PortalsDataController {
           });
         }
       });
-    } catch {}
+    } catch { }
     return { status: 'success', total: records.length, data: records };
   }
 
@@ -3752,6 +3752,259 @@ export class PortalsDataController {
       }
     });
     return { status: 'success', message: 'Attendance saved', total: entries.length };
+  }
+
+  // ── CAREER PORTAL ENDPOINTS ──
+  private static careerResumes: Map<string, any> = new Map();
+  private static careerApplications: any[] = [];
+  private static careerWebinars: any[] = [
+    {
+      id: 'web-1',
+      title: 'Cracking Global Language & Translation Careers (DELF / JLPT / TOPIK)',
+      speaker: 'Prof. M. K. Sundaram & Industry Panel',
+      courseName: 'All Language Tracks',
+      date: '2026-12-10T17:00:00+05:30',
+      duration: '60 mins',
+      mode: 'LIVE_FREE',
+      status: 'UPCOMING',
+      meetingUrl: '',
+      tags: ['Free Upskill', 'Certificate', 'Global Careers'],
+    },
+    {
+      id: 'web-2',
+      title: 'ATS-Friendly Resume & LinkedIn Optimization for Freshers',
+      speaker: 'ISML Placement Cell',
+      courseName: 'Career Readiness',
+      date: '2026-12-14T18:30:00+05:30',
+      duration: '45 mins',
+      mode: 'LIVE_FREE',
+      status: 'UPCOMING',
+      meetingUrl: '',
+      tags: ['Free Upskill', 'Resume', 'Interview Prep'],
+    },
+    {
+      id: 'web-3',
+      title: 'How to Land Remote International Roles with Foreign Language Skills',
+      speaker: 'Ananya R. (Senior Localization Lead)',
+      courseName: 'International Placement',
+      date: '2026-11-25T18:00:00+05:30',
+      duration: '55 mins',
+      mode: 'RECORDED_FREE',
+      status: 'RECORDED',
+      meetingUrl: '',
+      tags: ['Free VOD', 'Remote Jobs'],
+    },
+  ];
+
+  @Get('career/jobs')
+  async getCareerJobs(@Query('q') q?: string, @Query('category') category?: string) {
+    const jobs: any[] = [];
+    try {
+      const remotiveRes = await fetch('https://remotive.com/api/remote-jobs?limit=20');
+      if (remotiveRes.ok) {
+        const remJson: any = await remotiveRes.json();
+        (remJson?.jobs || []).forEach((j: any) => {
+          jobs.push({
+            id: `rem-${j.id}`,
+            title: j.title,
+            company: j.company_name,
+            location: j.candidate_required_location || 'Remote',
+            type: j.job_type || 'Full-time',
+            salary: j.salary || 'Competitive',
+            category: j.category || 'Global Remote',
+            url: j.url,
+            source: 'Remotive',
+            postedAt: j.publication_date,
+            tags: j.tags || [],
+          });
+        });
+      }
+    } catch { }
+
+    try {
+      const arbeitRes = await fetch('https://www.arbeitnow.com/api/job-board-api');
+      if (arbeitRes.ok) {
+        const arbJson: any = await arbeitRes.json();
+        (arbJson?.data || []).slice(0, 15).forEach((j: any, idx: number) => {
+          jobs.push({
+            id: `arb-${j.slug || idx}`,
+            title: j.title,
+            company: j.company_name,
+            location: j.location || (j.remote ? 'Remote (Europe/Global)' : 'On-site'),
+            type: j.remote ? 'Remote' : 'Full-time',
+            salary: 'Competitive',
+            category: (j.tags && j.tags[0]) || 'International',
+            url: j.url,
+            source: 'Arbeitnow',
+            postedAt: j.created_at ? new Date(j.created_at * 1000).toISOString() : new Date().toISOString(),
+            tags: j.tags || [],
+          });
+        });
+      }
+    } catch { }
+
+    // Optional Adzuna API integration if ADZUNA_APP_ID & ADZUNA_API_KEY are configured
+    const adzunaId = process.env.ADZUNA_APP_ID;
+    const adzunaKey = process.env.ADZUNA_API_KEY;
+    if (adzunaId && adzunaKey) {
+      try {
+        const query = encodeURIComponent(q || 'language translator');
+        const adzRes = await fetch(
+          `https://api.adzuna.com/v1/api/jobs/in/search/1?app_id=${adzunaId}&app_key=${adzunaKey}&results_per_page=15&what=${query}`,
+        );
+        if (adzRes.ok) {
+          const adzJson: any = await adzRes.json();
+          (adzJson?.results || []).forEach((j: any) => {
+            jobs.unshift({
+              id: `adz-${j.id}`,
+              title: j.title,
+              company: j.company?.display_name || 'Partner Company',
+              location: j.location?.display_name || 'India',
+              type: j.contract_time || 'Full-time',
+              salary: j.salary_min ? `₹${Math.round(j.salary_min).toLocaleString()}+` : 'Competitive',
+              category: j.category?.label || 'India Jobs',
+              url: j.redirect_url,
+              source: 'Adzuna',
+              postedAt: j.created,
+              tags: ['India', 'Verified'],
+            });
+          });
+        }
+      } catch { }
+    }
+
+    let filtered = jobs;
+    if (q && q.trim()) {
+      const needle = q.trim().toLowerCase();
+      filtered = filtered.filter(
+        (j) =>
+          j.title?.toLowerCase().includes(needle) ||
+          j.company?.toLowerCase().includes(needle) ||
+          j.location?.toLowerCase().includes(needle) ||
+          (j.tags || []).some((t: string) => t.toLowerCase().includes(needle)),
+      );
+    }
+    if (category && category !== 'ALL') {
+      const cat = category.toLowerCase();
+      filtered = filtered.filter(
+        (j) => j.category?.toLowerCase().includes(cat) || j.type?.toLowerCase().includes(cat),
+      );
+    }
+
+    return { status: 'success', total: filtered.length, data: filtered };
+  }
+
+  @Get('career/webinars')
+  async getCareerWebinars() {
+    return {
+      status: 'success',
+      total: PortalsDataController.careerWebinars.length,
+      data: PortalsDataController.careerWebinars,
+    };
+  }
+
+  @Post('career/webinars')
+  async createCareerWebinar(@Body() payload: any) {
+    const mode = payload?.mode === 'RECORDED_FREE' ? 'RECORDED_FREE' : 'LIVE_FREE';
+    const webinar = {
+      id: `web-${Date.now()}`,
+      title: payload?.title || 'Career Upskill Webinar',
+      speaker: payload?.speaker || 'ISML Faculty',
+      courseName: payload?.courseName || 'All Courses',
+      date: payload?.date || new Date().toISOString(),
+      duration: payload?.duration || '60 mins',
+      mode,
+      status: mode === 'RECORDED_FREE' ? 'RECORDED' : 'UPCOMING',
+      meetingUrl: payload?.meetingUrl || '',
+      videoDataUrl: payload?.videoDataUrl || '',
+      videoFileName: payload?.videoFileName || '',
+      tags: Array.isArray(payload?.tags) && payload.tags.length > 0 ? payload.tags : ['Free Upskill', payload?.courseName || 'Career'],
+    };
+    PortalsDataController.careerWebinars.unshift(webinar);
+    return { status: 'success', data: webinar };
+  }
+
+  @Post('career/webinars/:id/delete')
+  async deleteCareerWebinar(@Param('id') id: string) {
+    PortalsDataController.careerWebinars = PortalsDataController.careerWebinars.filter((w) => w.id !== id);
+    return { status: 'success', message: 'Webinar deleted' };
+  }
+
+  @Get('career/resumes')
+  async getAllCareerResumes() {
+    const list = Array.from(PortalsDataController.careerResumes.values());
+    return { status: 'success', total: list.length, data: list };
+  }
+
+  @Get('career/resume')
+  async getCareerResume(@Query('studentId') studentId?: string) {
+    const key = studentId || 'default-student';
+    return { status: 'success', data: PortalsDataController.careerResumes.get(key) || null };
+  }
+
+  @Post('career/resume')
+  async uploadCareerResume(@Body() payload: any) {
+    const key = payload?.studentId || 'default-student';
+    let aiReview = 'Resume uploaded successfully! Add quantifiable achievements and language proficiency levels (e.g., DELF A2 / JLPT N5) to boost ATS match.';
+    const geminiKey = process.env.GEMINI_API_KEY;
+    if (geminiKey && payload?.summaryText) {
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key=${geminiKey}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: `Give a brief 2-sentence ATS resume tip for a student with this profile: ${String(payload.summaryText).slice(0, 500)}` }] }],
+            }),
+          },
+        );
+        if (res.ok) {
+          const j: any = await res.json();
+          const txt = j?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (txt) aiReview = txt.trim();
+        }
+      } catch { }
+    }
+
+    const record = {
+      id: `res-${Date.now()}`,
+      studentId: key,
+      studentName: payload?.studentName || 'Student',
+      fileName: payload?.fileName || 'resume.pdf',
+      fileSize: payload?.fileSize || 0,
+      fileDataUrl: payload?.fileDataUrl || '',
+      targetRole: payload?.targetRole || 'Language & Global Operations',
+      uploadedAt: new Date().toISOString(),
+      aiReview,
+    };
+    PortalsDataController.careerResumes.set(key, record);
+    return { status: 'success', data: record };
+  }
+
+  @Get('career/applications')
+  async getCareerApplications(@Query('studentId') studentId?: string) {
+    const list = studentId
+      ? PortalsDataController.careerApplications.filter((a) => a.studentId === studentId)
+      : PortalsDataController.careerApplications;
+    return { status: 'success', total: list.length, data: list };
+  }
+
+  @Post('career/apply')
+  async applyCareerJob(@Body() payload: any) {
+    const app = {
+      id: `app-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      studentId: payload?.studentId || 'default-student',
+      jobId: payload?.jobId,
+      title: payload?.title || 'Role',
+      company: payload?.company || 'Company',
+      source: payload?.source || 'Portal',
+      url: payload?.url || '',
+      status: 'APPLIED',
+      appliedAt: new Date().toISOString(),
+    };
+    PortalsDataController.careerApplications.unshift(app);
+    return { status: 'success', data: app };
   }
 }
 

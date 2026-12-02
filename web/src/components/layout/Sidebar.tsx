@@ -63,6 +63,7 @@ const studentNavGroups = [
     items: [
       { name: 'Results & Analytics', href: '/attendance', icon: BarChart3 },
       { name: 'Certificate', href: '/certificate', icon: Award },
+      { name: 'Career Portal', href: '/student/career', icon: Briefcase, badge: 'FREE' },
     ],
   },
   {

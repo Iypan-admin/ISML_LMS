@@ -56,6 +56,13 @@ export const ACADEMIC_MANAGER_NAV_SECTIONS: AcademicMenuSection[] = [
         iconName: 'FolderTree',
         description: 'Complete course curriculum: Subjects, chapters/modules & topics',
       },
+      {
+        id: 'AM_CAREER',
+        label: 'Career & Webinars',
+        route: '/academic-manager/career',
+        iconName: 'Briefcase',
+        description: 'Publish free upskill webinars & review student resumes',
+      },
     ],
   },
   {
