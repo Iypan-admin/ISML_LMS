@@ -4,7 +4,16 @@ Initializes logging, validates settings, and launches the LiveKit worker.
 """
 
 import sys
+import os
+import multiprocessing
 import logging
+
+if os.name == 'posix':
+    try:
+        multiprocessing.set_start_method('fork', force=True)
+    except RuntimeError:
+        pass
+
 from app.core import windows_compat  # Apply compatibility bootstrap before any livekit import
 from app.config.settings import get_settings
 from app.observability.logger import setup_logging

@@ -370,8 +370,9 @@ export class SpeakingService {
       if (session.roomName) this.sessionCache.set(session.roomName, session);
 
       // Persist asynchronously in background so voice response returns immediately
-      void (this.prisma as any).speakingPracticeSessions
-        .update({
+      if ((this.prisma as any).speakingPracticeSessions) {
+        void (this.prisma as any).speakingPracticeSessions
+          .update({
           where: { id: session.id },
           data: {
             totalTurns: currentTurnCount,
@@ -389,6 +390,7 @@ export class SpeakingService {
         .catch((err: any) => {
           this.logger.warn(`Failed to update speaking turn in DB: ${err?.message}`);
         });
+      }
     }
 
     return {
