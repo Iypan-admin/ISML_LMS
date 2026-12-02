@@ -2526,7 +2526,7 @@ export class PortalsDataController {
                   courseIds: [db.courseId].filter(Boolean),
                   courseNames: [db.course?.name || 'Language Course'],
                   batchTiming: db.liveClasses?.[0]?.scheduledStartTime && db.liveClasses?.[0]?.scheduledEndTime
-                    ? `${new Date(db.liveClasses[0].scheduledStartTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} – ${new Date(db.liveClasses[0].scheduledEndTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                    ? `${new Date(db.liveClasses[0].scheduledStartTime).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })} – ${new Date(db.liveClasses[0].scheduledEndTime).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })}`
                     : '09:00 AM – 10:30 AM',
                   scheduleDays: ['mon', 'wed', 'fri'],
                   assignedFacultyName: 'Dr. Anandhakumar V.',

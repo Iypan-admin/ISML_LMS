@@ -181,7 +181,7 @@ export default function TutorBatchesPage() {
                   ? 'Doubt Clearing Faculty'
                   : 'Assistant Evaluator';
 
-              const schedule = matchedAlloc?.scheduleSlots?.[0] || b.batchTiming || '07:30 PM – 11:00 PM';
+              const schedule = b.batchTiming || matchedAlloc?.scheduleSlots?.[0] || '07:30 PM – 11:00 PM';
 
               // Filter students strictly belonging to this batch's institution (e.g. The American College)
               const batchInstitutionId = b.institutionId || '521323cd-00da-49a6-98ed-6b7918d181b4';
