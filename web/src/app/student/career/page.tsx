@@ -54,6 +54,7 @@ export default function StudentCareerPortalPage() {
   const [targetRole, setTargetRole] = useState('Language Specialist / Translator');
   const [summaryText, setSummaryText] = useState('');
   const [registeredWebinars, setRegisteredWebinars] = useState<Record<string, boolean>>({});
+  const [hasLiveTutor, setHasLiveTutor] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
@@ -89,6 +90,13 @@ export default function StudentCareerPortalPage() {
     fetch('/api/portals/career/applications')
       .then((r) => r.json())
       .then((j) => j?.data && setApplications(j.data))
+      .catch(() => {});
+    fetch('/api/live-classes')
+      .then((r) => r.json())
+      .then((j) => {
+        const list = Array.isArray(j?.data) ? j.data : Array.isArray(j) ? j : [];
+        setHasLiveTutor(list.some((c: any) => String(c.status).toUpperCase() === 'LIVE'));
+      })
       .catch(() => {});
   }, []);
 
@@ -370,7 +378,12 @@ export default function StudentCareerPortalPage() {
             {webinars.map((w: any) => {
               const isReg = registeredWebinars[w.id];
               const startMs = new Date(w.date).getTime();
-              const isLiveNow = w.status === 'UPCOMING' && !Number.isNaN(startMs) && Date.now() >= startMs && Date.now() <= startMs + 90 * 60 * 1000;
+              const durMatch = String(w.duration || '60').match(/\d+/);
+              const durMins = durMatch ? parseInt(durMatch[0], 10) : 60;
+              const endMs = startMs + durMins * 60 * 1000;
+              const now = Date.now();
+              const isExpired = w.status === 'UPCOMING' && !Number.isNaN(endMs) && now > endMs;
+              const isTimeWindow = w.status === 'UPCOMING' && !Number.isNaN(startMs) && now >= startMs && now <= endMs;
               return (
                 <div key={w.id} className="bg-white rounded-2xl border border-slate-200 p-5 flex flex-col justify-between gap-4">
                   <div>
@@ -397,14 +410,32 @@ export default function StudentCareerPortalPage() {
                       ))}
                     </div>
                   </div>
-                  {isReg && isLiveNow ? (
-                    <a
-                      href="/live-classes"
-                      className="w-full py-2.5 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 bg-rose-600 text-white hover:bg-rose-700 animate-pulse transition"
+                  {isExpired ? (
+                    <button
+                      disabled
+                      className="w-full py-2.5 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 bg-slate-100 text-slate-400 cursor-not-allowed"
                     >
-                      <Video className="w-3.5 h-3.5" />
-                      🔴 Join Live Webinar Now
-                    </a>
+                      <Clock className="w-3.5 h-3.5" />
+                      Webinar Ended
+                    </button>
+                  ) : isReg && isTimeWindow ? (
+                    hasLiveTutor ? (
+                      <a
+                        href="/live-classes"
+                        className="w-full py-2.5 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 bg-rose-600 text-white hover:bg-rose-700 animate-pulse transition"
+                      >
+                        <Video className="w-3.5 h-3.5" />
+                        🔴 Join Live Webinar Now
+                      </a>
+                    ) : (
+                      <button
+                        disabled
+                        className="w-full py-2.5 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 bg-amber-50 text-amber-700 border border-amber-200 cursor-not-allowed"
+                      >
+                        <Clock className="w-3.5 h-3.5" />
+                        ⏳ Waiting for Tutor to Start...
+                      </button>
+                    )
                   ) : (
                     <button
                       onClick={() => {
