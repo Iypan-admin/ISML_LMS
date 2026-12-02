@@ -3754,10 +3754,57 @@ export class PortalsDataController {
     return { status: 'success', message: 'Attendance saved', total: entries.length };
   }
 
-  // ── CAREER PORTAL ENDPOINTS ──
-  private static careerResumes: Map<string, any> = new Map();
-  private static careerApplications: any[] = [];
-  private static careerWebinars: any[] = [];
+  // ── CAREER PORTAL ENDPOINTS (PostgreSQL Persisted) ──
+  private static careerTablesReady = false;
+  private async ensureCareerTables() {
+    if (PortalsDataController.careerTablesReady) return;
+    try {
+      await this.prisma.$executeRawUnsafe(`
+        CREATE TABLE IF NOT EXISTS career_webinars (
+          id TEXT PRIMARY KEY,
+          title TEXT NOT NULL,
+          speaker TEXT,
+          course_name TEXT,
+          date TEXT,
+          duration TEXT,
+          mode TEXT,
+          status TEXT,
+          meeting_url TEXT,
+          video_data_url TEXT,
+          video_file_name TEXT,
+          tags JSONB DEFAULT '[]'::jsonb,
+          created_at TIMESTAMPTZ DEFAULT NOW()
+        );
+      `);
+      await this.prisma.$executeRawUnsafe(`
+        CREATE TABLE IF NOT EXISTS career_resumes (
+          id TEXT PRIMARY KEY,
+          student_id TEXT UNIQUE NOT NULL,
+          student_name TEXT,
+          file_name TEXT,
+          file_size INT,
+          file_data_url TEXT,
+          target_role TEXT,
+          ai_review TEXT,
+          uploaded_at TIMESTAMPTZ DEFAULT NOW()
+        );
+      `);
+      await this.prisma.$executeRawUnsafe(`
+        CREATE TABLE IF NOT EXISTS career_applications (
+          id TEXT PRIMARY KEY,
+          student_id TEXT NOT NULL,
+          job_id TEXT,
+          title TEXT,
+          company TEXT,
+          source TEXT,
+          url TEXT,
+          status TEXT DEFAULT 'APPLIED',
+          applied_at TIMESTAMPTZ DEFAULT NOW()
+        );
+      `);
+      PortalsDataController.careerTablesReady = true;
+    } catch {}
+  }
 
   @Get('career/jobs')
   async getCareerJobs(@Query('q') q?: string, @Query('category') category?: string) {
@@ -3859,15 +3906,20 @@ export class PortalsDataController {
 
   @Get('career/webinars')
   async getCareerWebinars() {
-    return {
-      status: 'success',
-      total: PortalsDataController.careerWebinars.length,
-      data: PortalsDataController.careerWebinars,
-    };
+    await this.ensureCareerTables();
+    try {
+      const rows: any[] = await this.prisma.$queryRawUnsafe(
+        `SELECT id, title, speaker, course_name AS "courseName", date, duration, mode, status, meeting_url AS "meetingUrl", video_data_url AS "videoDataUrl", video_file_name AS "videoFileName", tags FROM career_webinars ORDER BY created_at DESC`,
+      );
+      return { status: 'success', total: rows.length, data: rows };
+    } catch {
+      return { status: 'success', total: 0, data: [] };
+    }
   }
 
   @Post('career/webinars')
   async createCareerWebinar(@Body() payload: any) {
+    await this.ensureCareerTables();
     const mode = payload?.mode === 'RECORDED_FREE' ? 'RECORDED_FREE' : 'LIVE_FREE';
     const webinar = {
       id: `web-${Date.now()}`,
@@ -3883,26 +3935,58 @@ export class PortalsDataController {
       videoFileName: payload?.videoFileName || '',
       tags: Array.isArray(payload?.tags) && payload.tags.length > 0 ? payload.tags : ['Free Upskill', payload?.courseName || 'Career'],
     };
-    PortalsDataController.careerWebinars.unshift(webinar);
+    await this.prisma.$executeRawUnsafe(
+      `INSERT INTO career_webinars (id, title, speaker, course_name, date, duration, mode, status, meeting_url, video_data_url, video_file_name, tags)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::jsonb)`,
+      webinar.id,
+      webinar.title,
+      webinar.speaker,
+      webinar.courseName,
+      webinar.date,
+      webinar.duration,
+      webinar.mode,
+      webinar.status,
+      webinar.meetingUrl,
+      webinar.videoDataUrl,
+      webinar.videoFileName,
+      JSON.stringify(webinar.tags),
+    );
     return { status: 'success', data: webinar };
   }
 
   @Post('career/webinars/:id/delete')
   async deleteCareerWebinar(@Param('id') id: string) {
-    PortalsDataController.careerWebinars = PortalsDataController.careerWebinars.filter((w) => w.id !== id);
+    await this.ensureCareerTables();
+    await this.prisma.$executeRawUnsafe(`DELETE FROM career_webinars WHERE id = $1`, id);
     return { status: 'success', message: 'Webinar deleted' };
   }
 
   @Get('career/resumes')
   async getAllCareerResumes() {
-    const list = Array.from(PortalsDataController.careerResumes.values());
-    return { status: 'success', total: list.length, data: list };
+    await this.ensureCareerTables();
+    try {
+      const rows: any[] = await this.prisma.$queryRawUnsafe(
+        `SELECT id, student_id AS "studentId", student_name AS "studentName", file_name AS "fileName", file_size AS "fileSize", file_data_url AS "fileDataUrl", target_role AS "targetRole", ai_review AS "aiReview", uploaded_at AS "uploadedAt" FROM career_resumes ORDER BY uploaded_at DESC`,
+      );
+      return { status: 'success', total: rows.length, data: rows };
+    } catch {
+      return { status: 'success', total: 0, data: [] };
+    }
   }
 
   @Get('career/resume')
   async getCareerResume(@Query('studentId') studentId?: string) {
+    await this.ensureCareerTables();
     const key = studentId || 'default-student';
-    return { status: 'success', data: PortalsDataController.careerResumes.get(key) || null };
+    try {
+      const rows: any[] = await this.prisma.$queryRawUnsafe(
+        `SELECT id, student_id AS "studentId", student_name AS "studentName", file_name AS "fileName", file_size AS "fileSize", file_data_url AS "fileDataUrl", target_role AS "targetRole", ai_review AS "aiReview", uploaded_at AS "uploadedAt" FROM career_resumes WHERE student_id = $1 LIMIT 1`,
+        key,
+      );
+      return { status: 'success', data: rows[0] || null };
+    } catch {
+      return { status: 'success', data: null };
+    }
   }
 
   @Post('career/resume')
@@ -3941,24 +4025,54 @@ export class PortalsDataController {
       uploadedAt: new Date().toISOString(),
       aiReview,
     };
-    PortalsDataController.careerResumes.set(key, record);
+    await this.ensureCareerTables();
+    await this.prisma.$executeRawUnsafe(
+      `INSERT INTO career_resumes (id, student_id, student_name, file_name, file_size, file_data_url, target_role, ai_review, uploaded_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW())
+       ON CONFLICT (student_id) DO UPDATE SET
+         file_name = EXCLUDED.file_name,
+         file_size = EXCLUDED.file_size,
+         file_data_url = EXCLUDED.file_data_url,
+         target_role = EXCLUDED.target_role,
+         ai_review = EXCLUDED.ai_review,
+         uploaded_at = NOW()`,
+      record.id,
+      record.studentId,
+      record.studentName,
+      record.fileName,
+      Number(record.fileSize || 0),
+      record.fileDataUrl,
+      record.targetRole,
+      record.aiReview,
+    );
     return { status: 'success', data: record };
   }
 
   @Get('career/applications')
   async getCareerApplications(@Query('studentId') studentId?: string) {
-    const list = studentId
-      ? PortalsDataController.careerApplications.filter((a) => a.studentId === studentId)
-      : PortalsDataController.careerApplications;
-    return { status: 'success', total: list.length, data: list };
+    await this.ensureCareerTables();
+    try {
+      const rows: any[] = studentId
+        ? await this.prisma.$queryRawUnsafe(
+            `SELECT id, student_id AS "studentId", job_id AS "jobId", title, company, source, url, status, applied_at AS "appliedAt" FROM career_applications WHERE student_id = $1 ORDER BY applied_at DESC`,
+            studentId,
+          )
+        : await this.prisma.$queryRawUnsafe(
+            `SELECT id, student_id AS "studentId", job_id AS "jobId", title, company, source, url, status, applied_at AS "appliedAt" FROM career_applications ORDER BY applied_at DESC`,
+          );
+      return { status: 'success', total: rows.length, data: rows };
+    } catch {
+      return { status: 'success', total: 0, data: [] };
+    }
   }
 
   @Post('career/apply')
   async applyCareerJob(@Body() payload: any) {
+    await this.ensureCareerTables();
     const app = {
       id: `app-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       studentId: payload?.studentId || 'default-student',
-      jobId: payload?.jobId,
+      jobId: payload?.jobId || '',
       title: payload?.title || 'Role',
       company: payload?.company || 'Company',
       source: payload?.source || 'Portal',
@@ -3966,7 +4080,18 @@ export class PortalsDataController {
       status: 'APPLIED',
       appliedAt: new Date().toISOString(),
     };
-    PortalsDataController.careerApplications.unshift(app);
+    await this.prisma.$executeRawUnsafe(
+      `INSERT INTO career_applications (id, student_id, job_id, title, company, source, url, status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      app.id,
+      app.studentId,
+      app.jobId,
+      app.title,
+      app.company,
+      app.source,
+      app.url,
+      app.status,
+    );
     return { status: 'success', data: app };
   }
 }
