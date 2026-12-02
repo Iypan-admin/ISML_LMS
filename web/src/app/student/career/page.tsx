@@ -234,6 +234,22 @@ export default function StudentCareerPortalPage() {
         {/* TAB 1: JOB SEARCH */}
         {activeTab === 'jobs' && (
           <div className="space-y-4">
+            {!resume ? (
+              <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-3">
+                <Upload className="w-10 h-10 text-blue-600 mx-auto" />
+                <h3 className="text-base font-bold text-slate-900">Upload Your Resume (Free) to Unlock Job Search</h3>
+                <p className="text-xs text-slate-500 max-w-md mx-auto">
+                  Upload your PDF/DOCX resume first to get AI ATS feedback and unlock live global &amp; language job openings.
+                </p>
+                <button
+                  onClick={() => setActiveTab('resume')}
+                  className="px-5 py-2.5 bg-[#0052CC] text-white text-xs font-bold rounded-xl hover:bg-blue-700 transition"
+                >
+                  Upload Resume Now (Free)
+                </button>
+              </div>
+            ) : (
+              <>
             <div className="bg-white p-4 rounded-2xl border border-slate-200 flex flex-col sm:flex-row gap-3">
               <div className="relative flex-1">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -342,6 +358,8 @@ export default function StudentCareerPortalPage() {
                   );
                 })}
               </div>
+            )}
+              </>
             )}
           </div>
         )}

@@ -3757,44 +3757,7 @@ export class PortalsDataController {
   // ── CAREER PORTAL ENDPOINTS ──
   private static careerResumes: Map<string, any> = new Map();
   private static careerApplications: any[] = [];
-  private static careerWebinars: any[] = [
-    {
-      id: 'web-1',
-      title: 'Cracking Global Language & Translation Careers (DELF / JLPT / TOPIK)',
-      speaker: 'Prof. M. K. Sundaram & Industry Panel',
-      courseName: 'All Language Tracks',
-      date: '2026-12-10T17:00:00+05:30',
-      duration: '60 mins',
-      mode: 'LIVE_FREE',
-      status: 'UPCOMING',
-      meetingUrl: '',
-      tags: ['Free Upskill', 'Certificate', 'Global Careers'],
-    },
-    {
-      id: 'web-2',
-      title: 'ATS-Friendly Resume & LinkedIn Optimization for Freshers',
-      speaker: 'ISML Placement Cell',
-      courseName: 'Career Readiness',
-      date: '2026-12-14T18:30:00+05:30',
-      duration: '45 mins',
-      mode: 'LIVE_FREE',
-      status: 'UPCOMING',
-      meetingUrl: '',
-      tags: ['Free Upskill', 'Resume', 'Interview Prep'],
-    },
-    {
-      id: 'web-3',
-      title: 'How to Land Remote International Roles with Foreign Language Skills',
-      speaker: 'Ananya R. (Senior Localization Lead)',
-      courseName: 'International Placement',
-      date: '2026-11-25T18:00:00+05:30',
-      duration: '55 mins',
-      mode: 'RECORDED_FREE',
-      status: 'RECORDED',
-      meetingUrl: '',
-      tags: ['Free VOD', 'Remote Jobs'],
-    },
-  ];
+  private static careerWebinars: any[] = [];
 
   @Get('career/jobs')
   async getCareerJobs(@Query('q') q?: string, @Query('category') category?: string) {
