@@ -367,8 +367,10 @@ export default function StudentCareerPortalPage() {
         {/* TAB 2: FREE UPSKILLS & WEBINARS */}
         {activeTab === 'webinars' && (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {webinars.map((w) => {
+            {webinars.map((w: any) => {
               const isReg = registeredWebinars[w.id];
+              const startMs = new Date(w.date).getTime();
+              const isLiveNow = w.status === 'UPCOMING' && !Number.isNaN(startMs) && Date.now() >= startMs && Date.now() <= startMs + 90 * 60 * 1000;
               return (
                 <div key={w.id} className="bg-white rounded-2xl border border-slate-200 p-5 flex flex-col justify-between gap-4">
                   <div>
@@ -395,20 +397,39 @@ export default function StudentCareerPortalPage() {
                       ))}
                     </div>
                   </div>
-                  <button
-                    onClick={() => {
-                      setRegisteredWebinars((prev) => ({ ...prev, [w.id]: true }));
-                      showToast(w.status === 'UPCOMING' ? 'Registered for free webinar!' : 'Opening free recording...');
-                    }}
-                    className={`w-full py-2.5 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition ${
-                      isReg
-                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                        : 'bg-[#0052CC] text-white hover:bg-blue-700'
-                    }`}
-                  >
-                    <Video className="w-3.5 h-3.5" />
-                    {isReg ? '✓ Registered (Free)' : w.status === 'UPCOMING' ? 'Register Free' : 'Watch Free VOD'}
-                  </button>
+                  {isReg && isLiveNow ? (
+                    <a
+                      href="/live-classes"
+                      className="w-full py-2.5 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 bg-rose-600 text-white hover:bg-rose-700 animate-pulse transition"
+                    >
+                      <Video className="w-3.5 h-3.5" />
+                      🔴 Join Live Webinar Now
+                    </a>
+                  ) : (
+                    <button
+                      onClick={() => {
+                        if (w.status !== 'UPCOMING' && w.videoDataUrl) {
+                          window.open(w.videoDataUrl, '_blank');
+                        }
+                        setRegisteredWebinars((prev) => ({ ...prev, [w.id]: true }));
+                        showToast(w.status === 'UPCOMING' ? 'Registered! Live button will enable at scheduled time.' : 'Opening free recording...');
+                      }}
+                      className={`w-full py-2.5 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 transition ${
+                        isReg
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          : 'bg-[#0052CC] text-white hover:bg-blue-700'
+                      }`}
+                    >
+                      <Video className="w-3.5 h-3.5" />
+                      {isReg
+                        ? w.status === 'UPCOMING'
+                          ? '✓ Registered (Live at scheduled time)'
+                          : '✓ Watched Free VOD'
+                        : w.status === 'UPCOMING'
+                        ? 'Register Free'
+                        : 'Watch Free VOD'}
+                    </button>
+                  )}
                 </div>
               );
             })}
