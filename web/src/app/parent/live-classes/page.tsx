@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — PARENT: LIVE CLASSES & TIMETABLE (/parent/live-classes)
+// AiYpan LMS — PARENT: LIVE CLASSES & TIMETABLE (/parent/live-classes)
 // Scheduled webinars, LiveKit virtual classrooms, faculty details & recordings
 // ============================================================================
 

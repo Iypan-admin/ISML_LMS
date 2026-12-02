@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import TutorAppShell from '@/components/tutor/layout/TutorAppShell';
 
 export const metadata: Metadata = {
-  title: 'Tutor / Faculty Portal — ISML College LMS',
+  title: 'Tutor / Faculty Portal — AiYpan LMS',
   description: 'Master Tutor Teaching Hub: Multi-Role Batches, Live Classes, Attendance Marking, Doubt Clearance, Assignments & Assessments',
 };
 

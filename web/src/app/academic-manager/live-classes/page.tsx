@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — ACADEMIC MANAGER: LIVE CLASSES (/academic-manager/live-classes)
+// AiYpan LMS — ACADEMIC MANAGER: LIVE CLASSES (/academic-manager/live-classes)
 // Date & Calendar-based Live Online Class Schedules, Meeting Inspection & Attendance
 // ============================================================================
 
@@ -32,7 +32,6 @@ import {
 import Breadcrumbs from '@/components/common/Breadcrumbs';
 import DataTable, { Column } from '@/components/common/DataTable';
 import { ClassSessionItem } from '@/types/rbac';
-import { mockBatches, mockPrograms, mockDepartments } from '@/mock/superAdminData';
 import { useToast } from '@/context/ToastContext';
 import ScheduleClassModal from '@/components/academic-manager/ScheduleClassModal';
 import DeleteConfirmDrawer from '@/components/common/DeleteConfirmDrawer';
@@ -74,7 +73,7 @@ export default function AcademicManagerLiveClassesPage() {
   const { showSuccess, showWarning } = useToast();
   const { selectedCollegeId, isOverall, isSchoolMode } = useCollege();
   const [classes, setClasses] = useState<EnhancedLiveClass[]>([]);
-  const [viewMode, setViewMode] = useState<'CALENDAR' | 'TABLE'>('CALENDAR');
+  const [viewMode, setViewMode] = useState<'CALENDAR' | 'TABLE'>('TABLE');
   const [selectedDayFilter, setSelectedDayFilter] = useState<string>('ALL'); // 'ALL' | 'TODAY' | 'YYYY-MM-DD'
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'LIVE_NOW' | 'TODAY' | 'UPCOMING'>('ALL');
   const [isScheduleOpen, setIsScheduleOpen] = useState(false);
@@ -90,28 +89,39 @@ export default function AcademicManagerLiveClassesPage() {
       if (json?.data && Array.isArray(json.data)) {
         const mapped: EnhancedLiveClass[] = json.data.map((c: any) => {
           const startDate = c.scheduledStartTime ? new Date(c.scheduledStartTime) : new Date();
-          const dateStr = startDate.toISOString().split('T')[0];
+          const endDate = c.scheduledEndTime ? new Date(c.scheduledEndTime) : new Date(startDate.getTime() + (c.durationMinutes || 60) * 60000);
+          const dateStr = `${startDate.getFullYear()}-${String(startDate.getMonth() + 1).padStart(2, '0')}-${String(startDate.getDate()).padStart(2, '0')}`;
           const dayName = startDate.toLocaleDateString('en-US', { weekday: 'long' });
           const formattedDate = startDate.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' });
+          const fmtTime = (d: Date) => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          const computedTimeSlot = c.timeSlot || `${fmtTime(startDate)} – ${fmtTime(endDate)}`;
+
+          const nowMs = Date.now();
+          const isEnded = c.status === 'ENDED' || c.status === 'COMPLETED' || endDate.getTime() < nowMs;
+          const inLiveWindow =
+            !isEnded &&
+            (c.status === 'LIVE' ||
+              Boolean(c.isBroadcastingNow) ||
+              (nowMs >= startDate.getTime() && nowMs <= endDate.getTime()));
 
           return {
             id: c.id,
-            title: c.title || c.subjectName || 'Sample Course',
+            title: c.title || c.subjectName || 'Course',
             language: c.language || 'French',
             level: c.level || 'A1',
-            courseName: c.courseName || 'Sample Course',
+            courseName: c.courseName || 'Course',
             batchName: c.batchName || 'Interactive Batch',
             batchCode: c.batchCode || 'BAT-01',
-            tutorName: c.tutorName || 'Joy JK',
+            tutorName: c.tutorName || 'Faculty',
             scheduledStartTime: c.scheduledStartTime,
             scheduledEndTime: c.scheduledEndTime,
-            timeSlot: c.timeSlot || `${c.durationMinutes || 90} Mins Session`,
+            timeSlot: computedTimeSlot,
             durationMinutes: c.durationMinutes || 90,
             meetingUrl: c.meetingUrl || '',
             roomName: c.roomName || '',
-            status: c.isBroadcastingNow ? 'LIVE' : c.status || 'UPCOMING',
-            isBroadcastingNow: Boolean(c.isBroadcastingNow),
-            tutorJoined: Boolean(c.tutorJoined),
+            status: inLiveWindow ? 'LIVE' : isEnded ? 'COMPLETED' : (startDate.toDateString() === new Date().toDateString() ? 'TODAY' : 'UPCOMING'),
+            isBroadcastingNow: inLiveWindow,
+            tutorJoined: Boolean(c.tutorJoined) || c.status === 'LIVE',
             isScheduledToday: Boolean(c.isScheduledToday),
             enrolledStudentsCount: c.enrolledStudentsCount || 10,
             attendedStudentsCount: c.attendedStudentsCount || 0,
@@ -158,7 +168,7 @@ export default function AcademicManagerLiveClassesPage() {
 
       if (isOverall) return true;
       if (c.institutionId && c.institutionId === selectedCollegeId) return true;
-      const batch = mockBatches.find((b) => b.name === c.batchName || b.code === c.batchCode);
+      const batch = ([] as any[]).find((b) => b.name === c.batchName || b.code === c.batchCode);
       if (batch?.institutionId && batch.institutionId === selectedCollegeId) return true;
       return true;
     });
@@ -342,7 +352,7 @@ export default function AcademicManagerLiveClassesPage() {
               }`}
             >
               <Video className="w-3.5 h-3.5" />
-              <span>{isLive ? 'Inspect Live' : 'Scheduled'}</span>
+              <span>{isLive ? (row.tutorJoined ? 'Inspect Live' : 'Waiting for Tutor') : 'Scheduled'}</span>
             </button>
           </div>
         );

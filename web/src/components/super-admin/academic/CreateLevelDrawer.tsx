@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — CREATE PROFICIENCY LEVEL DRAWER
+// AiYpan LMS — CREATE PROFICIENCY LEVEL DRAWER
 // Subject Language Levels (e.g., A1, A2, B1, B2, JLPT N5-N1, TOPIK 1-6)
 // ============================================================================
 
@@ -8,7 +8,6 @@
 import React, { useState, useEffect } from 'react';
 import { Award, X, Sparkles, BookOpen, Clock, FileText, CheckCircle2 } from 'lucide-react';
 import { AcademicLevel, Subject } from '@/types/rbac';
-import { mockSubjects } from '@/mock/superAdminData';
 import { useToast } from '@/context/ToastContext';
 
 interface CreateLevelDrawerProps {
@@ -28,7 +27,7 @@ export default function CreateLevelDrawer({
   editLevel,
   onLevelUpdated,
   defaultSubjectId,
-  subjectsList = mockSubjects,
+  subjectsList = [],
 }: CreateLevelDrawerProps) {
   const { showSuccess, showError } = useToast();
 
@@ -106,7 +105,7 @@ export default function CreateLevelDrawer({
       return;
     }
 
-    const sub = subjectsList.find((s) => s.id === selectedSubjectId) || mockSubjects[0];
+    const sub = subjectsList.find((s) => s.id === selectedSubjectId) || subjectsList[0];
     const subName = sub ? sub.name : 'Curriculum Subject';
 
     if (isEditMode && editLevel) {

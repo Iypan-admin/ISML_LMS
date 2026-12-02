@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — SUPER ADMIN: CURRICULUM & SYLLABUS MANAGEMENT
+// AiYpan LMS — SUPER ADMIN: CURRICULUM & SYLLABUS MANAGEMENT
 // Unified Subjects, Modules & Topics Mapped to Courses with Oversight
 // ============================================================================
 

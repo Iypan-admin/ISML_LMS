@@ -2,7 +2,7 @@ import React from 'react';
 import ParentAppShell from '@/components/parent/layout/ParentAppShell';
 
 export const metadata = {
-  title: 'Parent Oversight Portal | ISML College LMS',
+  title: 'Parent Oversight Portal | AiYpan LMS',
   description: 'Multi-ward academic monitoring, attendance, live classes, marks & fee ledgers for Parents & Guardians.',
 };
 

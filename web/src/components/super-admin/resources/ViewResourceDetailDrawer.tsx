@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — VIEW RESOURCE DETAIL DRAWER
+// AiYpan LMS — VIEW RESOURCE DETAIL DRAWER
 // Full Control & Comprehensive Details for Digital Learning Assets
 // Features: Full-Screen Toggle, Media Preview, Curriculum Path,
 // Full Control Actions (Approve, Publish, Archive, Edit, Delete, Download)

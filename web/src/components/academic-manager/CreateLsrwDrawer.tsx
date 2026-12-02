@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — ACADEMIC MANAGER: CREATE / UPLOAD LSRW EXERCISE DRAWER
+// AiYpan LMS — ACADEMIC MANAGER: CREATE / UPLOAD LSRW EXERCISE DRAWER
 // Dynamic Curriculum-First Engine:
 // Subject change -> Chapters auto-populate -> Language Proficiency Benchmark (CEFR A1-B2 vs JLPT N5-N1) automatically adapts!
 // ============================================================================
@@ -27,7 +27,6 @@ import {
   Volume2
 } from 'lucide-react';
 import { useToast } from '@/context/ToastContext';
-import { mockSubjects, mockModules, mockCourses } from '@/mock/superAdminData';
 
 export type LsrwSkillType = 'LISTENING' | 'SPEAKING' | 'READING' | 'WRITING';
 
@@ -147,9 +146,9 @@ export default function CreateLsrwDrawer({
   const { showSuccess } = useToast();
 
   // 1️⃣ CURRICULUM SUBJECT STATE
-  const [selectedSubjectId, setSelectedSubjectId] = useState(mockSubjects[0]?.id || 'subj-fr101');
+  const [selectedSubjectId, setSelectedSubjectId] = useState('subj-fr101');
   const selectedSubject = useMemo(() => {
-    return mockSubjects.find(s => s.id === selectedSubjectId) || mockSubjects[0];
+    return ([] as any[]).find(s => s.id === selectedSubjectId) || null;
   }, [selectedSubjectId]);
 
   // Language family of selected subject (French, German, Japanese, Spanish, etc.)
@@ -163,7 +162,7 @@ export default function CreateLsrwDrawer({
 
   // Modules belonging STRICTLY to selected subject
   const availableModules = useMemo(() => {
-    const list = mockModules.filter(m => m.subjectId === selectedSubjectId);
+    const list = ([] as any[]).filter(m => m.subjectId === selectedSubjectId);
     return list.length > 0 ? list : [
       {
         id: `mod-${selectedSubjectId}-01`,
@@ -402,7 +401,7 @@ export default function CreateLsrwDrawer({
                   onChange={(e) => setSelectedSubjectId(e.target.value)}
                   className="w-full px-3 py-2 bg-[#041124] border border-cyan-500/40 rounded-xl text-xs font-bold text-white focus:outline-none focus:ring-2 focus:ring-cyan-400 cursor-pointer"
                 >
-                  {mockSubjects.map((s) => (
+                  {([] as any[]).map((s) => (
                     <option key={s.id} value={s.id} className="bg-slate-900 text-white">
                       {s.code} — {s.name}
                     </option>

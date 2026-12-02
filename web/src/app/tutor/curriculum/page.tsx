@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — TUTOR: CURRICULUM & COURSE BUILDER TEACHING MATERIALS (/tutor/curriculum)
+// AiYpan LMS — TUTOR: CURRICULUM & COURSE BUILDER TEACHING MATERIALS (/tutor/curriculum)
 // Direct sync with Academic Manager Course Builder Studio
 // Step 1: Select Course (French A1, A2, B1, B2) in pastel cards
 // Step 2: Select Assigned Batch / Cohort
@@ -37,10 +37,6 @@ import {
 import Breadcrumbs from '@/components/common/Breadcrumbs';
 import FacultyRoleSwitcherBar from '@/components/tutor/FacultyRoleSwitcherBar';
 import { useTutor } from '@/context/TutorContext';
-import {
-  mockModules,
-  mockTopics,
-} from '@/mock/superAdminData';
 
 // Content Block structure created in Academic Manager Course Builder
 export interface CurriculumBlock {
@@ -151,7 +147,7 @@ export default function TutorCurriculumPage() {
 
   // Modules under active course level
   const activeModules = useMemo(() => {
-    const list = mockModules.filter((m) => m.levelId === activeCourse.levelId);
+    const list = ([] as any[]).filter((m) => m.levelId === activeCourse.levelId);
     if (list.length === 0) {
       // Fallback for B1/B2 display so tutor has teaching modules to inspect
       return [
@@ -176,7 +172,7 @@ export default function TutorCurriculumPage() {
   // Topics under active modules
   const currentTopics = useMemo(() => {
     const moduleIds = activeModules.map((m) => m.id);
-    const tops = mockTopics.filter((t) => moduleIds.includes(t.moduleId));
+    const tops = ([] as any[]).filter((t) => moduleIds.includes(t.moduleId));
     if (tops.length === 0) {
       return [
         {

@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — TUTOR / FACULTY SWITCHER BAR
+// AiYpan LMS — TUTOR / FACULTY SWITCHER BAR
 // Allows testing multi-role perspective dynamically in development & production
 // Marie Delacroix (French Lead), Kenji (Japanese Lead), Anandhakumar (French Substitute),
 // Priya (French Doubt Solver), Arjun (Japanese Assistant), Kavitha (Korean Assistant)

@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — UNIVERSAL PASSWORD CHANGE VIEW FOR ALL 9 PORTALS
+// AiYpan LMS — UNIVERSAL PASSWORD CHANGE VIEW FOR ALL 9 PORTALS
 // Supports: Super Admin, Academic Manager, Finance Manager, Sales Manager,
 // College Admin, School Admin, Tutor, Student, Parent
 // ============================================================================

@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — COLLEGE ADMIN: EXAM & ASSESSMENT MARKS
+// AiYpan LMS — COLLEGE ADMIN: EXAM & ASSESSMENT MARKS
 // (/college-admin/assessments)
 // ============================================================================
 
@@ -17,10 +17,9 @@ import {
   Layers,
   GraduationCap,
 } from 'lucide-react';
-import { mockInstitutions, mockCourses, mockBatches, mockStudents } from '@/mock/superAdminData';
 
 export default function CollegeAdminAssessmentsPage() {
-  const currentCollege = mockInstitutions[0] || {
+  const currentCollege = {
     id: 'inst-default',
     name: 'Affiliated College Campus',
     code: 'COLLEGE',

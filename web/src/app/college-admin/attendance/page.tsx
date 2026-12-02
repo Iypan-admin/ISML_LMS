@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — COLLEGE ADMIN: ATTENDANCE & PERFORMANCE MONITOR
+// AiYpan LMS — COLLEGE ADMIN: ATTENDANCE & PERFORMANCE MONITOR
 // (/college-admin/attendance)
 // Batch-Wise & Class-Wise Live Attendance Tracking with Modal Roll Call Drawer
 // Scoped strictly to: The American College (AMER-COL)

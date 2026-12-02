@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — CREATE ASSESSMENT DRAWER
+// AiYpan LMS — CREATE ASSESSMENT DRAWER
 // Continuous Internal Assessment (CIA), Mid-Term & Examination Provisioning
 // ============================================================================
 

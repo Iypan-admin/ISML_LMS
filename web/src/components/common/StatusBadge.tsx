@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — STATUS BADGE COMPONENT
+// AiYpan LMS — STATUS BADGE COMPONENT
 // Consistent Status Pills Across Administrative Tables
 // ============================================================================
 

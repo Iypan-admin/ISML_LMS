@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — ADVANCED LIVE CLASS & TIMETABLE SCHEDULER MODAL
+// AiYpan LMS — ADVANCED LIVE CLASS & TIMETABLE SCHEDULER MODAL
 // Reusable scheduler form for Timetable and Live Classes pages
 // Includes: Format (Batch Webinar vs 1:1), Recurrence, Course->Batch unlock, Day Multi-Select, Time Slots, Clash Checker
 // ============================================================================
@@ -78,6 +78,7 @@ export default function ScheduleClassModal({
   // Form State
   const [sessionFormat, setSessionFormat] = useState<'GROUP_WEBINAR' | 'ONE_ON_ONE_HUMAN_TUTOR'>('GROUP_WEBINAR');
   const [formOneOnOneStudent, setFormOneOnOneStudent] = useState('');
+  const [selectedSpeakingStudentIds, setSelectedSpeakingStudentIds] = useState<string[]>([]);
   const [formOneOnOnePurpose, setFormOneOnOnePurpose] = useState('CEFR Speaking Drill & Phonetics Doubt Solving');
   const [scheduleMode, setScheduleMode] = useState<'ONE_DAY' | 'WEEKLY' | 'CYCLIC_ROTATION'>('WEEKLY');
   const [selectedCourseId, setSelectedCourseId] = useState('');
@@ -456,24 +457,66 @@ export default function ScheduleClassModal({
                   <span>1:1 Student Personal Mentoring Details</span>
                 </span>
                 <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-emerald-200 text-emerald-900">
-                  Max: 1 Student
+                  {selectedSpeakingStudentIds.length} Selected
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div className="space-y-3 text-xs">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Target Student *</label>
-                  <select
-                    value={formOneOnOneStudent}
-                    onChange={(e) => setFormOneOnOneStudent(e.target.value)}
-                    className="w-full px-3 py-2 bg-white border border-emerald-300 rounded-xl font-bold text-slate-900 outline-none focus:ring-2 focus:ring-emerald-400 cursor-pointer"
-                  >
-                    {liveStudentsList.map((stu) => (
-                      <option key={stu.id} value={`${stu.name} (${stu.collegeName || 'The American College'})`}>
-                        {stu.name} ({stu.studentId || stu.id.substring(0, 8)})
-                      </option>
-                    ))}
-                  </select>
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <label className="block text-[11px] font-bold text-slate-700">
+                      Assign Students ({selectedSpeakingStudentIds.length}) *
+                    </label>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedSpeakingStudentIds(liveStudentsList.slice(0, 10).map((s: any) => s.id))}
+                        className="px-2 py-0.5 rounded-md bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-[10px] font-bold cursor-pointer"
+                      >
+                        Select 10
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedSpeakingStudentIds(liveStudentsList.map((s: any) => s.id))}
+                        className="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold cursor-pointer"
+                      >
+                        All
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedSpeakingStudentIds([])}
+                        className="px-2 py-0.5 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10px] font-bold cursor-pointer"
+                      >
+                        Clear
+                      </button>
+                    </div>
+                  </div>
+                  <div className="max-h-36 overflow-y-auto rounded-xl border border-emerald-200 bg-white divide-y divide-slate-100 p-1">
+                    {liveStudentsList.map((stu: any) => {
+                      const checked = selectedSpeakingStudentIds.includes(stu.id);
+                      return (
+                        <label
+                          key={stu.id}
+                          className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg hover:bg-emerald-50/60 cursor-pointer"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() =>
+                                setSelectedSpeakingStudentIds((prev) =>
+                                  checked ? prev.filter((id) => id !== stu.id) : [...prev, stu.id]
+                                )
+                              }
+                              className="rounded border-emerald-400 text-emerald-600 focus:ring-emerald-500"
+                            />
+                            <span className="font-bold text-slate-800 truncate">{stu.name}</span>
+                          </div>
+                          <span className="text-[10px] text-slate-400 truncate shrink-0">{stu.collegeName || ''}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
                 </div>
 
                 <div>

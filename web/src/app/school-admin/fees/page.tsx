@@ -80,7 +80,7 @@ export default function SchoolAdminFeesPage() {
               studentId: s.rollNo || s.studentId || s.id,
               name: s.name,
               courseName: s.program || 'Sample Course',
-              batchName: s.batch || 'Sivakasi Lions French Cohort A',
+              batchName: s.batch || 'Morning Batch',
               termFee: tuition,
               paidAmount: paid,
               dueAmount: due,

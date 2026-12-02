@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — COLLEGE ADMIN: CAMPUS COURSES DIRECTORY
+// AiYpan LMS — COLLEGE ADMIN: CAMPUS COURSES DIRECTORY
 // (/college-admin/courses)
 // Courses mapped to the active campus with student enrollment and completion %
 // ============================================================================
@@ -20,10 +20,9 @@ import {
   Clock,
   Sparkles,
 } from 'lucide-react';
-import { mockInstitutions, mockCourses, mockBatches } from '@/mock/superAdminData';
 
 export default function CollegeAdminCoursesPage() {
-  const currentCollege = mockInstitutions[0] || {
+  const currentCollege = {
     id: 'inst-default',
     name: 'Affiliated College Campus',
     code: 'COLLEGE',
@@ -37,7 +36,7 @@ export default function CollegeAdminCoursesPage() {
     contactEmail: 'admin@college.edu',
     contactPhone: '+91 98401 00000',
   };
-  const courses = mockCourses.filter((c) => c.collegeId === currentCollege.id || !c.collegeId);
+  const courses: any[] = [];
   const [searchQuery, setSearchQuery] = useState('');
 
   const filteredCourses = courses.filter((c) =>

@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — ACADEMIC APPROVALS STORE
+// AiYpan LMS — ACADEMIC APPROVALS STORE
 // Centralized store for tutor requests, exam proposals, grade evaluations,
 // attendance locks & substitute swaps requiring Academic Manager sign-off.
 // ============================================================================

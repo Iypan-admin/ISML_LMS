@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — STAT KPI CARD COMPONENT
+// AiYpan LMS — STAT KPI CARD COMPONENT
 // Production Metric Card with Trend, Subtext & Loading Skeleton
 // ============================================================================
 

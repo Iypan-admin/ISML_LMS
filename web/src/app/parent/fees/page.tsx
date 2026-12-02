@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — PARENT: COLLEGE FEES & RECEIPTS (/parent/fees)
+// AiYpan LMS — PARENT: COLLEGE FEES & RECEIPTS (/parent/fees)
 // Semester fee ledger, online receipt downloads, payment status & concessions
 // ============================================================================
 
@@ -24,7 +24,7 @@ import Breadcrumbs from '@/components/common/Breadcrumbs';
 import { useParent } from '@/context/ParentContext';
 import { useToast } from '@/context/ToastContext';
 import { initiateRazorpayPayment } from '@/lib/razorpayClient';
-import realDbStudentFees from '@/lib/realDbStudentFees.json';
+const realDbStudentFees: any[] = [];
 
 export default function ParentFeesPage() {
   const { selectedChild, selectChild, allChildren } = useParent();

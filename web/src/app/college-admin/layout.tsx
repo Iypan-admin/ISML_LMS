@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — COLLEGE ADMIN ROOT LAYOUT
+// AiYpan LMS — COLLEGE ADMIN ROOT LAYOUT
 // ============================================================================
 
 import React from 'react';

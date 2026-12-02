@@ -1,9 +1,11 @@
 // ============================================================================
-// ISML COLLEGE LMS — FINANCE MANAGER DASHBOARD (/finance-manager/dashboard)
+// AiYpan LMS — FINANCE MANAGER DASHBOARD (/finance-manager/dashboard)
 // College-Centric Revenue Governance, Collection Trends & Cash Flow Command Center
 // ============================================================================
 
 "use client";
+
+import CreateTeamMemberDrawer from '@/components/shared/CreateTeamMemberDrawer';
 
 import React from 'react';
 import Link from 'next/link';
@@ -33,27 +35,36 @@ import StatusBadge from '@/components/common/StatusBadge';
 import Breadcrumbs from '@/components/common/Breadcrumbs';
 import CollegeFilterBar from '@/components/common/CollegeFilterBar';
 import { useCollege } from '@/context/CollegeContext';
-import realDbStudentFees from '@/lib/realDbStudentFees.json';
-import realDbTransactions from '@/lib/realDbTransactions.json';
-import realDbFeeStructures from '@/lib/realDbFeeStructures.json';
+const realDbStudentFees: any[] = [];
+const realDbTransactions: any[] = [];
+const realDbFeeStructures: any[] = [];
 import { financeProposalStore } from '@/services/financeProposalStore';
 
 export default function FinanceManagerDashboardPage() {
-  const { selectedCollegeId, selectedCollege, isOverall } = useCollege();
+  const [isAddFinanceOpen, setIsAddFinanceOpen] = useState(false);
+  const { selectedCollegeId, selectedCollege, isOverall, institutionCategory, filteredInstitutions } = useCollege();
 
   // Load live DB student fees, transactions & fee structures
   const allFees = (realDbStudentFees as any[]);
   const allTransactions = (realDbTransactions as any[]);
   const allStructures = (realDbFeeStructures as any[]);
 
-  // Filter records based on selected college / campus scope
-  const filteredFees = isOverall
-    ? allFees
-    : allFees.filter((f) => f.collegeId === selectedCollegeId || f.collegeName?.toLowerCase().includes(selectedCollege?.name?.toLowerCase() || ''));
+  const matchesScope = (item: any) => {
+    if (institutionCategory === 'ALL') return !item.collegeId && !item.institutionId;
+    if (!isOverall) {
+      return (
+        item.collegeId === selectedCollegeId ||
+        item.institutionId === selectedCollegeId ||
+        (selectedCollege?.name && item.collegeName?.toLowerCase().includes(selectedCollege.name.toLowerCase()))
+      );
+    }
+    const instIds = new Set(filteredInstitutions.map((i) => i.id));
+    return instIds.has(item.collegeId || item.institutionId);
+  };
 
-  const filteredTransactions = isOverall
-    ? allTransactions
-    : allTransactions.filter((t) => t.collegeId === selectedCollegeId || t.collegeName?.toLowerCase().includes(selectedCollege?.name?.toLowerCase() || ''));
+  // Filter records based on selected segment & campus scope
+  const filteredFees = allFees.filter(matchesScope);
+  const filteredTransactions = allTransactions.filter(matchesScope);
 
   // Aggregates
   const totalExpected = filteredFees.reduce((acc, f) => acc + (f.netPayable || f.totalFees || 0), 0);
@@ -89,11 +100,19 @@ export default function FinanceManagerDashboardPage() {
             Revenue Summary & Campus Treasury Command
           </h1>
           <p className="text-xs text-slate-300 max-w-2xl mt-1 leading-relaxed">
-            Live collection analytics, student billing ledgers, installment schedules and Super Admin authorization tracking.
+            Live collection analytics, student billing ledgers, one-time program fee settlements and Super Admin authorization tracking.
           </p>
         </div>
 
         <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
+          <button
+            type="button"
+            onClick={() => setIsAddFinanceOpen(true)}
+            className="px-4 py-2.5 bg-white text-[#0B2447] hover:bg-slate-100 font-bold rounded-xl text-xs transition-all flex items-center gap-2 cursor-pointer"
+          >
+            <Users className="w-4 h-4 text-[#0052CC]" />
+            <span>+ Finance Assistant</span>
+          </button>
           <Link
             href="/finance-manager/student-fees"
             className="px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white font-bold rounded-xl text-xs transition-all flex items-center gap-2 border border-white/20"
@@ -151,7 +170,7 @@ export default function FinanceManagerDashboardPage() {
             </div>
             <h3 className="text-sm font-bold text-slate-900">Student Fee Records</h3>
             <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-              Review student-wise billing profiles, term installment breakdowns, and dispatch overdue payment reminders.
+              Review student-wise billing profiles, full course fee clearances, and dispatch overdue payment reminders.
             </p>
           </div>
           <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-[#0052CC]">
@@ -344,6 +363,16 @@ export default function FinanceManagerDashboardPage() {
           </div>
         </div>
       </div>
+      <CreateTeamMemberDrawer
+        isOpen={isAddFinanceOpen}
+        onClose={() => setIsAddFinanceOpen(false)}
+        title="Add Finance Assistant"
+        subtitle="Create a scoped sub-admin account under Finance & Treasury"
+        allowedRoles={[
+          { id: 'ASSISTANT_FINANCE_MANAGER', label: 'Assistant Finance Manager' },
+          { id: 'FINANCE_EXECUTIVE', label: 'Finance Executive' },
+        ]}
+      />
     </div>
   );
 }

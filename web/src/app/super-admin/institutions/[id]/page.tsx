@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — DEDICATED INSTITUTION / COLLEGE PROFILE & DIRECTORY
+// AiYpan LMS — DEDICATED INSTITUTION / COLLEGE PROFILE & DIRECTORY
 // Deep Dive: College Scope, Enrolled Students, Linked Parents, Courses & Batches
 // ============================================================================
 
@@ -43,12 +43,7 @@ import DataTable, { Column } from '@/components/common/DataTable';
 import EmptyState from '@/components/common/EmptyState';
 import DeleteConfirmDrawer from '@/components/common/DeleteConfirmDrawer';
 import { Institution, StudentUser, CourseSummary, Batch } from '@/types/rbac';
-import {
-  mockInstitutions,
-  mockCourses,
-  mockBatches,
-} from '@/mock/superAdminData';
-import realDbStudents from '@/lib/realDbStudents.json';
+const realDbStudents: any[] = [];
 import { useToast } from '@/context/ToastContext';
 import OnboardCollegeDrawer from '@/components/super-admin/institutions/OnboardCollegeDrawer';
 import CreateCourseDrawer from '@/components/super-admin/academic/CreateCourseDrawer';
@@ -65,7 +60,7 @@ export default function InstitutionDetailPage() {
   const collegeId = (params?.id as string) || '';
 
   // State for college
-  const [institutions, setInstitutions] = useState<Institution[]>(mockInstitutions);
+  const [institutions, setInstitutions] = useState<Institution[]>([]);
   const college = institutions.find((i) => i.id === collegeId || i.code === collegeId) || institutions[0];
 
   // Drawers & modals state
@@ -90,8 +85,8 @@ export default function InstitutionDetailPage() {
   const [searchQuery, setSearchQuery] = useState<string>('');
 
   // Local state for courses, batches, and students for this college
-  const [allCourses, setAllCourses] = useState<CourseSummary[]>(mockCourses);
-  const [allBatches, setAllBatches] = useState<Batch[]>(mockBatches);
+  const [allCourses, setAllCourses] = useState<CourseSummary[]>([]);
+  const [allBatches, setAllBatches] = useState<Batch[]>([]);
   const [allStudents, setAllStudents] = useState<StudentUser[]>(() => (realDbStudents as unknown as StudentUser[]) || []);
 
   // Fetch real institutions and students
@@ -188,12 +183,12 @@ export default function InstitutionDetailPage() {
       return [
         {
           id: 'batch-siva-01',
-          name: 'Sivakasi Lions French Cohort A',
+          name: 'Morning Batch',
           code: 'BAT-SIVA-FR01',
           institutionId: college?.id || 'c37b62d5-6ca4-47cb-bed7-899ad75a3144',
           institutionName: college?.name || 'Sivakasi Lions Matriculation Higher Secondary School',
           programId: 'prog-sch-fr-01',
-          programName: 'French A1.1 School Foundation Course',
+          programName: 'Sample Course',
           academicYear: '2026–2027',
           startDate: '2026-06-01',
           endDate: '2027-04-30',

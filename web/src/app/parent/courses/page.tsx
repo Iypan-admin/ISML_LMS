@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — PARENT: ENROLLED COURSES & SYLLABUS (/parent/courses)
+// AiYpan LMS — PARENT: ENROLLED COURSES & SYLLABUS (/parent/courses)
 // Curriculum hierarchy, CEFR language levels, module progress & teaching materials
 // ============================================================================
 

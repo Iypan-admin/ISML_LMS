@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — SUPER ADMIN APP SHELL
+// AiYpan LMS — SUPER ADMIN APP SHELL
 // Layout Container with AuthRbacProvider, Route Protection Guard & Responsive Frame
 // ============================================================================
 
@@ -30,7 +30,7 @@ function ShellContent({ children }: { children: React.ReactNode }) {
       <div className="flex-1 flex flex-col min-w-0 w-full max-w-full min-h-screen pb-24 lg:pb-0 lg:pl-72 overflow-x-hidden pt-[53px] lg:pt-0">
         <SuperAdminHeader />
         
-        <main className="flex-1 p-3 sm:p-5 md:p-6 lg:p-8 w-full max-w-full min-w-0 overflow-x-hidden">
+        <main className="flex-1 p-2.5 sm:p-3 w-full max-w-full min-w-0 overflow-x-hidden">
           {!isAllowed ? (
             <AccessDenied
               requiredPermissionName={activeMenu?.requiredPermissions.join(', ')}

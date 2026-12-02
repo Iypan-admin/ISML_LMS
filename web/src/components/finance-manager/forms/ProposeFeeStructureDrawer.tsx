@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — FINANCE MANAGER: PROPOSE FEE STRUCTURE DRAWER
+// AiYpan LMS — FINANCE MANAGER: PROPOSE FEE STRUCTURE DRAWER
 // Multi-College Selection, Course-Batch Mapping, Dynamic Items & Manual Installments Engine
 // ============================================================================
 
@@ -30,8 +30,7 @@ import {
   Languages,
   Check,
 } from 'lucide-react';
-import { mockInstitutions, mockPrograms, mockBatches } from '@/mock/superAdminData';
-import realDbCourses from '@/lib/realDbCourses.json';
+const realDbCourses: any[] = [];
 import { financeProposalStore } from '@/services/financeProposalStore';
 import { useToast } from '@/context/ToastContext';
 import { useCollege, OVERALL_COLLEGE_ID } from '@/context/CollegeContext';
@@ -132,7 +131,7 @@ export default function ProposeFeeStructureDrawer({
   const availableBatches = useMemo(() => {
     return [
       { id: 'batch-amer-01', name: 'MRNG BATCH (The American College)', admissionYear: 2026, graduationYear: 2029 },
-      { id: 'batch-siva-01', name: 'Sivakasi Lions French Cohort A', admissionYear: 2026, graduationYear: 2027 },
+      { id: 'BAT-SAMPLE-MRNG', name: 'Morning Batch', admissionYear: 2026, graduationYear: 2027 },
       { id: 'batch-gen-01', name: 'General Executive Morning Cohort', admissionYear: 2026, graduationYear: 2029 },
     ];
   }, []);

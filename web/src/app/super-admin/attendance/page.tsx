@@ -1,23 +1,31 @@
 // ============================================================================
-// ISML COLLEGE LMS — ATTENDANCE MONITORING
+// AiYpan LMS — ATTENDANCE MONITORING
 // Department, Program & Cohort-wise Attendance Rates
 // ============================================================================
 
 "use client";
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { UserCheck, Users, Calendar, Filter, ArrowUpRight } from 'lucide-react';
 import Breadcrumbs from '@/components/common/Breadcrumbs';
 import DataTable, { Column } from '@/components/common/DataTable';
 import StatCard from '@/components/common/StatCard';
 import { AttendanceRecord } from '@/types/rbac';
-import { mockAttendanceRecords } from '@/mock/superAdminData';
 import CollegeFilterBar from '@/components/common/CollegeFilterBar';
 import { useCollege } from '@/context/CollegeContext';
 
 export default function AttendancePage() {
   const { selectedCollegeId, isOverall } = useCollege();
-  const [records] = useState<AttendanceRecord[]>(mockAttendanceRecords);
+  const [records, setRecords] = useState<AttendanceRecord[]>([]);
+
+  useEffect(() => {
+    fetch('/api/portals/attendance')
+      .then((res) => res.json())
+      .then((json) => {
+        if (Array.isArray(json?.data)) setRecords(json.data);
+      })
+      .catch(() => {});
+  }, []);
 
   const columns: Column<AttendanceRecord>[] = [
     {

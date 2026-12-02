@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — BULK STUDENT INGESTION & PARENT-LINK PROVISIONING DRAWER
+// AiYpan LMS — BULK STUDENT INGESTION & PARENT-LINK PROVISIONING DRAWER
 // Batch Ingest Learners + Auto-link Co-provisioned Parent Portal Accounts
 // Zero-Plaintext Security Architecture + Downloadable Verified CSV Template
 // ============================================================================
@@ -33,12 +33,6 @@ import {
   HelpCircle,
 } from 'lucide-react';
 import { StudentUser, UserStatus } from '@/types/rbac';
-import {
-  mockInstitutions,
-  mockDepartments,
-  mockPrograms,
-  mockBatches,
-} from '@/mock/superAdminData';
 import { useToast } from '@/context/ToastContext';
 
 export interface ParsedStudentRow {
@@ -495,17 +489,13 @@ export default function BulkStudentUploadDrawer({
 
       // Resolve academic names
       const collegeObj =
-        mockInstitutions.find((c) => c.id === collegeIdRaw || c.name.toLowerCase().includes(collegeIdRaw.toLowerCase())) ||
-        mockInstitutions[0] || { id: collegeIdRaw || 'inst-01', name: 'Campus Institution' };
+        { id: collegeIdRaw || 'inst-01', name: 'Campus Institution' };
       const deptObj =
-        mockDepartments.find((d) => d.id === deptIdRaw || d.name.toLowerCase().includes(deptIdRaw.toLowerCase())) ||
-        mockDepartments[0] || { id: deptIdRaw || 'dept-01', name: 'Academic Department' };
+        { id: deptIdRaw || 'dept-01', name: 'Academic Department' };
       const progObj =
-        mockPrograms.find((p) => p.id === progIdRaw || p.code.toLowerCase() === progIdRaw.toLowerCase()) ||
-        mockPrograms[0] || { id: progIdRaw || 'prog-01', name: 'Degree Program' };
+        { id: progIdRaw || 'prog-01', name: 'Degree Program' };
       const batchObj =
-        mockBatches.find((b) => b.id === batchIdRaw || b.name.toLowerCase().includes(batchIdRaw.toLowerCase())) ||
-        mockBatches[0] || { id: batchIdRaw || 'batch-01', name: 'Batch 2026' };
+        { id: batchIdRaw || 'batch-01', name: 'Batch 2026' };
 
       // Validation
       const issues: string[] = [];
@@ -670,7 +660,7 @@ export default function BulkStudentUploadDrawer({
 
     // Dispatch real bulk emails and persist batch to backend queue
     try {
-      await fetch('https://ismllms-production.up.railway.app/api/portals/admissions/bulk-register', {
+      await fetch('/api/portals/admissions/bulk-register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -891,7 +881,7 @@ export default function BulkStudentUploadDrawer({
                   onChange={(e) => setSelectedCollegeOverride(e.target.value)}
                   className="px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0052CC]"
                 >
-                  {mockInstitutions.map((c) => (
+                  {([] as any[]).map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}
                     </option>

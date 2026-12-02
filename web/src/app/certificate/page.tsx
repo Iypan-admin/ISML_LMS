@@ -3,8 +3,13 @@
 import React, { useState } from 'react';
 import Image from 'next/image';
 import { Award, Download, QrCode, ShieldCheck, CheckCircle2, X, Star, Check } from 'lucide-react';
-import { mockCertificates } from '@/mock/certificates';
-import { currentStudent } from '@/mock/students';
+const mockCertificates: any[] = [];
+const currentStudent = {
+  name: 'Student',
+  rollNo: '',
+  collegeName: 'AiYpan',
+  enrolledCourse: '',
+};
 
 export default function CertificatePage() {
   const [showQrModal, setShowQrModal] = useState(false);

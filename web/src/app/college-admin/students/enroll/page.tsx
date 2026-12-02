@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — COLLEGE ADMIN: ENROLL NEW STUDENT
+// AiYpan LMS — COLLEGE ADMIN: ENROLL NEW STUDENT
 // (/college-admin/students/enroll)
 // Quick Enrollment Form: Student Demographics, Course & Batch Assignment,
 // Fee Structure Selection, and Guardian Details
@@ -24,13 +24,12 @@ import {
   CreditCard,
   Sparkles,
 } from 'lucide-react';
-import { mockInstitutions, mockCourses, mockBatches } from '@/mock/superAdminData';
 import { useToast } from '@/context/ToastContext';
 
 export default function CollegeAdminEnrollStudentPage() {
   const router = useRouter();
   const { showSuccess } = useToast();
-  const currentCollege = mockInstitutions[0] || {
+  const currentCollege = {
     id: 'inst-default',
     name: 'Affiliated College Campus',
     code: 'COLLEGE',
@@ -45,8 +44,8 @@ export default function CollegeAdminEnrollStudentPage() {
     contactPhone: '+91 98401 00000',
   };
 
-  const collegeCourses = mockCourses.filter((c) => c.collegeId === currentCollege.id || !c.collegeId);
-  const collegeBatches = mockBatches.filter((b) => b.institutionId === currentCollege.id || !b.institutionId);
+  const collegeCourses: any[] = [];
+  const collegeBatches: any[] = [];
 
   // Form State
   const [formData, setFormData] = useState({

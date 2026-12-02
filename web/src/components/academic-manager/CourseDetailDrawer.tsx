@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — COURSE SPECIFICATION INSPECTION DRAWER
+// AiYpan LMS — COURSE SPECIFICATION INSPECTION DRAWER
 // Clean Deep-Dive Slide-Over: Duration, LSRW & Speaking, Hours, Assessments, Faculty & Fee
 // ============================================================================
 
@@ -60,7 +60,7 @@ export default function CourseDetailDrawer({
     let isMounted = true;
     setLoadingStudents(true);
 
-    const targetUrl = `https://ismllms-production.up.railway.app/api/portals/students?courseId=${encodeURIComponent(course.id || '')}&courseCode=${encodeURIComponent(course.code || '')}&collegeId=${encodeURIComponent(course.collegeId || '')}&collegeName=${encodeURIComponent(course.collegeName || '')}`;
+    const targetUrl = `/api/portals/students?courseId=${encodeURIComponent(course.id || '')}&courseCode=${encodeURIComponent(course.code || '')}&collegeId=${encodeURIComponent(course.collegeId || '')}&collegeName=${encodeURIComponent(course.collegeName || '')}`;
 
     fetch(targetUrl)
       .then((res) => res.json())

@@ -1,30 +1,43 @@
 // ============================================================================
-// ISML COLLEGE LMS — COURSE & CLASS SERVICE CONTRACT
+// AiYpan LMS — COURSE & CLASS SERVICE CONTRACT
 // ============================================================================
 
 import { CourseSummary, ClassSessionItem, AssessmentItem } from '@/types/rbac';
-import { mockCourses, mockClassSessions, mockAssessments } from '@/mock/superAdminData';
 
 export const courseService = {
   async getCourses(): Promise<CourseSummary[]> {
-    await new Promise((r) => setTimeout(r, 60));
-    return [...mockCourses];
+    const res = await fetch('/api/portals/courses');
+    if (!res.ok) return [];
+    const json = await res.json();
+    return Array.isArray(json?.data) ? json.data : [];
   },
 
   async getClasses(): Promise<ClassSessionItem[]> {
-    await new Promise((r) => setTimeout(r, 60));
-    return [...mockClassSessions];
+    const res = await fetch('/api/live-classes');
+    if (!res.ok) return [];
+    const json = await res.json();
+    return Array.isArray(json?.data) ? json.data : Array.isArray(json) ? json : [];
   },
 
   async getAssessments(): Promise<AssessmentItem[]> {
-    await new Promise((r) => setTimeout(r, 60));
-    return [...mockAssessments];
+    const res = await fetch('/api/portals/assessments');
+    if (!res.ok) return [];
+    const json = await res.json();
+    return Array.isArray(json?.data) ? json.data : [];
   },
 
   async toggleCoursePublish(id: string): Promise<CourseSummary> {
-    const course = mockCourses.find((c) => c.id === id);
+    const courses = await this.getCourses();
+    const course = courses.find((c) => c.id === id);
     if (!course) throw new Error('Course not found');
-    course.status = course.status === 'PUBLISHED' ? 'DRAFT' : 'PUBLISHED';
-    return { ...course };
+    const nextStatus = course.status === 'PUBLISHED' ? 'DRAFT' : 'PUBLISHED';
+    const res = await fetch('/api/portals/courses', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, status: nextStatus }),
+    });
+    if (!res.ok) throw new Error('Failed to update course status');
+    const json = await res.json();
+    return json?.data ?? { ...course, status: nextStatus };
   },
 };

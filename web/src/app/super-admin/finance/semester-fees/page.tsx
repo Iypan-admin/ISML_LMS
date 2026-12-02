@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — SEMESTER FEE PROGRESSION
+// AiYpan LMS — SEMESTER FEE PROGRESSION
 // Term Progression Fee Matrix & Installment Milestones
 // ============================================================================
 
@@ -14,7 +14,6 @@ import {
   ArrowRight,
   CheckCircle2,
 } from 'lucide-react';
-import { mockFeeStructures } from '@/mock/superAdminData';
 import StatusBadge from '@/components/common/StatusBadge';
 
 export default function SemesterFeesPage() {

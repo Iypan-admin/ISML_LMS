@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — SCHEDULE SESSION / TIMETABLE PERIOD DRAWER
+// AiYpan LMS — SCHEDULE SESSION / TIMETABLE PERIOD DRAWER
 // Add Timetable Lecture Periods, Live Broadcast Sessions & Lab Studios
 // ============================================================================
 
@@ -21,7 +21,6 @@ import {
   Link as LinkIcon,
 } from 'lucide-react';
 import { ClassSessionItem, TimetableSlot } from '@/types/rbac';
-import { mockSubjects, mockBatches, mockPrograms } from '@/mock/superAdminData';
 import { useToast } from '@/context/ToastContext';
 
 interface ScheduleSessionDrawerProps {
@@ -43,10 +42,10 @@ export default function ScheduleSessionDrawer({
 
   const isEditMode = Boolean(editSession);
 
-  const [subjectName, setSubjectName] = useState(mockSubjects[0]?.name || 'Problem Solving & Python');
+  const [subjectName, setSubjectName] = useState('Problem Solving & Python');
   const [facultyName, setFacultyName] = useState('Joy Jk');
-  const [programName, setProgramName] = useState(mockPrograms[0]?.name || 'B.Sc Computer Science');
-  const [batchName, setBatchName] = useState(mockBatches[0]?.name || 'Cohort 2026–2029 (Section A)');
+  const [programName, setProgramName] = useState('B.Sc Computer Science');
+  const [batchName, setBatchName] = useState('Cohort 2026–2029 (Section A)');
   const [date, setDate] = useState('2026-10-12');
   const [timeSlot, setTimeSlot] = useState('08:30 AM – 09:30 AM');
   const [deliveryMode, setDeliveryMode] = useState<'ONLINE' | 'OFFLINE'>('ONLINE');
@@ -72,10 +71,10 @@ export default function ScheduleSessionDrawer({
         setAttendeesCount(editSession.attendeesCount);
         setStatus(editSession.status);
       } else {
-        setSubjectName(mockSubjects[0]?.name || 'Problem Solving & Python');
+        setSubjectName('Problem Solving & Python');
         setFacultyName('Joy Jk');
-        setProgramName(mockPrograms[0]?.name || 'B.Sc Computer Science');
-        setBatchName(mockBatches[0]?.name || 'Cohort 2026–2029 (Section A)');
+        setProgramName('B.Sc Computer Science');
+        setBatchName('Cohort 2026–2029 (Section A)');
         setDate('2026-10-12');
         setTimeSlot('08:30 AM – 09:30 AM');
         setDeliveryMode('ONLINE');
@@ -201,7 +200,7 @@ export default function ScheduleSessionDrawer({
                 onChange={(e) => setSubjectName(e.target.value)}
                 className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0052CC]"
               >
-                {mockSubjects.map((s) => (
+                {([] as any[]).map((s) => (
                   <option key={s.id} value={s.name}>
                     {s.code} — {s.name}
                   </option>
@@ -233,7 +232,7 @@ export default function ScheduleSessionDrawer({
                   onChange={(e) => setBatchName(e.target.value)}
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0052CC]"
                 >
-                  {mockBatches.map((b) => (
+                  {([] as any[]).map((b) => (
                     <option key={b.id} value={b.name}>
                       {b.name}
                     </option>

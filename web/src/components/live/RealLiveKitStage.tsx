@@ -38,6 +38,7 @@ interface RealLiveKitStageProps {
   externalVideoOn?: boolean;
   canUnmute?: boolean;
   canShareVideo?: boolean;
+  admittedLearners?: Array<{ studentId?: string; studentName?: string; name?: string }>;
 }
 
 // Suppress harmless WebRTC unmount / disconnect abort logs from spamming dev console
@@ -77,6 +78,7 @@ export default function RealLiveKitStage({
   externalVideoOn,
   canUnmute = true,
   canShareVideo = true,
+  admittedLearners = [],
 }: RealLiveKitStageProps) {
   const [token, setToken] = useState<string>('');
   const [serverUrl, setServerUrl] = useState<string>('');
@@ -90,7 +92,7 @@ export default function RealLiveKitStage({
       try {
         setLoading(true);
         setError(null);
-        const res = await fetch(`https://ismllms-production.up.railway.app/api/live-classes/${classId}/join`, {
+        const res = await fetch(`/api/live-classes/${classId}/join`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -190,6 +192,7 @@ export default function RealLiveKitStage({
           externalVideoOn={externalVideoOn}
           canUnmute={canUnmute}
           canShareVideo={canShareVideo}
+          admittedLearners={admittedLearners}
         />
       </LiveKitRoom>
     </div>
@@ -207,6 +210,7 @@ function CustomLiveStage({
   externalVideoOn,
   canUnmute = true,
   canShareVideo = true,
+  admittedLearners = [],
 }: {
   onDisconnect?: () => void;
   role: 'teacher' | 'student' | 'academic' | 'admin';
@@ -215,6 +219,7 @@ function CustomLiveStage({
   externalVideoOn?: boolean;
   canUnmute?: boolean;
   canShareVideo?: boolean;
+  admittedLearners?: Array<{ studentId?: string; studentName?: string; name?: string }>;
 }) {
   const participants = useParticipants();
   const speakingParticipants = useSpeakingParticipants();
@@ -295,6 +300,17 @@ function CustomLiveStage({
     }
   };
 
+  const extraAdmittedLearners = admittedLearners.filter((learner) => {
+    const lName = (learner.studentName || learner.name || '').trim().toLowerCase();
+    const lId = (learner.studentId || '').trim().toLowerCase();
+    return !participants.some((p) => {
+      const pName = (p.name || '').trim().toLowerCase();
+      const pId = (p.identity || '').trim().toLowerCase();
+      return (lName && (pName === lName || pId === lName.replace(/[^a-z0-9]/g, '_'))) || (lId && pId === lId);
+    });
+  });
+  const totalActiveCount = participants.length + extraAdmittedLearners.length;
+
   return (
     <div className="flex-1 w-full h-full flex flex-col justify-between overflow-hidden relative p-2 sm:p-3">
       {/* ─── Top Active Speaker Notification Banner ─── */}
@@ -321,7 +337,7 @@ function CustomLiveStage({
 
         <div className="flex items-center gap-1.5 shrink-0 px-2.5 py-1 rounded-full bg-slate-900/90 border border-slate-800 text-slate-300 text-xs font-semibold">
           <Users className="w-3.5 h-3.5 text-cyan-400" />
-          <span>{participants.length} Active</span>
+          <span>{totalActiveCount} Active</span>
         </div>
       </div>
 
@@ -341,10 +357,10 @@ function CustomLiveStage({
           return (
             <div
               key={participant.identity}
-              className={`relative aspect-video rounded-2xl overflow-hidden bg-slate-900 flex items-center justify-center transition-all ${
+              className={`relative aspect-video rounded-2xl overflow-hidden bg-slate-900 flex items-center justify-center border-2 ${
                 isSpeaking
-                  ? 'border-2 border-emerald-400 shadow-[0_0_15px_rgba(52,211,153,0.5)]'
-                  : 'border border-slate-800'
+                  ? 'border-emerald-400 shadow-[0_0_15px_rgba(52,211,153,0.5)]'
+                  : 'border-slate-800'
               }`}
             >
               {/* Actual Video or Fallback Avatar */}
@@ -393,6 +409,35 @@ function CustomLiveStage({
                       <MicOff className="w-3.5 h-3.5" />
                     </span>
                   )}
+                </span>
+              </div>
+            </div>
+          );
+        })}
+
+        {extraAdmittedLearners.map((learner, idx) => {
+          const learnerName = learner.studentName || learner.name || `Learner ${idx + 1}`;
+          const learnerKey = learner.studentId || learnerName;
+          return (
+            <div
+              key={`admitted-${learnerKey}`}
+              className="relative aspect-video rounded-2xl overflow-hidden bg-slate-900 flex items-center justify-center border-2 border-slate-800"
+            >
+              <div className="flex flex-col items-center justify-center p-3 text-center space-y-2">
+                <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full flex items-center justify-center font-bold text-lg sm:text-xl text-white shadow-lg bg-gradient-to-tr from-emerald-600 to-teal-500">
+                  {learnerName.slice(0, 2).toUpperCase()}
+                </div>
+                <p className="text-xs font-bold text-slate-200 truncate max-w-[140px]">
+                  {learnerName}
+                </p>
+              </div>
+              <div className="absolute bottom-2 left-2 right-2 flex items-center justify-between px-2.5 py-1 rounded-xl bg-slate-950/80 backdrop-blur-md border border-white/10 text-white text-[11px] font-bold">
+                <span className="truncate flex items-center gap-1.5">
+                  <span className="truncate">{learnerName}</span>
+                  <span className="text-[9px] px-1.5 py-0.5 bg-emerald-500/20 text-emerald-300 rounded">Student</span>
+                </span>
+                <span className="shrink-0 text-rose-400">
+                  <MicOff className="w-3.5 h-3.5" />
                 </span>
               </div>
             </div>

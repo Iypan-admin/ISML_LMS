@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — CREATE / EDIT ACADEMIC YEAR DRAWER
+// AiYpan LMS — CREATE / EDIT ACADEMIC YEAR DRAWER
 // Multi-Year Cycle Definition, Commencement/Conclusion Windows & Status
 // ============================================================================
 

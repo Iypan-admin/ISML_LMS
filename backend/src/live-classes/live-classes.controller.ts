@@ -106,37 +106,60 @@ export class LiveClassesController {
       async () => {
         let combinedClasses: any[] = [...LiveClassesController.liveClassRoster];
         try {
-          const dbClasses = await (this.prisma as any).liveClasses.findMany({
-            include: {
-              batch: true,
-              sessions: true,
-            },
-            orderBy: { scheduledStartTime: 'asc' },
-          });
+          const [dbClasses, dbCourses, dbTutors] = await Promise.all([
+            (this.prisma as any).liveClasses.findMany({
+              include: {
+                batch: { include: { enrollments: true } },
+                sessions: true,
+              },
+              orderBy: { scheduledStartTime: 'asc' },
+            }),
+            (this.prisma as any).courses.findMany({ select: { id: true, name: true, displayName: true } }).catch(() => []),
+            (this.prisma as any).users.findMany({
+              where: { userType: 'TUTOR' },
+              select: { id: true, firstName: true, lastName: true },
+            }).catch(() => []),
+          ]);
+
+          const courseNameById = new Map<string, string>(
+            (dbCourses || []).map((c: any) => [c.id, c.displayName || c.name])
+          );
+          const tutorNameById = new Map<string, string>(
+            (dbTutors || []).map((t: any) => [t.id, `${t.firstName || ''} ${t.lastName || ''}`.trim()])
+          );
 
           if (dbClasses && dbClasses.length > 0) {
             dbClasses.forEach((lc: any) => {
               if (!combinedClasses.find((c) => c.id === lc.id)) {
+                const resolvedCourseName =
+                  lc.courseName ||
+                  (lc.batch?.courseId ? courseNameById.get(lc.batch.courseId) : null) ||
+                  lc.title;
+                const resolvedTutorName =
+                  lc.tutorName ||
+                  (lc.mainTutorUserId ? tutorNameById.get(lc.mainTutorUserId) : null) ||
+                  'Faculty Lead';
+                const startD = lc.scheduledStartTime ? new Date(lc.scheduledStartTime) : new Date();
+                const endD = lc.scheduledEndTime ? new Date(lc.scheduledEndTime) : new Date(startD.getTime() + 60 * 60000);
                 combinedClasses.push({
                   id: lc.id,
                   title: lc.title,
                   language: lc.language || 'Language',
                   level: lc.level || 'A1',
-                  courseName: lc.courseName || lc.title,
+                  courseName: resolvedCourseName,
                   batchName: lc.batch?.name || 'Class Cohort',
                   batchCode: lc.batch?.code || 'BAT-01',
-                  tutorName: lc.tutorName || 'Faculty Lead',
+                  tutorName: resolvedTutorName,
                   tutorId: lc.mainTutorUserId,
-                  scheduledStartTime: lc.scheduledStartTime ? new Date(lc.scheduledStartTime).toISOString() : new Date().toISOString(),
-                  scheduledEndTime: lc.scheduledEndTime ? new Date(lc.scheduledEndTime).toISOString() : new Date().toISOString(),
-                  durationMinutes: lc.scheduledStartTime && lc.scheduledEndTime
-                    ? Math.round((new Date(lc.scheduledEndTime).getTime() - new Date(lc.scheduledStartTime).getTime()) / 60000)
-                    : 60,
+                  scheduledStartTime: startD.toISOString(),
+                  scheduledEndTime: endD.toISOString(),
+                  durationMinutes: Math.max(15, Math.round((endD.getTime() - startD.getTime()) / 60000)),
+                  isScheduledToday: startD.toDateString() === new Date().toDateString(),
                   periodCategory: lc.periodCategory || null,
                   meetingUrl: lc.meetingUrl || `https://meet.isml.edu/live-${lc.id}`,
                   roomName: lc.sessions?.[0]?.livekitRoomName || `isml-room-${lc.id}`,
                   status: lc.status === 'LIVE' ? 'LIVE' : lc.status === 'ENDED' ? 'ENDED' : 'SCHEDULED',
-                  enrolledStudentsCount: lc.batch?.maxStudents || 0,
+                  enrolledStudentsCount: lc.batch?.enrollments?.length ?? lc.batch?.maxStudents ?? 0,
                   attendedStudentsCount: 0,
                   institutionId: lc.tenantId || lc.batch?.tenantId || null,
                   campusName: lc.campusName || 'Academic Campus',
@@ -147,14 +170,14 @@ export class LiveClassesController {
         } catch { }
         return combinedClasses;
       },
-      fallback,
+      undefined,
       10000
     );
 
     let combinedClasses: any[] = [...(classes || fallback)];
 
     if (campusId && campusId !== 'inst-global') {
-      combinedClasses = combinedClasses.filter((c) => c.institutionId === campusId || !c.institutionId);
+      combinedClasses = combinedClasses.filter((c) => c.institutionId === campusId);
     }
 
     // Class Status Evaluation:
@@ -559,18 +582,66 @@ export class LiveClassesController {
     const isTeacher = userRole === 'teacher';
     const isAcademic = userRole === 'academic' || userRole === 'admin';
 
-    // If teacher launches studio and class does not exist in roster yet, dynamically create it!
+    // Look up real DB session if not yet in liveClassRoster
+    if (!liveClass) {
+      const dbLc: any = await (this.prisma as any).liveClasses.findUnique({
+        where: { id },
+        include: { batch: true, sessions: true },
+      }).catch(() => null);
+
+      if (dbLc) {
+        const dbCourse = dbLc.batch?.courseId
+          ? await (this.prisma as any).courses.findUnique({
+              where: { id: dbLc.batch.courseId },
+              select: { name: true, displayName: true },
+            }).catch(() => null)
+          : null;
+        const dbTutor = dbLc.mainTutorUserId
+          ? await (this.prisma as any).users.findUnique({
+              where: { id: dbLc.mainTutorUserId },
+              select: { firstName: true, lastName: true },
+            }).catch(() => null)
+          : null;
+        const resolvedTutorName = dbTutor
+          ? `${dbTutor.firstName || ''} ${dbTutor.lastName || ''}`.trim()
+          : (isTeacher && body.name ? body.name : 'Faculty Lead');
+        liveClass = {
+          id: dbLc.id,
+          title: dbLc.title,
+          language: 'Language',
+          level: 'A1',
+          courseName: dbCourse?.displayName || dbCourse?.name || dbLc.title,
+          batchName: dbLc.batch?.name || 'Class Cohort',
+          batchCode: dbLc.batch?.code || 'BAT-01',
+          tutorName: resolvedTutorName,
+          tutorId: dbLc.mainTutorUserId,
+          scheduledStartTime: dbLc.scheduledStartTime ? new Date(dbLc.scheduledStartTime).toISOString() : new Date().toISOString(),
+          scheduledEndTime: dbLc.scheduledEndTime ? new Date(dbLc.scheduledEndTime).toISOString() : new Date(Date.now() + 90 * 60000).toISOString(),
+          durationMinutes: 90,
+          roomName: dbLc.sessions?.[0]?.livekitRoomName || `isml-room-${id}`,
+          status: isTeacher ? 'LIVE' : dbLc.status,
+          tutorJoined: isTeacher || dbLc.status === 'LIVE',
+          actualStartTime: dbLc.actualStartTime ? new Date(dbLc.actualStartTime).toISOString() : (isTeacher ? new Date().toISOString() : undefined),
+          enrolledStudentsCount: dbLc.batch?.maxStudents || 0,
+          institutionId: dbLc.tenantId || dbLc.batch?.tenantId || null,
+          campusName: 'Academic Campus',
+        };
+        LiveClassesController.liveClassRoster.unshift(liveClass);
+      }
+    }
+
+    // If teacher launches studio and class still does not exist in DB/roster, create dynamically
     if (isTeacher && !liveClass) {
       liveClass = {
         id,
-        title: `Interactive Live Webinar • testtt`,
-        language: 'FRENCH',
+        title: `Live Interactive Session`,
+        language: 'Language',
         level: 'A1',
-        courseName: 'testtt',
-        batchName: 'MRNG BATCH',
-        batchCode: 'BAT-ET-168',
-        tutorName: body.name || 'Joy JK',
-        tutorId: 'fac-201834',
+        courseName: 'Course',
+        batchName: 'Active Batch',
+        batchCode: 'BAT-01',
+        tutorName: body.name || 'Faculty Lead',
+        tutorId: 'tutor_host',
         scheduledStartTime: new Date().toISOString(),
         scheduledEndTime: new Date(Date.now() + 90 * 60000).toISOString(),
         durationMinutes: 90,
@@ -578,8 +649,8 @@ export class LiveClassesController {
         status: 'LIVE',
         tutorJoined: true,
         actualStartTime: new Date().toISOString(),
-        enrolledStudentsCount: 10,
-        campusName: 'The American College',
+        enrolledStudentsCount: 0,
+        campusName: 'Academic Campus',
       };
       LiveClassesController.liveClassRoster.unshift(liveClass);
       PortalsDataController.broadcastEvent('LIVE_CLASSES_UPDATED', liveClass);
@@ -829,7 +900,7 @@ export class LiveClassesController {
   public static classroomRecordingsList: any[] = [];
   private static classroomContentMap: Map<string, any> = new Map();
   private static classroomChatMap: Map<string, any[]> = new Map();
-  private static classroomAttendanceMap: Map<string, any[]> = new Map();
+  public static classroomAttendanceMap: Map<string, any[]> = new Map();
   // Room Permissions Map (Lead Tutor controls if students can turn on Mic & Video)
   private static classroomPermissionsMap: Map<string, { allowStudentMic: boolean; allowStudentVideo: boolean }> = new Map();
 
@@ -857,7 +928,11 @@ export class LiveClassesController {
         courseName: r.liveClass?.title || 'Foreign Language Certification Program',
         batchName: r.batch?.name || 'Class Cohort',
         recordedDate: r.createdAt ? (new Date(r.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }) + ', ' + new Date(r.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })) : 'Recently Recorded',
-        durationMins: Math.round((r.durationSecs || 2700) / 60),
+        durationMins: r.durationSecs ? Math.max(1, Math.round(r.durationSecs / 60)) : 1,
+        durationSecs: r.durationSecs || 0,
+        durationText: r.durationSecs
+          ? (r.durationSecs >= 60 ? `${Math.floor(r.durationSecs / 60)}m ${r.durationSecs % 60}s` : `${r.durationSecs}s`)
+          : '1 min',
         fileResolution: r.recordingFiles?.[0]?.resolution || '720p HD',
         storageProvider: 'Supabase Storage Bucket (live-recordings)',
         storageObjectPath: r.recordingFiles?.[0]?.r2StorageKey || null,
@@ -933,9 +1008,13 @@ export class LiveClassesController {
       ];
 
       const seenIds = new Set<string>();
+      const seenUrls = new Set<string>();
       const deduplicated = allRecordings.filter(rec => {
         if (!rec.id || seenIds.has(rec.id) || LiveClassesController.deletedRecordingIds.has(rec.id)) return false;
+        const cleanUrl = rec.videoUrl ? String(rec.videoUrl).split('?')[0] : '';
+        if (cleanUrl && seenUrls.has(cleanUrl)) return false;
         seenIds.add(rec.id);
+        if (cleanUrl) seenUrls.add(cleanUrl);
         const dynamicViews = LiveClassesController.recordingViewsMap.get(rec.id);
         if (dynamicViews !== undefined) {
           rec.viewsCount = dynamicViews;
@@ -1153,6 +1232,37 @@ export class LiveClassesController {
       student.lastActiveAt = new Date().toISOString();
       student.stayMinutes = (student.stayMinutes || 1) + 1;
     }
+
+    // Persist auto-attendance to Supabase AttendanceSessions
+    try {
+      const dbLc: any = await (this.prisma as any).liveClasses.findUnique({
+        where: { id },
+        include: { batch: true },
+      }).catch(() => null);
+      if (dbLc) {
+        const totalMins = dbLc.scheduledStartTime && dbLc.scheduledEndTime
+          ? Math.max(1, Math.round((new Date(dbLc.scheduledEndTime).getTime() - new Date(dbLc.scheduledStartTime).getTime()) / 60000))
+          : 60;
+        const pct = Math.min(100, Number(((student.stayMinutes / totalMins) * 100).toFixed(2)));
+        await (this.prisma as any).attendanceSessions.upsert({
+          where: { liveClassId_studentUserId: { liveClassId: id, studentUserId: body.studentId } },
+          update: {
+            watchDurationMins: student.stayMinutes,
+            attendancePercentage: pct,
+            attendanceStatus: 'PRESENT',
+          },
+          create: {
+            tenantId: dbLc.tenantId || dbLc.batch?.tenantId || 'default',
+            liveClassId: id,
+            studentUserId: body.studentId,
+            batchId: dbLc.batchId,
+            watchDurationMins: student.stayMinutes,
+            attendancePercentage: pct,
+            attendanceStatus: 'PRESENT',
+          },
+        }).catch(() => {});
+      }
+    } catch {}
 
     PortalsDataController.broadcastEvent('CLASSROOM_ATTENDANCE_UPDATE', {
       classId: id,

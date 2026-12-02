@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — MOCK CAREER PORTAL & PLACEMENT ASSISTANCE
+// AiYpan LMS — MOCK CAREER PORTAL & PLACEMENT ASSISTANCE
 // Foreign Language Industry Jobs, Internships & Batch Placements
 // ============================================================================
 

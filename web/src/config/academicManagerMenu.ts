@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — ACADEMIC MANAGER MENU CONFIGURATION
+// AiYpan LMS — ACADEMIC MANAGER MENU CONFIGURATION
 // Centralized Navigation Architecture for Campus Academic Operations
 // ============================================================================
 
@@ -121,13 +121,6 @@ export const ACADEMIC_MANAGER_NAV_SECTIONS: AcademicMenuSection[] = [
   {
     title: 'Scheduling & Attendance',
     items: [
-      {
-        id: 'AM_TIMETABLE',
-        label: 'Timetable Grid',
-        route: '/academic-manager/timetable',
-        iconName: 'CalendarRange',
-        description: 'Weekly class schedule timetable and time clash checker',
-      },
       {
         id: 'AM_ATTENDANCE_SESSIONS',
         label: 'Attendance Sessions',

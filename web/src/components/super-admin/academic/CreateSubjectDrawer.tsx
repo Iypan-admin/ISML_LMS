@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — CREATE SUBJECT DRAWER
+// AiYpan LMS — CREATE SUBJECT DRAWER
 // Curriculum Subject, Credits, Type & Assigned Faculty Allocation
 // ============================================================================
 
@@ -8,7 +8,6 @@
 import React, { useState, useEffect } from 'react';
 import { BookOpen, X, Plus, Sparkles, Hash, Layers, CheckCircle2 } from 'lucide-react';
 import { Subject } from '@/types/rbac';
-import { mockCourses } from '@/mock/superAdminData';
 import { useToast } from '@/context/ToastContext';
 
 interface CreateSubjectDrawerProps {
@@ -78,7 +77,7 @@ export default function CreateSubjectDrawer({
       return;
     }
 
-    const matchedCourse = mockCourses.find((c) => c.id === selectedCourseId);
+    const matchedCourse = ([] as any[]).find((c) => c.id === selectedCourseId);
     const crsName = matchedCourse ? matchedCourse.name : undefined;
 
     if (isEditMode && editSubject) {
@@ -125,7 +124,7 @@ export default function CreateSubjectDrawer({
 
   if (!isOpen) return null;
 
-  const currentCourse = mockCourses.find((c) => c.id === selectedCourseId);
+  const currentCourse = ([] as any[]).find((c) => c.id === selectedCourseId);
 
   return (
     <div className="fixed inset-0 z-50 overflow-hidden font-sans">
@@ -178,7 +177,7 @@ export default function CreateSubjectDrawer({
                 className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-800 focus:ring-2 focus:ring-[#0052CC] outline-none shadow-xs cursor-pointer"
               >
                 <option value="">— Don't assign to a course now (Standalone Subject) —</option>
-                {mockCourses.map((c) => (
+                {([] as any[]).map((c) => (
                   <option key={c.id} value={c.id}>
                     📘 {c.name} ({c.code})
                   </option>

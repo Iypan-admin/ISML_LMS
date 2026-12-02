@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — MOCK DIGITAL CERTIFICATES LEDGER
+// AiYpan LMS — MOCK DIGITAL CERTIFICATES LEDGER
 // Batch-wise, Student-wise, Course-wise CEFR Language Credentials & Verification
 // ============================================================================
 

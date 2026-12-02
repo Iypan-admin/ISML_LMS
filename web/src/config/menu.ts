@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — SUPER ADMIN MENU REGISTRY
+// AiYpan LMS — SUPER ADMIN MENU REGISTRY
 // Centralized Menu ID Architecture & Hierarchical Navigation
 // Enhanced with Approval Center & Master Finance Portal
 // ============================================================================
@@ -67,14 +67,6 @@ export const SUPER_ADMIN_MENU_GROUPS: MenuGroup[] = [
         order: 4,
         requiredPermissions: ['USER_VIEW'],
       },
-      {
-        id: 'ADMIN_ROLES',
-        label: 'Roles & Permissions',
-        route: '/super-admin/roles',
-        iconName: 'Shield',
-        order: 5,
-        requiredPermissions: ['ROLE_VIEW'],
-      },
     ],
   },
   {
@@ -82,14 +74,6 @@ export const SUPER_ADMIN_MENU_GROUPS: MenuGroup[] = [
     title: 'Academic Architecture',
     order: 3,
     items: [
-      {
-        id: 'ACADEMIC_CURRICULUM',
-        label: 'Curriculum & Syllabus Hub',
-        route: '/super-admin/academic/curriculum',
-        iconName: 'FolderTree',
-        order: 1,
-        requiredPermissions: ['ACADEMIC_VIEW'],
-      },
       {
         id: 'LEARNING_COURSES',
         label: 'Courses Catalog',
@@ -117,80 +101,16 @@ export const SUPER_ADMIN_MENU_GROUPS: MenuGroup[] = [
     ],
   },
   {
-    id: 'GROUP_LEARNING',
-    title: 'Teaching, Faculty & Evaluation',
-    order: 4,
-    items: [
-      {
-        id: 'ACADEMIC_FACULTY',
-        label: 'Faculty & Allocations',
-        route: '/super-admin/faculty',
-        iconName: 'UserCheck',
-        order: 1,
-        requiredPermissions: ['USER_VIEW'],
-      },
-      {
-        id: 'LEARNING_CLASSES',
-        label: 'Live & Recorded Classes',
-        route: '/super-admin/classes',
-        iconName: 'Video',
-        order: 2,
-        requiredPermissions: ['CLASS_VIEW'],
-      },
-      {
-        id: 'LEARNING_ASSESSMENTS',
-        label: 'Exams & Assessments',
-        route: '/super-admin/assessments',
-        iconName: 'FileCheck2',
-        order: 3,
-        requiredPermissions: ['ASSESSMENT_VIEW'],
-      },
-      {
-        id: 'MONITORING_RESULTS',
-        label: 'Gradebooks & Results',
-        route: '/super-admin/results',
-        iconName: 'BarChart2',
-        order: 4,
-        requiredPermissions: ['RESULT_VIEW'],
-      },
-      {
-        id: 'ACADEMIC_CERTIFICATES',
-        label: 'CEFR Digital Certificates',
-        route: '/super-admin/certificates',
-        iconName: 'Award',
-        order: 5,
-        requiredPermissions: ['REPORT_VIEW'],
-      },
-    ],
-  },
-  {
     id: 'GROUP_FINANCE',
     title: 'Finance Governance',
     order: 5,
     items: [
       {
         id: 'FINANCE_DASHBOARD',
-        label: 'Finance Overview',
+        label: 'Finance & Treasury',
         route: '/super-admin/finance',
         iconName: 'BadgeDollarSign',
         order: 1,
-        requiredPermissions: ['FEE_STRUCTURE_VIEW'],
-      },
-      {
-        id: 'FINANCE_APPROVALS',
-        label: 'Fee Approvals Queue',
-        route: '/super-admin/finance/approvals',
-        iconName: 'FileCheck',
-        order: 2,
-        requiredPermissions: ['FEE_STRUCTURE_APPROVE'],
-        badge: '4 Review',
-      },
-      {
-        id: 'FINANCE_FEE_STRUCTURES',
-        label: 'Fee Schedules & Courses',
-        route: '/super-admin/finance/fee-structures',
-        iconName: 'Receipt',
-        order: 3,
         requiredPermissions: ['FEE_STRUCTURE_VIEW'],
       },
     ],

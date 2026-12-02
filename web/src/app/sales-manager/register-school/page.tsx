@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML LMS — SCHOOL ADMISSIONS & ENROLLMENT DESK (/sales-manager/register-school)
+// AiYpan — SCHOOL ADMISSIONS & ENROLLMENT DESK (/sales-manager/register-school)
 // Professional, Clean Single & Bulk Enrollment Workflow:
 // 1. Basic Pupil & Academic Information Collection
 // 2. Parent / Guardian Contact Details

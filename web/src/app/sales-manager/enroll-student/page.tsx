@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML LMS — INDIVIDUAL STUDENT ADMISSIONS DESK (/sales-manager/enroll-student)
+// AiYpan — INDIVIDUAL STUDENT ADMISSIONS DESK (/sales-manager/enroll-student)
 // Dedicated Comprehensive Admission Form:
 // 1. Applicant Personal Identity & Demographic Details
 // 2. Parents / Guardian Contact & Residential Details
@@ -202,7 +202,7 @@ export default function IndividualStudentEnrollmentPage() {
     };
 
     try {
-      const res = await fetch('https://ismllms-production.up.railway.app/api/portals/admissions/register', {
+      const res = await fetch('/api/portals/admissions/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),

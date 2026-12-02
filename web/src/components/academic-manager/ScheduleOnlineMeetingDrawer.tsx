@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — SCHEDULE ONLINE LIVEKIT MEETING DRAWER
+// AiYpan LMS — SCHEDULE ONLINE LIVEKIT MEETING DRAWER
 // 100% Automated LiveKit Meeting Link Generation & One-Click Room Scheduling
 // Pure Dynamic Database Hydration: Live Courses & Live Batches
 // ============================================================================
@@ -93,10 +93,10 @@ export default function ScheduleOnlineMeetingDrawer({
     if (!isOpen) return;
 
     Promise.all([
-      fetch('https://ismllms-production.up.railway.app/api/portals/courses')
+      fetch('/api/portals/courses')
         .then((r) => r.json())
         .catch(() => ({ data: [] })),
-      fetch('https://ismllms-production.up.railway.app/api/portals/batches')
+      fetch('/api/portals/batches')
         .then((r) => r.json())
         .catch(() => ({ data: [] })),
     ]).then(([coursesRes, batchesRes]) => {

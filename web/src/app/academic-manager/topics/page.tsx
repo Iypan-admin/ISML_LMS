@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — ACADEMIC MANAGER: TOPICS (/academic-manager/topics)
+// AiYpan LMS — ACADEMIC MANAGER: TOPICS (/academic-manager/topics)
 // Topic Directory, Learning Objectives, LSRW Skills & Resource Mappings
 // ============================================================================
 
@@ -11,7 +11,6 @@ import Breadcrumbs from '@/components/common/Breadcrumbs';
 import DataTable, { Column } from '@/components/common/DataTable';
 import StatusBadge from '@/components/common/StatusBadge';
 import { AcademicTopic } from '@/types/rbac';
-import { mockTopics } from '@/mock/superAdminData';
 import CreateTopicDrawer from '@/components/super-admin/academic/CreateTopicDrawer';
 import DeleteConfirmDrawer from '@/components/common/DeleteConfirmDrawer';
 import CollegeFilterBar from '@/components/common/CollegeFilterBar';
@@ -19,7 +18,7 @@ import { useToast } from '@/context/ToastContext';
 
 export default function AcademicManagerTopicsPage() {
   const { showSuccess } = useToast();
-  const [topics, setTopics] = useState<AcademicTopic[]>(mockTopics);
+  const [topics, setTopics] = useState<AcademicTopic[]>([]);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [editTopic, setEditTopic] = useState<AcademicTopic | null>(null);
   const [deleteTopic, setDeleteTopic] = useState<AcademicTopic | null>(null);

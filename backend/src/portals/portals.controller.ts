@@ -2500,7 +2500,8 @@ export class PortalsDataController {
             include: {
               batchInstitutions: true,
               batchSchedules: true,
-              course: true,
+              enrollments: true,
+              liveClasses: { take: 1 },
             },
             orderBy: { createdAt: 'desc' },
           });
@@ -2524,7 +2525,9 @@ export class PortalsDataController {
                   studentsCount: db.maxStudents || 35,
                   courseIds: [db.courseId].filter(Boolean),
                   courseNames: [db.course?.name || 'Language Course'],
-                  batchTiming: '09:00 AM – 10:30 AM',
+                  batchTiming: db.liveClasses?.[0]?.scheduledStartTime && db.liveClasses?.[0]?.scheduledEndTime
+                    ? `${new Date(db.liveClasses[0].scheduledStartTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} – ${new Date(db.liveClasses[0].scheduledEndTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                    : '09:00 AM – 10:30 AM',
                   scheduleDays: ['mon', 'wed', 'fri'],
                   assignedFacultyName: 'Dr. Anandhakumar V.',
                   assignedStaffNames: ['Joy JK'],
@@ -2544,7 +2547,7 @@ export class PortalsDataController {
 
         return result;
       },
-      fallback,
+      undefined,
       20000
     );
 
@@ -2660,21 +2663,102 @@ export class PortalsDataController {
         courseId = firstCourse?.id;
       }
       if (courseId) {
-        let pattern = await this.prisma.courseDurationPatterns.findFirst({ where: { courseId } });
-        if (pattern) {
-          await this.prisma.batches.create({
-            data: {
-              id: newBatch.id,
-              code: (payload.code || `BAT-${Date.now().toString().slice(-4)}`).toUpperCase(),
-              name: newBatch.name,
-              courseId,
-              durationPatternId: pattern.id,
-              maxStudents: Number(payload.studentsCount) || 60,
-              startDate: new Date(),
-              endDate: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000),
-              status: 'UPCOMING',
-            },
-          }).catch(() => null);
+        const courseRow = await this.prisma.courses.findUnique({ where: { id: courseId } }).catch(() => null);
+        let durationDays = 30;
+        try {
+          const parsedDesc = courseRow?.description ? JSON.parse(courseRow.description) : null;
+          if (parsedDesc?.durationDays && Number(parsedDesc.durationDays) > 0) {
+            durationDays = Number(parsedDesc.durationDays);
+          }
+        } catch {}
+        let pattern = await this.prisma.courseDurationPatterns.findFirst({ where: { courseId } }).catch(() => null);
+        const instId = (newBatch.institutionId && newBatch.institutionId !== 'ALL')
+          ? newBatch.institutionId
+          : (courseRow?.tenantId || (await this.prisma.institutions.findFirst().catch(() => null))?.id);
+        const dbBatch = await this.prisma.batches.create({
+          data: {
+            id: newBatch.id,
+            code: (payload.code || `BAT-${Date.now().toString().slice(-4)}`).toUpperCase(),
+            name: newBatch.name,
+            courseId,
+            tenantId: instId,
+            durationPatternId: pattern?.id || 'STANDARD',
+            maxStudents: Number(payload.studentsCount) || 60,
+            startDate: new Date(),
+            endDate: new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000),
+            status: 'ONGOING',
+          } as any,
+        }).catch(() => null);
+
+        const stuIds = Array.isArray(payload.studentIds)
+          ? payload.studentIds
+          : Array.isArray(payload.selectedStudentIds)
+          ? payload.selectedStudentIds
+          : [];
+        if (dbBatch && stuIds.length > 0 && instId) {
+          await this.prisma.studentBatchEnrollments.createMany({
+            data: stuIds.map((sid: string, idx: number) => ({
+              batchId: dbBatch.id,
+              studentUserId: sid,
+              tenantId: instId,
+              enrollmentNumber: `ENR-${Date.now().toString().slice(-6)}-${idx + 1}`,
+              validityExpiresAt: new Date(Date.now() + 365 * 86400000),
+              status: 'ACTIVE',
+            })),
+            skipDuplicates: true,
+          }).catch(() => {});
+        }
+
+        if (dbBatch) {
+          const dayNames = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+          const allowedDays = Array.isArray(newBatch.scheduleDays) && newBatch.scheduleDays.length > 0
+            ? newBatch.scheduleDays.map((d: string) => d.toLowerCase().slice(0, 3))
+            : ['mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+          const timingMatch = String(newBatch.batchTiming || '').match(/(\d{1,2}):(\d{2})\s*(AM|PM)\s*[-–]\s*(\d{1,2}):(\d{2})\s*(AM|PM)/i);
+          let sH = 9, sM = 0, eH = 10, eM = 30;
+          if (timingMatch) {
+            sH = parseInt(timingMatch[1], 10);
+            sM = parseInt(timingMatch[2], 10);
+            if (timingMatch[3].toUpperCase() === 'PM' && sH < 12) sH += 12;
+            if (timingMatch[3].toUpperCase() === 'AM' && sH === 12) sH = 0;
+            eH = parseInt(timingMatch[4], 10);
+            eM = parseInt(timingMatch[5], 10);
+            if (timingMatch[6].toUpperCase() === 'PM' && eH < 12) eH += 12;
+            if (timingMatch[6].toUpperCase() === 'AM' && eH === 12) eH = 0;
+          }
+          const durationMins = Math.max(30, (eH * 60 + eM) - (sH * 60 + sM));
+          const tutors = await this.prisma.users.findMany({
+            where: { userType: 'TUTOR' },
+            select: { id: true, firstName: true, lastName: true },
+          }).catch(() => []);
+          const facNameLower = String(newBatch.assignedFacultyName || '').toLowerCase().trim();
+          const matchedTutor = tutors.find(
+            (t: any) => `${t.firstName || ''} ${t.lastName || ''}`.trim().toLowerCase() === facNameLower
+          ) || tutors[0];
+          const tutorId = payload.assignedFacultyId || matchedTutor?.id || payload.createdByUserId || courseId;
+          const sessions: any[] = [];
+          for (let offset = 0; offset < durationDays; offset++) {
+            const d = new Date(Date.now() + offset * 86400000);
+            if (!allowedDays.includes(dayNames[d.getDay()])) continue;
+            const start = new Date(d);
+            start.setHours(sH, sM, 0, 0);
+            const end = new Date(start.getTime() + durationMins * 60000);
+            sessions.push({
+              tenantId: instId,
+              batchId: dbBatch.id,
+              mainTutorUserId: tutorId,
+              title: `${newBatch.name} — Live Session`,
+              scheduledStartTime: start,
+              scheduledEndTime: end,
+              status: 'SCHEDULED',
+            });
+          }
+          if (sessions.length > 0) {
+            await this.prisma.liveClasses.createMany({ data: sessions, skipDuplicates: true }).catch(() => {});
+          }
+          BackendCacheService.invalidate('batches_master');
+          BackendCacheService.invalidate('live_classes_list');
+          BackendCacheService.invalidate('students_master_list');
         }
       }
 
@@ -2856,7 +2940,7 @@ export class PortalsDataController {
   @Get('curriculum-matrices/schools')
   async getSchoolCurriculumMatrix() {
     try {
-      const rows = await this.prisma.schoolCurriculumMatrix.findMany({
+      const rows = await (this.prisma as any).schoolCurriculumMatrix.findMany({
         orderBy: { levelCode: 'asc' },
       });
       return { status: 'success', data: rows };
@@ -2868,7 +2952,7 @@ export class PortalsDataController {
   @Get('curriculum-matrices/colleges')
   async getCollegeCurriculumMatrix() {
     try {
-      const rows = await this.prisma.collegePacingMatrix.findMany({
+      const rows = await (this.prisma as any).collegePacingMatrix.findMany({
         orderBy: { levelCode: 'asc' },
       });
       return { status: 'success', data: rows };
@@ -2913,7 +2997,7 @@ export class PortalsDataController {
                 email: u.email,
                 mobile: u.phone || '+91 98400 00000',
                 avatarUrl: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150',
-                primaryLanguage: (u.tutorProfile?.specialization as any) || 'FRENCH',
+                primaryLanguage: (u.tutorProfile?.specialization as any) || '',
                 qualification: u.tutorProfile?.qualification || 'Certified Language Instructor',
                 experienceYears: 5,
                 nativeCountry: 'France',
@@ -2929,14 +3013,49 @@ export class PortalsDataController {
         } catch { }
         return result;
       },
-      fallback,
+      undefined,
       20000
     );
+
+    const allocations: any[] = [...PortalsDataController.inMemoryAllocations];
+    try {
+      const [dbLiveClasses, dbCourses] = await Promise.all([
+        this.prisma.liveClasses.findMany({ include: { batch: true } }).catch(() => []),
+        this.prisma.courses.findMany({ select: { id: true, name: true, displayName: true } }).catch(() => []),
+      ]);
+      const courseMap = new Map<string, string>((dbCourses || []).map((c: any) => [c.id, c.displayName || c.name]));
+      const facList = faculty || fallback || [];
+      (dbLiveClasses || []).forEach((lc: any) => {
+        if (!lc.batch) return;
+        const matchedFac = facList.find((f: any) => f.id === lc.mainTutorUserId);
+        const facName = matchedFac?.name || 'JK jk';
+        const cName = courseMap.get(lc.batch.courseId) || lc.batch.name;
+        const exists = allocations.some(
+          (a) => a.batchId === lc.batch.id && a.facultyName?.toLowerCase() === facName.toLowerCase()
+        );
+        if (!exists) {
+          allocations.push({
+            id: `alloc-db-${lc.batch.id}`,
+            facultyId: lc.mainTutorUserId || matchedFac?.id || 'fac-01',
+            facultyName: facName,
+            avatarUrl: matchedFac?.avatarUrl || 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150',
+            tutorRole: 'LEAD_TRAINER',
+            courseId: lc.batch.courseId,
+            courseName: cName,
+            batchId: lc.batch.id,
+            batchName: lc.batch.name,
+            batchCode: lc.batch.code,
+            status: 'ACTIVE',
+            assignedAt: lc.createdAt?.toISOString?.() || new Date().toISOString(),
+          });
+        }
+      });
+    } catch {}
 
     return {
       status: 'success',
       data: faculty || fallback,
-      allocations: PortalsDataController.inMemoryAllocations,
+      allocations,
     };
   }
 
@@ -3566,6 +3685,73 @@ export class PortalsDataController {
         data: [],
       };
     }
+  }
+
+  private static manualAttendanceStore: any[] = [];
+
+  @Get('attendance')
+  async getAttendance() {
+    const records: any[] = [...PortalsDataController.manualAttendanceStore];
+    LiveClassesController.classroomAttendanceMap.forEach((entries, classId) => {
+      (entries || []).forEach((e: any) => {
+        records.push({
+          id: `att-${classId}-${e.studentId}`,
+          classId,
+          studentId: e.studentId,
+          studentName: e.studentName,
+          studentRollNo: e.regNo || e.studentId,
+          status: e.status || 'PRESENT',
+          stayMins: e.stayMinutes || 1,
+          durationMins: e.stayMinutes || 1,
+          date: e.lastActiveAt || e.joinedAt || new Date().toISOString(),
+        });
+      });
+    });
+    try {
+      const dbAtt: any[] = await (this.prisma as any).attendanceSessions.findMany({
+        include: { liveClass: { include: { batch: true } } },
+        orderBy: { createdAt: 'desc' },
+      }).catch(() => []);
+      const studentIds = dbAtt.map((a) => a.studentUserId).filter(Boolean);
+      const users = studentIds.length > 0
+        ? await this.prisma.users.findMany({ where: { id: { in: studentIds } }, select: { id: true, firstName: true, lastName: true, email: true } }).catch(() => [])
+        : [];
+      const userMap = new Map<string, any>(users.map((u: any) => [u.id, u]));
+      dbAtt.forEach((a: any) => {
+        if (!records.some((r) => r.classId === a.liveClassId && r.studentId === a.studentUserId)) {
+          const u = userMap.get(a.studentUserId);
+          records.push({
+            id: a.id,
+            classId: a.liveClassId,
+            studentId: a.studentUserId,
+            studentName: u ? `${u.firstName || ''} ${u.lastName || ''}`.trim() : 'Student',
+            studentRollNo: u?.email || a.studentUserId,
+            batchName: a.liveClass?.batch?.name || '',
+            status: a.attendanceStatus || 'PRESENT',
+            stayMins: a.watchDurationMins || 1,
+            durationMins: a.watchDurationMins || 1,
+            date: a.createdAt?.toISOString?.() || new Date().toISOString(),
+          });
+        }
+      });
+    } catch {}
+    return { status: 'success', total: records.length, data: records };
+  }
+
+  @Post('attendance')
+  async saveAttendance(@Body() payload: any) {
+    const entries = Array.isArray(payload?.records) ? payload.records : [payload];
+    entries.forEach((rec: any) => {
+      if (rec && (rec.studentId || rec.studentName)) {
+        PortalsDataController.manualAttendanceStore.unshift({
+          id: `att-man-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          ...rec,
+          status: rec.status || 'PRESENT',
+          date: rec.date || new Date().toISOString(),
+        });
+      }
+    });
+    return { status: 'success', message: 'Attendance saved', total: entries.length };
   }
 }
 

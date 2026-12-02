@@ -173,7 +173,7 @@ const fallbackCollegeMatrices = [
 
 export async function GET() {
   try {
-    const res = await fetch('https://ismllms-production.up.railway.app/api/portals/curriculum-matrices/colleges', {
+    const res = await fetch('/api/portals/curriculum-matrices/colleges', {
       headers: { 'Content-Type': 'application/json' },
       cache: 'no-store',
     }).catch(() => null);

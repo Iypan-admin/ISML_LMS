@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import fs from 'fs';
 import path from 'path';
+import { getCurrentSupportShift, generateSmartAIResolution } from '@/lib/doubtsSupportShift';
 
 function getDoubtsFilePath() {
   const candidatePaths = [
@@ -61,6 +62,30 @@ export async function POST(request: Request) {
       if (idx !== -1) {
         if (!items[idx].messages) items[idx].messages = [];
         items[idx].messages.push(body.message);
+
+        // Check if student replied during night shift (after 5 PM)
+        const shift = getCurrentSupportShift();
+        if (!shift.isTutorShift && body.message.sender === 'STUDENT') {
+          // Trigger instant AI Assistant response for night shift
+          const aiResponseText = generateSmartAIResolution(
+            body.message.text,
+            items[idx].category || 'Grammar',
+            items[idx].courseName,
+            items[idx].studentName
+          );
+
+          const aiMsg = {
+            id: `msg-ai-${Date.now()}`,
+            sender: 'AI_ASSISTANT',
+            senderName: 'ISML AI Academic Assistant',
+            text: aiResponseText,
+            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ', ' + new Date().toLocaleDateString([], { month: 'short', day: 'numeric' }),
+            isNightShiftAI: true,
+            reviewedByTutor: false
+          };
+          items[idx].messages.push(aiMsg);
+        }
+
         if (body.status) items[idx].status = body.status;
         saveDoubts(items);
         return NextResponse.json({
@@ -72,6 +97,30 @@ export async function POST(request: Request) {
     }
 
     // 2. Create new doubt ticket from Student
+    const shift = getCurrentSupportShift();
+    let initialMessages = body.messages || [];
+
+    // If student creates a ticket during night shift (after 5 PM or before 9 AM) and no AI message exists yet
+    if (!shift.isTutorShift && initialMessages.length === 1) {
+      const firstStudentText = initialMessages[0].text;
+      const aiResponseText = generateSmartAIResolution(
+        firstStudentText,
+        body.category || 'Grammar',
+        body.courseName,
+        body.studentName
+      );
+
+      initialMessages.push({
+        id: `msg-ai-${Date.now()}`,
+        sender: 'AI_ASSISTANT',
+        senderName: 'ISML AI Academic Assistant',
+        text: aiResponseText,
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ', ' + new Date().toLocaleDateString([], { month: 'short', day: 'numeric' }),
+        isNightShiftAI: true,
+        reviewedByTutor: false
+      });
+    }
+
     const newThread = {
       id: body.id || `dt-${Date.now().toString().slice(-6)}`,
       ticketNo: body.ticketNo || `TKT-${Date.now().toString().slice(-4)}`,
@@ -79,7 +128,7 @@ export async function POST(request: Request) {
       category: body.category || 'Grammar',
       batchId: body.batchId || 'batch-all',
       batchName: body.batchName || 'MRNG BATCH',
-      courseName: body.courseName || 'German A1 Fast-Track Immersion',
+      courseName: body.courseName || 'French Language Track',
       studentId: body.studentId || 'std-current',
       studentName: body.studentName || 'Muthu Pandian',
       studentRollNo: body.studentRollNo || 'AMER-COL-STD-23',
@@ -88,8 +137,9 @@ export async function POST(request: Request) {
       assignedTutorRole: body.assignedTutorRole || 'Main Tutor',
       status: 'OPEN',
       priority: body.priority || 'HIGH',
+      shiftCreatedAt: shift.shiftName,
       createdAt: body.createdAt || new Date().toISOString(),
-      messages: body.messages || [],
+      messages: initialMessages,
     };
 
     items.unshift(newThread);

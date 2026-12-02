@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — ACADEMIC MANAGER: COURSES BUILDER (/academic-manager/courses)
+// AiYpan LMS — ACADEMIC MANAGER: COURSES BUILDER (/academic-manager/courses)
 // Complete Multi-Section Course Builder, Curriculum Mapping, Faculty & Publish Lifecycle
 // ============================================================================
 
@@ -12,7 +12,6 @@ import DataTable, { Column } from '@/components/common/DataTable';
 import StatusBadge from '@/components/common/StatusBadge';
 import StatusToggleSwitch from '@/components/common/StatusToggleSwitch';
 import { CourseSummary } from '@/types/rbac';
-import { mockCourses, mockDepartments, mockStudents } from '@/mock/superAdminData';
 import { useToast } from '@/context/ToastContext';
 import CreateCourseDrawer from '@/components/super-admin/academic/CreateCourseDrawer';
 import DeleteConfirmDrawer from '@/components/common/DeleteConfirmDrawer';
@@ -25,6 +24,7 @@ import { fastFetch } from '@/lib/fastCache';
 export default function AcademicManagerCoursesPage() {
   const { showSuccess } = useToast();
   const { selectedCollegeId, isOverall, isSchoolMode } = useCollege();
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'PUBLISHED' | 'DRAFT'>('ALL');
   const [courses, setCourses] = useState<CourseSummary[]>(() => {
     // 0ms instant cached load from sessionStorage
     if (typeof window !== 'undefined') {
@@ -49,7 +49,7 @@ export default function AcademicManagerCoursesPage() {
 
   // Fetch live courses directly from DB API
   const fetchLiveCourses = React.useCallback(() => {
-    fetch('https://ismllms-production.up.railway.app/api/portals/courses')
+    fetch('/api/portals/courses?includeDrafts=true')
       .then((res) => res.json())
       .then((res) => {
         if (res && res.status === 'success' && Array.isArray(res.data)) {
@@ -132,12 +132,16 @@ export default function AcademicManagerCoursesPage() {
         matches = c.collegeId === selectedCollegeId;
       }
 
+      if (statusFilter !== 'ALL' && c.status !== statusFilter) {
+        return;
+      }
+
       if (matches && !map.has(c.id)) {
         map.set(c.id, c);
       }
     });
     return Array.from(map.values());
-  }, [courses, isOverall, selectedCollegeId, isSchoolMode]);
+  }, [courses, isOverall, selectedCollegeId, isSchoolMode, statusFilter]);
 
   const handleTogglePublish = (course: CourseSummary) => {
     const nextStatus = course.status === 'PUBLISHED' ? 'DRAFT' : 'PUBLISHED';
@@ -295,6 +299,28 @@ export default function AcademicManagerCoursesPage() {
         </button>
       </div>
 
+      {/* Status Filter Pills */}
+      <div className="flex items-center gap-2 flex-wrap">
+        {[
+          { id: 'ALL', label: 'All Courses' },
+          { id: 'PUBLISHED', label: 'Approved / Published' },
+          { id: 'DRAFT', label: 'Draft / Pending Approval' },
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setStatusFilter(tab.id as any)}
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer border ${
+              statusFilter === tab.id
+                ? 'bg-[#0052CC] text-white border-[#0052CC]'
+                : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
       <DataTable<CourseSummary>
         data={displayCourses}
         columns={columns}
@@ -333,7 +359,7 @@ export default function AcademicManagerCoursesPage() {
         onClose={() => setStudentsDrawerCourse(null)}
         title={studentsDrawerCourse?.name || 'Enrolled Learners'}
         subtitle={`Code: ${studentsDrawerCourse?.code || ''}`}
-        students={mockStudents.filter((s) => s.enrolledCourseCode === studentsDrawerCourse?.code || s.programName === studentsDrawerCourse?.program)}
+        students={[]}
       />
     </div>
   );

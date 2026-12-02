@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — USER ACCOUNT DETAIL PAGE
+// AiYpan LMS — USER ACCOUNT DETAIL PAGE
 // Full IAM Profile, Academic Mapping, Security Status & Dynamic RBAC Capabilities
 // Strictly Zero Plaintext Passwords — Production Grade Access Inspection
 // ============================================================================
@@ -9,6 +9,7 @@
 import React, { useState, useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { fastFetch } from '@/lib/fastCache';
 import {
   User,
   Mail,
@@ -38,7 +39,6 @@ import Breadcrumbs from '@/components/common/Breadcrumbs';
 import StatusBadge from '@/components/common/StatusBadge';
 import { Can, useRbac } from '@/context/AuthRbacContext';
 import { SuperAdminUser, UserStatus, PermissionId } from '@/types/rbac';
-import { mockUsers, mockRoles } from '@/mock/superAdminData';
 import { SUPER_ADMIN_MENU_GROUPS } from '@/config/menu';
 import { useToast } from '@/context/ToastContext';
 import EditRoleModal from '@/components/super-admin/users/EditRoleModal';
@@ -52,12 +52,17 @@ export default function UserDetailPage() {
   const { hasPermission } = useRbac();
   const { showSuccess, showInfo } = useToast();
 
-  // Find user from mock dataset
-  const initialUser = useMemo(() => {
-    return mockUsers.find((u) => u.id === userId) || null;
-  }, [userId]);
+  const [user, setUser] = useState<SuperAdminUser | null>(null);
+  const [loading, setLoading] = useState(true);
 
-  const [user, setUser] = useState<SuperAdminUser | null>(initialUser);
+  React.useEffect(() => {
+    fastFetch('/api/portals/users', (json) => {
+      const list = Array.isArray(json?.data) ? json.data : [];
+      const found = list.find((u: any) => u.id === userId) || null;
+      if (found) setUser(found);
+      setLoading(false);
+    });
+  }, [userId]);
 
   // Active Tab
   const [activeTab, setActiveTab] = useState<'OVERVIEW' | 'ACADEMIC' | 'ACCESS' | 'ACTIVITY'>('OVERVIEW');
@@ -91,6 +96,14 @@ export default function UserDetailPage() {
 
     return accessible;
   }, [user]);
+
+  if (loading) {
+    return (
+      <div className="p-8 text-center text-xs text-slate-500 font-medium">
+        Loading user profile...
+      </div>
+    );
+  }
 
   if (!user) {
     return (
@@ -159,7 +172,7 @@ export default function UserDetailPage() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
           <div className="flex items-start sm:items-center gap-4">
             <div className="w-16 h-16 rounded-2xl bg-[#0B2447] text-white flex items-center justify-center font-bold text-2xl shrink-0 shadow-xs">
-              {user.name.charAt(0)}
+              {(user.name || `${(user as any).firstName || ''} ${(user as any).lastName || ''}`.trim() || user.email || 'U').charAt(0).toUpperCase()}
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
@@ -354,9 +367,9 @@ export default function UserDetailPage() {
               <div className="flex justify-between items-center">
                 <span className="text-slate-500">Last Successful Login:</span>
                 <span className="font-semibold text-slate-800 text-[11px]">
-                  {user.lastLoginAt.includes('T')
+                  {user.lastLoginAt?.includes('T')
                     ? new Date(user.lastLoginAt).toLocaleString()
-                    : user.lastLoginAt}
+                    : user.lastLoginAt || 'Never'}
                 </span>
               </div>
             </div>
@@ -479,11 +492,11 @@ export default function UserDetailPage() {
           <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs space-y-4">
             <h3 className="font-bold text-[#0B2447] text-sm flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-indigo-600" />
-              <span>Granted Low-Level Permissions ({user.permissions.length})</span>
+              <span>Granted Low-Level Permissions ({user.permissions?.length || 0})</span>
             </h3>
 
             <div className="flex flex-wrap gap-1.5">
-              {user.permissions.map((perm) => (
+              {(user.permissions || []).map((perm) => (
                 <span
                   key={perm}
                   className="font-mono text-[10px] font-semibold bg-slate-100 text-slate-700 px-2 py-1 rounded-md border border-slate-200"

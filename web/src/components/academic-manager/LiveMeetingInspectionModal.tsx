@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — LIVE CLASSROOM INSPECTION MODAL (GOOGLE MEET STYLE)
+// AiYpan LMS — LIVE CLASSROOM INSPECTION MODAL (GOOGLE MEET STYLE)
 // Mobile-Friendly, Full Surveillance, Real-time Attendance Marking & QA
 // ============================================================================
 
@@ -98,7 +98,7 @@ export default function LiveMeetingInspectionModal({
   // Safety check: verify live status on mount. If tutor is NOT live, immediately close modal and show toast!
   useEffect(() => {
     if (!isOpen || !session?.id) return;
-    fetch('https://ismllms-production.up.railway.app/api/live-classes/' + session.id)
+    fetch('/api/live-classes/' + session.id)
       .then((r) => r.json())
       .then((json) => {
         const isLive = json?.data?.status === 'LIVE' || json?.data?.tutorJoined === true;
@@ -241,7 +241,7 @@ export default function LiveMeetingInspectionModal({
     // Load interactive state (chats & shared materials: whiteboard, pdf, audio, video)
     const loadInteractiveState = async () => {
       try {
-        const res = await fetch('https://ismllms-production.up.railway.app/api/live-classes/' + session.id + '/interactive-state');
+        const res = await fetch('/api/live-classes/' + session.id + '/interactive-state');
         const json = await res.json();
         if (json?.data && isSubscribed) {
           if (json.data.sharedContent && json.data.sharedContent.type !== 'NONE') {

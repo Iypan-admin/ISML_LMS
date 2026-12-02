@@ -60,9 +60,13 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           <Sidebar />
 
           {/* Main Student Portal Content — Offset by Sidebar Width (lg:pl-72) */}
-          <div className="flex-1 flex flex-col min-w-0 w-full max-w-full min-h-screen pb-24 lg:pb-0 lg:pl-72 overflow-x-hidden pt-[53px] lg:pt-0">
+          <div className={`flex-1 flex flex-col min-w-0 w-full max-w-full overflow-x-hidden pt-[53px] lg:pt-0 ${
+            pathname === '/doubts' ? 'h-screen pb-16 lg:pb-0 lg:pl-64 overflow-hidden' : 'min-h-screen pb-20 lg:pb-0 lg:pl-64'
+          }`}>
             <Header />
-            <main className="flex-1 p-3 sm:p-5 md:p-6 lg:p-8 max-w-7xl mx-auto w-full min-w-0">
+            <main className={`flex-1 w-full min-w-0 flex flex-col ${
+              pathname === '/doubts' ? 'p-0 md:p-3 lg:p-4 pb-0 md:pb-2 overflow-hidden h-full' : 'p-3 sm:p-5 md:p-6 lg:p-8'
+            }`}>
               <StudentAccessLockGuard>{children}</StudentAccessLockGuard>
             </main>
           </div>

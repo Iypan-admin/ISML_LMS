@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — MASTER FEE COMPONENTS
+// AiYpan LMS — MASTER FEE COMPONENTS
 // Centralized Catalog: Tuition, Lab, Exam, Library, Technology, and Transport
 // ============================================================================
 

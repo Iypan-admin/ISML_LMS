@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import realDbStudents from '@/lib/realDbStudents.json';
+const realDbStudents: any[] = [];
 
 // In-memory runtime store for new admissions submitted through forms
 let submittedAdmissions: any[] = [];
@@ -31,7 +31,7 @@ const studentAdmissions = realDbStudents.map((s: any) => {
     admissionType: isSchool ? 'SCHOOL_STUDENT' : 'COLLEGE_STUDENT',
     institutionId: s.collegeId || s.tenantId || (isSchool ? 'c37b62d5-6ca4-47cb-bed7-899ad75a3144' : '521323cd-00da-49a6-98ed-6b7918d181b4'),
     institutionName: s.collegeName || (isSchool ? 'Sivakasi Lions Matriculation Higher Secondary School' : 'The American College'),
-    courseName: s.enrolledCourseName || (isSchool ? 'French A1.1 School Foundation Course' : 'Sample Course Program Track'),
+    courseName: s.enrolledCourseName || 'Sample Course',
     targetLanguage: lang,
     targetLevel: level,
     leadStage: 'ENROLLED',

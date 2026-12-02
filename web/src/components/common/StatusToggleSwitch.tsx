@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — REUSABLE STATUS TOGGLE SWITCH
+// AiYpan LMS — REUSABLE STATUS TOGGLE SWITCH
 // Interactive iOS/Enterprise Style Toggle for Instant Enable / Suspend
 // ============================================================================
 

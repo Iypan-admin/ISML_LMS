@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Super Admin Portal — ISML College LMS',
+  title: 'Super Admin Portal — AiYpan LMS',
   description: 'Enterprise College LMS Super Administrator Portal with RBAC & Academic Hierarchy Management',
 };
 

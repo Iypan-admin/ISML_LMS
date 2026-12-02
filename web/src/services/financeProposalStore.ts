@@ -1,10 +1,10 @@
 // ============================================================================
-// ISML COLLEGE LMS — FINANCE PROPOSALS STORE & DISPATCHER
+// AiYpan LMS — FINANCE PROPOSALS STORE & DISPATCHER
 // Shared State Hub: Finance Manager prepares proposals -> Super Admin Authorizes
 // ============================================================================
 
 import { ApprovalRequest, RequestStatus } from '@/types/rbac';
-import realDbFeeStructures from '@/lib/realDbFeeStructures.json';
+const realDbFeeStructures: any[] = [];
 
 // Initialize with real database pending fee structures that require Super Admin approval
 const initialDbProposals: ApprovalRequest[] = (realDbFeeStructures as any[])

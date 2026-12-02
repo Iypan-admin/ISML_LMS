@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — PROGRAM & DEGREE DETAIL INSPECTOR DRAWER
+// AiYpan LMS — PROGRAM & DEGREE DETAIL INSPECTOR DRAWER
 // Unified In-Place Control: Batches + Semesters + Subjects + Modules/Topics + Fees
 // Eliminates Sidebar Clutter by Centralizing Academic Tiers Inside the Program
 // ============================================================================
@@ -27,14 +27,6 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { Program, Batch, Semester, Subject, AcademicModule, AcademicTopic } from '@/types/rbac';
-import {
-  mockBatches,
-  mockSemesters,
-  mockSubjects,
-  mockModules,
-  mockTopics,
-  mockFeeStructures,
-} from '@/mock/superAdminData';
 import StatusBadge from '@/components/common/StatusBadge';
 import { useToast } from '@/context/ToastContext';
 
@@ -66,22 +58,22 @@ export default function ProgramDetailDrawer({
   // Filter semesters
   const programSemesters = useMemo(() => {
     if (!program) return [];
-    const direct = mockSemesters.filter((s) => s.programId === program.id);
+    const direct = ([] as any[]).filter((s) => s.programId === program.id);
     if (direct.length > 0) return direct;
-    return mockSemesters.slice(0, 2);
+    return ([] as any[]).slice(0, 2);
   }, [program]);
 
   // Filter subjects
   const programSubjects = useMemo(() => {
     if (!program) return [];
-    const direct = mockSubjects.filter((s) => s.programId === program.id);
+    const direct = ([] as any[]).filter((s) => s.programId === program.id);
     if (direct.length > 0) return direct;
-    return mockSubjects;
+    return [] as any[];
   }, [program]);
 
   // Filter modules for selected subject
   const currentModules = useMemo(() => {
-    return mockModules.filter((m) => m.subjectId === selectedSubjectId);
+    return ([] as any[]).filter((m) => m.subjectId === selectedSubjectId);
   }, [selectedSubjectId]);
 
   if (!isOpen || !program) return null;
@@ -449,7 +441,7 @@ export default function ProgramDetailDrawer({
                       <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
                         Included Topics & Competencies:
                       </span>
-                      {mockTopics
+                      {([] as any[])
                         .filter((t) => t.moduleId === mod.id)
                         .map((top) => (
                           <div
@@ -537,7 +529,7 @@ export default function ProgramDetailDrawer({
                     <span className="font-mono font-bold text-slate-900">₹2,500</span>
                   </div>
                   <div className="p-3 flex justify-between items-center">
-                    <span className="font-semibold text-slate-800">ISML LMS & Technology Access</span>
+                    <span className="font-semibold text-slate-800">AiYpan & Technology Access</span>
                     <span className="font-mono font-bold text-slate-900">₹2,000</span>
                   </div>
                 </div>

@@ -3,7 +3,7 @@
 import React from 'react';
 import Image from 'next/image';
 import { Briefcase, Building2, MapPin, DollarSign, ArrowRight } from 'lucide-react';
-import { mockJobPostings } from '@/mock/career';
+const mockJobPostings: any[] = [];
 
 export default function CareerPage() {
   return (

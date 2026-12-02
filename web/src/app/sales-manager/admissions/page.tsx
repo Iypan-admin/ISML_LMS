@@ -1,6 +1,6 @@
 "use client";
 // ============================================================================
-// ISML LMS — SALES ADMISSIONS LIST & DETAIL DRAWER (/sales-manager/admissions)
+// AiYpan — SALES ADMISSIONS LIST & DETAIL DRAWER (/sales-manager/admissions)
 // Manage College and School Enrolment Leads, Update CRM Stages & Record Fees
 // ============================================================================
 
@@ -35,7 +35,6 @@ import {
   Sparkles,
   BookOpen,
 } from 'lucide-react';
-import { salesStore } from '@/mock/salesData';
 import { AdmissionApplication, LeadStage, PaymentStatus } from '@/types/sales';
 import { useCollege } from '@/context/CollegeContext';
 import { useToast } from '@/context/ToastContext';
@@ -124,7 +123,7 @@ function SalesAdmissionsPageContent() {
           setApplications(mapped);
         }
       });
-    } catch {}
+    } catch { }
   }, []);
 
   useEffect(() => {
@@ -146,18 +145,23 @@ function SalesAdmissionsPageContent() {
   }, [fetchLiveAdmissions]);
 
   useEffect(() => {
-    return salesStore.subscribe(() => {
-      setApplications(salesStore.getApplications());
-      if (selectedApp) {
-        const updated = salesStore.getApplicationById(selectedApp.id);
-        if (updated) setSelectedApp(updated);
-      }
-    });
+    fetch('/api/portals/admissions')
+      .then((res) => res.json())
+      .then((json) => {
+        if (Array.isArray(json?.data)) {
+          setApplications(json.data);
+          if (selectedApp) {
+            const updated = json.data.find((a: any) => a.id === selectedApp.id);
+            if (updated) setSelectedApp(updated);
+          }
+        }
+      })
+      .catch(() => { });
   }, [selectedApp]);
 
   useEffect(() => {
     if (highlightId) {
-      const found = salesStore.getApplicationById(highlightId);
+      const found = applications.find((a: any) => a.id === highlightId);
       if (found) setSelectedApp(found);
     }
   }, [highlightId]);
@@ -215,7 +219,12 @@ function SalesAdmissionsPageContent() {
   }, [applications, selectedRegistryMode, selectedInstId, selectedStage, searchQuery]);
 
   const handleStageChange = (appId: string, newStage: LeadStage) => {
-    salesStore.updateStage(appId, newStage, `Stage updated to ${newStage} by Sales Officer`);
+    fetch('/api/portals/admissions', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: appId, stage: newStage, notes: `Stage updated to ${newStage} by Sales Officer` }),
+    }).catch(() => { });
+    setApplications((prev) => prev.map((a: any) => (a.id === appId ? { ...a, stage: newStage } : a)));
     showSuccess(`Application stage updated to ${newStage.replace(/_/g, ' ')}`);
   };
 
@@ -274,17 +283,15 @@ function SalesAdmissionsPageContent() {
                 setSelectedRegistryMode('COLLEGE');
                 setSelectedInstId('ALL');
               }}
-              className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
-                selectedRegistryMode === 'COLLEGE'
+              className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${selectedRegistryMode === 'COLLEGE'
                   ? 'bg-[#0052CC] text-white shadow-xs'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-white/50'
-              }`}
+                }`}
             >
               <GraduationCap className="w-4 h-4" />
               <span>Colleges & Universities</span>
-              <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
-                selectedRegistryMode === 'COLLEGE' ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'
-              }`}>
+              <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${selectedRegistryMode === 'COLLEGE' ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'
+                }`}>
                 {applications.filter((a) => a.category === 'COLLEGE').length}
               </span>
             </button>
@@ -295,17 +302,15 @@ function SalesAdmissionsPageContent() {
                 setSelectedRegistryMode('SCHOOL');
                 setSelectedInstId('ALL');
               }}
-              className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
-                selectedRegistryMode === 'SCHOOL'
+              className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${selectedRegistryMode === 'SCHOOL'
                   ? 'bg-emerald-600 text-white shadow-xs'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-white/50'
-              }`}
+                }`}
             >
               <School className="w-4 h-4" />
               <span>K-12 Partner Schools</span>
-              <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
-                selectedRegistryMode === 'SCHOOL' ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'
-              }`}>
+              <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${selectedRegistryMode === 'SCHOOL' ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'
+                }`}>
                 {applications.filter((a) => a.category === 'SCHOOL').length}
               </span>
             </button>
@@ -316,17 +321,15 @@ function SalesAdmissionsPageContent() {
                 setSelectedRegistryMode('INDIVIDUAL');
                 setSelectedInstId('ALL');
               }}
-              className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
-                selectedRegistryMode === 'INDIVIDUAL'
+              className={`px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${selectedRegistryMode === 'INDIVIDUAL'
                   ? 'bg-indigo-600 text-white shadow-xs'
                   : 'text-slate-600 hover:text-slate-900 hover:bg-white/50'
-              }`}
+                }`}
             >
               <Users className="w-4 h-4" />
               <span>Direct Individual Admissions</span>
-              <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
-                selectedRegistryMode === 'INDIVIDUAL' ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'
-              }`}>
+              <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${selectedRegistryMode === 'INDIVIDUAL' ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'
+                }`}>
                 {applications.filter((a) => a.source === 'DIRECT_WALKIN' || a.collegeDetails?.enrollmentMode === 'INDIVIDUAL_STUDENT').length}
               </span>
             </button>
@@ -359,16 +362,14 @@ function SalesAdmissionsPageContent() {
               {/* "All Campuses" Card */}
               <div
                 onClick={() => setSelectedInstId('ALL')}
-                className={`p-4 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between ${
-                  selectedInstId === 'ALL'
+                className={`p-4 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between ${selectedInstId === 'ALL'
                     ? 'bg-white border-[#0052CC] ring-2 ring-[#0052CC]/20 shadow-sm'
                     : 'bg-white/80 border-slate-200 hover:border-slate-300 hover:bg-white'
-                }`}
+                  }`}
               >
                 <div className="flex items-start gap-3">
-                  <div className={`p-2.5 rounded-xl border shrink-0 ${
-                    selectedRegistryMode === 'SCHOOL' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-blue-50 text-blue-700 border-blue-200'
-                  }`}>
+                  <div className={`p-2.5 rounded-xl border shrink-0 ${selectedRegistryMode === 'SCHOOL' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-blue-50 text-blue-700 border-blue-200'
+                    }`}>
                     <Building2 className="w-5 h-5" />
                   </div>
                   <div>
@@ -396,18 +397,16 @@ function SalesAdmissionsPageContent() {
                     <div
                       key={inst.id}
                       onClick={() => setSelectedInstId(inst.name)}
-                      className={`p-4 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between ${
-                        isSelected
+                      className={`p-4 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between ${isSelected
                           ? selectedRegistryMode === 'SCHOOL'
                             ? 'bg-white border-emerald-600 ring-2 ring-emerald-600/20 shadow-sm'
                             : 'bg-white border-[#0052CC] ring-2 ring-[#0052CC]/20 shadow-sm'
                           : 'bg-white/80 border-slate-200 hover:border-slate-300 hover:bg-white'
-                      }`}
+                        }`}
                     >
                       <div className="flex items-start gap-3">
-                        <div className={`p-2.5 rounded-xl border shrink-0 ${
-                          selectedRegistryMode === 'SCHOOL' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-blue-50 text-[#0052CC] border-blue-200'
-                        }`}>
+                        <div className={`p-2.5 rounded-xl border shrink-0 ${selectedRegistryMode === 'SCHOOL' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-blue-50 text-[#0052CC] border-blue-200'
+                          }`}>
                           {selectedRegistryMode === 'SCHOOL' ? <School className="w-5 h-5" /> : <GraduationCap className="w-5 h-5" />}
                         </div>
                         <div className="min-w-0 pr-1">
@@ -524,11 +523,10 @@ function SalesAdmissionsPageContent() {
                   <div>
                     {/* Top Badges */}
                     <div className="flex items-center justify-between gap-2 mb-3">
-                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider border ${
-                        isSchool
+                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider border ${isSchool
                           ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                           : 'bg-blue-50 text-[#0052CC] border-blue-200'
-                      }`}>
+                        }`}>
                         {isSchool ? <School className="w-3.5 h-3.5" /> : <GraduationCap className="w-3.5 h-3.5" />}
                         <span>{app.category}</span>
                       </span>
@@ -613,9 +611,8 @@ function SalesAdmissionsPageContent() {
                 <span className="font-mono text-xs font-black text-[#0052CC] bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
                   {selectedApp.applicationNumber}
                 </span>
-                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                  selectedApp.category === 'SCHOOL' ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-blue-800'
-                }`}>
+                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${selectedApp.category === 'SCHOOL' ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-blue-800'
+                  }`}>
                   {selectedApp.category} ADMISSION
                 </span>
               </div>
@@ -632,20 +629,17 @@ function SalesAdmissionsPageContent() {
           {/* Drawer Body */}
           <div className="flex-1 overflow-y-auto p-5 space-y-5 text-xs">
             {/* Quick Status Pill */}
-            <div className={`p-3.5 rounded-2xl border flex items-center justify-between ${
-              selectedApp.stage === 'ENROLLED'
+            <div className={`p-3.5 rounded-2xl border flex items-center justify-between ${selectedApp.stage === 'ENROLLED'
                 ? 'bg-emerald-50/70 border-emerald-200'
                 : 'bg-amber-50/70 border-amber-200'
-            }`}>
+              }`}>
               <div>
-                <span className={`text-[10px] font-bold uppercase tracking-wider block ${
-                  selectedApp.stage === 'ENROLLED' ? 'text-emerald-700' : 'text-amber-800'
-                }`}>
+                <span className={`text-[10px] font-bold uppercase tracking-wider block ${selectedApp.stage === 'ENROLLED' ? 'text-emerald-700' : 'text-amber-800'
+                  }`}>
                   Approval Status
                 </span>
-                <span className={`font-bold text-sm flex items-center gap-1.5 mt-0.5 ${
-                  selectedApp.stage === 'ENROLLED' ? 'text-emerald-700' : 'text-amber-800'
-                }`}>
+                <span className={`font-bold text-sm flex items-center gap-1.5 mt-0.5 ${selectedApp.stage === 'ENROLLED' ? 'text-emerald-700' : 'text-amber-800'
+                  }`}>
                   {selectedApp.stage === 'ENROLLED' ? (
                     <>
                       <CheckCircle2 className="w-4 h-4" />

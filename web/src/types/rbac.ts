@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — SUPER ADMIN PORTAL
+// AiYpan LMS — SUPER ADMIN PORTAL
 // RBAC + MENU ID + PERMISSION ID TYPE DEFINITIONS
 // Enhanced with Approval Workflow, Master Finance & Global Request Lifecycles
 // ============================================================================

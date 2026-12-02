@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — EDIT USER ROLE MODAL
+// AiYpan LMS — EDIT USER ROLE MODAL
 // High-Impact Role Change Workflow with Permission Difference Analysis
 // Production RBAC Protection (USER_ASSIGN_ROLE)
 // ============================================================================
@@ -19,7 +19,6 @@ import {
 } from 'lucide-react';
 import { Modal } from '@/components/common/Modal';
 import { SuperAdminUser, RoleDefinition, PermissionId } from '@/types/rbac';
-import { mockRoles } from '@/mock/superAdminData';
 
 interface EditRoleModalProps {
   isOpen: boolean;
@@ -34,7 +33,7 @@ export default function EditRoleModal({
   user,
   onRoleAssigned,
 }: EditRoleModalProps) {
-  const [selectedRoleId, setSelectedRoleId] = useState<string>(user?.roleId || mockRoles[0].id);
+  const [selectedRoleId, setSelectedRoleId] = useState<string>(user?.roleId || '');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Sync selected role when user opens
@@ -46,7 +45,7 @@ export default function EditRoleModal({
 
   const currentRole = useMemo(() => {
     if (!user) return null;
-    return mockRoles.find((r) => r.id === user.roleId) || {
+    return {
       id: user.roleId,
       name: user.roleName,
       code: user.roleCode || 'CUSTOM',
@@ -56,21 +55,27 @@ export default function EditRoleModal({
   }, [user]);
 
   const newRole = useMemo(() => {
-    return mockRoles.find((r) => r.id === selectedRoleId) || mockRoles[0];
+    if (!isOpen) return null;
+
+  return ([] as any[]).find((r) => r.id === selectedRoleId) || null;
   }, [selectedRoleId]);
 
   const isSameRole = user?.roleId === selectedRoleId;
 
   // Permission difference analysis
   const currentPermSet = useMemo(() => new Set(currentRole?.permissions || []), [currentRole]);
-  const newPermSet = useMemo(() => new Set(newRole.permissions || []), [newRole]);
+  const newPermSet = useMemo(() => new Set(newRole?.permissions || []), [newRole]);
 
   const addedPermissions = useMemo(() => {
-    return (newRole.permissions || []).filter((p) => !currentPermSet.has(p));
+    if (!isOpen) return null;
+
+  return (newRole?.permissions || []).filter((p) => !currentPermSet.has(p));
   }, [newRole, currentPermSet]);
 
   const removedPermissions = useMemo(() => {
-    return (currentRole?.permissions || []).filter((p) => !newPermSet.has(p));
+    if (!isOpen) return null;
+
+  return (currentRole?.permissions || []).filter((p) => !newPermSet.has(p));
   }, [currentRole, newPermSet]);
 
   if (!user) return null;
@@ -89,6 +94,8 @@ export default function EditRoleModal({
       onClose();
     }, 450);
   };
+
+  if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 z-[100] flex justify-end font-sans">
@@ -123,10 +130,10 @@ export default function EditRoleModal({
           {/* User Card */}
           <div className="flex items-center gap-3 p-3 bg-slate-50 rounded-xl border border-slate-200">
             <div className="w-9 h-9 rounded-full bg-[#0B2447] text-white flex items-center justify-center font-bold text-xs shrink-0">
-              {user.name.charAt(0)}
+              {(user.name || `${(user as any).firstName || ''} ${(user as any).lastName || ''}`.trim() || user.email || 'U').charAt(0).toUpperCase()}
             </div>
             <div className="min-w-0 flex-1">
-              <h4 className="font-bold text-[#0B2447] text-xs sm:text-sm truncate">{user.name}</h4>
+              <h4 className="font-bold text-[#0B2447] text-xs sm:text-sm truncate">{user.name || `${(user as any).firstName || ''} ${(user as any).lastName || ''}`.trim() || user.email}</h4>
               <p className="text-slate-500 truncate text-[11px]">{user.email}</p>
             </div>
             <div className="text-right shrink-0">
@@ -148,15 +155,25 @@ export default function EditRoleModal({
                 onChange={(e) => setSelectedRoleId(e.target.value)}
                 className="w-full p-2.5 bg-white border border-slate-300 rounded-xl font-medium text-slate-800 text-xs focus:ring-2 focus:ring-[#0052CC] focus:border-transparent outline-none cursor-pointer"
               >
-                {mockRoles.map((r) => (
+                {[
+                  { id: 'role-super-admin', name: 'Super Admin', permissions: [] },
+                  { id: 'role-college-admin', name: 'College Admin', permissions: [] },
+                  { id: 'role-school-admin', name: 'School Admin', permissions: [] },
+                  { id: 'role-academic-manager', name: 'Academic Manager', permissions: [] },
+                  { id: 'role-finance-manager', name: 'Finance Manager', permissions: [] },
+                  { id: 'role-sales-manager', name: 'Sales Manager', permissions: [] },
+                  { id: 'role-dept-head', name: 'Department Head', permissions: [] },
+                  { id: 'role-tutor', name: 'Tutor / Faculty', permissions: [] },
+                  { id: 'role-assistant-finance', name: 'Assistant Finance', permissions: [] },
+                ].map((r) => (
                   <option key={r.id} value={r.id}>
-                    {r.name} ({r.permissions.length} privileges granted)
+                    {r.name}
                   </option>
                 ))}
               </select>
             </div>
             <p className="text-[11px] text-slate-500 mt-1">
-              {newRole.description || 'Defines platform-wide functional capabilities and route visibility.'}
+              {newRole?.description || 'Defines platform-wide functional capabilities and route visibility.'}
             </p>
           </div>
 
@@ -173,7 +190,7 @@ export default function EditRoleModal({
               <div className="flex items-center gap-2">
                 <span className="text-slate-500 font-normal">To:</span>
                 <span className="px-2 py-0.5 bg-blue-600 text-white rounded font-bold shadow-2xs">
-                  {newRole.name}
+                  {newRole?.name || 'Role'}
                 </span>
               </div>
             </div>

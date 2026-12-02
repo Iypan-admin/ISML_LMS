@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — FINANCE MANAGER: RECORD OFFLINE PAYMENT DRAWER
+// AiYpan LMS — FINANCE MANAGER: RECORD OFFLINE PAYMENT DRAWER
 // Counter Cash, Demand Draft, Single Challan, Bank Transfer Verification
 // ============================================================================
 
@@ -23,14 +23,7 @@ import {
 } from 'lucide-react';
 import { useToast } from '@/context/ToastContext';
 import { useCollege, OVERALL_COLLEGE_ID } from '@/context/CollegeContext';
-import { mockStudentFees, TransactionRecord } from '@/mock/financeManagerData';
-import {
-  mockInstitutions,
-  mockDepartments,
-  mockCourses,
-  mockBatches,
-  mockStudents,
-} from '@/mock/superAdminData';
+import type { TransactionRecord } from '@/mock/financeManagerData';
 
 interface RecordOfflinePaymentDrawerProps {
   isOpen: boolean;
@@ -53,7 +46,7 @@ export default function RecordOfflinePaymentDrawer({
 
   // 2. Department Selection (filtered by selected College)
   const availableDepartments = React.useMemo(() => {
-    return mockDepartments.filter((d) => !d.institutionId || d.institutionId === selectedCollege);
+    return ([] as any[]).filter((d) => !d.institutionId || d.institutionId === selectedCollege);
   }, [selectedCollege]);
 
   const [selectedDepartment, setSelectedDepartment] = useState<string>(
@@ -70,7 +63,7 @@ export default function RecordOfflinePaymentDrawer({
 
   // 3. Course Selection (filtered by College & Department)
   const availableCourses = React.useMemo(() => {
-    return mockCourses.filter((c) => {
+    return ([] as any[]).filter((c) => {
       const matchCol = !c.collegeId || c.collegeId === selectedCollege;
       const matchDept = !selectedDepartment || c.department.toLowerCase().includes(selectedDepartment.toLowerCase()) ||
         selectedDepartment.toLowerCase().includes(c.department.toLowerCase());
@@ -91,12 +84,12 @@ export default function RecordOfflinePaymentDrawer({
   }, [availableCourses]);
 
   const activeCourse = React.useMemo(() => {
-    return mockCourses.find((c) => c.id === selectedCourseId) || availableCourses[0];
+    return availableCourses[0] || null;
   }, [selectedCourseId, availableCourses]);
 
   // 4. Batch Selection (filtered by College / activeCourse)
   const availableBatches = React.useMemo(() => {
-    return mockBatches.filter((b) => {
+    return ([] as any[]).filter((b) => {
       const matchCol = !b.institutionId || b.institutionId === selectedCollege;
       if (activeCourse?.batchIds && activeCourse.batchIds.length > 0) {
         return matchCol && activeCourse.batchIds.includes(b.id);
@@ -119,13 +112,13 @@ export default function RecordOfflinePaymentDrawer({
 
   // 5. Students Selection (filtered by College & Batch/Course)
   const availableStudents = React.useMemo(() => {
-    const list = mockStudents.filter((s) => {
+    const list = ([] as any[]).filter((s) => {
       const matchCol = !s.collegeId || s.collegeId === selectedCollege;
       const matchBatch = !selectedBatchId || s.batchId === selectedBatchId;
       return matchCol && matchBatch;
     });
     if (list.length > 0) return list;
-    return mockStudents.filter((s) => !s.collegeId || s.collegeId === selectedCollege);
+    return ([] as any[]).filter((s) => !s.collegeId || s.collegeId === selectedCollege);
   }, [selectedCollege, selectedBatchId]);
 
   const [studentId, setStudentId] = useState(availableStudents[0]?.id || '');

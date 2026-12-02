@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — CENTRALIZED LOGOUT / SIGN OUT HELPER
+// AiYpan LMS — CENTRALIZED LOGOUT / SIGN OUT HELPER
 // ============================================================================
 
 export function handleUserLogout() {

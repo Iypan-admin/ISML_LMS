@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — VIEW COHORT DETAILS (STAFFS & STUDENTS) DRAWER
+// AiYpan LMS — VIEW COHORT DETAILS (STAFFS & STUDENTS) DRAWER
 // Right-Side Slide Drawer displaying:
 // 1. Enrolled Students roster
 // 2. Assigned Staffs / Faculty, Substitute Tutors & Schedule Timing

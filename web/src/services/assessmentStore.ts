@@ -1,10 +1,9 @@
 // ============================================================================
-// ISML COLLEGE LMS — ACADEMIC ASSESSMENTS & APPROVAL STORE
+// AiYpan LMS — ACADEMIC ASSESSMENTS & APPROVAL STORE
 // Shared State Hub: Academic Manager creates full 50Q assessments -> Submits to Super Admin -> Admin Approves
 // ============================================================================
 
 import { AssessmentItem, AssessmentQuestionItem } from '@/types/rbac';
-import { mockAssessments } from '@/mock/superAdminData';
 import { financeProposalStore } from './financeProposalStore';
 
 // Preset 5 Comprehensive Core LSRW & Grammar Questions Generator

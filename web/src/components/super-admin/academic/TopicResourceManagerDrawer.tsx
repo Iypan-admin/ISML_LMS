@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — TOPIC RESOURCE MANAGER DRAWER
+// AiYpan LMS — TOPIC RESOURCE MANAGER DRAWER
 // Multi-Format Content Upload & Link Attachment (PDFs, Docs, Web Links, Video)
 // ============================================================================
 

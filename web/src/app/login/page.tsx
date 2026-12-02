@@ -423,7 +423,36 @@ function LoginPageContent() {
         }
       }
 
-      // 2. Call real NestJS Backend API for Authentication (if custom user exists there)
+      // 2. Direct Local Backend Auth Login via Next.js API proxy for all DB-created users
+      const directAuthRes = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: studentId.trim(), password }),
+      }).catch(() => null);
+      if (directAuthRes && directAuthRes.ok) {
+        const authJson = await directAuthRes.json().catch(() => null);
+        if (authJson?.accessToken && authJson?.user) {
+          const u = authJson.user;
+          localStorage.setItem('isml_token', authJson.accessToken);
+          localStorage.setItem('isml_user', JSON.stringify(u));
+          if (u.role === 'STUDENT' || u.role === 'PARENT' || u.role === 'TUTOR') {
+            localStorage.removeItem('isml_admin_user');
+          }
+          const role = (u.role || 'TUTOR').toUpperCase();
+          if (role.includes('SUPER')) router.push('/super-admin/dashboard');
+          else if (role.includes('ACADEMIC')) router.push('/academic-manager/dashboard');
+          else if (role.includes('FINANCE')) router.push('/finance-manager/dashboard');
+          else if (role.includes('SALES')) router.push('/sales-manager/dashboard');
+          else if (role.includes('SCHOOL')) router.push('/school-admin/dashboard');
+          else if (role.includes('COLLEGE')) router.push('/college-admin/dashboard');
+          else if (role.includes('STUDENT')) router.push('/dashboard');
+          else if (role.includes('PARENT')) router.push('/parent/dashboard');
+          else router.push('/tutor/dashboard');
+          return;
+        }
+      }
+
+      // 3. Fallback: Call authApi.login
       let result: any = null;
       try {
         result = await authApi.login(studentId, password, selectedRole);
@@ -440,13 +469,15 @@ function LoginPageContent() {
         if (typeof window !== 'undefined') {
           localStorage.setItem('isml_token', accessToken);
           localStorage.setItem('isml_user', JSON.stringify(authUser));
-          if (authUser.role === 'COLLEGE_ADMIN' || authUser.tenantId) {
+          if (authUser.role === 'COLLEGE_ADMIN' || authUser.role === 'SCHOOL_ADMIN') {
             localStorage.setItem('isml_admin_user', JSON.stringify(authUser));
+          } else {
+            localStorage.removeItem('isml_admin_user');
           }
         }
 
         setTimeout(() => {
-          router.push(authUser.portalRoute || '/college-admin/dashboard');
+          router.push(authUser.portalRoute || '/dashboard');
         }, 500);
         return;
       }

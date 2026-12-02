@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML LMS — COLLEGE ADMISSIONS & ENROLLMENT DESK (/sales-manager/register-college)
+// AiYpan — COLLEGE ADMISSIONS & ENROLLMENT DESK (/sales-manager/register-college)
 // Clean & Professional Enrollment Workflow:
 // 1. Basic Student & Academic Profile (Department, Program, Year)
 // 2. Parent / Guardian Contact Details

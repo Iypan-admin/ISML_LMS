@@ -1,13 +1,14 @@
 // ============================================================================
-// ISML COLLEGE LMS — SCHEDULING & TIMETABLE SERVICE CONTRACT
+// AiYpan LMS — SCHEDULING & TIMETABLE SERVICE CONTRACT
 // ============================================================================
 
 import { TimetableSlot } from '@/types/rbac';
-import { mockTimetable } from '@/mock/superAdminData';
 
 export const schedulingService = {
   async getTimetable(): Promise<TimetableSlot[]> {
-    await new Promise((r) => setTimeout(r, 60));
-    return [...mockTimetable];
+    const res = await fetch('/api/portals/timetable');
+    if (!res.ok) return [];
+    const json = await res.json();
+    return Array.isArray(json?.data) ? json.data : [];
   },
 };

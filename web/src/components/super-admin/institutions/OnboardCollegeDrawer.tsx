@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — ONBOARD COLLEGE SLIDE-OVER DRAWER
+// AiYpan LMS — ONBOARD COLLEGE SLIDE-OVER DRAWER
 // Enterprise Multi-Tenant Institutional Onboarding Panel
 // College Identity, Accreditation Profile & Campus Admin Provisioning
 // ============================================================================
@@ -65,6 +65,13 @@ export default function OnboardCollegeDrawer({
   const [adminName, setAdminName] = useState('');
   const [adminEmail, setAdminEmail] = useState('');
   const [adminMobile, setAdminMobile] = useState('');
+
+  // Commercial MoU Commitment & Student Target
+  const [studentsTarget, setStudentsTarget] = useState<number | string>(150);
+  const [departmentsCount, setDepartmentsCount] = useState<number | string>(4);
+  const [mouRefNumber, setMouRefNumber] = useState('');
+  const [perStudentRate, setPerStudentRate] = useState<number>(14500);
+  const [paymentMilestone, setPaymentMilestone] = useState('30_40_30');
 
   // Form Validation & Errors
   const [formErrors, setFormErrors] = useState<{
@@ -226,6 +233,11 @@ export default function OnboardCollegeDrawer({
 
     try {
       const finalCode = code.trim().toUpperCase() || `COL-${Date.now().toString().slice(-4)}`;
+      const targetCount = Number(studentsTarget) || 150;
+      const rate = Number(perStudentRate) || (type === 'SCHOOL' ? 8500 : 14500);
+      const totalContract = targetCount * rate;
+      const finalMou = mouRefNumber.trim() || `MOU-${finalCode}-${new Date().getFullYear()}`;
+
       const payload = {
         name: name.trim(),
         code: finalCode,
@@ -236,14 +248,39 @@ export default function OnboardCollegeDrawer({
         contactEmail: contactEmail.trim(),
         contactPhone: contactPhone.trim() || '+91 44 2800 0000',
         departmentsCount: Number(departmentsCount) || 4,
-        studentsCount: Number(studentsTarget) || 450,
+        studentsCount: targetCount,
+        studentsTarget: targetCount,
+        mouRefNumber: finalMou,
+        perStudentRate: rate,
+        totalContractValue: totalContract,
+        paymentMilestone,
         adminName: adminName.trim() || (type === 'SCHOOL' ? `${name.trim()} Principal` : `${name.trim()} Admin`),
         adminEmail: adminEmail.trim() || contactEmail.trim(),
         adminMobile: adminMobile.trim() || contactPhone.trim(),
         adminPassword: `${finalCode.replace(/[^A-Z0-9]/g, '')}@2026!`,
       };
 
-      const res = await fetch('https://ismllms-production.up.railway.app/api/portals/institutions', {
+      // 1. Submit to Super Admin Approvals Queue (/api/portals/approvals)
+      await fetch('/api/portals/approvals', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: `appr-mou-${Date.now()}`,
+          requestType: 'INSTITUTION_CREATION',
+          module: 'Institutions',
+          title: `MoU Partner Onboarding: ${name.trim()} (${type})`,
+          description: `Institutional MoU for ${name.trim()} submitted by Sales Team. Committed: ${targetCount} students. Value: ₹${totalContract.toLocaleString()}.`,
+          entityType: 'INSTITUTION',
+          entityId: finalCode,
+          requestedByUserId: 'Sales & Strategic Partnerships Desk',
+          priority: 'HIGH',
+          submittedPayload: payload,
+          details: payload,
+        }),
+      }).catch(() => null);
+
+      // 2. Save directly into DB API (/api/portals/institutions)
+      const res = await fetch('/api/portals/institutions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -482,11 +519,90 @@ export default function OnboardCollegeDrawer({
                   </div>
                 </div>
 
-                {/* Section 3: Primary Campus Administrator Setup */}
+                {/* Section 3: Commercial MoU Agreement & Student Target Commitment */}
+                <div className="p-4 bg-emerald-50/70 rounded-2xl border border-emerald-200 space-y-3 pt-3">
+                  <div className="flex items-center gap-2 text-emerald-950 font-bold">
+                    <FileCheck2 className="w-4 h-4 text-emerald-700" />
+                    <span>3. Commercial MoU & Enrolled Student Commitments</span>
+                  </div>
+                  <p className="text-[11px] text-emerald-800 leading-relaxed">
+                    Capture contract milestones and target headcount for academic allocation & billing ledgers.
+                  </p>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-emerald-950 mb-1">
+                        MoU Agreement Reference No. <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={mouRefNumber}
+                        onChange={(e) => setMouRefNumber(e.target.value.toUpperCase())}
+                        placeholder="e.g. MOU-AMER-2026-09"
+                        className="w-full p-2 bg-white border border-emerald-300 rounded-lg text-xs font-mono uppercase outline-none focus:ring-2 focus:ring-emerald-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-semibold text-emerald-950 mb-1">
+                        Enrolled Student Target Count <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        value={studentsTarget}
+                        onChange={(e) => setStudentsTarget(e.target.value)}
+                        placeholder="e.g. 150"
+                        className="w-full p-2 bg-white border border-emerald-300 rounded-lg text-xs font-bold outline-none focus:ring-2 focus:ring-emerald-500"
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-emerald-950 mb-1">
+                        Agreed Per-Student Rate (INR)
+                      </label>
+                      <input
+                        type="number"
+                        value={perStudentRate}
+                        onChange={(e) => setPerStudentRate(Number(e.target.value))}
+                        className="w-full p-2 bg-white border border-emerald-300 rounded-lg text-xs font-mono font-bold outline-none focus:ring-2 focus:ring-emerald-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-semibold text-emerald-950 mb-1">
+                        Total Contract Value (Est.)
+                      </label>
+                      <div className="w-full p-2 bg-emerald-100/70 border border-emerald-300 rounded-lg text-xs font-mono font-black text-emerald-900">
+                        ₹{((Number(studentsTarget) || 0) * perStudentRate).toLocaleString()}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-emerald-950 mb-1">
+                      Agreed Payment Milestone Structure
+                    </label>
+                    <select
+                      value={paymentMilestone}
+                      onChange={(e) => setPaymentMilestone(e.target.value)}
+                      className="w-full p-2 bg-white border border-emerald-300 rounded-lg text-xs font-semibold text-slate-800 outline-none cursor-pointer"
+                    >
+                      <option value="30_40_30">3-Stage Milestone: 30% Advance at MoU • 40% Mid-Term • 30% Final</option>
+                      <option value="50_50">2-Stage Milestone: 50% Advance at MoU • 50% Mid-Term</option>
+                      <option value="100_FULL">100% Upfront Institutional Settlement</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* Section 4: Primary Campus Administrator Setup */}
                 <div className="p-4 bg-blue-50/70 rounded-2xl border border-blue-200 space-y-3 pt-3">
                   <div className="flex items-center gap-2 text-blue-900 font-bold">
                     <ShieldCheck className="w-4 h-4 text-blue-700" />
-                    <span>3. Primary Campus Administrator Setup</span>
+                    <span>4. Primary Campus Administrator Setup</span>
                   </div>
                   <p className="text-[11px] text-blue-800 leading-relaxed">
                     Set up the initial institutional tenant coordinator or Principal account. 

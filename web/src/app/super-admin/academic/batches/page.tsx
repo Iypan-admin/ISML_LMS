@@ -1,12 +1,12 @@
 // ============================================================================
-// ISML COLLEGE LMS — BATCHES & COHORTS MONITORING
+// AiYpan LMS — BATCHES & COHORTS MONITORING
 // Live Data Driven / Strictly Audit & Monitoring Only (No Creation by Super Admin)
 // ============================================================================
 
 "use client";
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { Layers, Users, BookOpen, Building2, Eye, Calendar, Clock, RefreshCw } from 'lucide-react';
+import { Layers, Users, BookOpen, Building2, Eye, Calendar, Clock, RefreshCw, Trash2 } from 'lucide-react';
 import Breadcrumbs from '@/components/common/Breadcrumbs';
 import DataTable, { Column } from '@/components/common/DataTable';
 import StatusBadge from '@/components/common/StatusBadge';
@@ -35,7 +35,7 @@ export default function BatchesPage() {
         res = await fetch('/api/portals/batches', { cache: 'no-store' });
         if (!res.ok) throw new Error();
       } catch {
-        res = await fetch('https://ismllms-production.up.railway.app/api/portals/batches', { cache: 'no-store' });
+        res = await fetch('/api/portals/batches', { cache: 'no-store' });
       }
       const json = await res.json();
       if (json) {
@@ -203,6 +203,18 @@ export default function BatchesPage() {
           >
             <Eye className="w-3.5 h-3.5 text-[#0052CC]" />
             <span>Inspect Cohort</span>
+          </button>
+          <button
+            onClick={() => {
+              if (!confirm(`Delete batch "${row.name}"?`)) return;
+              setBatches((prev) => prev.filter((b) => b.id !== row.id));
+              fetch(`/api/portals/batches/${row.id}/delete`, { method: 'POST' }).catch(() => {});
+              showSuccess(`Batch "${row.name}" deleted.`);
+            }}
+            className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer border border-rose-200"
+            title="Delete Batch"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
           </button>
         </div>
       ),

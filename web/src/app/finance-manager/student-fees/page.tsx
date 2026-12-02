@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — FINANCE MANAGER: STUDENT FEES (/finance-manager/student-fees)
+// AiYpan LMS — FINANCE MANAGER: STUDENT FEES (/finance-manager/student-fees)
 // Student-Wise Fee Details, Installment Status, Paid & Pending Dues, Reminder Tools
 // ============================================================================
 
@@ -29,7 +29,7 @@ import StatusBadge from '@/components/common/StatusBadge';
 import { useCollege } from '@/context/CollegeContext';
 import { StudentFeeRecord } from '@/mock/financeManagerData';
 import { useToast } from '@/context/ToastContext';
-import realDbStudentFees from '@/lib/realDbStudentFees.json';
+const realDbStudentFees: any[] = [];
 
 export default function StudentFeesPage() {
   const { selectedCollegeId, selectedCollege, isOverall } = useCollege();
@@ -75,10 +75,10 @@ export default function StudentFeesPage() {
         <div>
           <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
             <Users className="w-6 h-6 text-[#0052CC]" />
-            <span>Student Fee Ledgers & Installments</span>
+            <span>Student Fee Ledgers & Payments</span>
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Student-level tuition accounts, concessions applied, term installment tracks and balance dues.
+            Student-level tuition accounts, full course concessions applied, payment status and balance dues.
           </p>
         </div>
 
@@ -121,7 +121,7 @@ export default function StudentFeesPage() {
         </div>
       </div>
 
-      {/* Students List Card with Expandable Installments */}
+      {/* Students List Card */}
       <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
         <div className="divide-y divide-slate-100">
           {filteredStudents.length === 0 ? (
@@ -160,7 +160,7 @@ export default function StudentFeesPage() {
                     <div className="flex items-center gap-6 self-stretch lg:self-center justify-between lg:justify-end shrink-0 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100">
                       <div className="text-right">
                         <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                          Net Payable
+                          Course Fee
                         </span>
                         <span className="text-xs sm:text-sm font-bold text-slate-800">
                           ₹{std.netPayable.toLocaleString()}
@@ -201,7 +201,7 @@ export default function StudentFeesPage() {
                         <button
                           onClick={() => setExpandedStudentId(isExpanded ? null : std.id)}
                           className="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
-                          title="Toggle Installment Details"
+                          title="Toggle Payment Details"
                         >
                           {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                         </button>
@@ -209,41 +209,32 @@ export default function StudentFeesPage() {
                     </div>
                   </div>
 
-                  {/* Expanded Installments Details */}
+                  {/* Expanded Payment Details */}
                   {isExpanded && (
                     <div className="mt-4 pt-4 border-t border-slate-200/80 bg-slate-50/70 -mx-4 -mb-4 sm:-mx-5 sm:-mb-5 p-4 sm:p-5 space-y-3">
                       <div className="flex items-center justify-between">
                         <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-                          Installment Breakdown ({std.installments.length} Terms)
+                          Full Course Fee Ledger Summary
                         </h4>
                       </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                        {std.installments.map((inst) => (
-                          <div
-                            key={inst.number}
-                            className="p-3 bg-white rounded-xl border border-slate-200 shadow-2xs space-y-1.5 text-xs"
-                          >
-                            <div className="flex items-center justify-between">
-                              <span className="font-bold text-slate-900">Term {inst.number}</span>
-                              <StatusBadge status={inst.status} />
-                            </div>
-                            <div className="flex items-center justify-between text-slate-600">
-                              <span>Due Date:</span>
-                              <span className="font-semibold text-slate-800">{inst.dueDate}</span>
-                            </div>
-                            <div className="flex items-center justify-between font-bold text-slate-900 pt-1 border-t border-slate-100">
-                              <span>Amount:</span>
-                              <span>₹{inst.amount.toLocaleString()}</span>
-                            </div>
-                            {inst.receiptNo && (
-                              <div className="flex items-center justify-between text-[10px] text-emerald-700 font-mono pt-1">
-                                <span>Receipt:</span>
-                                <span>{inst.receiptNo}</span>
-                              </div>
-                            )}
-                          </div>
-                        ))}
+                      <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                        <div>
+                          <p className="font-extrabold text-slate-900">{std.program} (Single One-Time Fee)</p>
+                          <p className="text-[11px] text-slate-500 mt-0.5">
+                            Total Course Tuition: <strong className="text-slate-800">₹{std.netPayable.toLocaleString()}</strong> • Status: <strong className={std.outstandingBalance === 0 ? 'text-emerald-700' : 'text-rose-600'}>{std.paymentStatus}</strong>
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {std.lastPaymentDate && (
+                            <span className="text-[11px] font-mono text-slate-500 bg-slate-50 px-2 py-1 rounded border border-slate-200">
+                              Cleared Date: {std.lastPaymentDate}
+                            </span>
+                          )}
+                          <span className={`px-2.5 py-1 rounded-lg text-xs font-bold ${std.outstandingBalance === 0 ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200'}`}>
+                            {std.outstandingBalance === 0 ? 'Fully Cleared' : `₹${std.outstandingBalance.toLocaleString()} Due`}
+                          </span>
+                        </div>
                       </div>
                     </div>
                   )}

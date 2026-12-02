@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — VIEW ASSESSMENT DETAIL DRAWER
+// AiYpan LMS — VIEW ASSESSMENT DETAIL DRAWER
 // Full Control & Comprehensive Details for Assessments & Examinations
 // Features: Full-Screen Toggle, Multi-tab Views (Overview, Submissions Roster,
 // Rubric / Question Blueprint, Governance & Audit),

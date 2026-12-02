@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — FINANCE REPORTS & RECONCILIATION
+// AiYpan LMS — FINANCE REPORTS & RECONCILIATION
 // Program-Wise Fee Realization, Outstanding Balances & CSV/PDF Export
 // ============================================================================
 
@@ -16,7 +16,6 @@ import {
   AlertCircle,
   Building,
 } from 'lucide-react';
-import { mockDepartments } from '@/mock/superAdminData';
 import { useToast } from '@/context/ToastContext';
 import { useRBAC } from '@/context/AuthRbacContext';
 

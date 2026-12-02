@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — SUPER ADMIN NOTIFICATIONS & BROADCAST CENTER
+// AiYpan LMS — SUPER ADMIN NOTIFICATIONS & BROADCAST CENTER
 // ============================================================================
 
 "use client";

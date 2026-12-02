@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — ACADEMIC APPROVAL DETAIL DRAWER
+// AiYpan LMS — ACADEMIC APPROVAL DETAIL DRAWER
 // Right-side Slide-Over Form for In-Depth Review, Decision & Audit Trail
 // ============================================================================
 

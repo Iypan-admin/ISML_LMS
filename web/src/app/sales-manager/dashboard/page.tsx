@@ -1,10 +1,12 @@
 // ============================================================================
-// ISML LMS — SALES & ADMISSION MANAGEMENT DASHBOARD
+// AiYpan — SALES & ADMISSION MANAGEMENT DASHBOARD
 // (/sales-manager/dashboard)
 // Clean, professional, streamlined admission overview and student admissions roster
 // ============================================================================
 
 "use client";
+
+import CreateTeamMemberDrawer from '@/components/shared/CreateTeamMemberDrawer';
 
 import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
@@ -24,7 +26,8 @@ import { fastFetch } from '@/lib/fastCache';
 import { useCollege } from '@/context/CollegeContext';
 
 export default function SalesManagerDashboardPage() {
-  const { isSchoolMode, selectedCollegeId, isOverall } = useCollege();
+  const [isAddSalesOpen, setIsAddSalesOpen] = useState(false);
+  const { isSchoolMode, selectedCollegeId, isOverall, institutionCategory } = useCollege();
   const [admissions, setAdmissions] = useState<any[]>([]);
   const [institutions, setInstitutions] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -48,12 +51,16 @@ export default function SalesManagerDashboardPage() {
   // Filter based on scope
   const filteredAdmissions = useMemo(() => {
     return admissions.filter((a) => {
-      const isSchool = a.admissionType === 'SCHOOL_STUDENT' || a.institutionName?.toLowerCase().includes('school');
-      if (isSchoolMode && !isSchool) return false;
-      if (!isSchoolMode && isSchool) return false;
+      if (institutionCategory === 'ALL') {
+        if (a.institutionId) return false;
+      } else {
+        const isSchool = a.admissionType === 'SCHOOL_STUDENT' || a.institutionName?.toLowerCase().includes('school');
+        if (isSchoolMode && !isSchool) return false;
+        if (!isSchoolMode && isSchool) return false;
 
-      if (!isOverall && a.institutionId && a.institutionId !== selectedCollegeId) {
-        return false;
+        if (!isOverall && a.institutionId && a.institutionId !== selectedCollegeId) {
+          return false;
+        }
       }
 
       if (searchQuery.trim() !== '') {
@@ -66,7 +73,7 @@ export default function SalesManagerDashboardPage() {
 
       return true;
     });
-  }, [admissions, isSchoolMode, isOverall, selectedCollegeId, searchQuery]);
+  }, [admissions, isSchoolMode, isOverall, selectedCollegeId, searchQuery, institutionCategory]);
 
   // Real Counts
   const totalAdmissions = filteredAdmissions.length;
@@ -88,7 +95,15 @@ export default function SalesManagerDashboardPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <button
+            type="button"
+            onClick={() => setIsAddSalesOpen(true)}
+            className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-[#0B2447] font-bold text-xs rounded-xl transition-all flex items-center gap-1.5 cursor-pointer"
+          >
+            <UserPlus className="w-4 h-4 text-[#0052CC]" />
+            <span>+ Sales Executive</span>
+          </button>
           <Link
             href="/sales-manager/enroll-student"
             className="px-4 py-2 bg-[#0052CC] hover:bg-blue-700 text-white font-bold text-xs rounded-xl transition-all shadow-xs flex items-center gap-1.5 cursor-pointer"
@@ -250,6 +265,16 @@ export default function SalesManagerDashboardPage() {
           </table>
         </div>
       </div>
+      <CreateTeamMemberDrawer
+        isOpen={isAddSalesOpen}
+        onClose={() => setIsAddSalesOpen(false)}
+        title="Add Sales Executive"
+        subtitle="Create a scoped sub-admin account under Admissions & Sales"
+        allowedRoles={[
+          { id: 'SALES_EXECUTIVE', label: 'Sales Executive' },
+          { id: 'ADMISSION_COUNSELOR', label: 'Admission Counselor' },
+        ]}
+      />
     </div>
   );
 }

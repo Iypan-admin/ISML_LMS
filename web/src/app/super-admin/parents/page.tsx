@@ -1,6 +1,6 @@
 // ============================================================================
 // ============================================================================
-// ISML COLLEGE LMS — SUPER ADMIN: PARENTS & GUARDIANS DIRECTORY
+// AiYpan LMS — SUPER ADMIN: PARENTS & GUARDIANS DIRECTORY
 // (/super-admin/parents)
 // Dedicated Central Parent & Guardian Portal: Multi-Student Linkages, Family Accounts,
 // Responsive Course & Batch Filter Cards, Contact Ledger & Attendance Monitoring
@@ -47,8 +47,8 @@ import StatusBadge from '@/components/common/StatusBadge';
 import StatusToggleSwitch from '@/components/common/StatusToggleSwitch';
 import { useToast } from '@/context/ToastContext';
 import { useCollege } from '@/context/CollegeContext';
+import { fastFetch } from '@/lib/fastCache';
 import { ParentUser, UserStatus } from '@/types/rbac';
-import { mockCourses, mockBatches, mockInstitutions } from '@/mock/superAdminData';
 import AddUserDrawer from '@/components/super-admin/users/AddUserDrawer';
 import { SuperAdminUser } from '@/types/rbac';
 
@@ -212,7 +212,7 @@ export const superAdminMockParents: ParentUser[] = [
         courseId: 'crs-siva-01',
         courseName: 'Junior French Discovery',
         batchId: 'batch-siva-01',
-        batchName: 'Sivakasi Lions French Cohort A',
+        batchName: 'Morning Batch',
         collegeName: 'Sivakasi Lions Matriculation Higher Secondary School',
         attendancePercentage: 98,
         feePendingAmount: 0,
@@ -224,7 +224,7 @@ export const superAdminMockParents: ParentUser[] = [
         courseId: 'crs-siva-01',
         courseName: 'Junior French Discovery',
         batchId: 'batch-siva-01',
-        batchName: 'Sivakasi Lions French Cohort A',
+        batchName: 'Morning Batch',
         collegeName: 'Sivakasi Lions Matriculation Higher Secondary School',
         attendancePercentage: 96,
         feePendingAmount: 0,
@@ -249,7 +249,7 @@ export const superAdminMockParents: ParentUser[] = [
         courseId: 'crs-siva-01',
         courseName: 'Junior French Discovery',
         batchId: 'batch-siva-01',
-        batchName: 'Sivakasi Lions French Cohort A',
+        batchName: 'Morning Batch',
         collegeName: 'Sivakasi Lions Matriculation Higher Secondary School',
         attendancePercentage: 93,
         feePendingAmount: 0,
@@ -274,7 +274,7 @@ export const superAdminMockParents: ParentUser[] = [
         courseId: 'crs-siva-01',
         courseName: 'Junior French Discovery',
         batchId: 'batch-siva-01',
-        batchName: 'Sivakasi Lions French Cohort A',
+        batchName: 'Morning Batch',
         collegeName: 'Sivakasi Lions Matriculation Higher Secondary School',
         attendancePercentage: 95,
         feePendingAmount: 0,
@@ -299,7 +299,7 @@ export const superAdminMockParents: ParentUser[] = [
         courseId: 'crs-siva-01',
         courseName: 'Junior French Discovery',
         batchId: 'batch-siva-01',
-        batchName: 'Sivakasi Lions French Cohort A',
+        batchName: 'Morning Batch',
         collegeName: 'Sivakasi Lions Matriculation Higher Secondary School',
         attendancePercentage: 91,
         feePendingAmount: 0,
@@ -324,7 +324,7 @@ export const superAdminMockParents: ParentUser[] = [
         courseId: 'crs-siva-01',
         courseName: 'Junior French Discovery',
         batchId: 'batch-siva-01',
-        batchName: 'Sivakasi Lions French Cohort A',
+        batchName: 'Morning Batch',
         collegeName: 'Sivakasi Lions Matriculation Higher Secondary School',
         attendancePercentage: 97,
         feePendingAmount: 0,
@@ -335,8 +335,27 @@ export const superAdminMockParents: ParentUser[] = [
 
 export default function SuperAdminParentsDirectoryPage() {
   const { showSuccess, showInfo } = useToast();
-  const { selectedCollegeId, isOverall, getCollegeName } = useCollege();
-  const [parents, setParents] = useState<ParentUser[]>(superAdminMockParents);
+  const { selectedCollegeId, isOverall, getCollegeName, institutions } = useCollege();
+  const [parents, setParents] = useState<ParentUser[]>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const cached = sessionStorage.getItem('isml_sa_parents_cache');
+        if (cached) return JSON.parse(cached);
+      } catch {}
+    }
+    return [];
+  });
+
+  React.useEffect(() => {
+    fastFetch('/api/portals/parents', (json) => {
+      if (Array.isArray(json?.data)) {
+        setParents(json.data);
+        try {
+          sessionStorage.setItem('isml_sa_parents_cache', JSON.stringify(json.data));
+        } catch {}
+      }
+    });
+  }, []);
 
   // 1. Available Courses filtered by selected College context (The American College & Sivakasi Lions School)
   const filteredCourses = useMemo(() => {
@@ -375,7 +394,7 @@ export default function SuperAdminParentsDirectoryPage() {
       },
       {
         id: 'batch-siva-01',
-        name: 'Sivakasi Lions French Cohort A',
+        name: 'Morning Batch',
         courseIds: ['crs-siva-01'],
         institutionId: 'c37b62d5-6ca4-47cb-bed7-899ad75a3144',
         facultyName: 'Rev. Sister Mary Vasanthi',
@@ -400,6 +419,8 @@ export default function SuperAdminParentsDirectoryPage() {
   const [relationshipFilter, setRelationshipFilter] = useState<string>('ALL');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const pageSize = 10;
 
   // Selected Parent for Quick Drawer
   const [inspectParent, setInspectParent] = useState<ParentUser | null>(null);
@@ -439,14 +460,14 @@ export default function SuperAdminParentsDirectoryPage() {
     return parents.filter((p) => {
       // 1. College Scope Filter
       if (!isOverall && selectedCollegeId) {
-        const matchesCollege = p.linkedStudents.some((s) => {
+        const matchesCollege = (p.linkedStudents || []).some((s) => {
           if (selectedCollegeId === '521323cd-00da-49a6-98ed-6b7918d181b4') {
             return s.collegeName.toLowerCase().includes('american');
           }
           if (selectedCollegeId === 'c37b62d5-6ca4-47cb-bed7-899ad75a3144') {
             return s.collegeName.toLowerCase().includes('sivakasi') || s.collegeName.toLowerCase().includes('lions');
           }
-          const inst = mockInstitutions.find((i) => i.id === selectedCollegeId);
+          const inst = institutions.find((i) => i.id === selectedCollegeId);
           return inst && s.collegeName.toLowerCase().includes(inst.name.toLowerCase());
         });
         if (!matchesCollege) return false;
@@ -512,10 +533,10 @@ export default function SuperAdminParentsDirectoryPage() {
 
   // Dynamic Metrics based on filtered result
   const totalParents = parents.length;
-  const totalChildrenCovered = parents.reduce((acc, p) => acc + p.linkedStudents.length, 0);
-  const multiChildParents = parents.filter((p) => p.linkedStudents.length > 1).length;
+  const totalChildrenCovered = parents.reduce((acc, p) => acc + (p.linkedStudents || []).length, 0);
+  const multiChildParents = parents.filter((p) => (p.linkedStudents || []).length > 1).length;
   const attentionParentsCount = parents.filter((p) =>
-    p.linkedStudents.some((s) => s.attendancePercentage < 75 || (s.feePendingAmount || 0) > 0)
+    (p.linkedStudents || []).some((s) => s.attendancePercentage < 75 || (s.feePendingAmount || 0) > 0)
   ).length;
 
   return (
@@ -573,10 +594,37 @@ export default function SuperAdminParentsDirectoryPage() {
         </div>
       </div>
 
+      {/* Compact Course & Batch Filter Bar */}
+      <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-2xs flex flex-wrap items-center gap-2.5">
+        <select
+          value={selectedCourseId}
+          onChange={(e) => {
+            setSelectedCourseId(e.target.value);
+            setSelectedBatchId('ALL');
+          }}
+          className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 outline-none cursor-pointer"
+        >
+          <option value="ALL">All Courses</option>
+          {([] as any[]).map((c: any) => (
+            <option key={c.id} value={c.id}>{c.name}</option>
+          ))}
+        </select>
+        <select
+          value={selectedBatchId}
+          onChange={(e) => setSelectedBatchId(e.target.value)}
+          className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 outline-none cursor-pointer"
+        >
+          <option value="ALL">All Batches</option>
+          {availableBatches.map((b: any) => (
+            <option key={b.id} value={b.id}>{b.name}</option>
+          ))}
+        </select>
+      </div>
+
       {/* ========================================================================= */}
       {/* 1. RESPONSIVE COURSE SELECTION CARDS                                       */}
       {/* ========================================================================= */}
-      <div className="space-y-2.5">
+      <div className="hidden space-y-2.5">
         <div className="flex items-center justify-between">
           <span className="text-xs font-black text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
             <BookMarked className="w-4 h-4 text-[#0052CC]" />
@@ -623,7 +671,7 @@ export default function SuperAdminParentsDirectoryPage() {
           {filteredCourses.map((c) => {
             const isSelected = selectedCourseId === c.id;
             const parentCount = parents.filter((p) =>
-              p.linkedStudents.some((s) => s.courseId === c.id || s.programName.toLowerCase().includes(c.name.toLowerCase()))
+              (p.linkedStudents || []).some((s) => s.courseId === c.id || (s.programName || '').toLowerCase().includes((c.name || '').toLowerCase()))
             ).length;
 
             return (
@@ -668,7 +716,7 @@ export default function SuperAdminParentsDirectoryPage() {
       {/* ========================================================================= */}
       {/* 2. RESPONSIVE BATCH / COHORT SELECTION CARDS                               */}
       {/* ========================================================================= */}
-      <div className="space-y-2.5">
+      <div className="hidden space-y-2.5">
         <div className="flex items-center justify-between">
           <span className="text-xs font-black text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
             <Users className="w-4 h-4 text-emerald-600" />
@@ -716,7 +764,7 @@ export default function SuperAdminParentsDirectoryPage() {
           {availableBatches.map((b) => {
             const isSelected = selectedBatchId === b.id;
             const parentCount = parents.filter((p) =>
-              p.linkedStudents.some((s) => s.batchId === b.id)
+              (p.linkedStudents || []).some((s) => s.batchId === b.id)
             ).length;
 
             return (
@@ -888,25 +936,127 @@ export default function SuperAdminParentsDirectoryPage() {
           <Sparkles className="w-3.5 h-3.5" />
           <span>Multi-Child Families ({multiChildParents})</span>
         </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab('NEEDS_ATTENTION')}
-          className={`px-3 py-1.5 rounded-xl font-bold transition cursor-pointer flex items-center gap-1.5 ${activeTab === 'NEEDS_ATTENTION'
-              ? 'bg-rose-700 text-white shadow-2xs'
-              : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
-            }`}
-        >
-          <AlertTriangle className="w-3.5 h-3.5" />
-          <span>Notice Required ({attentionParentsCount})</span>
-        </button>
       </div>
 
       {/* ========================================================================= */}
       {/* 5. PARENTS CARDS GRID (WITH BATCH & COURSE METADATA)                      */}
       {/* ========================================================================= */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      {/* Clean Table View */}
+      {filteredParents.length > 0 && (
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+          <div className="p-3 border-b border-slate-100 flex items-center gap-2">
+            <Search className="w-4 h-4 text-slate-400 shrink-0" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1); }}
+              placeholder="Search parent name, email, mobile, or student..."
+              className="w-full text-xs text-slate-800 placeholder-slate-400 outline-none bg-transparent"
+            />
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse min-w-[750px]">
+              <thead>
+                <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-500 uppercase text-[11px] font-bold tracking-wider">
+                  <th className="py-3.5 px-4">Parent / Guardian</th>
+                  <th className="py-3.5 px-4">Mobile</th>
+                  <th className="py-3.5 px-4">Linked Student</th>
+                  <th className="py-3.5 px-4">Status</th>
+                  <th className="py-3.5 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-xs">
+                {filteredParents.slice((currentPage - 1) * pageSize, currentPage * pageSize).map((parent) => {
+                  const pName = (parent.name || `${(parent as any).firstName || ''} ${(parent as any).lastName || ''}`.trim() || parent.email || 'Parent').replace(/^Parent of\s+/i, '');
+                  const child = (parent.linkedStudents || [])[0];
+                  return (
+                    <tr key={parent.id} className="hover:bg-slate-50/70 transition-colors">
+                      <td className="py-3 px-4">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-8 h-8 rounded-full bg-[#0B2447] text-white flex items-center justify-center font-bold text-xs shrink-0">
+                            {pName.charAt(0).toUpperCase()}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="font-bold text-[#0B2447] truncate">{pName}</p>
+                            <p className="text-[11px] text-slate-500 truncate">{parent.email}</p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-3 px-4 font-semibold text-slate-700 whitespace-nowrap">
+                        {parent.mobile || (parent as any).phone || '—'}
+                      </td>
+                      <td className="py-3 px-4">
+                        {child ? (
+                          <div>
+                            <p className="font-bold text-slate-800">{child.name}</p>
+                            <p className="text-[10px] text-slate-500 font-mono">{child.studentId}</p>
+                          </div>
+                        ) : (
+                          <span className="text-slate-400 italic">—</span>
+                        )}
+                      </td>
+                      <td className="py-3 px-4">
+                        <div className="inline-flex items-center gap-2">
+                          <StatusToggleSwitch
+                            checked={parent.status === 'ACTIVE'}
+                            onChange={() => handleToggleParentStatus(parent.id, parent.status)}
+                            activeLabel="Active"
+                            inactiveLabel="Inactive"
+                            showLabels={false}
+                          />
+                          <StatusBadge status={parent.status} />
+                        </div>
+                      </td>
+                      <td className="py-3 px-4 text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            onClick={() => setInspectParent(parent)}
+                            className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px] cursor-pointer"
+                          >
+                            View
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          {filteredParents.length > pageSize && (
+            <div className="px-4 py-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+              <span>
+                Showing {(currentPage - 1) * pageSize + 1} to {Math.min(currentPage * pageSize, filteredParents.length)} of {filteredParents.length} entries
+              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={currentPage === 1}
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 font-semibold cursor-pointer"
+                >
+                  Prev
+                </button>
+                <span className="px-2 font-bold text-[#0B2447]">
+                  Page {currentPage} of {Math.ceil(filteredParents.length / pageSize)}
+                </span>
+                <button
+                  type="button"
+                  disabled={currentPage >= Math.ceil(filteredParents.length / pageSize)}
+                  onClick={() => setCurrentPage((p) => p + 1)}
+                  className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-40 font-semibold cursor-pointer"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="hidden grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {filteredParents.map((parent) => {
-          const hasNotice = parent.linkedStudents.some(
+          const hasNotice = (parent.linkedStudents || []).some(
             (s) => s.attendancePercentage < 75 || (s.feePendingAmount || 0) > 0
           );
 
@@ -921,7 +1071,7 @@ export default function SuperAdminParentsDirectoryPage() {
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-indigo-600 to-purple-600 text-white font-black text-xs flex items-center justify-center shrink-0 shadow-2xs">
-                      {parent.name
+                      {(parent.name || `${(parent as any).firstName || ''} ${(parent as any).lastName || ''}`.trim() || parent.email || 'P')
                         .split(' ')
                         .map((n) => n[0])
                         .slice(0, 2)
@@ -929,15 +1079,15 @@ export default function SuperAdminParentsDirectoryPage() {
                     </div>
                     <div className="min-w-0">
                       <h3 className="text-sm font-black text-[#0B2447] leading-snug truncate">
-                        {parent.name}
+                        {(parent.name || `${(parent as any).firstName || ''} ${(parent as any).lastName || ''}`.trim() || parent.email || 'Parent').replace(/^Parent of\s+/i, '')}
                       </h3>
                       <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
                         <span className="text-[10px] px-2 py-0.2 rounded font-extrabold bg-indigo-50 text-indigo-700 border border-indigo-200">
                           {parent.relationship}
                         </span>
-                        {parent.linkedStudents.length > 1 && (
+                        {(parent.linkedStudents || []).length > 1 && (
                           <span className="text-[10px] px-2 py-0.2 rounded font-extrabold bg-purple-50 text-purple-700 border border-purple-200">
-                            {parent.linkedStudents.length} Children
+                            {(parent.linkedStudents || []).length} Children
                           </span>
                         )}
                         {hasNotice && (
@@ -965,7 +1115,7 @@ export default function SuperAdminParentsDirectoryPage() {
                 <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 space-y-1">
                   <p className="flex items-center gap-1.5 font-bold text-slate-800">
                     <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                    <span>{parent.mobile}</span>
+                    <span>{parent.mobile || (parent as any).phone || '—'}</span>
                   </p>
                   <p className="flex items-center gap-1.5 text-slate-500 truncate">
                     <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" />
@@ -976,10 +1126,10 @@ export default function SuperAdminParentsDirectoryPage() {
                 {/* Linked Students List with Course & Batch Cards */}
                 <div className="space-y-1.5">
                   <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                    Linked Student{parent.linkedStudents.length > 1 ? 's' : ''} ({parent.linkedStudents.length})
+                    Linked Student{(parent.linkedStudents || []).length > 1 ? 's' : ''} ({(parent.linkedStudents || []).length})
                   </p>
                   <div className="space-y-2">
-                    {parent.linkedStudents.map((child) => (
+                    {(parent.linkedStudents || []).map((child) => (
                       <div
                         key={child.studentId}
                         className="p-3 rounded-xl bg-blue-50/50 border border-blue-200/80 space-y-1.5 text-xs"
@@ -1142,8 +1292,8 @@ export default function SuperAdminParentsDirectoryPage() {
                       >
                         <div className="flex justify-between items-center">
                           <div>
-                            <h5 className="font-black text-indigo-950 text-sm">{child.studentName}</h5>
-                            <p className="text-[10px] text-slate-500 font-mono">{child.studentId}</p>
+                            <h5 className="font-black text-indigo-950 text-sm">{child.studentName || (child as any).name || 'Student'}</h5>
+                            <p className="text-[10px] text-slate-500 font-mono">{child.studentId}{(child as any).email ? ` • ${(child as any).email}` : ''}</p>
                           </div>
                           <span
                             className={`text-xs font-black px-2.5 py-0.5 rounded-full ${child.attendancePercentage >= 85
@@ -1179,7 +1329,9 @@ export default function SuperAdminParentsDirectoryPage() {
                                 ₹{child.feePendingAmount} Due
                               </strong>
                             ) : (
-                              <strong className="text-emerald-700 font-bold">Paid in Full</strong>
+                              <strong className={(child as any).paidAmount > 0 ? 'text-emerald-700 font-bold' : 'text-amber-700 font-bold'}>
+                                {(child as any).paidAmount > 0 ? 'Paid in Full' : 'Not Paid'}
+                              </strong>
                             )}
                           </p>
                         </div>

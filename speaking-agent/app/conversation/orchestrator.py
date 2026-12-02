@@ -1,0 +1,272 @@
+"""
+Conversation Orchestrator for managing individual speech turns and LLM reasoning.
+Connects STT transcriptions to LLM responses and TTS synthesis with observability,
+streaming support, bounded conversation memory, and prompt injection defense.
+"""
+
+import time
+import logging
+from typing import Tuple, Optional, AsyncIterator, List, Dict
+from app.core.exceptions import LLMError, TTSError
+from app.core.retry import async_retry_with_backoff
+from app.security.validation import (
+    sanitize_input_prompt,
+    detect_prompt_injection,
+    wrap_student_utterance,
+)
+from app.conversation.state import ConversationSession
+from app.providers.llm.base import BaseLLMProvider
+from app.providers.tts.base import BaseTTSProvider
+from app.providers.stt.base import BaseSTTProvider
+from app.providers.tts.stream_buffer import buffer_token_stream_to_sentences
+from app.core.models import TranscriptionResult
+from app.observability.metrics import metrics
+
+logger = logging.getLogger("speaking-agent.orchestrator")
+
+
+class ConversationOrchestrator:
+    """Coordinates conversational turn processing between STT, LLM and TTS."""
+
+    def __init__(self, llm_provider: BaseLLMProvider, tts_provider: BaseTTSProvider):
+        self.llm = llm_provider
+        self.tts = tts_provider
+
+    async def process_student_audio(
+        self,
+        session: ConversationSession,
+        audio_data: bytes,
+        stt_provider: BaseSTTProvider,
+    ) -> Tuple[TranscriptionResult, str, bytes]:
+        """
+        Executes a complete audio-driven student turn:
+        1. Transcribes audio bytes using the configured STT provider.
+        2. Validates non-empty transcript.
+        3. Passes text to LLM and TTS pipeline.
+        """
+        transcription = await stt_provider.transcribe(
+            audio_data=audio_data, language=session.metadata.language
+        )
+        if transcription.is_empty or not transcription.text.strip():
+            return transcription, "", b""
+
+        ai_text, ai_audio = await self.process_student_speech(
+            session=session,
+            speech_text=transcription.text,
+            audio_duration_seconds=transcription.duration_seconds,
+        )
+        return transcription, ai_text, ai_audio
+
+    async def process_student_speech(
+        self,
+        session: ConversationSession,
+        speech_text: str,
+        audio_duration_seconds: float = 0.0,
+    ) -> Tuple[str, bytes]:
+        """
+        Executes a complete student speech turn:
+        1. Sanitizes incoming transcript and checks injection patterns.
+        2. Records student AudioTurn.
+        3. Prompts LLM for response with bounded context memory & rolling summary.
+        4. Synthesizes audio using TTS.
+        5. Records AI AudioTurn and updates metrics.
+        """
+        clean_text = sanitize_input_prompt(speech_text)
+        if not clean_text:
+            return "", b""
+
+        is_injected, pattern = detect_prompt_injection(clean_text)
+        if is_injected:
+            logger.warning(
+                f"Prompt injection pattern detected in session '{session.session_id}': '{pattern}'. "
+                f"Delimiting utterance with strict security fences."
+            )
+
+        # Record student turn in session state
+        session.add_turn("student", clean_text, duration=audio_duration_seconds)
+        metrics.record_turn()
+
+        # Step 1: Query LLM with bounded sliding window and rolling summary
+        t0 = time.perf_counter()
+        try:
+            ai_text = await self._generate_ai_response(session)
+        except Exception as e:
+            metrics.record_error("LLM")
+            logger.error(f"Error generating LLM response for session '{session.session_id}': {e}")
+            raise LLMError(f"LLM generation failed: {e}", provider_name=self.llm.name) from e
+
+        llm_latency_ms = (time.perf_counter() - t0) * 1000
+        metrics.record_latency("llm_ttft", llm_latency_ms)
+
+        # Step 2: Synthesize TTS Audio
+        t1 = time.perf_counter()
+        try:
+            ai_audio = await self._synthesize_audio(ai_text)
+        except Exception as e:
+            metrics.record_error("TTS")
+            logger.error(f"Error synthesizing TTS for session '{session.session_id}': {e}")
+            raise TTSError(f"TTS synthesis failed: {e}", provider_name=self.tts.name) from e
+
+        tts_latency_ms = (time.perf_counter() - t1) * 1000
+        metrics.record_latency("tts", tts_latency_ms)
+
+        # Record agent turn
+        session.add_turn(
+            "agent",
+            ai_text,
+            latency_ms=round(llm_latency_ms + tts_latency_ms, 1),
+        )
+
+        logger.info(
+            f"Turn complete for session '{session.session_id}' | "
+            f"LLM: {llm_latency_ms:.1f}ms | TTS: {tts_latency_ms:.1f}ms | Words: {len(ai_text.split())}"
+        )
+        return ai_text, ai_audio
+
+    async def stream_student_speech(
+        self,
+        session: ConversationSession,
+        speech_text: str,
+        audio_duration_seconds: float = 0.0,
+    ) -> AsyncIterator[str]:
+        """
+        Asynchronously streams token deltas from the LLM for real-time voice synthesis.
+        Records student and completed agent turns in session state.
+        """
+        clean_text = sanitize_input_prompt(speech_text)
+        if not clean_text:
+            return
+
+        is_injected, pattern = detect_prompt_injection(clean_text)
+        if is_injected:
+            logger.warning(
+                f"Prompt injection pattern detected during stream in session '{session.session_id}': '{pattern}'"
+            )
+
+        session.add_turn("student", clean_text, duration=audio_duration_seconds)
+        metrics.record_turn()
+
+        context_messages = self._build_context_messages(session)
+        accumulated_text = []
+
+        t0 = time.perf_counter()
+        ttft_recorded = False
+
+        try:
+            async for token in self.llm.stream_response(messages=context_messages):
+                if not ttft_recorded:
+                    ttft_ms = (time.perf_counter() - t0) * 1000
+                    metrics.record_latency("llm_ttft", ttft_ms)
+                    ttft_recorded = True
+
+                accumulated_text.append(token)
+                yield token
+
+        except Exception as e:
+            metrics.record_error("LLM")
+            logger.error(f"Error during LLM streaming for session '{session.session_id}': {e}")
+            raise LLMError(f"LLM streaming failed: {e}", provider_name=self.llm.name) from e
+
+        total_ai_text = "".join(accumulated_text).strip()
+        total_latency_ms = (time.perf_counter() - t0) * 1000
+
+        session.add_turn(
+            "agent",
+            total_ai_text,
+            latency_ms=round(total_latency_ms, 1),
+        )
+
+    async def stream_student_speech_audio(
+        self,
+        session: ConversationSession,
+        speech_text: str,
+        audio_duration_seconds: float = 0.0,
+    ) -> AsyncIterator[bytes]:
+        """
+        End-to-End Real-Time Multilingual Streaming Pipeline:
+        Student Speech -> LLM Token Stream -> Sentence Boundary Buffer -> Incremental TTS Audio Chunks.
+        Yields playable audio byte chunks to the client as each sentence completes.
+        """
+        clean_text = sanitize_input_prompt(speech_text)
+        if not clean_text:
+            return
+
+        is_injected, pattern = detect_prompt_injection(clean_text)
+        if is_injected:
+            logger.warning(
+                f"Prompt injection pattern detected during audio stream in session '{session.session_id}': '{pattern}'"
+            )
+
+        session.add_turn("student", clean_text, duration=audio_duration_seconds)
+        metrics.record_turn()
+
+        context_messages = self._build_context_messages(session)
+        accumulated_text: List[str] = []
+
+        t0 = time.perf_counter()
+        ttfa_recorded = False
+
+        async def _token_generator():
+            async for token in self.llm.stream_response(messages=context_messages):
+                accumulated_text.append(token)
+                yield token
+
+        try:
+            # Stream sentences incrementally as tokens arrive
+            sentence_stream = buffer_token_stream_to_sentences(_token_generator())
+            async for sentence in sentence_stream:
+                if not sentence.strip():
+                    continue
+
+                async for audio_chunk in self.tts.synthesize_stream(sentence):
+                    if not ttfa_recorded and len(audio_chunk) > 0:
+                        ttfa_ms = (time.perf_counter() - t0) * 1000
+                        metrics.record_latency("tts_ttfa", ttfa_ms)
+                        ttfa_recorded = True
+                    yield audio_chunk
+
+        except Exception as e:
+            metrics.record_error("TTS")
+            logger.error(f"Error during audio streaming in session '{session.session_id}': {e}")
+            raise TTSError(f"Audio streaming failed: {e}", provider_name=self.tts.name) from e
+
+        total_ai_text = "".join(accumulated_text).strip()
+        total_latency_ms = (time.perf_counter() - t0) * 1000
+
+        session.add_turn(
+            "agent",
+            total_ai_text,
+            latency_ms=round(total_latency_ms, 1),
+        )
+
+    def _build_context_messages(self, session: ConversationSession) -> List[Dict[str, str]]:
+        """
+        Constructs context messages using bounded sliding window and rolling summary.
+        Enforces XML delimiter isolation on student turns to prevent prompt injection.
+        """
+        raw_messages = session.get_llm_context_messages()
+        secured_messages: List[Dict[str, str]] = []
+
+        for msg in raw_messages:
+            role = msg["role"]
+            content = msg["content"]
+            if role == "user":
+                # Ensure student input is wrapped in structural security delimiters
+                secured_content = wrap_student_utterance(content)
+                secured_messages.append({"role": "user", "content": secured_content})
+            else:
+                secured_messages.append({"role": role, "content": content})
+
+        return secured_messages
+
+    @async_retry_with_backoff(max_retries=2, initial_delay=0.3)
+    async def _generate_ai_response(self, session: ConversationSession) -> str:
+        messages = self._build_context_messages(session)
+        return await self.llm.generate_response(
+            messages=messages,
+            system_prompt=None,  # System prompt is already structured inside context messages
+        )
+
+    @async_retry_with_backoff(max_retries=2, initial_delay=0.3)
+    async def _synthesize_audio(self, text: str) -> bytes:
+        return await self.tts.synthesize(text)

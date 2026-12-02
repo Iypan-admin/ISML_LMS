@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — FINANCE MANAGER: FEE STRUCTURES & SCHEDULES
+// AiYpan LMS — FINANCE MANAGER: FEE STRUCTURES & SCHEDULES
 // (/finance-manager/fee-structures)
 // Program Schedules, Expandable Itemized Component Line Items,
 // Search & Semester Cascading Filters, EMI Installment Breakdown & Details
@@ -42,8 +42,8 @@ import { FeeStructure, CourseSummary } from '@/types/rbac';
 import { useToast } from '@/context/ToastContext';
 import { Modal } from '@/components/common/Modal';
 import ProposeFeeStructureDrawer from '@/components/finance-manager/forms/ProposeFeeStructureDrawer';
-import realDbFeeStructures from '@/lib/realDbFeeStructures.json';
-import realDbCourses from '@/lib/realDbCourses.json';
+const realDbFeeStructures: any[] = [];
+const realDbCourses: any[] = [];
 
 // Map real DB fee structures to frontend FeeStructure model
 const dbMappedStructures: FeeStructure[] = (realDbFeeStructures as any[]).map((s: any) => ({
@@ -402,8 +402,9 @@ export default function FinanceManagerFeeStructuresPage() {
                         className="px-3 py-1.5 bg-[#0052CC] hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-colors flex items-center gap-1 cursor-pointer shadow-xs"
                         title="Integrate and assign fee package"
                       >
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>Assign Fee</span>
+                        <span className="text-[11px] font-bold text-slate-400">
+                          Managed by Academic Manager
+                        </span>
                       </button>
                     )}
                   </div>

@@ -22,7 +22,7 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Student Portal — ISML College LMS",
+  title: "Student Portal — AiYpan LMS",
   description: "Enterprise Multi-Tenant Foreign Language Learning Management System (French A1, German, Japanese, Spanish)",
   icons: {
     icon: "/logo.png",

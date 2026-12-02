@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — COLLEGE ADMIN: STUDENT DIRECTORY
+// AiYpan LMS — COLLEGE ADMIN: STUDENT DIRECTORY
 // (/college-admin/students)
 // College-specific student directory with responsive Course/Batch filters,
 // attendance metrics, account status controls, and direct fee clearance.

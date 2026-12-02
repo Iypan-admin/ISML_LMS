@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — PAYMENT POLICIES MANAGEMENT
+// AiYpan LMS — PAYMENT POLICIES MANAGEMENT
 // Installment Terms, Grace Periods, Late Fees, & Payment Modes
 // ============================================================================
 
@@ -14,7 +14,6 @@ import {
   AlertCircle,
   ShieldCheck,
 } from 'lucide-react';
-import { mockPaymentPolicies } from '@/mock/superAdminData';
 import { PaymentPolicy } from '@/types/rbac';
 import StatusBadge from '@/components/common/StatusBadge';
 import { useToast } from '@/context/ToastContext';
@@ -22,7 +21,7 @@ import CreatePaymentPolicyDrawer from '@/components/super-admin/finance/CreatePa
 
 export default function PaymentPoliciesPage() {
   const { showSuccess } = useToast();
-  const [policies, setPolicies] = useState<PaymentPolicy[]>(mockPaymentPolicies);
+  const [policies, setPolicies] = useState<PaymentPolicy[]>([]);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
 
   const handlePolicyCreated = (newPolicy: PaymentPolicy) => {

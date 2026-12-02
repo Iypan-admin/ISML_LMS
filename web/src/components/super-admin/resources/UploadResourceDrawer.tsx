@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — UPLOAD RESOURCE SLIDE-OVER DRAWER
+// AiYpan LMS — UPLOAD RESOURCE SLIDE-OVER DRAWER
 // Digital Content Ingestion: Handouts, Videos, Audio Tracks & Textbooks
 // ============================================================================
 
@@ -19,7 +19,6 @@ import {
   BookOpen,
 } from 'lucide-react';
 import { ResourceItem } from '@/types/rbac';
-import { mockSubjects } from '@/mock/superAdminData';
 import { useToast } from '@/context/ToastContext';
 
 interface UploadResourceDrawerProps {
@@ -43,7 +42,7 @@ export default function UploadResourceDrawer({
 
   const [title, setTitle] = useState('');
   const [type, setType] = useState<'DOCUMENT' | 'VIDEO' | 'PRESENTATION' | 'WORKSHEET' | 'AUDIO'>('DOCUMENT');
-  const [subjectName, setSubjectName] = useState(mockSubjects[0]?.name || 'Foreign Language: French A1');
+  const [subjectName, setSubjectName] = useState('Foreign Language: French A1');
   const [moduleName, setModuleName] = useState('Module 1: Foundations & Core Concepts');
   const [topicName, setTopicName] = useState('Unit 1 Overview & Practice Exercises');
   const [authorName, setAuthorName] = useState('Dr. P. Srinivasan');
@@ -221,7 +220,7 @@ export default function UploadResourceDrawer({
                 onChange={(e) => setSubjectName(e.target.value)}
                 className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0052CC]"
               >
-                {mockSubjects.map((s) => (
+                {([] as any[]).map((s) => (
                   <option key={s.id} value={s.name}>
                     {s.code} — {s.name}
                   </option>

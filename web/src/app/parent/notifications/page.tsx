@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — PARENT & GUARDIAN NOTIFICATIONS PAGE
+// AiYpan LMS — PARENT & GUARDIAN NOTIFICATIONS PAGE
 // ============================================================================
 
 "use client";

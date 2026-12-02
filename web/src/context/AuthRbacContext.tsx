@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — AUTH & RBAC CONTEXT PROVIDER
+// AiYpan LMS — AUTH & RBAC CONTEXT PROVIDER
 // Centralized Permission Checking, Menu Access Control & Dynamic Role Switching
 // ============================================================================
 
@@ -22,7 +22,6 @@ import {
   getAccessibleMenuGroups,
   findMenuByRoute,
 } from '@/config/menu';
-import { mockRoles, mockUsers } from '@/mock/superAdminData';
 
 interface AuthRbacContextType {
   currentUser: SuperAdminUser;
@@ -72,8 +71,8 @@ const DEFAULT_SUPER_ADMIN_USER: SuperAdminUser = {
 
 export function AuthRbacProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
-  const initialRoles = mockRoles.length > 0 ? mockRoles : [DEFAULT_SUPER_ADMIN_ROLE];
-  const initialUser = mockUsers.length > 0 ? mockUsers[0] : DEFAULT_SUPER_ADMIN_USER;
+  const initialRoles = [DEFAULT_SUPER_ADMIN_ROLE];
+  const initialUser = DEFAULT_SUPER_ADMIN_USER;
 
   const [roles, setRoles] = useState<RoleDefinition[]>(initialRoles);
   const [currentUser, setCurrentUser] = useState<SuperAdminUser>(initialUser);
@@ -170,7 +169,7 @@ export function AuthRbacProvider({ children }: { children: React.ReactNode }) {
     );
 
     // Asynchronously synchronize with Enterprise Backend DB
-    fetch(`https://ismllms-production.up.railway.app/api/portals/roles/${roleId}/permissions`, {
+    fetch(`/api/portals/roles/${roleId}/permissions`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ permissions: newPermissions }),

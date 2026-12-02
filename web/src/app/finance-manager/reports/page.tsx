@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — FINANCE MANAGER: COMPREHENSIVE FINANCE REPORTS & AUDIT VIEWER
+// AiYpan LMS — FINANCE MANAGER: COMPREHENSIVE FINANCE REPORTS & AUDIT VIEWER
 // (/finance-manager/reports)
 // Premium UI with Analytics Bar, Visual Progress Bars, Metric KPI Tiles,
 // Tabbed Report Tables (Daily Collections, Overdue Defaulters, Program Realization,
@@ -42,7 +42,7 @@ import Breadcrumbs from '@/components/common/Breadcrumbs';
 import CollegeFilterBar from '@/components/common/CollegeFilterBar';
 import StatusBadge from '@/components/common/StatusBadge';
 import { useCollege } from '@/context/CollegeContext';
-import { mockStudentFees, mockTransactions, TransactionRecord, StudentFeeRecord } from '@/mock/financeManagerData';
+import type { TransactionRecord, StudentFeeRecord } from '@/mock/financeManagerData';
 import { useToast } from '@/context/ToastContext';
 import { Modal } from '@/components/common/Modal';
 
@@ -61,18 +61,32 @@ export default function FinanceReportsPage() {
   const [detailStudent, setDetailStudent] = useState<StudentFeeRecord | null>(null);
   const [detailTx, setDetailTx] = useState<TransactionRecord | null>(null);
 
+  const [studentFees, setStudentFees] = useState<StudentFeeRecord[]>([]);
+  const [transactions, setTransactions] = useState<TransactionRecord[]>([]);
+
+  React.useEffect(() => {
+    fetch('/api/portals/student-fees')
+      .then((res) => res.json())
+      .then((json) => { if (Array.isArray(json?.data)) setStudentFees(json.data); })
+      .catch(() => {});
+    fetch('/api/portals/transactions')
+      .then((res) => res.json())
+      .then((json) => { if (Array.isArray(json?.data)) setTransactions(json.data); })
+      .catch(() => {});
+  }, []);
+
   // College-scoped data
   const filteredFees = useMemo(() => {
     return isOverall
-      ? mockStudentFees
-      : mockStudentFees.filter((f) => f.collegeId === selectedCollegeId);
-  }, [isOverall, selectedCollegeId]);
+      ? studentFees
+      : studentFees.filter((f) => f.collegeId === selectedCollegeId);
+  }, [isOverall, selectedCollegeId, studentFees]);
 
   const filteredTransactions = useMemo(() => {
     return isOverall
-      ? mockTransactions
-      : mockTransactions.filter((t) => t.collegeId === selectedCollegeId);
-  }, [isOverall, selectedCollegeId]);
+      ? transactions
+      : transactions.filter((t) => t.collegeId === selectedCollegeId);
+  }, [isOverall, selectedCollegeId, transactions]);
 
   // Overall metric totals
   const totalExpected = filteredFees.reduce((acc, f) => acc + f.netPayable, 0);
@@ -648,25 +662,17 @@ export default function FinanceReportsPage() {
               </div>
             </div>
 
-            {/* Installments Table */}
-            <div>
-              <h4 className="font-bold text-slate-800 mb-2 uppercase tracking-wider text-[11px]">
-                Installment Breakdown ({detailStudent.installments.length} Terms)
+            {/* Full Course Fee Summary */}
+            <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 text-xs">
+              <h4 className="font-bold text-slate-800 uppercase tracking-wider text-[11px] mb-1">
+                One-Time Course Fee Ledger
               </h4>
-              <div className="border border-slate-200 rounded-xl overflow-hidden divide-y divide-slate-100">
-                {detailStudent.installments.map((inst) => (
-                  <div key={inst.number} className="p-3 flex items-center justify-between bg-white text-xs">
-                    <div>
-                      <span className="font-bold text-slate-900">Term {inst.number}</span>
-                      <span className="block text-[10px] text-slate-400">Due Date: {inst.dueDate}</span>
-                    </div>
-                    <div className="text-right flex items-center gap-2">
-                      <span className="font-bold text-slate-900">₹{inst.amount.toLocaleString('en-IN')}</span>
-                      <StatusBadge status={inst.status} />
-                    </div>
-                  </div>
-                ))}
-              </div>
+              <p className="text-slate-600">
+                Course: <strong className="text-slate-900">{detailStudent.program}</strong> • Status:{' '}
+                <strong className={detailStudent.outstandingBalance === 0 ? 'text-emerald-700' : 'text-rose-600'}>
+                  {detailStudent.paymentStatus}
+                </strong>
+              </p>
             </div>
 
             <div className="flex justify-end pt-2">

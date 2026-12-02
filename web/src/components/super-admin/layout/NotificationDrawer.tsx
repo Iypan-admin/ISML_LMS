@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — NOTIFICATION SLIDE-OVER DRAWER
+// AiYpan LMS — NOTIFICATION SLIDE-OVER DRAWER
 // Responsive Right-Side Slide-Over Drawer for Super Admin Alerts & Broadcasts
 // ============================================================================
 

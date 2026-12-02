@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — INSTITUTION & COLLEGE SCOPING CONTEXT
+// AiYpan LMS — INSTITUTION & COLLEGE SCOPING CONTEXT
 // Global state for filtering and scoping across Super Admin modules
 // Default is 'ALL' ("Overall / All Colleges")
 // ============================================================================
@@ -9,11 +9,10 @@
 import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
 import { fastFetch } from '@/lib/fastCache';
 import { Institution } from '@/types/rbac';
-import { mockInstitutions } from '@/mock/superAdminData';
 
 export const OVERALL_COLLEGE_ID = 'ALL';
 
-export type InstitutionCategory = 'COLLEGE' | 'SCHOOL' | 'ALL';
+export type InstitutionCategory = 'ALL' | 'COLLEGE' | 'SCHOOL';
 
 interface CollegeContextType {
   selectedCollegeId: string;
@@ -78,7 +77,7 @@ export function CollegeProvider({ children }: { children: React.ReactNode }) {
     setInstitutionCategoryState(cat);
     // When switching category, if current selection doesn't match the new category, reset to OVERALL
     if (selectedCollegeId !== OVERALL_COLLEGE_ID) {
-      const current = mockInstitutions.find((i) => i.id === selectedCollegeId);
+      const current = institutions.find((i) => i.id === selectedCollegeId);
       if (current) {
         const matches = cat === 'ALL' || (cat === 'SCHOOL' ? current.type === 'SCHOOL' : current.type !== 'SCHOOL');
         if (!matches) {
@@ -97,8 +96,8 @@ export function CollegeProvider({ children }: { children: React.ReactNode }) {
 
   // Fetch only real institutions from Supabase Database on load with instant 0ms Fast Cache
   useEffect(() => {
-    fastFetch('/api/portals/institutions', (json) => {
-      if (json?.data && Array.isArray(json.data)) {
+    const applyData = (json: any) => {
+      if (json?.data && Array.isArray(json.data) && json.data.length > 0) {
         const mapped: Institution[] = json.data.map((item: any) => ({
           id: item.id,
           code: item.code,
@@ -124,7 +123,15 @@ export function CollegeProvider({ children }: { children: React.ReactNode }) {
         }));
         setInstitutions(mapped);
       }
-    });
+    };
+
+    fastFetch('/api/portals/institutions', applyData);
+    fetch('/api/portals/institutions', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (json) applyData(json);
+      })
+      .catch(() => {});
   }, []);
 
   const filteredInstitutions = useMemo(() => {

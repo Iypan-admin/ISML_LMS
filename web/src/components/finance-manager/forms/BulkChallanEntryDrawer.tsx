@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — FINANCE MANAGER: BULK PAYMENT & CHALLAN ENTRY DRAWER
+// AiYpan LMS — FINANCE MANAGER: BULK PAYMENT & CHALLAN ENTRY DRAWER
 // Multi-Student Batch Deposit, CMS Challan / Direct NEFT / Online Gateway Batch,
 // Cascading Hierarchy: College -> Department -> Course -> Batch -> Multi-Student Select
 // ============================================================================
@@ -30,14 +30,7 @@ import {
 } from 'lucide-react';
 import { useToast } from '@/context/ToastContext';
 import { useCollege, OVERALL_COLLEGE_ID } from '@/context/CollegeContext';
-import {
-  mockInstitutions,
-  mockDepartments,
-  mockCourses,
-  mockBatches,
-  mockStudents,
-} from '@/mock/superAdminData';
-import { TransactionRecord } from '@/mock/financeManagerData';
+import type { TransactionRecord } from '@/mock/financeManagerData';
 
 interface BulkChallanEntryDrawerProps {
   isOpen: boolean;
@@ -60,7 +53,7 @@ export default function BulkChallanEntryDrawer({
 
   // 2. Department Selection (filtered by selected College)
   const availableDepartments = useMemo(() => {
-    return mockDepartments.filter((d) => !d.institutionId || d.institutionId === selectedCollege);
+    return ([] as any[]).filter((d) => !d.institutionId || d.institutionId === selectedCollege);
   }, [selectedCollege]);
 
   const [selectedDepartment, setSelectedDepartment] = useState<string>(
@@ -77,7 +70,7 @@ export default function BulkChallanEntryDrawer({
 
   // 3. Course Selection (filtered by College & Department)
   const availableCourses = useMemo(() => {
-    return mockCourses.filter((c) => {
+    return ([] as any[]).filter((c) => {
       const matchCol = !c.collegeId || c.collegeId === selectedCollege;
       const matchDept =
         !selectedDepartment ||
@@ -100,12 +93,12 @@ export default function BulkChallanEntryDrawer({
   }, [availableCourses]);
 
   const activeCourse = useMemo(() => {
-    return mockCourses.find((c) => c.id === selectedCourseId) || availableCourses[0];
+    return availableCourses[0] || null;
   }, [selectedCourseId, availableCourses]);
 
   // 4. Batch Selection (filtered by College / activeCourse)
   const availableBatches = useMemo(() => {
-    return mockBatches.filter((b) => {
+    return ([] as any[]).filter((b) => {
       const matchCol = !b.institutionId || b.institutionId === selectedCollege;
       if (activeCourse?.batchIds && activeCourse.batchIds.length > 0) {
         return matchCol && activeCourse.batchIds.includes(b.id);
@@ -128,13 +121,13 @@ export default function BulkChallanEntryDrawer({
 
   // 5. Students Selection (filtered by College & Batch/Course)
   const availableStudents = useMemo(() => {
-    const list = mockStudents.filter((s) => {
+    const list = ([] as any[]).filter((s) => {
       const matchCol = !s.collegeId || s.collegeId === selectedCollege;
       const matchBatch = !selectedBatchId || s.batchId === selectedBatchId;
       return matchCol && matchBatch;
     });
     if (list.length > 0) return list;
-    return mockStudents.filter((s) => !s.collegeId || s.collegeId === selectedCollege);
+    return ([] as any[]).filter((s) => !s.collegeId || s.collegeId === selectedCollege);
   }, [selectedCollege, selectedBatchId]);
 
   const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([]);
@@ -201,7 +194,7 @@ export default function BulkChallanEntryDrawer({
       return;
     }
 
-    const colObj = mockInstitutions.find((i) => i.id === selectedCollege) || mockInstitutions[0] || {
+    const colObj = {
       id: selectedCollege || 'inst-01',
       name: 'College Campus'
     };
@@ -302,7 +295,7 @@ export default function BulkChallanEntryDrawer({
                   onChange={(e) => setSelectedCollege(e.target.value)}
                   className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl font-semibold text-slate-800 text-xs sm:text-sm outline-none focus:ring-2 focus:ring-teal-600 cursor-pointer"
                 >
-                  {mockInstitutions.map((c) => (
+                  {([] as any[]).map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name} ({c.code})
                     </option>

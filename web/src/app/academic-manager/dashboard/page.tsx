@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — ACADEMIC MANAGER DASHBOARD (/academic-manager/dashboard)
+// AiYpan LMS — ACADEMIC MANAGER DASHBOARD (/academic-manager/dashboard)
 // Live KPIs, Today's Class Schedule, Faculty Allocations, Attendance Rates & Requests
 // ============================================================================
 
@@ -36,30 +36,18 @@ import StatusBadge from '@/components/common/StatusBadge';
 import Breadcrumbs from '@/components/common/Breadcrumbs';
 import CollegeFilterBar from '@/components/common/CollegeFilterBar';
 import { useCollege, OVERALL_COLLEGE_ID } from '@/context/CollegeContext';
-import {
-  mockDepartments,
-  mockPrograms,
-  mockBatches,
-  mockCourses,
-  mockStudents,
-  mockAttendanceRecords,
-  mockClassSessions,
-  mockLevels,
-} from '@/mock/superAdminData';
-import {
-  LEVEL_PERIOD_MATRIX,
-  PACING_LEVEL_MATRIX,
-  PERIOD_CATEGORIES,
+import type {
   PeriodCategoryKey,
 } from '@/mock/curriculumMatrixData';
-import { mockLiveClasses } from '@/mock/liveClasses';
 import { financeProposalStore } from '@/services/financeProposalStore';
 import LiveMeetingInspectionModal, { ClassSessionData } from '@/components/academic-manager/LiveMeetingInspectionModal';
 import { fastFetch } from '@/lib/fastCache';
+import CreateTeamMemberDrawer from '@/components/shared/CreateTeamMemberDrawer';
 
 export default function AcademicManagerDashboardPage() {
   const { selectedCollegeId, isOverall, selectedCollege, institutions, isSchoolMode, institutionCategory } = useCollege();
   const [inspectingSession, setInspectingSession] = React.useState<ClassSessionData | null>(null);
+  const [isAddTeamOpen, setIsAddTeamOpen] = React.useState(false);
 
   // Live Curriculum Matrices from Database
   const [schoolMatrices, setSchoolMatrices] = React.useState<any[]>([]);
@@ -124,15 +112,15 @@ export default function AcademicManagerDashboardPage() {
   // Scoped Data filtered dynamically by School vs College
   const scopedDepts = useMemo(() => {
     return isOverall
-      ? mockDepartments
-      : mockDepartments.filter((d) => !d.institutionId || d.institutionId === selectedCollegeId);
+      ? []
+      : ([] as any[]).filter((d) => !d.institutionId || d.institutionId === selectedCollegeId);
   }, [isOverall, selectedCollegeId]);
 
   const scopedPrograms = useMemo(() => {
     const deptIds = scopedDepts.map((d) => d.id);
     return isOverall
-      ? mockPrograms
-      : mockPrograms.filter((p) => deptIds.includes(p.departmentId));
+      ? []
+      : ([] as any[]).filter((p) => deptIds.includes(p.departmentId));
   }, [scopedDepts, isOverall]);
 
   const scopedBatches = useMemo(() => {
@@ -150,21 +138,37 @@ export default function AcademicManagerDashboardPage() {
         institutionId: b.tenantId || 'inst-01',
       }));
 
-      if (!isOverall && selectedCollegeId) {
-        list = list.filter((b) => !b.institutionId || b.institutionId === selectedCollegeId);
+      const isRetail = institutionCategory === 'RETAIL';
+      const isAll = institutionCategory === 'ALL';
+      const instIds = new Set(institutions.filter((i) => (isSchoolMode ? i.type === 'SCHOOL' : i.type !== 'SCHOOL')).map((i) => i.id));
+      if (isAll) {
+        // Show all batches
+      } else if (isRetail) {
+        list = list.filter((b) => !b.institutionId || b.institutionId === 'inst-01');
+      } else if (!isOverall && selectedCollegeId) {
+        list = list.filter((b) => b.institutionId === selectedCollegeId);
+      } else {
+        list = list.filter((b) => instIds.has(b.institutionId));
       }
       return list;
     }
     return [];
-  }, [dbBatches, isOverall, selectedCollegeId]);
+  }, [dbBatches, isOverall, selectedCollegeId, institutionCategory, isSchoolMode, institutions]);
 
   const scopedCourses = useMemo(() => {
     // Strictly live DB courses
     if (dbCourses.length > 0) {
-      let filtered = dbCourses;
-      if (!isOverall && selectedCollegeId) {
-        filtered = filtered.filter((c) => !c.tenantId || c.tenantId === selectedCollegeId);
-      }
+      const isRetail = institutionCategory === 'RETAIL';
+      const isAll = institutionCategory === 'ALL';
+      const instIds = new Set(institutions.filter((i) => (isSchoolMode ? i.type === 'SCHOOL' : i.type !== 'SCHOOL')).map((i) => i.id));
+      let filtered = isAll ? dbCourses : dbCourses.filter((c) => {
+        const cInstId = c.institutionId || c.tenantId || null;
+        if (isRetail) return c.targetSegment === 'RETAIL' || (!cInstId && !c.targetSegment);
+        if (!isOverall && selectedCollegeId) {
+          return cInstId === selectedCollegeId || (!cInstId && c.targetSegment === institutionCategory);
+        }
+        return c.targetSegment === institutionCategory || (cInstId && instIds.has(cInstId));
+      });
       return filtered.map((c, i) => ({
         id: c.id,
         code: c.code,
@@ -182,28 +186,43 @@ export default function AcademicManagerDashboardPage() {
       }));
     }
     return [];
-  }, [dbCourses, isSchoolMode, isOverall, selectedCollegeId]);
+  }, [dbCourses, isSchoolMode, isOverall, selectedCollegeId, institutionCategory, institutions]);
 
   // Aggregate Metrics based on real database records
   const totalStudentsCount = useMemo(() => {
     if (dbStudents.length > 0) {
-      if (isOverall) return dbStudents.length;
-      return dbStudents.filter((s) => !s.tenantId || s.tenantId === selectedCollegeId).length;
+      const isRetail = institutionCategory === 'RETAIL';
+      const isAll = institutionCategory === 'ALL';
+      const instIds = new Set(institutions.filter((i) => (isSchoolMode ? i.type === 'SCHOOL' : i.type !== 'SCHOOL')).map((i) => i.id));
+      return dbStudents.filter((s) => {
+        if (isAll) return true;
+        const sInstId = s.institutionId || s.tenantId || s.collegeId || null;
+        if (isRetail) return !sInstId;
+        if (!isOverall && selectedCollegeId) {
+          return sInstId === selectedCollegeId || (selectedCollege?.code && s.tenantCode === selectedCollege.code);
+        }
+        return sInstId && instIds.has(sInstId);
+      }).length;
     }
-    return 20;
-  }, [dbStudents, isOverall, selectedCollegeId]);
+    return 0;
+  }, [dbStudents, isOverall, selectedCollegeId, selectedCollege, institutionCategory, isSchoolMode, institutions]);
 
   const totalBatchesCount = useMemo(() => {
-    return scopedBatches.length || 2;
+    return scopedBatches.length;
   }, [scopedBatches]);
 
   const totalCoursesCount = useMemo(() => {
-    return scopedCourses.length || 1;
+    return scopedCourses.length;
   }, [scopedCourses]);
 
   const totalActiveClassesCount = useMemo(() => {
-    return dbLiveClasses.length || 11;
-  }, [dbLiveClasses]);
+    const batchIds = new Set(scopedBatches.map((b) => b.id));
+    return dbLiveClasses.filter((c) => {
+      if (c.batchId && batchIds.size > 0) return batchIds.has(c.batchId);
+      if (c.institutionId && !isOverall && selectedCollegeId) return c.institutionId === selectedCollegeId;
+      return isOverall && batchIds.size === 0;
+    }).length;
+  }, [dbLiveClasses, scopedBatches, isOverall, selectedCollegeId]);
 
   // Today's Live Sessions filtered strictly by isScheduledToday from DB
   const todayLiveSessions = useMemo(() => {
@@ -271,46 +290,82 @@ export default function AcademicManagerDashboardPage() {
   }, [isSchoolMode, schoolMatrices, collegeMatrices]);
 
   return (
-    <div className="space-y-6 pb-12 font-sans">
-      <Breadcrumbs items={[{ label: 'Academic Manager' }, { label: 'Dashboard' }]} />
-
+    <div className="bg-[#F7F6FB] -m-4 sm:-m-6 p-4 sm:p-6 min-h-screen space-y-6 pb-12 font-sans">
       <CollegeFilterBar />
 
-      {/* ─── 1. Welcome Header ─── */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-gradient-to-r from-[#061A36] via-[#092B5A] to-[#1E3A8A] p-5 sm:p-6 rounded-2xl text-white shadow-lg">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-cyan-400/20 text-cyan-300 uppercase tracking-wider border border-cyan-400/30">
-              Classes & Learning
-            </span>
-            <span className="text-xs text-blue-200">
-              {isOverall ? 'All Campuses' : selectedCollege?.name}
-            </span>
+      {/* ─── 1. Welcome Card (Student Dashboard Theme) ─── */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs">
+        <div className="flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-xl bg-[#0052CC] text-white flex items-center justify-center font-black text-sm shrink-0 shadow-xs">
+            AM
           </div>
-          <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight">
-            Academic Manager Dashboard
-          </h1>
-          <p className="text-xs text-slate-300 max-w-2xl leading-relaxed">
-            Monitor daily live classes, student batches, course subjects, teacher assignments, and attendance.
-          </p>
+          <div>
+            <div className="flex items-center gap-2">
+              <h1 className="text-base sm:text-lg font-black text-[#0B2447] tracking-tight">
+                Welcome, Academic Coordinator!
+              </h1>
+              <span className="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-blue-50 text-[#0052CC] border border-blue-100">
+                {isOverall ? 'All Campuses' : selectedCollege?.code || 'CAMPUS'}
+              </span>
+            </div>
+            <p className="text-xs text-slate-500 mt-0.5">
+              {isOverall ? 'All Campuses (Consolidated)' : selectedCollege?.name} • Academic Operations
+            </p>
+          </div>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
           <Link
             href="/academic-manager/courses"
-            className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 shadow-md"
+            className="px-3.5 py-2 bg-white hover:bg-slate-50 text-[#0B2447] border border-slate-200 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5"
           >
-            <BookOpen className="w-4 h-4" />
+            <BookOpen className="w-3.5 h-3.5 text-[#0052CC]" />
             <span>Courses</span>
           </Link>
+          <button
+            type="button"
+            onClick={() => setIsAddTeamOpen(true)}
+            className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-[#0B2447] rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer"
+          >
+            <Users className="w-3.5 h-3.5 text-[#0052CC]" />
+            <span>+ Assistant Manager</span>
+          </button>
           <Link
             href="/academic-manager/batches"
-            className="px-3.5 py-2 bg-white/10 hover:bg-white/20 text-white rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 border border-white/20"
+            className="px-3.5 py-2 bg-[#0052CC] hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 shadow-xs"
           >
-            <Layers className="w-4 h-4" />
+            <Layers className="w-3.5 h-3.5" />
             <span>Student Batches</span>
           </Link>
         </div>
+      </div>
+
+      {/* ─── 1B. Deep Navy Operations Hero Banner ─── */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-gradient-to-r from-[#061A36] via-[#092B5A] to-[#0052CC] p-5 sm:p-6 rounded-2xl text-white shadow-md">
+        <div className="space-y-1.5">
+          <div className="flex items-center gap-2">
+            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-rose-500/20 text-rose-300 border border-rose-400/30 uppercase tracking-wider">
+              Live Operations
+            </span>
+            <span className="text-xs text-blue-200 font-medium">
+              {totalActiveClassesCount} Weekly Studio Sessions • {totalStudentsCount} Enrolled Learners
+            </span>
+          </div>
+          <h2 className="text-base sm:text-lg font-extrabold text-white tracking-tight">
+            Academic Control Center — {isOverall ? 'All Campuses' : selectedCollege?.name}
+          </h2>
+          <p className="text-xs text-blue-100/80">
+            Monitor live classes, faculty schedules, batch capacity, and student attendance in real time.
+          </p>
+        </div>
+
+        <Link
+          href="/academic-manager/live-classes"
+          className="px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-extrabold transition-colors flex items-center gap-1.5 shadow-md shrink-0"
+        >
+          <Video className="w-4 h-4" />
+          <span>View Live Classes →</span>
+        </Link>
       </div>
 
       {/* ─── 2. Key Academic KPIs (Real Active Operations) ─── */}
@@ -606,240 +661,6 @@ export default function AcademicManagerDashboardPage() {
         </div>
       </div>
 
-      {/* ─── 4. Standard Class Hours & Course Plans ─── */}
-      <div className="space-y-6">
-        {/* Toggle Indicator banner */}
-        <div className="flex items-center justify-between p-3.5 bg-slate-100 rounded-2xl border border-slate-200">
-          <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-blue-600 animate-pulse" />
-            <span className="text-xs font-bold text-slate-800">
-              Current Teaching Plan: <strong className={isSchoolMode ? 'text-emerald-700' : 'text-blue-700'}>{isSchoolMode ? '🏫 Schools (35 to 60 Mins Periods)' : '🏛️ Colleges (Normal / Fast / Intensive Batches)'}</strong>
-            </span>
-          </div>
-          <span className="text-[11px] font-semibold text-slate-500">
-            Course Hours Standards
-          </span>
-        </div>
-
-        {/* Show ONLY Relevant Table according to mode (No clutter, Clean View) */}
-        {isSchoolMode ? (
-          /* Table 1: Period Categories & Sub-Level Metrics (Schools Focus) */
-          <div className="bg-white rounded-2xl border border-emerald-300 ring-2 ring-emerald-100 shadow-md overflow-hidden transition-all">
-            <div className="p-4 sm:p-5 bg-gradient-to-r from-emerald-950 via-teal-950 to-slate-900 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <div className="flex items-center gap-2 mb-1">
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-                    Schools Standard Table • Period Breakdown
-                  </span>
-                  <span className="text-xs text-slate-300">Period Durations (35m to 60m)</span>
-                </div>
-                <h2 className="text-sm sm:text-base font-black tracking-tight text-white">
-                  School Class Hours & Period Breakdown (A1.1 to B1.4)
-                </h2>
-                <p className="text-[11px] text-slate-300 mt-0.5">
-                  Languages: <strong>French / German / Spanish / Korean</strong> • Teaching hours exclusive of assessment & final exam.
-                </p>
-              </div>
-              <div className="flex items-center gap-1.5 self-start sm:self-auto">
-                <span className="text-[10px] font-bold px-2.5 py-1 rounded-lg bg-white/10 text-white border border-white/20">
-                  {schoolMatrices.length > 0 ? `${schoolMatrices.length} Levels Synced (DB)` : '9 Levels Available'}
-                </span>
-              </div>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs border-collapse">
-                <thead>
-                  <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-black uppercase text-[10px] tracking-wider">
-                    <th className="py-2.5 px-3 sticky left-0 bg-slate-50 z-10 border-r border-slate-200">Level</th>
-                    <th className="py-2.5 px-2.5 border-r border-slate-200 text-center">Course Hours</th>
-                    <th className="py-2.5 px-2.5 border-r border-slate-200 text-center">Assessments</th>
-                    <th className="py-2.5 px-2.5 border-r border-slate-200 text-center">Human Speaking (2 Wks)</th>
-                    <th className="py-2.5 px-2.5 border-r border-slate-200 text-center">AI Speaking / Day</th>
-                    <th className="py-2 px-2 text-center border-r border-slate-200 bg-blue-50/50" colSpan={2}>
-                      <div className="font-bold text-blue-900">Period 1 (35m)</div>
-                      <div className="text-[9px] font-normal text-blue-700">Wk | Tot</div>
-                    </th>
-                    <th className="py-2 px-2 text-center border-r border-slate-200 bg-sky-50/50" colSpan={2}>
-                      <div className="font-bold text-sky-900">Period 2 (40m)</div>
-                      <div className="text-[9px] font-normal text-sky-700">Wk | Tot</div>
-                    </th>
-                    <th className="py-2 px-2 text-center border-r border-slate-200 bg-indigo-50/50" colSpan={2}>
-                      <div className="font-bold text-indigo-900">Period 3 (45m)</div>
-                      <div className="text-[9px] font-normal text-indigo-700">Wk | Tot</div>
-                    </th>
-                    <th className="py-2 px-2 text-center border-r border-slate-200 bg-purple-50/50" colSpan={2}>
-                      <div className="font-bold text-purple-900">Period 4 (50m)</div>
-                      <div className="text-[9px] font-normal text-purple-700">Wk | Tot</div>
-                    </th>
-                    <th className="py-2 px-2 text-center border-r border-slate-200 bg-teal-50/50" colSpan={2}>
-                      <div className="font-bold text-teal-900">Period 5 (55m)</div>
-                      <div className="text-[9px] font-normal text-teal-700">Wk | Tot</div>
-                    </th>
-                    <th className="py-2 px-2 text-center bg-emerald-50/50" colSpan={2}>
-                      <div className="font-bold text-emerald-900">Period 6 (60m)</div>
-                      <div className="text-[9px] font-normal text-emerald-700">Wk | Tot</div>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {schoolMatrices.length === 0 ? (
-                    <tr>
-                      <td colSpan={17} className="py-8 text-center text-slate-500">
-                        <p className="text-xs font-bold text-slate-700">Loading School Class Plans from Database...</p>
-                        <p className="text-[11px] text-slate-400 mt-0.5">Fetching 9 CEFR sub-levels (A1.1 to B1.4)...</p>
-                      </td>
-                    </tr>
-                  ) : (
-                    schoolMatrices.map((row) => (
-                      <tr key={row.levelCode} className="hover:bg-slate-50/80 transition font-medium">
-                        <td className="py-2.5 px-3 sticky left-0 bg-white font-bold text-slate-900 border-r border-slate-200">
-                          <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-900 font-black mr-1 text-[11px]">
-                            {row.levelCode}
-                          </span>
-                        </td>
-                        <td className="py-2.5 px-2.5 text-center border-r border-slate-200 font-bold text-slate-800">
-                          {row.durationHours}h
-                        </td>
-                        <td className="py-2.5 px-2.5 text-center border-r border-slate-200 text-blue-700 font-bold">
-                          {row.assessmentsCount}
-                        </td>
-                        <td className="py-2.5 px-2.5 text-center border-r border-slate-200 text-purple-700 font-bold">
-                          {row.humanSpeakingMinutesPer2Wk}m
-                        </td>
-                        <td className="py-2.5 px-2.5 text-center border-r border-slate-200 text-emerald-700 font-bold">
-                          {row.aiSpeakingTimesPerDay}x
-                        </td>
-
-                        {/* Cat 1 */}
-                        <td className="py-2.5 px-1.5 text-center text-slate-700 font-bold bg-blue-50/20">{row.cat1PeriodsPerWeek}</td>
-                        <td className="py-2.5 px-1.5 text-center text-blue-900 font-black border-r border-slate-200 bg-blue-50/30">{row.cat1TotalPeriods}</td>
-
-                        {/* Cat 2 */}
-                        <td className="py-2.5 px-1.5 text-center text-slate-700 font-bold bg-sky-50/20">{row.cat2PeriodsPerWeek}</td>
-                        <td className="py-2.5 px-1.5 text-center text-sky-900 font-black border-r border-slate-200 bg-sky-50/30">{row.cat2TotalPeriods}</td>
-
-                        {/* Cat 3 */}
-                        <td className="py-2.5 px-1.5 text-center text-slate-700 font-bold bg-indigo-50/20">{row.cat3PeriodsPerWeek}</td>
-                        <td className="py-2.5 px-1.5 text-center text-indigo-900 font-black border-r border-slate-200 bg-indigo-50/30">{row.cat3TotalPeriods}</td>
-
-                        {/* Cat 4 */}
-                        <td className="py-2.5 px-1.5 text-center text-slate-700 font-bold bg-purple-50/20">{row.cat4PeriodsPerWeek}</td>
-                        <td className="py-2.5 px-1.5 text-center text-purple-900 font-black border-r border-slate-200 bg-purple-50/30">{row.cat4TotalPeriods}</td>
-
-                        {/* Cat 5 */}
-                        <td className="py-2.5 px-1.5 text-center text-slate-700 font-bold bg-teal-50/20">{row.cat5PeriodsPerWeek}</td>
-                        <td className="py-2.5 px-1.5 text-center text-teal-900 font-black border-r border-slate-200 bg-teal-50/30">{row.cat5TotalPeriods}</td>
-
-                        {/* Cat 6 */}
-                        <td className="py-2.5 px-1.5 text-center text-slate-700 font-bold bg-emerald-50/20">{row.cat6PeriodsPerWeek}</td>
-                        <td className="py-2.5 px-1.5 text-center text-emerald-900 font-black bg-emerald-50/30">{row.cat6TotalPeriods}</td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        ) : (
-          /* Table 2: Pacing Modes (Standard, Intensive, Super-Intensive) */
-          <div className="bg-white rounded-2xl border border-blue-300 ring-2 ring-blue-100 shadow-md overflow-hidden transition-all">
-            <div className="p-4 sm:p-5 bg-gradient-to-r from-blue-950 via-indigo-950 to-slate-900 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <div className="flex items-center gap-2 mb-1">
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-blue-500/20 text-blue-300 border border-blue-400/30">
-                    Colleges Class Hours & Durations • Higher Education
-                  </span>
-                  <span className="text-xs text-slate-300">Normal (60m) | Fast (90m) | Intensive (120m)</span>
-                </div>
-                <h2 className="text-sm sm:text-base font-black tracking-tight text-white">
-                  College Course & Study Plans (CEFR A1–B2 & Japanese JLPT N5–N2)
-                </h2>
-              </div>
-              <div className="flex items-center gap-1.5 self-start sm:self-auto">
-                <span className="text-[10px] font-bold px-2.5 py-1 rounded-lg bg-white/10 text-white border border-white/20">
-                  {collegeMatrices.length > 0 ? `${collegeMatrices.length} Plans Synced (DB)` : '8 Plans Available'}
-                </span>
-              </div>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs border-collapse">
-                <thead>
-                  <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-black uppercase text-[10px] tracking-wider">
-                    <th className="py-2.5 px-3 sticky left-0 bg-slate-50 z-10 border-r border-slate-200">Level</th>
-                    <th className="py-2.5 px-2.5 border-r border-slate-200 text-center">Hours</th>
-                    <th className="py-2.5 px-2.5 border-r border-slate-200 text-center">Assessments</th>
-                    <th className="py-2.5 px-2.5 border-r border-slate-200 text-center">Speaking Mins/Wk</th>
-                    <th className="py-2.5 px-2.5 border-r border-slate-200 text-center">AI Speaking</th>
-                    <th className="py-2 px-2 text-center border-r border-slate-200 bg-blue-50/50" colSpan={4}>
-                      <div className="font-bold text-blue-900">Normal Study Plan</div>
-                      <div className="text-[9px] font-normal text-blue-700">Mins | Sess | Wk | Mo</div>
-                    </th>
-                    <th className="py-2 px-2 text-center border-r border-slate-200 bg-amber-50/50" colSpan={4}>
-                      <div className="font-bold text-amber-900">Fast Study Plan</div>
-                      <div className="text-[9px] font-normal text-amber-700">Mins | Sess | Wk | Mo</div>
-                    </th>
-                    <th className="py-2 px-2 text-center bg-rose-50/50" colSpan={4}>
-                      <div className="font-bold text-rose-900">Intensive Study Plan</div>
-                      <div className="text-[9px] font-normal text-rose-700">Mins | Sess | Wk | Mo</div>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {collegeMatrices.length === 0 ? (
-                    <tr>
-                      <td colSpan={17} className="py-8 text-center text-slate-500">
-                        <p className="text-xs font-bold text-slate-700">Loading College Course Plans from Database...</p>
-                        <p className="text-[11px] text-slate-400 mt-0.5">Fetching 8 higher education study plans (CEFR A1-B2 & JLPT N5-N2)...</p>
-                      </td>
-                    </tr>
-                  ) : (
-                    collegeMatrices.map((row) => (
-                      <tr key={row.levelCode} className="hover:bg-slate-50/80 transition font-medium">
-                        <td className="py-2.5 px-3 sticky left-0 bg-white font-bold text-slate-900 border-r border-slate-200">
-                          <div className="font-black text-slate-900">{row.levelCode}</div>
-                          <div className="text-[10px] text-slate-500">{row.languageGroup}</div>
-                        </td>
-                        <td className="py-2.5 px-2.5 text-center border-r border-slate-200 font-bold text-slate-800">
-                          {row.durationHours}h
-                        </td>
-                        <td className="py-2.5 px-2.5 text-center border-r border-slate-200 text-blue-700 font-bold">
-                          {row.assessmentsCount}
-                        </td>
-                        <td className="py-2.5 px-2.5 text-center border-r border-slate-200 text-purple-700 font-bold">
-                          {row.humanSpeakingMinutesPerWk}m
-                        </td>
-                        <td className="py-2.5 px-2.5 text-center border-r border-slate-200 text-emerald-700 font-bold">
-                          {row.aiSpeakingTimesPerDay}x
-                        </td>
-
-                        {/* Standard */}
-                        <td className="py-2.5 px-1 text-center text-slate-700 bg-blue-50/20">{row.stdMinsPerSession || '-'}</td>
-                        <td className="py-2.5 px-1 text-center font-bold text-blue-900 bg-blue-50/20">{row.stdTotalSessions || '-'}</td>
-                        <td className="py-2.5 px-1 text-center text-slate-700 bg-blue-50/20">{row.stdSessionsPerWeek || '-'}</td>
-                        <td className="py-2.5 px-1 text-center font-black text-blue-900 border-r border-slate-200 bg-blue-50/30">{row.stdMonthsRequired ? `${row.stdMonthsRequired}m` : '-'}</td>
-
-                        {/* Intensive */}
-                        <td className="py-2.5 px-1 text-center text-slate-700 bg-amber-50/20">{row.intMinsPerSession || '-'}</td>
-                        <td className="py-2.5 px-1 text-center font-bold text-amber-900 bg-amber-50/20">{row.intTotalSessions || '-'}</td>
-                        <td className="py-2.5 px-1 text-center text-slate-700 bg-amber-50/20">{row.intSessionsPerWeek || '-'}</td>
-                        <td className="py-2.5 px-1 text-center font-black text-amber-900 border-r border-slate-200 bg-amber-50/30">{row.intMonthsRequired ? `${row.intMonthsRequired}m` : '-'}</td>
-
-                        {/* Super-Intensive */}
-                        <td className="py-2.5 px-1 text-center text-slate-700 bg-rose-50/20">{row.supMinsPerSession || '-'}</td>
-                        <td className="py-2.5 px-1 text-center font-bold text-rose-900 bg-rose-50/20">{row.supTotalSessions || '-'}</td>
-                        <td className="py-2.5 px-1 text-center text-slate-700 bg-rose-50/20">{row.supSessionsPerWeek || '-'}</td>
-                        <td className="py-2.5 px-1 text-center font-black text-rose-900 bg-rose-50/30">{row.supMonthsRequired ? `${row.supMonthsRequired}m` : '-'}</td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
-      </div>
 
       {/* 🎬 GOOGLE MEET STYLE LIVE INSPECTION ROOM */}
       {inspectingSession && (
@@ -849,6 +670,15 @@ export default function AcademicManagerDashboardPage() {
           session={inspectingSession}
         />
       )}
+      <CreateTeamMemberDrawer
+        isOpen={isAddTeamOpen}
+        onClose={() => setIsAddTeamOpen(false)}
+        title="Add Assistant Academic Manager"
+        subtitle="Create a scoped sub-admin account under Academic Operations"
+        allowedRoles={[
+          { id: 'ASSISTANT_ACADEMIC_MANAGER', label: 'Assistant Academic Manager' },
+        ]}
+      />
     </div>
   );
 }

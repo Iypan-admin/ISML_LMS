@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — COLLEGE ADMIN: FACULTY & TUTORS HUB
+// AiYpan LMS — COLLEGE ADMIN: FACULTY & TUTORS HUB
 // (/college-admin/faculty)
 // ============================================================================
 

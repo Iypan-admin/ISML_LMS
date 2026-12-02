@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — SEMESTERS MANAGEMENT
+// AiYpan LMS — SEMESTERS MANAGEMENT
 // ============================================================================
 
 "use client";
@@ -11,7 +11,6 @@ import DataTable, { Column } from '@/components/common/DataTable';
 import StatusBadge from '@/components/common/StatusBadge';
 import { Can } from '@/context/AuthRbacContext';
 import { Semester } from '@/types/rbac';
-import { mockSemesters, mockPrograms, mockDepartments } from '@/mock/superAdminData';
 import CreateSemesterDrawer from '@/components/super-admin/academic/CreateSemesterDrawer';
 import DeleteConfirmDrawer from '@/components/common/DeleteConfirmDrawer';
 import CollegeFilterBar from '@/components/common/CollegeFilterBar';
@@ -21,7 +20,7 @@ import { useToast } from '@/context/ToastContext';
 export default function SemestersPage() {
   const { showSuccess } = useToast();
   const { selectedCollegeId, isOverall } = useCollege();
-  const [semesters, setSemesters] = useState<Semester[]>(mockSemesters);
+  const [semesters, setSemesters] = useState<Semester[]>([]);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [editSemester, setEditSemester] = useState<Semester | null>(null);
   const [deleteSemester, setDeleteSemester] = useState<Semester | null>(null);
@@ -29,8 +28,8 @@ export default function SemestersPage() {
   // Filter semesters based on selected college or overall
   const displaySemesters = semesters.filter((s) => {
     if (isOverall) return true;
-    const prog = mockPrograms.find((p) => p.id === s.programId);
-    const dept = mockDepartments.find((d) => d.id === prog?.departmentId);
+    const prog = ([] as any[]).find((p) => p.id === s.programId);
+    const dept = ([] as any[]).find((d) => d.id === prog?.departmentId);
     return !dept?.institutionId || dept.institutionId === selectedCollegeId;
   });
 

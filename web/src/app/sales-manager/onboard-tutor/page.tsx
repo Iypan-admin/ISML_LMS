@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML LMS — SALES & ADMISSION PORTAL: ONBOARD TUTOR / FACULTY
+// AiYpan — SALES & ADMISSION PORTAL: ONBOARD TUTOR / FACULTY
 // (/sales-manager/onboard-tutor)
 // Sales and Admissions Desk creates & onboards certified foreign language tutors
 // ============================================================================

@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — PARENT APP SHELL & NAVIGATION FRAMEWORK
+// AiYpan LMS — PARENT APP SHELL & NAVIGATION FRAMEWORK
 // Ultra-Premium Theme Matching Academic Manager & Super Admin
 // Sleek Single-Line Header, Elegant Ward Switcher Modal/Dropdown & Pure Pro Typography
 // ============================================================================
@@ -88,10 +88,10 @@ export function ParentSidebar({ onCloseMobile }: { onCloseMobile?: () => void })
       <div className="px-4 py-3.5 bg-[#071730] border-b border-[#1E3A8A] flex items-center justify-between shrink-0">
         <Link href="/parent/dashboard" onClick={onCloseMobile} className="flex items-center gap-2.5 group">
           <div className="relative w-7 h-7 shrink-0 transition-transform group-hover:scale-105">
-            <Image src="/logo.png" alt="ISML Logo" fill sizes="28px" className="object-contain" priority />
+            <Image src="/brand/aiypan-icon.png" unoptimized alt="ISML Logo" fill sizes="28px" className="object-contain" priority />
           </div>
           <div className="flex items-center gap-2">
-            <span className="font-extrabold text-sm text-white tracking-tight">ISML LMS</span>
+            <span className="font-extrabold text-sm text-white tracking-tight">AiYpan</span>
             <span className="px-2 py-0.5 rounded text-[9px] font-black bg-emerald-500 text-slate-950 tracking-wider uppercase shadow-xs">
               PARENT
             </span>
@@ -392,7 +392,7 @@ export default function ParentAppShell({ children }: { children: React.ReactNode
               {/* Main Content Area */}
               <div className="flex-1 lg:pl-72 flex flex-col min-w-0">
                 <ParentHeader onOpenMobile={() => setMobileOpen(true)} />
-                <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full">
+                <main className="flex-1 p-4 sm:p-6 lg:p-8 w-full w-full">
                   {children}
                 </main>
               </div>

@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML LMS — SALES MANAGER: ONBOARD COLLEGE & SCHOOL PARTNERS
+// AiYpan — SALES MANAGER: ONBOARD COLLEGE & SCHOOL PARTNERS
 // Institutional Tenant Provisioning & Administrator Credentials Auto-Dispatch
 // ============================================================================
 
@@ -31,7 +31,6 @@ import StatusBadge from '@/components/common/StatusBadge';
 import StatusToggleSwitch from '@/components/common/StatusToggleSwitch';
 import DeleteConfirmDrawer from '@/components/common/DeleteConfirmDrawer';
 import { Institution } from '@/types/rbac';
-import { mockInstitutions } from '@/mock/superAdminData';
 import { useToast } from '@/context/ToastContext';
 import OnboardCollegeDrawer from '@/components/super-admin/institutions/OnboardCollegeDrawer';
 import { fastFetch } from '@/lib/fastCache';
@@ -46,7 +45,7 @@ export default function SalesManagerOnboardInstitutionPage() {
 
   // Fetch only genuine institutions from Backend API / Database (Zero Mock Data)
   useEffect(() => {
-    fetch('https://ismllms-production.up.railway.app/api/portals/institutions')
+    fetch('/api/portals/institutions')
       .then((res) => res.json())
       .then((json) => {
         setIsLoading(false);
@@ -97,7 +96,7 @@ export default function SalesManagerOnboardInstitutionPage() {
     showSuccess(`Institution "${updatedInst.name}" updated successfully.`);
     setEditingInst(null);
 
-    fetch(`https://ismllms-production.up.railway.app/api/portals/institutions/${updatedInst.id}/update`, {
+    fetch(`/api/portals/institutions/${updatedInst.id}/update`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(updatedInst),
@@ -111,7 +110,7 @@ export default function SalesManagerOnboardInstitutionPage() {
     showSuccess(`Institution "${deleteTarget.name}" deleted.`);
     setDeleteTarget(null);
 
-    fetch(`https://ismllms-production.up.railway.app/api/portals/institutions/${targetId}/delete`, {
+    fetch(`/api/portals/institutions/${targetId}/delete`, {
       method: 'POST',
     }).catch(() => null);
   };
@@ -124,7 +123,7 @@ export default function SalesManagerOnboardInstitutionPage() {
       )
     );
 
-    fetch(`https://ismllms-production.up.railway.app/api/portals/institutions/${inst.id}/update`, {
+    fetch(`/api/portals/institutions/${inst.id}/update`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status: nextStatus }),

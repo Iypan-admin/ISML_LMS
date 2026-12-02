@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — ACADEMIC HIERARCHY SERVICE CONTRACT
+// AiYpan LMS — ACADEMIC HIERARCHY SERVICE CONTRACT
 // Department → Program → Batch → Semester → Subject → Module → Topic
 // ============================================================================
 
@@ -12,78 +12,50 @@ import {
   AcademicModule,
   AcademicTopic,
 } from '@/types/rbac';
-import {
-  mockDepartments,
-  mockPrograms,
-  mockBatches,
-  mockSemesters,
-  mockSubjects,
-  mockModules,
-  mockTopics,
-} from '@/mock/superAdminData';
 
 export const academicService = {
   // Departments
   async getDepartments(): Promise<Department[]> {
-    await new Promise((r) => setTimeout(r, 60));
-    return [...mockDepartments];
+    return [];
   },
 
   // Programs
-  async getPrograms(departmentId?: string): Promise<Program[]> {
-    await new Promise((r) => setTimeout(r, 60));
-    if (departmentId && departmentId !== 'ALL') {
-      return mockPrograms.filter((p) => p.departmentId === departmentId);
-    }
-    return [...mockPrograms];
+  async getPrograms(_departmentId?: string): Promise<Program[]> {
+    const res = await fetch('/api/portals/courses');
+    if (!res.ok) return [];
+    const json = await res.json();
+    return Array.isArray(json?.data) ? json.data : [];
   },
 
   // Batches
   async getBatches(programId?: string): Promise<Batch[]> {
-    await new Promise((r) => setTimeout(r, 60));
+    const res = await fetch('/api/portals/batches');
+    if (!res.ok) return [];
+    const json = await res.json();
+    const data: Batch[] = Array.isArray(json?.data) ? json.data : [];
     if (programId && programId !== 'ALL') {
-      return mockBatches.filter((b) => b.programId === programId);
-    }
-    return [...mockBatches];
-  },
-
-  // Semesters
-  async getSemesters(programId?: string): Promise<Semester[]> {
-    await new Promise((r) => setTimeout(r, 60));
-    if (programId && programId !== 'ALL') {
-      return mockSemesters.filter((s) => s.programId === programId);
-    }
-    return [...mockSemesters];
-  },
-
-  // Subjects
-  async getSubjects(programId?: string, semesterNumber?: number): Promise<Subject[]> {
-    await new Promise((r) => setTimeout(r, 60));
-    let data = [...mockSubjects];
-    if (programId && programId !== 'ALL') {
-      data = data.filter((s) => s.programId === programId);
-    }
-    if (semesterNumber) {
-      data = data.filter((s) => s.semesterNumber === semesterNumber);
+      return data.filter((b) => b.programId === programId);
     }
     return data;
   },
 
+  // Semesters
+  async getSemesters(_programId?: string): Promise<Semester[]> {
+    return [];
+  },
+
+  // Subjects
+  async getSubjects(_programId?: string, _semesterNumber?: number): Promise<Subject[]> {
+    return [];
+  },
+
   // Modules
-  async getModules(subjectId?: string): Promise<AcademicModule[]> {
-    await new Promise((r) => setTimeout(r, 60));
-    if (subjectId && subjectId !== 'ALL') {
-      return mockModules.filter((m) => m.subjectId === subjectId);
-    }
-    return [...mockModules];
+  async getModules(_subjectId?: string): Promise<AcademicModule[]> {
+    return [];
   },
 
   // Topics
-  async getTopics(moduleId?: string): Promise<AcademicTopic[]> {
-    await new Promise((r) => setTimeout(r, 60));
-    if (moduleId && moduleId !== 'ALL') {
-      return mockTopics.filter((t) => t.moduleId === moduleId);
-    }
-    return [...mockTopics];
+  async getTopics(_moduleId?: string): Promise<AcademicTopic[]> {
+    return [];
   },
 };

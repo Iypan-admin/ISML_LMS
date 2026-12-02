@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — EMPTY STATE COMPONENT
+// AiYpan LMS — EMPTY STATE COMPONENT
 // ============================================================================
 
 import React from 'react';

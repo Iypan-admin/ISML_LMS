@@ -1,18 +1,21 @@
 // ============================================================================
-// ISML COLLEGE LMS — MONITORING & REPORTING SERVICE CONTRACT
+// AiYpan LMS — MONITORING & REPORTING SERVICE CONTRACT
 // ============================================================================
 
 import { AttendanceRecord, ResultRecord } from '@/types/rbac';
-import { mockAttendanceRecords, mockResults } from '@/mock/superAdminData';
 
 export const monitoringService = {
   async getAttendanceSummary(): Promise<AttendanceRecord[]> {
-    await new Promise((r) => setTimeout(r, 60));
-    return [...mockAttendanceRecords];
+    const res = await fetch('/api/portals/attendance');
+    if (!res.ok) return [];
+    const json = await res.json();
+    return Array.isArray(json?.data) ? json.data : [];
   },
 
   async getResults(): Promise<ResultRecord[]> {
-    await new Promise((r) => setTimeout(r, 60));
-    return [...mockResults];
+    const res = await fetch('/api/portals/assessments');
+    if (!res.ok) return [];
+    const json = await res.json();
+    return Array.isArray(json?.data) ? json.data : [];
   },
 };

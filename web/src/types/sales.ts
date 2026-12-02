@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML LMS — SALES & ADMISSION CRM TYPE DEFINITIONS
+// AiYpan — SALES & ADMISSION CRM TYPE DEFINITIONS
 // Covers School vs College Admissions, Lead Pipeline, Inquiries, Registration Forms & Public Application
 // ============================================================================
 

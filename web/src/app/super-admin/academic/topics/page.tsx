@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — TOPICS MANAGEMENT
+// AiYpan LMS — TOPICS MANAGEMENT
 // ============================================================================
 
 "use client";
@@ -11,7 +11,6 @@ import DataTable, { Column } from '@/components/common/DataTable';
 import StatusBadge from '@/components/common/StatusBadge';
 import { Can } from '@/context/AuthRbacContext';
 import { AcademicTopic } from '@/types/rbac';
-import { mockTopics, mockModules, mockSubjects, mockPrograms, mockDepartments } from '@/mock/superAdminData';
 import CreateTopicDrawer from '@/components/super-admin/academic/CreateTopicDrawer';
 import DeleteConfirmDrawer from '@/components/common/DeleteConfirmDrawer';
 import CollegeFilterBar from '@/components/common/CollegeFilterBar';
@@ -21,7 +20,7 @@ import { useToast } from '@/context/ToastContext';
 export default function TopicsPage() {
   const { showSuccess } = useToast();
   const { selectedCollegeId, isOverall } = useCollege();
-  const [topics, setTopics] = useState<AcademicTopic[]>(mockTopics);
+  const [topics, setTopics] = useState<AcademicTopic[]>([]);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [editTopic, setEditTopic] = useState<AcademicTopic | null>(null);
   const [deleteTopic, setDeleteTopic] = useState<AcademicTopic | null>(null);
@@ -29,10 +28,10 @@ export default function TopicsPage() {
   // Filter topics based on selected college or overall
   const displayTopics = topics.filter((t) => {
     if (isOverall) return true;
-    const mod = mockModules.find((m) => m.id === t.moduleId);
-    const sub = mockSubjects.find((s) => s.id === mod?.subjectId);
-    const prog = mockPrograms.find((p) => p.id === sub?.programId);
-    const dept = mockDepartments.find((d) => d.id === prog?.departmentId);
+    const mod = ([] as any[]).find((m) => m.id === t.moduleId);
+    const sub = ([] as any[]).find((s) => s.id === mod?.subjectId);
+    const prog = ([] as any[]).find((p) => p.id === sub?.programId);
+    const dept = ([] as any[]).find((d) => d.id === prog?.departmentId);
     return !dept?.institutionId || dept.institutionId === selectedCollegeId;
   });
 

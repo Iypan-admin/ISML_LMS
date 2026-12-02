@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — FINANCE MANAGER MOCK DATA & TRANSACTION LEDGERS
+// AiYpan LMS — FINANCE MANAGER MOCK DATA & TRANSACTION LEDGERS
 // College-Centric Mock Records for Students, Fees, Transactions & Refunds
 // ============================================================================
 

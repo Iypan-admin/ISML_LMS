@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — ACADEMIC MANAGER APP SHELL & NAVIGATION FRAMEWORK
+// AiYpan LMS — ACADEMIC MANAGER APP SHELL & NAVIGATION FRAMEWORK
 // Fully Responsive Navy-Themed Architecture with Campus Scoper & Mobile Drawer
 // ============================================================================
 
@@ -129,10 +129,10 @@ export function AcademicManagerSidebar() {
       <div className="px-4 py-3 bg-[#041226] border-b border-[#153460] flex items-center justify-between shrink-0">
         <Link href="/academic-manager/dashboard" className="flex items-center gap-2.5">
           <div className="relative w-7 h-7 shrink-0">
-            <Image src="/logo.png" alt="ISML Logo" fill sizes="28px" className="object-contain" priority />
+            <Image src="/brand/aiypan-icon.png" unoptimized alt="ISML Logo" fill sizes="28px" className="object-contain" priority />
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="font-extrabold text-sm text-white tracking-tight">ISML LMS</span>
+            <span className="font-extrabold text-sm text-white tracking-tight">AiYpan</span>
             <span className="px-1.5 py-0.5 rounded text-[9px] font-black bg-blue-600 text-white tracking-wider">
               ACADEMIC
             </span>
@@ -266,81 +266,81 @@ export function AcademicManagerSidebar() {
 }
 
 export function AcademicManagerHeader() {
-  const { selectedCollegeId, setSelectedCollegeId, isOverall, institutions } = useCollege();
+  const {
+    selectedCollegeId,
+    setSelectedCollegeId,
+    institutionCategory,
+    setInstitutionCategory,
+    filteredInstitutions,
+    isSchoolMode,
+  } = useCollege();
   const [showNotificationDrawer, setShowNotificationDrawer] = useState(false);
 
   return (
     <>
       <header className="fixed lg:sticky top-0 left-0 right-0 lg:left-auto lg:right-auto z-50 bg-white/98 backdrop-blur-md border-b border-slate-200/90 px-3 sm:px-6 py-2.5 shadow-2xs font-sans transition-all w-full">
         <div className="flex items-center justify-between gap-2 sm:gap-4">
-          {/* Left: Brand Logo & College Scope */}
+          {/* Left: Brand Logo & Compact Segment/Campus Dropdowns */}
           <div className="flex items-center gap-2 sm:gap-3.5 shrink-0">
             <Link
               href="/academic-manager/dashboard"
               className="flex items-center gap-2 shrink-0 group focus:outline-none"
             >
               <div className="relative w-7 h-7 sm:w-8 sm:h-8 shrink-0 transition-transform group-hover:scale-105">
-                <Image src="/logo.png" alt="ISML Logo" fill className="object-contain" priority />
+                <Image src="/brand/aiypan-icon.png" unoptimized alt="ISML Logo" fill className="object-contain" priority />
               </div>
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="hidden sm:flex items-center shrink-0">
                 <span className="font-extrabold text-xs sm:text-sm text-[#061A36] tracking-tight whitespace-nowrap">
-                  ISML LMS
-                </span>
-                <span className="px-1.5 py-0.5 rounded text-[9px] font-black bg-blue-600 text-white tracking-wider">
-                  ACADEMIC
+                  AiYpan
                 </span>
               </div>
             </Link>
 
-            {/* Desktop / Tablet College Scope Selector */}
-            <div className="hidden md:flex items-center bg-slate-100 hover:bg-slate-200/80 border border-slate-200 rounded-xl px-2.5 py-1 text-xs transition-colors shadow-2xs">
-              <Building2 className="w-3.5 h-3.5 text-blue-600 mr-1.5 shrink-0" />
+            {/* Compact Segment & Campus Dropdowns */}
+            <div className="flex items-center gap-1 sm:gap-1.5 bg-slate-100/90 p-1 rounded-xl border border-slate-200/80">
               <select
-                id="header-college-select-desktop"
-                value={selectedCollegeId}
-                onChange={(e) => setSelectedCollegeId(e.target.value)}
-                className="bg-transparent text-slate-800 font-bold text-xs outline-none cursor-pointer pr-1 truncate max-w-[220px] lg:max-w-[280px]"
-                title="Select Campus Scope"
+                id="am-header-segment-select"
+                value={institutionCategory}
+                onChange={(e) => setInstitutionCategory(e.target.value as 'ALL' | 'COLLEGE' | 'SCHOOL')}
+                className={`px-2 py-1 rounded-lg text-[11px] font-bold outline-none cursor-pointer border transition-colors ${
+                  institutionCategory === 'COLLEGE'
+                    ? 'bg-[#0052CC] text-white border-[#0052CC]'
+                    : institutionCategory === 'SCHOOL'
+                      ? 'bg-emerald-600 text-white border-emerald-600'
+                      : institutionCategory === 'RETAIL'
+                        ? 'bg-violet-600 text-white border-violet-600'
+                        : 'bg-slate-800 text-white border-slate-800'
+                }`}
+                title="Select Segment"
               >
-                <option value={OVERALL_COLLEGE_ID}>🏛️ All Campuses (Consolidated)</option>
-                {institutions.map((inst) => (
-                  <option key={inst.id} value={inst.id}>
-                    🎓 {inst.name}
-                  </option>
-                ))}
+                <option value="ALL" className="bg-white text-slate-800">All</option>
+                <option value="COLLEGE" className="bg-white text-slate-800">College</option>
+                <option value="SCHOOL" className="bg-white text-slate-800">School</option>
               </select>
-              {isOverall ? (
-                <span className="ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-black bg-blue-50 text-blue-700 border border-blue-200 uppercase tracking-wider shrink-0">
-                  Global
-                </span>
-              ) : (
-                <span className="ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-black bg-indigo-50 text-indigo-700 border border-indigo-200 uppercase tracking-wider shrink-0">
-                  Campus
-                </span>
+
+              {institutionCategory !== 'ALL' && (
+                <select
+                  id="am-header-college-select"
+                  value={selectedCollegeId}
+                  onChange={(e) => setSelectedCollegeId(e.target.value)}
+                  className="bg-white border border-slate-200/80 rounded-lg px-2 py-1 text-slate-700 font-semibold text-[11px] outline-none cursor-pointer truncate max-w-[110px] sm:max-w-[180px] lg:max-w-[220px]"
+                  title={`Select ${isSchoolMode ? 'School' : 'College'} Scope`}
+                >
+                  <option value={OVERALL_COLLEGE_ID}>
+                    {isSchoolMode ? 'All Schools' : 'All Colleges'}
+                  </option>
+                  {filteredInstitutions.map((inst) => (
+                    <option key={inst.id} value={inst.id}>
+                      {inst.name}
+                    </option>
+                  ))}
+                </select>
               )}
             </div>
           </div>
 
-          {/* Right: Mobile College Scoper, Notifications & Profile */}
+          {/* Right: Notifications & Profile */}
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-            {/* Mobile College Selector Pill */}
-            <div className="flex md:hidden items-center bg-slate-100 hover:bg-slate-200/80 border border-slate-200 rounded-xl px-2 py-1 text-xs shrink-0 max-w-[125px]">
-              <Building2 className="w-3.5 h-3.5 text-blue-600 mr-1 shrink-0" />
-              <select
-                id="header-college-select-mobile"
-                value={selectedCollegeId}
-                onChange={(e) => setSelectedCollegeId(e.target.value)}
-                className="bg-transparent text-slate-900 font-bold text-[11px] outline-none cursor-pointer w-full truncate pr-0.5"
-                title="Select Campus Scope"
-              >
-                <option value={OVERALL_COLLEGE_ID}>🏛️ Overall</option>
-                {institutions.map((inst) => (
-                  <option key={inst.id} value={inst.id}>
-                    🎓 {inst.code}
-                  </option>
-                ))}
-              </select>
-            </div>
 
             <Link
               href="/academic-manager/live-classes"
@@ -398,7 +398,6 @@ export function AcademicManagerMobileNav() {
     { label: 'Courses', route: '/academic-manager/courses', icon: BookOpen },
     { label: 'Batches', route: '/academic-manager/batches', icon: Layers },
     { label: 'Live', route: '/academic-manager/live-classes', icon: Video },
-    { label: 'Timetable', route: '/academic-manager/timetable', icon: CalendarRange },
   ];
 
   return (

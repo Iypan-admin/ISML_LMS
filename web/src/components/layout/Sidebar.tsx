@@ -27,8 +27,16 @@ import {
   Compass,
   Lock,
   CreditCard,
+  Mic,
 } from 'lucide-react';
-import { currentStudent } from '@/mock/students';
+const currentStudent = {
+  name: 'Student',
+  rollNo: '',
+  avatarUrl: '/brand/aiypan-icon.png',
+  collegeName: 'AiYpan',
+  enrolledCourse: 'Language Program',
+  batchName: '',
+};
 
 // Concise, organized student navigation grouping
 const studentNavGroups = [
@@ -37,7 +45,6 @@ const studentNavGroups = [
     items: [
       { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
       { name: 'My Curriculum', href: '/learning', icon: BookOpen },
-      { name: 'Explore Courses', href: '/courses', icon: Compass, badge: 'ENROLL' },
       { name: 'Live Classes', href: '/live-classes', icon: Video, badge: 'LIVE' },
       { name: 'Class Recordings', href: '/recordings', icon: Film },
     ],
@@ -45,6 +52,7 @@ const studentNavGroups = [
   {
     groupTitle: 'Practice & Tasks',
     items: [
+      { name: 'Speaking Practice', href: '/speaking-practice', icon: Mic, badge: 'AI' },
       { name: 'Assignments', href: '/assignments', icon: FileCheck2 },
       { name: 'Exams & Tests', href: '/exams', icon: GraduationCap },
       { name: 'Doubt Support', href: '/doubts', icon: MessageSquare },
@@ -53,8 +61,7 @@ const studentNavGroups = [
   {
     groupTitle: 'Records & Credentials',
     items: [
-      { name: 'Fee Ledger & Pay', href: '/student/fees', icon: CreditCard, badge: 'PAY' },
-      { name: 'Attendance', href: '/attendance', icon: CalendarCheck },
+      { name: 'Results & Analytics', href: '/attendance', icon: BarChart3 },
       { name: 'Certificate', href: '/certificate', icon: Award },
     ],
   },
@@ -92,8 +99,8 @@ export default function Sidebar() {
           const isSchoolStudent = /school|siva|lion|matric/i.test(u.campusName || u.tenantName || '');
           setStudent((prev) => ({
             ...prev,
-            name: u.name || 'Muthu Pandian',
-            rollNo: u.rollNo || u.studentId || 'AMER-COL-STD-23',
+            name: u.name || 'Student',
+            rollNo: u.rollNo || u.studentId || u.email || 'Student',
             collegeName: u.campusName || u.tenantName || 'The American College',
             isSchool: isSchoolStudent,
             courseName: u.courseName || prev.courseName,
@@ -121,10 +128,11 @@ export default function Sidebar() {
       }
     } catch { }
 
-    fetch('https://ismllms-production.up.railway.app/api/portals/student/profile')
-      .then((r) => r.json())
+    if (hasLocalUser) return;
+    fetch('/api/portals/student/profile')
+      .then((r) => (r.ok ? r.json() : null))
       .then((json) => {
-        if (json.status === 'success' && json.data && !hasLocalUser) {
+        if (json?.status === 'success' && json.data && !hasLocalUser) {
           const isSchoolStudent = /school|siva|lion|matric/i.test(json.data.collegeName || '');
           setStudent((prev) => ({
             ...prev,
@@ -150,10 +158,10 @@ export default function Sidebar() {
       <div className="px-4 py-3 bg-[#071730] border-b border-[#1E3A8A] flex items-center justify-between shrink-0">
         <Link href="/dashboard" className="flex items-center gap-2.5">
           <div className="relative w-7 h-7 shrink-0">
-            <Image src="/logo.png" alt="ISML Logo" fill sizes="28px" className="object-contain" priority />
+            <Image src="/brand/aiypan-icon.png" alt="AiYpan Logo" fill sizes="28px" className="object-contain" unoptimized priority />
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="font-extrabold text-sm text-white tracking-tight">ISML LMS</span>
+            <span className="font-extrabold text-sm text-white tracking-tight">AiYpan</span>
             <span className={`px-1.5 py-0.5 rounded text-[9px] font-black tracking-wider text-white ${
               student.isSchool ? 'bg-amber-600' : 'bg-[#0052CC]'
             }`}>

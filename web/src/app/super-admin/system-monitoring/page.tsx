@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — SYSTEM TELEMETRY & MONITORING
+// AiYpan LMS — SYSTEM TELEMETRY & MONITORING
 // ============================================================================
 
 "use client";
@@ -10,10 +10,9 @@ import Breadcrumbs from '@/components/common/Breadcrumbs';
 import StatusBadge from '@/components/common/StatusBadge';
 import StatCard from '@/components/common/StatCard';
 import { SystemServiceHealth } from '@/types/rbac';
-import { mockSystemHealth } from '@/mock/superAdminData';
 
 export default function SystemMonitoringPage() {
-  const [health] = useState<SystemServiceHealth[]>(mockSystemHealth);
+  const [health] = useState<SystemServiceHealth[]>([]);
 
   return (
     <div className="space-y-5 pb-8 font-sans">

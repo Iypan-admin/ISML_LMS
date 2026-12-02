@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — ONLINE SCHEDULE & VIRTUAL STUDIO MANAGEMENT
+// AiYpan LMS — ONLINE SCHEDULE & VIRTUAL STUDIO MANAGEMENT
 // Online Live Virtual Broadcasts & Digital LSRW Interactive Studios
 // ============================================================================
 

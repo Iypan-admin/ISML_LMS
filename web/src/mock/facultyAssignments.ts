@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — FACULTY & TUTOR ROLES & ALLOCATION MASTER TYPES
+// AiYpan LMS — FACULTY & TUTOR ROLES & ALLOCATION MASTER TYPES
 // Zero mock data — All faculty items are dynamically fetched from the database
 // ============================================================================
 

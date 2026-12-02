@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — COLLEGE ADMIN NAVIGATION MENU REGISTRY
+// AiYpan LMS — COLLEGE ADMIN NAVIGATION MENU REGISTRY
 // ============================================================================
 
 export interface CollegeAdminMenuItem {

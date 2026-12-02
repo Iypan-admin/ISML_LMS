@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — SUPER ADMIN SIDEBAR
+// AiYpan LMS — SUPER ADMIN SIDEBAR
 // Deep Navy Theme matching Student Portal, RBAC Permission-Gated Menus
 // ============================================================================
 
@@ -122,7 +122,7 @@ export default function SuperAdminSidebar() {
 
     const fetchCount = async () => {
       try {
-        const res = await fetch('https://ismllms-production.up.railway.app/api/portals/approvals', { cache: 'no-store' });
+        const res = await fetch('/api/portals/approvals', { cache: 'no-store' });
         const json = await res.json();
         if (json.data && Array.isArray(json.data)) {
           const count = json.data.filter((item: any) => {
@@ -201,10 +201,10 @@ export default function SuperAdminSidebar() {
       <div className="px-4 py-3 bg-[#071730] border-b border-[#1E3A8A] flex items-center justify-between shrink-0">
         <Link href="/super-admin/dashboard" className="flex items-center gap-2.5">
           <div className="relative w-7 h-7 shrink-0">
-            <Image src="/logo.png" alt="ISML Logo" fill sizes="28px" className="object-contain" priority />
+            <Image src="/brand/aiypan-icon.png" unoptimized alt="ISML Logo" fill sizes="28px" className="object-contain" priority />
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="font-extrabold text-sm text-white tracking-tight">ISML LMS</span>
+            <span className="font-extrabold text-sm text-white tracking-tight">AiYpan</span>
             <span className="px-1.5 py-0.5 rounded text-[9px] font-black bg-[#0052CC] text-white tracking-wider">
               ADMIN
             </span>

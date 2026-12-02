@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — USERS MANAGEMENT
+// AiYpan LMS — USERS MANAGEMENT
 // Enterprise User Directory, Role Assignment & Account Lifecycle Controls
 // RBAC: USER_VIEW, USER_CREATE, USER_ASSIGN_ROLE, USER_STATUS_UPDATE, USER_RESET_PASSWORD
 // ============================================================================
@@ -37,12 +37,6 @@ import StatusToggleSwitch from '@/components/common/StatusToggleSwitch';
 import DeleteConfirmDrawer from '@/components/common/DeleteConfirmDrawer';
 import { Can, useRbac } from '@/context/AuthRbacContext';
 import { SuperAdminUser, RoleDefinition, UserStatus, PermissionId } from '@/types/rbac';
-import {
-  mockUsers,
-  mockRoles,
-  mockInstitutions,
-  mockDepartments,
-} from '@/mock/superAdminData';
 import { useToast } from '@/context/ToastContext';
 import AddUserDrawer from '@/components/super-admin/users/AddUserDrawer';
 import EditRoleModal from '@/components/super-admin/users/EditRoleModal';
@@ -55,9 +49,17 @@ import { fastFetch } from '@/lib/fastCache';
 export default function UsersPage() {
   const { hasPermission } = useRbac();
   const { showSuccess, showInfo } = useToast();
-  const { selectedCollegeId, setSelectedCollegeId, isOverall } = useCollege();
+  const { selectedCollegeId, setSelectedCollegeId, isOverall, institutions } = useCollege();
 
-  const [users, setUsers] = useState<SuperAdminUser[]>([]);
+  const [users, setUsers] = useState<SuperAdminUser[]>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const cached = sessionStorage.getItem('isml_users_cache');
+        if (cached) return JSON.parse(cached);
+      } catch {}
+    }
+    return [];
+  });
   
   // Fetch users from API on mount with local staff fallback and 0ms fast cache
   React.useEffect(() => {
@@ -88,6 +90,7 @@ export default function UsersPage() {
                 merged.push(p);
               }
             });
+            try { sessionStorage.setItem('isml_users_cache', JSON.stringify(merged)); } catch {}
             return merged;
           });
         }
@@ -95,7 +98,7 @@ export default function UsersPage() {
       .catch(() => null);
 
     // 2. Fetch from backend
-    fastFetch('https://ismllms-production.up.railway.app/api/portals/users', (json) => {
+    fastFetch('/api/portals/users', (json) => {
       if (json?.data && json.data.length > 0) {
         // Exclude learners and parents from Administrators & Staff directory
         const staffOnly = json.data.filter((u: any) => {
@@ -157,14 +160,9 @@ export default function UsersPage() {
             createdAt: u.createdAt || new Date().toISOString(),
           };
         });
-        setUsers((prev) => {
-          const merged = [...prev];
-          mapped.forEach((m) => {
-            if (!merged.some((ex) => ex.email?.toLowerCase() === m.email?.toLowerCase())) {
-              merged.push(m);
-            }
-          });
-          return merged;
+        setUsers(() => {
+          try { sessionStorage.setItem('isml_users_cache', JSON.stringify(mapped)); } catch {}
+          return mapped;
         });
       }
     });
@@ -188,7 +186,7 @@ export default function UsersPage() {
     setDeleteUserTarget(null);
 
     // Sync deletion to Supabase
-    fetch(`https://ismllms-production.up.railway.app/api/portals/users/${targetId}/delete`, {
+    fetch(`/api/portals/users/${targetId}/delete`, {
       method: 'POST',
     }).catch(() => null);
   };
@@ -204,8 +202,8 @@ export default function UsersPage() {
     const total = users.length;
     const active = users.filter((u) => u.status === 'ACTIVE').length;
     const inactive = users.filter((u) => u.status === 'INACTIVE' || u.status === 'SUSPENDED').length;
-    const students = users.filter((u) => u.roleName.toLowerCase().includes('student')).length;
-    const parents = users.filter((u) => u.roleId === 'role-parent' || u.roleName.toLowerCase().includes('parent')).length;
+    const students = users.filter((u) => (u.roleName || u.userType || '').toLowerCase().includes('student')).length;
+    const parents = users.filter((u) => u.roleId === 'role-parent' || (u.roleName || u.userType || '').toLowerCase().includes('parent')).length;
     return { total, active, inactive, students, parents };
   }, [users]);
 
@@ -213,7 +211,10 @@ export default function UsersPage() {
   const filteredUsers = useMemo(() => {
     return users.filter((u) => {
       if (roleFilter !== 'ALL' && u.roleId !== roleFilter) return false;
-      if (!isOverall && selectedCollegeId !== 'ALL' && u.collegeId !== selectedCollegeId) return false;
+      if (!isOverall && selectedCollegeId !== 'ALL') {
+        const uInstId = u.collegeId || (u as any).institutionId;
+        if (uInstId && uInstId !== selectedCollegeId) return false;
+      }
       if (deptFilter !== 'ALL' && u.departmentId !== deptFilter) return false;
       if (statusFilter !== 'ALL' && u.status !== statusFilter) return false;
       if (searchQuery.trim()) {
@@ -237,7 +238,7 @@ export default function UsersPage() {
     showSuccess(`Account for ${newUser.name} created. Credentials dispatched.`);
 
     // Persist to Supabase backend API
-    fetch('https://ismllms-production.up.railway.app/api/portals/users', {
+    fetch('/api/portals/users', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(newUser),
@@ -260,7 +261,7 @@ export default function UsersPage() {
     showSuccess(`Assigned new role "${newRoleName}" successfully.`);
 
     // Persist role assignment in Supabase
-    fetch(`https://ismllms-production.up.railway.app/api/portals/users/${userId}/update`, {
+    fetch(`/api/portals/users/${userId}/update`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ roleId: newRoleId }),
@@ -274,7 +275,7 @@ export default function UsersPage() {
     showSuccess(`User account status updated to ${newStatus}.`);
 
     // Sync status update with Supabase
-    fetch(`https://ismllms-production.up.railway.app/api/portals/users/${userId}/update`, {
+    fetch(`/api/portals/users/${userId}/update`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status: newStatus }),
@@ -288,7 +289,7 @@ export default function UsersPage() {
     );
 
     // Sync toggle status with Supabase
-    fetch(`https://ismllms-production.up.railway.app/api/portals/users/${user.id}/update`, {
+    fetch(`/api/portals/users/${user.id}/update`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status: nextStatus }),
@@ -311,29 +312,20 @@ export default function UsersPage() {
 
   const columns: Column<SuperAdminUser>[] = [
     {
-      key: 'id',
-      header: 'User ID',
-      render: (row) => (
-        <span className="font-mono text-[11px] font-bold text-[#0B2447] bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
-          {row.id}
-        </span>
-      ),
-    },
-    {
       key: 'name',
       header: 'Name & Email',
       sortable: true,
       render: (row) => (
         <div className="flex items-center gap-2.5">
           <div className="w-8 h-8 rounded-full bg-[#0B2447] text-white flex items-center justify-center font-bold text-xs shrink-0">
-            {row.name.charAt(0)}
+            {(row.name || row.email || 'U').charAt(0).toUpperCase()}
           </div>
           <div className="min-w-0">
             <Link
               href={`/super-admin/users/${row.id}`}
               className="font-bold text-[#0B2447] text-xs hover:text-[#0052CC] hover:underline block truncate"
             >
-              {row.name}
+              {row.name || `${(row as any).firstName || ''} ${(row as any).lastName || ''}`.trim() || row.email.split('@')[0]}
             </Link>
             <p className="text-[11px] text-slate-500 truncate">{row.email}</p>
           </div>
@@ -344,38 +336,25 @@ export default function UsersPage() {
       key: 'roleName',
       header: 'Role',
       sortable: true,
-      render: (row) => (
-        <span className="font-semibold text-xs text-[#0052CC] bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200 whitespace-nowrap">
-          {row.roleName}
-        </span>
-      ),
-    },
-    {
-      key: 'collegeName',
-      header: 'College',
-      render: (row) => (
-        <span className="text-slate-700 text-xs truncate max-w-[150px] inline-block font-medium" title={row.collegeName}>
-          {row.collegeName}
-        </span>
-      ),
-    },
-    {
-      key: 'departmentName',
-      header: 'Department',
-      render: (row) => (
-        <span className="text-slate-600 text-xs truncate max-w-[130px] inline-block" title={row.departmentName || 'Global'}>
-          {row.departmentName || '— Global Access —'}
-        </span>
-      ),
-    },
-    {
-      key: 'programName',
-      header: 'Program',
-      render: (row) => (
-        <span className="text-slate-500 text-xs truncate max-w-[120px] inline-block" title={row.programName || 'N/A'}>
-          {row.programName || '—'}
-        </span>
-      ),
+      render: (row) => {
+        const raw = `${row.name || ''} ${(row as any).firstName || ''} ${(row as any).lastName || ''} ${row.roleName || ''} ${(row as any).designation || ''} ${row.email || ''} ${(row as any).userType || ''}`.toLowerCase();
+        let label = row.roleName || (row as any).userType || 'Staff';
+        if (raw.includes('superadmin')) label = 'Super Admin';
+        else if (raw.includes('schooladmin') || raw.includes('school_admin') || raw.includes('principal')) label = 'School Admin';
+        else if (raw.includes('collegeadmin') || raw.includes('college_admin')) label = 'College Admin';
+        else if (raw.includes('hod') || raw.includes('head')) label = 'Department Head';
+        else if (raw.includes('assistant') && raw.includes('finance')) label = 'Assistant Finance';
+        else if (raw.includes('finance')) label = 'Finance Manager';
+        else if (raw.includes('sales')) label = 'Sales Manager';
+        else if (raw.includes('assistant') && raw.includes('academic')) label = 'Assistant Academic Manager';
+        else if (raw.includes('academic')) label = 'Academic Manager';
+        else if (raw.includes('tutor') || raw.includes('faculty')) label = 'Tutor / Faculty';
+        return (
+          <span className="font-semibold text-xs text-[#0052CC] bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-200 whitespace-nowrap">
+            {label}
+          </span>
+        );
+      },
     },
     {
       key: 'status',
@@ -391,22 +370,6 @@ export default function UsersPage() {
           />
           <StatusBadge status={row.status} />
         </div>
-      ),
-    },
-    {
-      key: 'lastLoginAt',
-      header: 'Last Login',
-      render: (row) => (
-        <span className="text-slate-500 text-[11px] whitespace-nowrap">
-          {row.lastLoginAt.includes('T')
-            ? new Date(row.lastLoginAt).toLocaleDateString([], {
-                month: 'short',
-                day: 'numeric',
-                hour: '2-digit',
-                minute: '2-digit',
-              })
-            : row.lastLoginAt}
-        </span>
       ),
     },
     {
@@ -611,7 +574,7 @@ export default function UsersPage() {
               className="px-2.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#0052CC] cursor-pointer"
             >
               <option value="ALL">All Roles</option>
-              {mockRoles.map((r) => (
+              {[].map((r: any) => (
                 <option key={r.id} value={r.id}>
                   {r.name}
                 </option>
@@ -624,7 +587,7 @@ export default function UsersPage() {
               className="px-2.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#0052CC] cursor-pointer truncate"
             >
               <option value="ALL">🏛️ All Colleges (Overall)</option>
-              {mockInstitutions.map((c) => (
+              {institutions.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
                 </option>
@@ -637,7 +600,7 @@ export default function UsersPage() {
               className="px-2.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#0052CC] cursor-pointer truncate"
             >
               <option value="ALL">All Departments</option>
-              {mockDepartments.map((d) => (
+              {[].map((d: any) => (
                 <option key={d.id} value={d.id}>
                   {d.name}
                 </option>
@@ -669,7 +632,7 @@ export default function UsersPage() {
             <div className="flex items-start justify-between gap-2.5">
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#0B2447] to-[#0052CC] text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-2xs">
-                  {user.name.charAt(0)}
+                  {(user.name || user.email || 'U').charAt(0).toUpperCase()}
                 </div>
                 <div className="min-w-0">
                   <p className="font-bold text-slate-900 text-xs truncate leading-snug">{user.name}</p>

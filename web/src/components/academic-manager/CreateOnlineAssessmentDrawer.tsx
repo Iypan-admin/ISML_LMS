@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — FULL FORM: 50 QUESTIONS ASSESSMENT & EXAM BUILDER DRAWER
+// AiYpan LMS — FULL FORM: 50 QUESTIONS ASSESSMENT & EXAM BUILDER DRAWER
 // Academic Manager can build/edit 50 questions with 2mrk, 5mrk, 10mrk across LSRW & Grammar
 // Submits to Super Admin for official executive approval
 // ============================================================================
@@ -39,7 +39,6 @@ import {
   Upload
 } from 'lucide-react';
 import { AssessmentItem, AssessmentQuestionItem } from '@/types/rbac';
-import { mockSubjects, mockBatches, mockPrograms, mockCourses } from '@/mock/superAdminData';
 import { useToast } from '@/context/ToastContext';
 import {
   assessmentStore,
@@ -62,9 +61,9 @@ export default function CreateOnlineAssessmentDrawer({
   // Basic Information
   const [title, setTitle] = useState('DELF A1 National Benchmark CBT Mock Examination 2026');
   const [code, setCode] = useState('EXAM-A1-DELF-CBT');
-  const [subjectName, setSubjectName] = useState(mockSubjects[0]?.name || 'French Phonetics & Oral Comprehension');
-  const [batchName, setBatchName] = useState(mockBatches[0]?.name || 'French A1 Intensive Cohort 2026 (Live Webinar Batch)');
-  const [programName, setProgramName] = useState(mockPrograms[0]?.name || 'Diploma in French Language Studies');
+  const [subjectName, setSubjectName] = useState('French Phonetics & Oral Comprehension');
+  const [batchName, setBatchName] = useState('French A1 Intensive Cohort 2026 (Live Webinar Batch)');
+  const [programName, setProgramName] = useState('Diploma in French Language Studies');
   const [facultyName, setFacultyName] = useState('Joy Jk');
   const [type, setType] = useState<'FINAL_EXAM' | 'MID_TERM' | 'QUIZ' | 'ASSIGNMENT'>('FINAL_EXAM');
   const [dueDate, setDueDate] = useState('2026-10-30');
@@ -1203,7 +1202,7 @@ export default function CreateOnlineAssessmentDrawer({
                       onChange={(e) => setSubjectName(e.target.value)}
                       className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0052CC]"
                     >
-                      {mockSubjects.map((s) => (
+                      {([] as any[]).map((s) => (
                         <option key={s.id} value={s.name}>
                           {s.code} — {s.name}
                         </option>
@@ -1219,7 +1218,7 @@ export default function CreateOnlineAssessmentDrawer({
                       <select
                         className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-slate-800"
                       >
-                        {mockCourses.map((c) => (
+                        {([] as any[]).map((c) => (
                           <option key={c.id} value={c.name}>
                             {c.name}
                           </option>
@@ -1236,7 +1235,7 @@ export default function CreateOnlineAssessmentDrawer({
                         onChange={(e) => setBatchName(e.target.value)}
                         className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0052CC]"
                       >
-                        {mockBatches.map((b) => (
+                        {([] as any[]).map((b) => (
                           <option key={b.id} value={b.name}>
                             {b.name}
                           </option>

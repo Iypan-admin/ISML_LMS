@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — LIVE WEBINAR STUDIO MODAL
+// AiYpan LMS — LIVE WEBINAR STUDIO MODAL
 // Full Interactive Classroom: Live Video Stream, Host Mic/Cam toggles,
 // Auto Cloud Recording indicator, Student Roster & End Webinar handler
 // ============================================================================
@@ -78,7 +78,7 @@ export default function LiveWebinarStudioModal({
   // Synchronize initial permissions
   useEffect(() => {
     if (!isOpen) return;
-    fetch(`https://ismllms-production.up.railway.app/api/live-classes/${classId}/interactive-state`)
+    fetch(`/api/live-classes/${classId}/interactive-state`)
       .then((r) => r.json())
       .then((res) => {
         if (res?.data?.permissions) {
@@ -93,7 +93,7 @@ export default function LiveWebinarStudioModal({
     const nextVal = !allowStudentMic;
     setAllowStudentMic(nextVal);
     try {
-      await fetch(`https://ismllms-production.up.railway.app/api/live-classes/${classId}/media-permissions`, {
+      await fetch(`/api/live-classes/${classId}/media-permissions`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ allowStudentMic: nextVal }),
@@ -110,7 +110,7 @@ export default function LiveWebinarStudioModal({
     const nextVal = !allowStudentVideo;
     setAllowStudentVideo(nextVal);
     try {
-      await fetch(`https://ismllms-production.up.railway.app/api/live-classes/${classId}/media-permissions`, {
+      await fetch(`/api/live-classes/${classId}/media-permissions`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ allowStudentVideo: nextVal }),
@@ -130,7 +130,7 @@ export default function LiveWebinarStudioModal({
     videoOnRef.current = videoOn;
   }, [videoOn]);
   const [screenSharing, setScreenSharing] = useState(false);
-  const [isRecording, setIsRecording] = useState(true);
+  const [isRecording, setIsRecording] = useState(false);
   const [elapsedSecs, setElapsedSecs] = useState<number>(() => {
     if (typeof window !== 'undefined') {
       try {
@@ -317,7 +317,7 @@ export default function LiveWebinarStudioModal({
   useEffect(() => {
     if (!isOpen) return;
 
-    fetch(`https://ismllms-production.up.railway.app/api/live-classes/${classId}/interactive-state`)
+    fetch(`/api/live-classes/${classId}/interactive-state`)
       .then((r) => r.json())
       .then((res) => {
         if (res.data) {
@@ -431,7 +431,7 @@ export default function LiveWebinarStudioModal({
     const text = chatInput;
     setChatInput('');
     try {
-      await fetch(`https://ismllms-production.up.railway.app/api/live-classes/${classId}/chat`, {
+      await fetch(`/api/live-classes/${classId}/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -450,7 +450,7 @@ export default function LiveWebinarStudioModal({
       setChatMessages((prev) =>
         prev.map((m: any) => (m.id === msgId ? { ...m, forwardedToLead: true, isForwarding: true } : m))
       );
-      await fetch(`https://ismllms-production.up.railway.app/api/live-classes/${classId}/chat/${msgId}/forward-to-lead`, {
+      await fetch(`/api/live-classes/${classId}/chat/${msgId}/forward-to-lead`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -469,7 +469,7 @@ export default function LiveWebinarStudioModal({
 
   const handleShareMedia = async (type: 'DOCUMENT' | 'AUDIO' | 'VIDEO' | 'WHITEBOARD' | 'NONE', title: string, url?: string) => {
     try {
-      await fetch(`https://ismllms-production.up.railway.app/api/live-classes/${classId}/share-content`, {
+      await fetch(`/api/live-classes/${classId}/share-content`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -990,8 +990,10 @@ export default function LiveWebinarStudioModal({
               recordedChunksRef.current.push(event.data);
             }
           };
-          recorder.start(1000); // chunk every 1 second
           mediaRecorderRef.current = recorder;
+          if (isRecording) {
+            recorder.start(1000); // chunk every 1 second
+          }
         } catch (err) {
           console.warn('MediaRecorder setup notice:', err);
         }
@@ -1518,6 +1520,23 @@ export default function LiveWebinarStudioModal({
     };
   }, [isOpen, sessionTitle, tutorName, batchName]);
 
+  // Toggle MediaRecorder start/pause when tutor flips the Recording switch
+  useEffect(() => {
+    const rec = mediaRecorderRef.current;
+    if (!rec) return;
+    try {
+      if (isRecording) {
+        if (rec.state === 'inactive') {
+          rec.start(1000);
+        } else if (rec.state === 'paused') {
+          rec.resume();
+        }
+      } else if (rec.state === 'recording') {
+        rec.pause();
+      }
+    } catch {}
+  }, [isRecording]);
+
   const handleEndClass = async () => {
     setIsEndingSession(true);
     setUploadProgress(25);
@@ -1559,7 +1578,7 @@ export default function LiveWebinarStudioModal({
           reader.readAsDataURL(recordedBlob!);
         });
 
-        const uploadRes = await fetch(`https://ismllms-production.up.railway.app/api/live-classes/${classId}/upload-recording`, {
+        const uploadRes = await fetch(`/api/live-classes/${classId}/upload-recording`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -1586,7 +1605,7 @@ export default function LiveWebinarStudioModal({
     try {
       const realDurationMins = Math.max(1, Math.round(elapsedSecs / 60));
       const finalTitle = customRecordingTitle?.trim() || sessionTitle;
-      const endRes = await fetch(`https://ismllms-production.up.railway.app/api/live-classes/${classId}/end`, {
+      const endRes = await fetch(`/api/live-classes/${classId}/end`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1655,10 +1674,28 @@ export default function LiveWebinarStudioModal({
 
         {/* Cloud Auto Recording Indicator */}
         <div className="flex items-center gap-2 shrink-0">
-          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-bold">
-            <Disc className="w-3.5 h-3.5 animate-spin" />
-            <span className="hidden md:inline">Auto Cloud Recording Active (1080p HD)</span>
-          </div>
+          <button
+            type="button"
+            onClick={() => setIsRecording((prev) => !prev)}
+            title={isRecording ? 'Turn Off Cloud Recording' : 'Turn On Cloud Recording'}
+            className={`flex items-center gap-2 px-2.5 py-1 rounded-xl border text-xs font-bold transition cursor-pointer ${
+              isRecording
+                ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400'
+                : 'bg-slate-800/90 border-slate-700 text-slate-300 hover:bg-slate-800'
+            }`}
+          >
+            <Disc className={`w-3.5 h-3.5 ${isRecording ? 'animate-spin text-emerald-400' : 'text-slate-400'}`} />
+            <span className="hidden md:inline">
+              {isRecording ? 'Recording Active (1080p HD)' : 'Auto Record: OFF'}
+            </span>
+            <span
+              className={`w-7 h-4 rounded-full p-0.5 transition-colors flex items-center ${
+                isRecording ? 'bg-emerald-500 justify-end' : 'bg-slate-600 justify-start'
+              }`}
+            >
+              <span className="w-3 h-3 rounded-full bg-white shadow-xs" />
+            </span>
+          </button>
 
           <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold">
             <Users className="w-3.5 h-3.5 text-cyan-400" />
@@ -1782,6 +1819,7 @@ export default function LiveWebinarStudioModal({
               hideControls={true}
               externalMicOn={micOn}
               externalVideoOn={videoOn}
+              admittedLearners={admittedStudents}
             />
           </div>
 
@@ -1836,7 +1874,7 @@ export default function LiveWebinarStudioModal({
             onClick={() => setMicOn((prev) => !prev)}
             className={`px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl sm:rounded-2xl font-bold transition-all duration-200 cursor-pointer flex items-center gap-2 text-xs shadow-md active:scale-95 ${micOn
                 ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-900/30 ring-2 ring-emerald-400/40'
-                : 'bg-rose-600 hover:bg-rose-500 text-white shadow-rose-900/30 ring-2 ring-rose-400/40 animate-pulse'
+                : 'bg-rose-600 hover:bg-rose-500 text-white shadow-rose-900/30 ring-2 ring-rose-400/40'
               }`}
             title={micOn ? 'Mute Mic' : 'Unmute Mic'}
           >

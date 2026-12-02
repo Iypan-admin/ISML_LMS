@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — UPLOAD PRE-RECORDED LECTURE DRAWER
+// AiYpan LMS — UPLOAD PRE-RECORDED LECTURE DRAWER
 // Academic Manager: Professional LSRW-Based Media Uploader (Video & Audio Formats)
 // ============================================================================
 
@@ -29,7 +29,6 @@ import {
   Volume2
 } from 'lucide-react';
 import { PreRecordedSession, LessonResource } from '@/mock/preRecorded';
-import { mockSubjects, mockCourses } from '@/mock/superAdminData';
 import { useToast } from '@/context/ToastContext';
 
 interface UploadPreRecordedDrawerProps {
@@ -46,10 +45,10 @@ export default function UploadPreRecordedDrawer({
   const { showSuccess } = useToast();
 
   // Dynamic live courses fetched from backend with mock fallback
-  const [liveCoursesList, setLiveCoursesList] = useState<any[]>(mockCourses);
+  const [liveCoursesList, setLiveCoursesList] = useState<any[]>([]);
 
   useEffect(() => {
-    fetch('https://ismllms-production.up.railway.app/api/portals/courses')
+    fetch('/api/portals/courses')
       .then((res) => res.json())
       .then((json) => {
         if (json?.data && Array.isArray(json.data) && json.data.length > 0) {
@@ -72,9 +71,9 @@ export default function UploadPreRecordedDrawer({
       .catch(() => {});
   }, []);
 
-  const [selectedCourseId, setSelectedCourseId] = useState(mockCourses[0]?.id || 'crs-01');
+  const [selectedCourseId, setSelectedCourseId] = useState('crs-01');
   const selectedCourse = useMemo(() => {
-    return liveCoursesList.find((c) => c.id === selectedCourseId) || liveCoursesList[0] || mockCourses[0];
+    return liveCoursesList.find((c) => c.id === selectedCourseId) || liveCoursesList[0];
   }, [liveCoursesList, selectedCourseId]);
 
   // Auto-detect Language Family, Default Tutor, & Batch Cohort from selected course
@@ -205,7 +204,7 @@ export default function UploadPreRecordedDrawer({
       window.dispatchEvent(new CustomEvent('isml-realtime-event', { detail: { type: 'RECORDINGS_UPDATED' } }));
     } catch {}
 
-    fetch('https://ismllms-production.up.railway.app/api/portals/recordings', {
+    fetch('/api/portals/recordings', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

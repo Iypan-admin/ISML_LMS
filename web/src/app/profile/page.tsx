@@ -5,7 +5,16 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { User, ShieldCheck, LogOut, AlertTriangle, LogOut as LogOutIcon } from 'lucide-react';
-import { currentStudent } from '@/mock/students';
+const currentStudent = {
+  name: 'Student',
+  rollNo: '',
+  email: '',
+  collegeName: 'AiYpan',
+  avatarUrl: '/logo.png',
+  enrolledCourse: '',
+  subLevel: '',
+  batchName: '',
+};
 
 export default function ProfilePage() {
   const router = useRouter();
@@ -40,7 +49,7 @@ export default function ProfilePage() {
     } catch {}
 
     // 2. Fetch genuine profile from DB API
-    fetch('https://ismllms-production.up.railway.app/api/portals/student/profile')
+    fetch('/api/portals/student/profile')
       .then((r) => r.json())
       .then((json) => {
         if (json.status === 'success' && json.data) {

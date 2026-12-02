@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — CREATE PROGRAM & DEGREE COURSE SLIDE-OVER DRAWER
+// AiYpan LMS — CREATE PROGRAM & DEGREE COURSE SLIDE-OVER DRAWER
 // Multi-Section Setup: Academic Identity + Fee Structure Master + Batch Cohorts
 // ============================================================================
 
@@ -27,7 +27,6 @@ import {
   Users,
 } from 'lucide-react';
 import { Program, Batch } from '@/types/rbac';
-import { mockDepartments, mockFeeStructures } from '@/mock/superAdminData';
 import { useToast } from '@/context/ToastContext';
 
 interface CreateProgramDrawerProps {
@@ -53,7 +52,7 @@ export default function CreateProgramDrawer({
   const [activeTab, setActiveTab] = useState<'IDENTITY' | 'FEES' | 'BATCHES' | 'SUMMARY'>('IDENTITY');
 
   // ─── 1. Academic Identity ───
-  const [departmentId, setDepartmentId] = useState(mockDepartments[0]?.id || 'dept-cs');
+  const [departmentId, setDepartmentId] = useState('dept-cs');
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
   const [degreeType, setDegreeType] = useState<'UNDERGRADUATE' | 'POSTGRADUATE' | 'DIPLOMA' | 'DOCTORAL'>('UNDERGRADUATE');
@@ -63,7 +62,7 @@ export default function CreateProgramDrawer({
 
   // ─── 2. Fee Configuration ───
   const [feeMode, setFeeMode] = useState<'TEMPLATE' | 'CUSTOM'>('CUSTOM');
-  const [selectedFeeTemplateId, setSelectedFeeTemplateId] = useState<string>(mockFeeStructures[0]?.id || '');
+  const [selectedFeeTemplateId, setSelectedFeeTemplateId] = useState<string>('');
 
   // Custom Fee Components
   const [tuitionFee, setTuitionFee] = useState<number>(36000);
@@ -81,7 +80,7 @@ export default function CreateProgramDrawer({
   // Auto-calculated fees
   const calculatedSemesterFee = useMemo(() => {
     if (feeMode === 'TEMPLATE') {
-      const template = mockFeeStructures.find((f) => f.id === selectedFeeTemplateId);
+      const template = ([] as any[]).find((f) => f.id === selectedFeeTemplateId);
       return template ? template.totalAmount : 48000;
     }
     return (
@@ -112,7 +111,7 @@ export default function CreateProgramDrawer({
         setActiveTab('IDENTITY');
         setName(editProgram.name || '');
         setCode(editProgram.code || '');
-        setDepartmentId(editProgram.departmentId || mockDepartments[0]?.id || 'dept-cs');
+        setDepartmentId(editProgram.departmentId || 'dept-cs');
         setDegreeType(editProgram.degreeType || 'UNDERGRADUATE');
         setDurationYears(editProgram.durationYears || 3);
         setTotalSemesters(editProgram.totalSemesters || 6);
@@ -130,7 +129,7 @@ export default function CreateProgramDrawer({
         setActiveTab('IDENTITY');
         setName('');
         setCode('');
-        setDepartmentId(mockDepartments[0]?.id || 'dept-cs');
+        setDepartmentId('dept-cs');
         setDegreeType('UNDERGRADUATE');
         setDurationYears(3);
         setTotalSemesters(6);
@@ -193,7 +192,7 @@ export default function CreateProgramDrawer({
       return;
     }
 
-    const selectedDept = mockDepartments.find((d) => d.id === departmentId) || mockDepartments[0];
+    const selectedDept = ([] as any[]).find((d) => d.id === departmentId);
 
     if (isEditMode && editProgram) {
       const updatedProgram: Program = {
@@ -393,7 +392,7 @@ export default function CreateProgramDrawer({
                       className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0052CC]"
                       required
                     >
-                      {mockDepartments.map((d) => (
+                      {([] as any[]).map((d) => (
                         <option key={d.id} value={d.id}>
                           {d.name} ({d.code})
                         </option>
@@ -560,7 +559,7 @@ export default function CreateProgramDrawer({
                       onChange={(e) => setSelectedFeeTemplateId(e.target.value)}
                       className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0052CC]"
                     >
-                      {mockFeeStructures.map((f) => (
+                      {([] as any[]).map((f) => (
                         <option key={f.id} value={f.id}>
                           {f.code} — {f.programName} (₹{f.totalAmount.toLocaleString('en-IN')}/sem)
                         </option>
@@ -640,7 +639,7 @@ export default function CreateProgramDrawer({
                     {/* Technology & LMS Fee */}
                     <div className="sm:col-span-2">
                       <label className="block text-xs font-bold text-slate-700 mb-1">
-                        Technology Infrastructure & ISML LMS Access Fee
+                        Technology Infrastructure & AiYpan Access Fee
                       </label>
                       <div className="relative">
                         <span className="absolute left-3 top-2 text-slate-400 text-xs font-bold">₹</span>
@@ -838,7 +837,7 @@ export default function CreateProgramDrawer({
                     <div className="p-2 bg-white rounded-lg border border-slate-100">
                       <span className="text-[10px] text-slate-400 font-bold block uppercase">Department</span>
                       <p className="font-semibold text-slate-800 truncate">
-                        {mockDepartments.find((d) => d.id === departmentId)?.name}
+                        {departmentId}
                       </p>
                     </div>
 

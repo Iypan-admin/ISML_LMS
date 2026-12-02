@@ -26,7 +26,10 @@ import {
   AlertTriangle,
   Compass
 } from 'lucide-react';
-import { currentStudent } from '@/mock/students';
+const currentStudent = {
+  collegeName: 'AiYpan',
+  enrolledCourse: 'Language Program',
+};
 
 const primaryMobileItems = [
   { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
@@ -167,8 +170,8 @@ export default function MobileNav() {
         </>
       )}
 
-      {/* Sticky Bottom Navigation Bar */}
-      <div className="fixed bottom-0 left-0 right-0 bg-[#0B2447] border-t border-[#1E3A8A] z-40 lg:hidden flex items-center justify-around px-2 py-2 shadow-2xl">
+      {/* Sticky Bottom Navigation Bar (Modern Native App Style) */}
+      <div className="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-xl border-t border-slate-200/80 z-40 lg:hidden flex items-center justify-around px-2 py-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] shadow-[0_-8px_30px_rgba(15,23,42,0.08)]">
         {primaryMobileItems.map((item) => {
           const Icon = item.icon;
           const isActive = pathname === item.href;
@@ -177,14 +180,16 @@ export default function MobileNav() {
               key={item.href}
               href={item.href}
               onClick={() => setDrawerOpen(false)}
-              className={`flex flex-col items-center justify-center py-1 px-3 rounded-lg transition-all relative ${
-                isActive ? 'text-cyan-300 font-bold' : 'text-slate-400 hover:text-white'
+              className={`flex flex-col items-center justify-center py-1.5 px-3 rounded-2xl transition-all relative ${
+                isActive
+                  ? 'bg-indigo-50 text-indigo-600 font-bold'
+                  : 'text-slate-500 hover:text-slate-800'
               }`}
             >
-              <Icon className={`w-5 h-5 ${isActive ? 'text-cyan-300 scale-110' : ''}`} />
-              <span className="text-[10px] mt-0.5">{item.name}</span>
+              <Icon className={`w-5 h-5 ${isActive ? 'text-indigo-600 scale-105' : ''}`} />
+              <span className="text-[10px] mt-0.5 tracking-tight">{item.name}</span>
               {item.badge && (
-                <span className="absolute -top-1 right-1 w-2 h-2 rounded-full bg-rose-500 animate-ping" />
+                <span className="absolute top-1 right-2 w-2 h-2 rounded-full bg-rose-500 animate-ping" />
               )}
             </Link>
           );
@@ -193,12 +198,14 @@ export default function MobileNav() {
         {/* More Drawer Trigger Button */}
         <button
           onClick={() => setDrawerOpen(!drawerOpen)}
-          className={`flex flex-col items-center justify-center py-1 px-3 rounded-lg transition-all cursor-pointer ${
-            drawerOpen ? 'text-cyan-300 font-bold' : 'text-slate-400 hover:text-white'
+          className={`flex flex-col items-center justify-center py-1.5 px-3 rounded-2xl transition-all cursor-pointer ${
+            drawerOpen
+              ? 'bg-indigo-50 text-indigo-600 font-bold'
+              : 'text-slate-500 hover:text-slate-800'
           }`}
         >
-          {drawerOpen ? <X className="w-5 h-5 text-cyan-300" /> : <Menu className="w-5 h-5" />}
-          <span className="text-[10px] mt-0.5">{drawerOpen ? 'Close' : 'More'}</span>
+          {drawerOpen ? <X className="w-5 h-5 text-indigo-600" /> : <Menu className="w-5 h-5" />}
+          <span className="text-[10px] mt-0.5 tracking-tight">{drawerOpen ? 'Close' : 'More'}</span>
         </button>
       </div>
     </>

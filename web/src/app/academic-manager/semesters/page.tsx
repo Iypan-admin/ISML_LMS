@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — ACADEMIC MANAGER: SEMESTERS (/academic-manager/semesters)
+// AiYpan LMS — ACADEMIC MANAGER: SEMESTERS (/academic-manager/semesters)
 // Academic Terms, Semester Periods, Course Enrollments & Calendars
 // ============================================================================
 
@@ -11,7 +11,6 @@ import Breadcrumbs from '@/components/common/Breadcrumbs';
 import DataTable, { Column } from '@/components/common/DataTable';
 import StatusBadge from '@/components/common/StatusBadge';
 import { Semester } from '@/types/rbac';
-import { mockSemesters, mockPrograms } from '@/mock/superAdminData';
 import CreateSemesterDrawer from '@/components/super-admin/academic/CreateSemesterDrawer';
 import DeleteConfirmDrawer from '@/components/common/DeleteConfirmDrawer';
 import CollegeFilterBar from '@/components/common/CollegeFilterBar';
@@ -19,7 +18,7 @@ import { useToast } from '@/context/ToastContext';
 
 export default function AcademicManagerSemestersPage() {
   const { showSuccess } = useToast();
-  const [semesters, setSemesters] = useState<Semester[]>(mockSemesters);
+  const [semesters, setSemesters] = useState<Semester[]>([]);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [editSemester, setEditSemester] = useState<Semester | null>(null);
   const [deleteSemester, setDeleteSemester] = useState<Semester | null>(null);

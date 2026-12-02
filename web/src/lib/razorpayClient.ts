@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — ENTERPRISE RAZORPAY CHECKOUT CLIENT (15+ Yrs Standards)
+// AiYpan LMS — ENTERPRISE RAZORPAY CHECKOUT CLIENT (15+ Yrs Standards)
 // Features: Dynamic Script Ingestion, Cryptographic Verification, 
 // Failure & Abandonment Telemetry, 0ms Drop Rate Protection
 // ============================================================================

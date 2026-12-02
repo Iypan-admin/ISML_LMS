@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — FINANCE MANAGER: GENERATE STUDENT PAYMENT LINK MODAL
+// AiYpan LMS — FINANCE MANAGER: GENERATE STUDENT PAYMENT LINK MODAL
 // Dispatches Razorpay Quick Payment Link to Student/Parent via SMS & Email
 // ============================================================================
 

@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — ACADEMIC MANAGER: DIGITAL CERTIFICATES MASTER
+// AiYpan LMS — ACADEMIC MANAGER: DIGITAL CERTIFICATES MASTER
 // (/academic-manager/certificates)
 // Batch-wise & Student-wise CEFR Language Certificates, Issuance & Verification
 // ============================================================================
@@ -30,7 +30,7 @@ import {
 import Breadcrumbs from '@/components/common/Breadcrumbs';
 import CollegeFilterBar from '@/components/common/CollegeFilterBar';
 import { useToast } from '@/context/ToastContext';
-import { mockCertificates, DigitalCertificate } from '@/mock/certificates';
+import type { DigitalCertificate } from '@/mock/certificates';
 
 export default function AcademicManagerCertificatesPage() {
   const { showSuccess } = useToast();
@@ -48,7 +48,7 @@ export default function AcademicManagerCertificatesPage() {
     async function loadCerts() {
       try {
         setIsLoading(true);
-        const res = await fetch('https://ismllms-production.up.railway.app/api/portals/certificates');
+        const res = await fetch('/api/portals/certificates');
         if (res.ok) {
           const data = await res.json();
           if (isMounted) {

@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — PROGRAM FEE STRUCTURES
+// AiYpan LMS — PROGRAM FEE STRUCTURES
 // Filtered Program Schedules by Department, Degree Track, Batch & Year
 // ============================================================================
 
@@ -17,14 +17,13 @@ import {
   CheckCircle2,
   Filter,
 } from 'lucide-react';
-import { mockFeeStructures, mockPrograms, mockDepartments } from '@/mock/superAdminData';
 import StatusBadge from '@/components/common/StatusBadge';
 
 export default function ProgramFeesPage() {
   const [selectedDept, setSelectedDept] = useState('ALL');
   const [selectedProgram, setSelectedProgram] = useState('ALL');
 
-  const filteredStructures = mockFeeStructures.filter((item) => {
+  const filteredStructures = ([] as FeeStructure[]).filter((item) => {
     const matchesDept = selectedDept === 'ALL' || item.departmentName.includes(selectedDept);
     const matchesProg = selectedProgram === 'ALL' || item.programId === selectedProgram;
     return matchesDept && matchesProg;
@@ -70,7 +69,7 @@ export default function ProgramFeesPage() {
           className="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700 outline-none focus:ring-1 focus:ring-[#0052CC]"
         >
           <option value="ALL">All Departments</option>
-          {mockDepartments.map((d) => (
+          {([] as any[]).map((d) => (
             <option key={d.id} value={d.name}>
               {d.name}
             </option>
@@ -83,7 +82,7 @@ export default function ProgramFeesPage() {
           className="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700 outline-none focus:ring-1 focus:ring-[#0052CC]"
         >
           <option value="ALL">All Programs</option>
-          {mockPrograms.map((p) => (
+          {([] as any[]).map((p) => (
             <option key={p.id} value={p.id}>
               {p.name}
             </option>

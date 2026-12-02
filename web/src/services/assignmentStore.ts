@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML LMS — SHARED REAL-TIME ASSIGNMENT STORE
+// AiYpan — SHARED REAL-TIME ASSIGNMENT STORE
 // Academic Manager creates assignment -> Assigned Tutors & Students instantly see it
 // Zero mock data by default; fully persistent via localStorage + BroadcastChannel
 // ============================================================================

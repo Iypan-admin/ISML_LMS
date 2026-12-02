@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — CREATE ACADEMIC TOPIC DRAWER
+// AiYpan LMS — CREATE ACADEMIC TOPIC DRAWER
 // Micro-Learning Lessons, LSRW Skill Alignment & Pedagogical Objectives
 // ============================================================================
 
@@ -8,7 +8,6 @@
 import React, { useState, useEffect } from 'react';
 import { ListTree, X, Plus, Sparkles, BookOpen, Target, Award, UploadCloud, Link as LinkIcon, FileText, Trash2 } from 'lucide-react';
 import { AcademicTopic, TopicResource } from '@/types/rbac';
-import { mockModules, mockCourses, mockSubjects } from '@/mock/superAdminData';
 import { useToast } from '@/context/ToastContext';
 
 interface CreateTopicDrawerProps {
@@ -34,8 +33,8 @@ export default function CreateTopicDrawer({
 
   const isEditMode = Boolean(editTopic);
 
-  const [selectedCourseId, setSelectedCourseId] = useState(mockCourses[0]?.id || 'crs-01');
-  const [selectedModuleId, setSelectedModuleId] = useState(mockModules[0]?.id || 'mod-fr-01');
+  const [selectedCourseId, setSelectedCourseId] = useState('crs-01');
+  const [selectedModuleId, setSelectedModuleId] = useState('mod-fr-01');
   const [topicNumber, setTopicNumber] = useState(1);
   const [title, setTitle] = useState('');
   const [learningObjective, setLearningObjective] = useState('');
@@ -54,7 +53,7 @@ export default function CreateTopicDrawer({
   useEffect(() => {
     if (isOpen) {
       if (editTopic) {
-        setSelectedCourseId(editTopic.courseId || mockCourses[0]?.id || 'crs-01');
+        setSelectedCourseId(editTopic.courseId || 'crs-01');
         setSelectedModuleId(editTopic.moduleId);
         setTopicNumber(editTopic.topicNumber);
         setTitle(editTopic.title);
@@ -63,8 +62,8 @@ export default function CreateTopicDrawer({
         setStatus(editTopic.status);
         setAttachedResources(editTopic.resources || []);
       } else {
-        const initialCourse = defaultCourseId || (defaultModuleId ? (mockModules.find(m => m.id === defaultModuleId)?.courseId || mockSubjects.find(s => s.id === mockModules.find(m => m.id === defaultModuleId)?.subjectId)?.courseId) : undefined) || mockCourses[0]?.id || 'crs-01';
-        const initialModule = defaultModuleId || mockModules[0]?.id || 'mod-fr-01';
+        const initialCourse = defaultCourseId || 'crs-01';
+        const initialModule = defaultModuleId || 'mod-fr-01';
         setSelectedCourseId(initialCourse);
         setSelectedModuleId(initialModule);
         setTopicNumber(1);
@@ -136,9 +135,9 @@ export default function CreateTopicDrawer({
       return;
     }
 
-    const matchedCourse = mockCourses.find((c) => c.id === selectedCourseId);
+    const matchedCourse = ([] as any[]).find((c) => c.id === selectedCourseId);
     const crsName = matchedCourse ? matchedCourse.name : 'Certification Course';
-    const mod = mockModules.find((m) => m.id === selectedModuleId);
+    const mod = ([] as any[]).find((m) => m.id === selectedModuleId);
     const modTitle = mod ? mod.title : 'Curriculum Module';
     const subName = mod ? mod.subjectName : 'Subject';
 
@@ -234,7 +233,7 @@ export default function CreateTopicDrawer({
                 onChange={(e) => setSelectedCourseId(e.target.value)}
                 className="w-full px-3 py-2 bg-blue-50/50 border border-blue-200 rounded-lg text-xs font-bold text-slate-900 focus:bg-white focus:ring-2 focus:ring-[#0052CC] outline-none"
               >
-                {mockCourses.map((c) => (
+                {([] as any[]).map((c) => (
                   <option key={c.id} value={c.id}>
                     📘 {c.name} ({c.code})
                   </option>
@@ -251,7 +250,7 @@ export default function CreateTopicDrawer({
                 onChange={(e) => setSelectedModuleId(e.target.value)}
                 className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-800 focus:bg-white focus:ring-2 focus:ring-[#0052CC] outline-none"
               >
-                {mockModules.map((m) => (
+                {([] as any[]).map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.title} ({m.subjectName})
                   </option>

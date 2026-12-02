@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — CREATE / EDIT BATCH DRAWER
+// AiYpan LMS — CREATE / EDIT BATCH DRAWER
 // Pure Course-Centric Batch Cohort Initialization:
 // - Direct Course Selection (Select created course from dropdown/picker)
 // - No College dropdown clutter (automatically bound to current campus scope)
@@ -35,7 +35,6 @@ import {
   User,
 } from 'lucide-react';
 import { Batch, CourseSummary } from '@/types/rbac';
-import { mockInstitutions, mockDepartments } from '@/mock/superAdminData';
 import { useToast } from '@/context/ToastContext';
 import { useCollege } from '@/context/CollegeContext';
 import { notificationStore } from '@/services/notificationStore';
@@ -96,7 +95,7 @@ export default function CreateBatchDrawer({
   onBatchUpdated,
 }: CreateBatchDrawerProps) {
   const { showSuccess, showError } = useToast();
-  const { isSchoolMode, selectedCollegeId, institutions } = useCollege();
+  const { isSchoolMode, selectedCollegeId, institutions, filteredInstitutions } = useCollege();
 
   // Active courses from API (direct from database)
   const [coursesList, setCoursesList] = useState<CourseSummary[]>([]);
@@ -154,13 +153,13 @@ export default function CreateBatchDrawer({
           res = await fetch(`/api/portals/students${instParam}`);
           if (!res.ok) throw new Error();
         } catch {
-          res = await fetch(`https://ismllms-production.up.railway.app/api/portals/students${instParam}`);
+          res = await fetch(`/api/portals/students${instParam}`);
         }
         const json = await res.json();
         let list = (json && json.status === 'success' && Array.isArray(json.data)) ? json.data : [];
 
         if (list.length === 0) {
-          const fallbackStudents = require('@/lib/realDbStudents.json');
+          const fallbackStudents = ([] as any[]);
           if (Array.isArray(fallbackStudents)) {
             list = fallbackStudents.map((s: any, idx: number) => ({
               id: s.id || s.studentId || `std-${idx + 1}`,
@@ -198,7 +197,7 @@ export default function CreateBatchDrawer({
         setSelectedStudentIds(list.map((s: any) => s.id));
       } catch {
         try {
-          const fallbackStudents = require('@/lib/realDbStudents.json');
+          const fallbackStudents = ([] as any[]);
           if (Array.isArray(fallbackStudents)) {
             let data = fallbackStudents.map((s: any, idx: number) => ({
               id: s.id || s.studentId || `std-${idx + 1}`,
@@ -238,7 +237,7 @@ export default function CreateBatchDrawer({
           res = await fetch(`/api/portals/faculty${instParam}`);
           if (!res.ok) throw new Error();
         } catch {
-          res = await fetch(`https://ismllms-production.up.railway.app/api/portals/faculty${instParam}`);
+          res = await fetch(`/api/portals/faculty${instParam}`);
         }
         const json = await res.json();
         if (json && json.status === 'success' && Array.isArray(json.data) && json.data.length > 0) {
@@ -251,7 +250,7 @@ export default function CreateBatchDrawer({
         }
       } catch {
         try {
-          const fallback = require('@/lib/realDbFaculty.json');
+          const fallback = ([] as any[]);
           if (Array.isArray(fallback) && fallback.length > 0) {
             setAvailableFaculty(fallback);
             if (!leadFacultyId) setLeadFacultyId(fallback[0].id);
@@ -312,17 +311,18 @@ export default function CreateBatchDrawer({
           res = await fetch('/api/portals/courses');
           if (!res.ok) throw new Error();
         } catch {
-          res = await fetch('https://ismllms-production.up.railway.app/api/portals/courses');
+          res = await fetch('/api/portals/courses');
         }
         const json = await res.json();
         if (json?.status === 'success' && Array.isArray(json.data) && json.data.length > 0) {
-          setCoursesList(json.data);
-          if (!selectedCourseId) {
-            setSelectedCourseId(json.data[0].id);
+          const publishedCourses = json.data.filter((c: any) => !c.status || c.status === 'PUBLISHED');
+          setCoursesList(publishedCourses);
+          if (!selectedCourseId && publishedCourses.length > 0) {
+            setSelectedCourseId(publishedCourses[0].id);
           }
         } else {
           // Fallback to realDbCourses directly
-          const fallback = require('@/lib/realDbCourses.json');
+          const fallback = ([] as any[]);
           if (Array.isArray(fallback) && fallback.length > 0) {
             setCoursesList(fallback as any);
             if (!selectedCourseId) {
@@ -331,7 +331,7 @@ export default function CreateBatchDrawer({
           }
         }
       } catch {
-        const fallback = require('@/lib/realDbCourses.json');
+        const fallback = ([] as any[]);
         if (Array.isArray(fallback) && fallback.length > 0) {
           setCoursesList(fallback as any);
           if (!selectedCourseId) {
@@ -448,7 +448,7 @@ export default function CreateBatchDrawer({
     const courseName = matchedCourse?.name || 'Selected Course';
     const courseCode = matchedCourse?.code || 'CRS';
 
-    const currentInst = institutions.find((i) => i.id === selectedCollegeId) || institutions[0] || mockInstitutions[0];
+    const currentInst = institutions.find((i) => i.id === selectedCollegeId) || institutions[0];
 
     const leadTutorObj = availableFaculty.find((f) => f.id === leadFacultyId) || availableFaculty[0];
     const subTutorObj = availableFaculty.find((f) => f.id === substituteFacultyId) || availableFaculty[1] || availableFaculty[0];
@@ -624,12 +624,6 @@ export default function CreateBatchDrawer({
     }
 
     fetch('/api/portals/batches', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(batchPayload),
-    }).catch(() => null);
-
-    fetch('https://ismllms-production.up.railway.app/api/portals/batches', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(batchPayload),
@@ -1018,87 +1012,80 @@ export default function CreateBatchDrawer({
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                {/* 1. Lead Native Trainer (Locked / Course-Bound) */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {/* 1. Main / Lead Tutor */}
                 <div className="p-3.5 bg-slate-50/90 rounded-xl border border-slate-200/90 transition-all space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] font-bold text-slate-700 flex items-center gap-1.5">
-                      <UserPlus className="w-3.5 h-3.5 text-indigo-600" />
-                      <span>Lead Faculty</span>
+                      <UserPlus className="w-3.5 h-3.5 text-[#0052CC]" />
+                      <span>Main / Lead Tutor</span>
                     </span>
-                    <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded-md bg-slate-200/80 text-slate-700 uppercase tracking-wide flex items-center gap-1">
-                      <Lock className="w-2.5 h-2.5 text-slate-500" />
-                      Assigned
+                    <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded-md bg-rose-50 text-rose-600 border border-rose-100 uppercase tracking-wide">
+                      Required
                     </span>
                   </div>
-                  <div className="relative">
+                  <select
+                    value={leadFacultyId}
+                    onChange={(e) => setLeadFacultyId(e.target.value)}
+                    className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0052CC]/20 focus:border-[#0052CC] transition-all cursor-pointer shadow-2xs"
+                  >
+                    <option value="">-- Select Main / Lead Tutor --</option>
+                    {availableFaculty.map((fac) => (
+                      <option key={fac.id} value={fac.id}>
+                        {fac.name} ({fac.primaryLanguage || 'Native'})
+                      </option>
+                    ))}
+                  </select>
+                  <p className="text-[10px] text-slate-500 leading-tight">Select the primary tutor for this batch.</p>
+                </div>
+
+                {/* 2. Moderator (Single Campus or Per-Institute when Overall) */}
+                <div className="p-3.5 bg-slate-50/80 hover:bg-slate-50 rounded-xl border border-slate-200 transition-all space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold text-slate-700 flex items-center gap-1.5">
+                      <ShieldCheck className="w-3.5 h-3.5 text-[#0052CC]" />
+                      <span>{selectedCollegeId === 'ALL' ? 'Moderators (Per Institute)' : 'Moderator'}</span>
+                    </span>
+                    <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded-md bg-blue-100 text-[#0052CC] uppercase tracking-wide">
+                      Optional
+                    </span>
+                  </div>
+                  {selectedCollegeId === 'ALL' && filteredInstitutions.length > 0 ? (
+                    <div className="space-y-2 max-h-40 overflow-y-auto pr-1">
+                      {filteredInstitutions.map((inst) => (
+                          <div key={inst.id} className="space-y-1">
+                            <span className="text-[10px] font-bold text-slate-600 block truncate">
+                              {inst.name}
+                            </span>
+                            <select
+                              onChange={(e) => setDoubtFacultyId(e.target.value)}
+                              className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-900 focus:outline-none focus:border-[#0052CC] cursor-pointer"
+                            >
+                              <option value="">-- Select Moderator ({inst.code}) --</option>
+                              {availableFaculty.map((fac) => (
+                                <option key={fac.id} value={fac.id}>
+                                  {fac.name} ({fac.primaryLanguage || 'Moderator'})
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        ))}
+                    </div>
+                  ) : (
                     <select
-                      value={leadFacultyId}
-                      disabled
-                      aria-readonly="true"
-                      className="w-full px-3 py-2 bg-slate-100/90 border border-slate-200 text-slate-700 rounded-lg text-xs font-bold cursor-not-allowed opacity-90 shadow-2xs appearance-none"
+                      value={doubtFacultyId}
+                      onChange={(e) => setDoubtFacultyId(e.target.value)}
+                      className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0052CC]/20 focus:border-[#0052CC] transition-all cursor-pointer shadow-2xs"
                     >
+                      <option value="">-- Select Moderator (Optional) --</option>
                       {availableFaculty.map((fac) => (
                         <option key={fac.id} value={fac.id}>
-                          {fac.name} ({fac.primaryLanguage || 'Native'})
+                          {fac.name} ({fac.primaryLanguage || 'Moderator'})
                         </option>
                       ))}
                     </select>
-                    <Lock className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  </div>
-                  <p className="text-[10px] text-slate-500 leading-tight">Assigned lead faculty (locked for this curriculum).</p>
-                </div>
-
-                {/* 2. Substitute Tutor */}
-                <div className="p-3.5 bg-slate-50/80 hover:bg-slate-50 rounded-xl border border-slate-200 transition-all space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold text-slate-700 flex items-center gap-1.5">
-                      <ShieldCheck className="w-3.5 h-3.5 text-amber-600" />
-                      <span>Substitute Tutor</span>
-                    </span>
-                    <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-700 uppercase tracking-wide">
-                      Standby
-                    </span>
-                  </div>
-                  <select
-                    value={substituteFacultyId}
-                    onChange={(e) => setSubstituteFacultyId(e.target.value)}
-                    className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 transition-all cursor-pointer shadow-2xs"
-                  >
-                    <option value="">-- No Standby Tutor --</option>
-                    {availableFaculty.map((fac) => (
-                      <option key={fac.id} value={fac.id}>
-                        {fac.name} ({fac.primaryLanguage || 'Standby'})
-                      </option>
-                    ))}
-                  </select>
-                  <p className="text-[10px] text-slate-500 leading-tight">Emergency cover for unannounced leave.</p>
-                </div>
-
-                {/* 3. Doubt Clearance Tutor */}
-                <div className="p-3.5 bg-slate-50/80 hover:bg-slate-50 rounded-xl border border-slate-200 transition-all space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold text-slate-700 flex items-center gap-1.5">
-                      <HelpCircle className="w-3.5 h-3.5 text-emerald-600" />
-                      <span>Doubt Solver</span>
-                    </span>
-                    <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-700 uppercase tracking-wide">
-                      1-on-1 Q&A
-                    </span>
-                  </div>
-                  <select
-                    value={doubtFacultyId}
-                    onChange={(e) => setDoubtFacultyId(e.target.value)}
-                    className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all cursor-pointer shadow-2xs"
-                  >
-                    <option value="">-- No Doubt Tutor --</option>
-                    {availableFaculty.map((fac) => (
-                      <option key={fac.id} value={fac.id}>
-                        {fac.name} ({fac.primaryLanguage || 'Support'})
-                      </option>
-                    ))}
-                  </select>
-                  <p className="text-[10px] text-slate-500 leading-tight">Conducts student doubt clearance clinic.</p>
+                  )}
+                  <p className="text-[10px] text-slate-500 leading-tight">Oversees live sessions & student doubts.</p>
                 </div>
               </div>
             </div>

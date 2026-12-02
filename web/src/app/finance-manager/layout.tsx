@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Finance Manager Portal — ISML College LMS',
+  title: 'Finance Manager Portal — AiYpan LMS',
   description: 'Enterprise Campus Finance & Fee Collection Portal with Online Fee Verification, Surcharges & Approvals',
   icons: {
     icon: '/logo.png',

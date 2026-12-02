@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — MOCK ACADEMIC DOUBT RESOLUTION & TUTOR TICKETING
+// AiYpan LMS — MOCK ACADEMIC DOUBT RESOLUTION & TUTOR TICKETING
 // Live student academic doubts, audio questions, and faculty allocations
 // ============================================================================
 

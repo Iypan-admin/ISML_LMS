@@ -1,10 +1,9 @@
 // ============================================================================
-// ISML COLLEGE LMS — USER & STUDENT MANAGEMENT API SERVICE CONTRACT
+// AiYpan LMS — USER & STUDENT MANAGEMENT API SERVICE CONTRACT
 // Production Backend Integration Layer for IAM & College-Wise Student Operations
 // ============================================================================
 
 import { SuperAdminUser, StudentUser, PermissionId, UserStatus } from '@/types/rbac';
-import { mockUsers, mockStudents } from '@/mock/superAdminData';
 
 export interface UserFilterParams {
   roleId?: string;
@@ -39,8 +38,10 @@ export interface PaginatedResult<T> {
 export const userService = {
   // ─── USER DIRECTORY ───
   async getUsers(params?: UserFilterParams): Promise<SuperAdminUser[]> {
-    await new Promise((r) => setTimeout(r, 60));
-    let data = [...mockUsers];
+    const res = await fetch('/api/portals/users');
+    if (!res.ok) return [];
+    const json = await res.json();
+    let data: SuperAdminUser[] = Array.isArray(json?.data) ? json.data : [];
     if (params?.roleId && params.roleId !== 'ALL') {
       data = data.filter((u) => u.roleId === params.roleId);
     }
@@ -57,32 +58,29 @@ export const userService = {
       const q = params.search.toLowerCase();
       data = data.filter(
         (u) =>
-          u.name.toLowerCase().includes(q) ||
-          u.email.toLowerCase().includes(q) ||
-          u.id.toLowerCase().includes(q) ||
-          u.roleName.toLowerCase().includes(q)
+          u.name?.toLowerCase().includes(q) ||
+          u.email?.toLowerCase().includes(q) ||
+          u.id?.toLowerCase().includes(q) ||
+          u.roleName?.toLowerCase().includes(q)
       );
     }
     return data;
   },
 
   async getUserById(id: string): Promise<SuperAdminUser | null> {
-    await new Promise((r) => setTimeout(r, 40));
-    return mockUsers.find((u) => u.id === id) || null;
+    const users = await this.getUsers();
+    return users.find((u) => u.id === id) || null;
   },
 
   async createUser(userPayload: Omit<SuperAdminUser, 'id' | 'createdAt' | 'lastLoginAt'>): Promise<SuperAdminUser> {
-    await new Promise((r) => setTimeout(r, 120));
-    const newId = `usr-${String(mockUsers.length + 1).padStart(3, '0')}`;
-    const newUser: SuperAdminUser = {
-      ...userPayload,
-      id: newId,
-      createdAt: new Date().toISOString(),
-      lastLoginAt: 'Never',
-      credentialsDelivered: true,
-    };
-    mockUsers.unshift(newUser);
-    return newUser;
+    const res = await fetch('/api/portals/users', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(userPayload),
+    });
+    if (!res.ok) throw new Error('Failed to create user');
+    const json = await res.json();
+    return json?.data;
   },
 
   async updateUserRole(
@@ -91,35 +89,42 @@ export const userService = {
     roleName: string,
     permissions: PermissionId[]
   ): Promise<SuperAdminUser> {
-    await new Promise((r) => setTimeout(r, 80));
-    const user = mockUsers.find((u) => u.id === userId);
-    if (!user) throw new Error('User not found');
-    user.roleId = roleId;
-    user.roleName = roleName;
-    user.permissions = permissions;
-    return { ...user };
+    const res = await fetch('/api/portals/users', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: userId, roleId, roleName, permissions }),
+    });
+    if (!res.ok) throw new Error('Failed to update user role');
+    const json = await res.json();
+    return json?.data;
   },
 
   async updateUserStatus(userId: string, status: UserStatus): Promise<SuperAdminUser> {
-    await new Promise((r) => setTimeout(r, 60));
-    const user = mockUsers.find((u) => u.id === userId);
-    if (!user) throw new Error('User not found');
-    user.status = status;
-    return { ...user };
+    const res = await fetch('/api/portals/users', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: userId, status }),
+    });
+    if (!res.ok) throw new Error('Failed to update user status');
+    const json = await res.json();
+    return json?.data;
   },
 
   async resetPassword(userId: string): Promise<{ success: boolean; emailDelivered: boolean }> {
-    // Production API contract: Generates crypto temporary password on backend & sends transactional email
-    await new Promise((r) => setTimeout(r, 100));
-    const user = mockUsers.find((u) => u.id === userId);
-    if (!user) throw new Error('User not found');
-    return { success: true, emailDelivered: true };
+    const res = await fetch('/api/portals/change-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId }),
+    });
+    return { success: res.ok, emailDelivered: res.ok };
   },
 
   // ─── STUDENT DIRECTORY ───
   async getStudents(params?: StudentFilterParams): Promise<StudentUser[]> {
-    await new Promise((r) => setTimeout(r, 60));
-    let data = [...mockStudents];
+    const res = await fetch('/api/portals/students');
+    if (!res.ok) return [];
+    const json = await res.json();
+    let data: StudentUser[] = Array.isArray(json?.data) ? json.data : [];
 
     if (params?.collegeId && params.collegeId !== 'ALL') {
       data = data.filter((s) => s.collegeId === params.collegeId);
@@ -143,25 +148,28 @@ export const userService = {
       const q = params.search.toLowerCase();
       data = data.filter(
         (s) =>
-          s.name.toLowerCase().includes(q) ||
-          s.email.toLowerCase().includes(q) ||
-          s.studentId.toLowerCase().includes(q) ||
-          s.programName.toLowerCase().includes(q)
+          s.name?.toLowerCase().includes(q) ||
+          s.email?.toLowerCase().includes(q) ||
+          s.studentId?.toLowerCase().includes(q) ||
+          s.programName?.toLowerCase().includes(q)
       );
     }
     return data;
   },
 
   async getStudentById(id: string): Promise<StudentUser | null> {
-    await new Promise((r) => setTimeout(r, 40));
-    return mockStudents.find((s) => s.id === id || s.studentId === id) || null;
+    const students = await this.getStudents();
+    return students.find((s) => s.id === id || s.studentId === id) || null;
   },
 
   async updateStudentStatus(studentId: string, status: UserStatus): Promise<StudentUser> {
-    await new Promise((r) => setTimeout(r, 60));
-    const student = mockStudents.find((s) => s.id === studentId || s.studentId === studentId);
-    if (!student) throw new Error('Student not found');
-    student.status = status;
-    return { ...student };
+    const res = await fetch('/api/portals/students', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: studentId, status }),
+    });
+    if (!res.ok) throw new Error('Failed to update student status');
+    const json = await res.json();
+    return json?.data;
   },
 };

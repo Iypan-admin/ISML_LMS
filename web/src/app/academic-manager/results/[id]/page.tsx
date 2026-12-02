@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — ACADEMIC MANAGER: INDIVIDUAL STUDENT REPORT CARD VIEW
+// AiYpan LMS — ACADEMIC MANAGER: INDIVIDUAL STUDENT REPORT CARD VIEW
 // (/academic-manager/results/[id])
 // Comprehensive, Responsive, Official Academic Ledger & CEFR Grade Transcript
 // ============================================================================
@@ -32,8 +32,7 @@ import {
 } from 'lucide-react';
 import Breadcrumbs from '@/components/common/Breadcrumbs';
 import { useToast } from '@/context/ToastContext';
-import { mockStudentMarksLedger, StudentMarkEntry } from '@/mock/results';
-import { mockStudents } from '@/mock/superAdminData';
+import type { StudentMarkEntry } from '@/mock/results';
 
 export default function StudentReportCardPage() {
   const params = useParams();

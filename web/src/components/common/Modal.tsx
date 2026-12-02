@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — ACCESSIBLE MODAL & CONFIRMATION DIALOG
+// AiYpan LMS — ACCESSIBLE MODAL & CONFIRMATION DIALOG
 // ============================================================================
 
 "use client";

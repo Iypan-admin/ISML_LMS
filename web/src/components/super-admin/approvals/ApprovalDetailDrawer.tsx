@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — APPROVAL DETAIL DRAWER
+// AiYpan LMS — APPROVAL DETAIL DRAWER
 // Responsive Side Drawer with Before vs After Diff View & Full Audit History
 // ============================================================================
 

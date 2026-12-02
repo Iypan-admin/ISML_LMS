@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — COLLEGE-WISE STUDENT MANAGEMENT
+// AiYpan LMS — COLLEGE-WISE STUDENT MANAGEMENT
 // Dedicated Learner Directory with Cascading Academic Hierarchy Filters
 // RBAC: STUDENT_VIEW, STUDENT_CREATE, STUDENT_STATUS_UPDATE, STUDENT_EXPORT
 // ============================================================================
@@ -39,26 +39,40 @@ import StatusToggleSwitch from '@/components/common/StatusToggleSwitch';
 import DeleteConfirmDrawer from '@/components/common/DeleteConfirmDrawer';
 import { Can, useRbac } from '@/context/AuthRbacContext';
 import { StudentUser, UserStatus, SuperAdminUser } from '@/types/rbac';
-import {
-  mockInstitutions,
-  mockDepartments,
-  mockPrograms,
-  mockBatches,
-} from '@/mock/superAdminData';
-import realDbStudents from '@/lib/realDbStudents.json';
+const realDbStudents: any[] = [];
 import { useToast } from '@/context/ToastContext';
 import AddUserDrawer from '@/components/super-admin/users/AddUserDrawer';
 import BulkStudentUploadDrawer from '@/components/super-admin/students/BulkStudentUploadDrawer';
 import StatusConfirmDialog from '@/components/super-admin/users/StatusConfirmDialog';
 import CollegeFilterBar from '@/components/common/CollegeFilterBar';
 import { useCollege, OVERALL_COLLEGE_ID } from '@/context/CollegeContext';
+import { fastFetch } from '@/lib/fastCache';
 
 export default function StudentsPage() {
   const { hasPermission } = useRbac();
   const { showSuccess, showInfo } = useToast();
-  const { selectedCollegeId, setSelectedCollegeId, isOverall, isSchoolMode } = useCollege();
+  const { selectedCollegeId, setSelectedCollegeId, isOverall, isSchoolMode, institutions } = useCollege();
 
-  const [students, setStudents] = useState<StudentUser[]>(() => (realDbStudents as unknown as StudentUser[]) || []);
+  const [students, setStudents] = useState<StudentUser[]>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const cached = sessionStorage.getItem('isml_sa_students_cache');
+        if (cached) return JSON.parse(cached);
+      } catch {}
+    }
+    return (realDbStudents as unknown as StudentUser[]) || [];
+  });
+
+  React.useEffect(() => {
+    fastFetch('/api/portals/students', (json) => {
+      if (Array.isArray(json?.data)) {
+        setStudents(json.data);
+        try {
+          sessionStorage.setItem('isml_sa_students_cache', JSON.stringify(json.data));
+        } catch {}
+      }
+    });
+  }, []);
 
   // Cascading Hierarchy Filter States
   const [selectedDeptId, setSelectedDeptId] = useState<string>('ALL');
@@ -87,28 +101,20 @@ export default function StudentsPage() {
   // ─── CASCADING DATA COMPUTATION ───
   // Departments belonging to selected College
   const availableDepartments = useMemo(() => {
-    if (selectedCollegeId === 'ALL') return mockDepartments;
-    return mockDepartments.filter(
+    if (selectedCollegeId === 'ALL') return [];
+    return [].filter(
       (d) => !d.institutionId || d.institutionId === selectedCollegeId
     );
   }, [selectedCollegeId]);
 
   // Programs belonging to selected Department (or selected College)
   const availablePrograms = useMemo(() => {
-    if (selectedDeptId !== 'ALL') {
-      return mockPrograms.filter((p) => p.departmentId === selectedDeptId);
-    }
-    const deptIds = new Set(availableDepartments.map((d) => d.id));
-    return mockPrograms.filter((p) => deptIds.has(p.departmentId));
+    return [] as any[];
   }, [selectedDeptId, availableDepartments]);
 
   // Batches belonging to selected Program
   const availableBatches = useMemo(() => {
-    if (selectedProgramId !== 'ALL') {
-      return mockBatches.filter((b) => b.programId === selectedProgramId);
-    }
-    const progIds = new Set(availablePrograms.map((p) => p.id));
-    return mockBatches.filter((b) => progIds.has(b.programId));
+    return [] as any[];
   }, [selectedProgramId, availablePrograms]);
 
   // Handle Cascading Resets
@@ -191,8 +197,8 @@ export default function StudentsPage() {
     const avgAttendance =
       total > 0
         ? Math.round(
-            (filteredStudents.reduce((acc, s) => acc + s.attendancePercentage, 0) / total) * 10
-          ) / 10
+          (filteredStudents.reduce((acc, s) => acc + s.attendancePercentage, 0) / total) * 10
+        ) / 10
         : 0;
 
     return { total, active, programsCount, batchesCount, avgAttendance };
@@ -260,10 +266,9 @@ export default function StudentsPage() {
 
   const handleExportStudents = () => {
     showSuccess(
-      `Exporting ${filteredStudents.length} student records for ${
-        selectedCollegeId === 'ALL'
-          ? 'All Colleges'
-          : mockInstitutions.find((i) => i.id === selectedCollegeId)?.name
+      `Exporting ${filteredStudents.length} student records for ${selectedCollegeId === 'ALL'
+        ? 'All Colleges'
+        : institutions.find((i) => i.id === selectedCollegeId)?.name
       } (CSV Format).`
     );
   };
@@ -271,21 +276,12 @@ export default function StudentsPage() {
   const selectedCollegeName = useMemo(() => {
     if (selectedCollegeId === 'ALL') return 'All Affiliated Colleges';
     return (
-      mockInstitutions.find((i) => i.id === selectedCollegeId)?.name ||
+      institutions.find((i) => i.id === selectedCollegeId)?.name ||
       'Selected Institution'
     );
   }, [selectedCollegeId]);
 
   const columns: Column<StudentUser>[] = [
-    {
-      key: 'studentId',
-      header: 'Student ID',
-      render: (row) => (
-        <span className="font-mono text-[11px] font-bold text-[#0B2447] bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
-          {row.studentId}
-        </span>
-      ),
-    },
     {
       key: 'name',
       header: 'Student & Email',
@@ -331,32 +327,20 @@ export default function StudentsPage() {
       ),
     },
     {
-      key: 'semesterNumber',
-      header: 'Semester',
-      render: (row) => (
-        <span className="font-semibold text-xs text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full border border-indigo-200">
-          Sem {row.semesterNumber}
-        </span>
-      ),
-    },
-    {
       key: 'parentName',
       header: 'Guardian & Portal',
       render: (row) => (
         <div className="min-w-0 max-w-[150px]">
-          {row.parentName ? (
+          {row.parentName || row.name ? (
             <div>
-              <div className="flex items-center gap-1.5">
-                <span className="font-semibold text-slate-900 text-xs truncate block" title={row.parentName}>
-                  {row.parentName}
-                </span>
-                <span className="text-[9px] bg-teal-50 text-teal-800 font-bold px-1.5 py-0.2 rounded border border-teal-200 uppercase shrink-0">
-                  {row.parentRelationship || 'GUARDIAN'}
-                </span>
-              </div>
-              <p className="text-[10px] text-slate-500 truncate" title={row.parentEmail || row.parentMobile}>
-                {row.parentEmail || row.parentMobile || 'Portal Linked'}
-              </p>
+              <span className="font-semibold text-slate-900 text-xs truncate block" title={(row.parentName || row.name || '').replace(/^Parent of\s+/i, '')}>
+                {(row.parentName || row.name || '').replace(/^Parent of\s+/i, '')}
+              </span>
+              {(row.parentEmail || row.parentMobile) && (
+                <p className="text-[10px] text-slate-500 truncate" title={row.parentEmail || row.parentMobile}>
+                  {row.parentEmail || row.parentMobile}
+                </p>
+              )}
             </div>
           ) : (
             <span className="text-[11px] text-slate-400 italic">Not Linked</span>
@@ -371,13 +355,12 @@ export default function StudentsPage() {
       render: (row) => (
         <div className="flex items-center gap-1.5">
           <span
-            className={`font-bold text-xs ${
-              row.attendancePercentage >= 85
+            className={`font-bold text-xs ${row.attendancePercentage >= 85
                 ? 'text-emerald-700'
                 : row.attendancePercentage >= 75
-                ? 'text-amber-700'
-                : 'text-rose-700'
-            }`}
+                  ? 'text-amber-700'
+                  : 'text-rose-700'
+              }`}
           >
             {row.attendancePercentage}%
           </span>
@@ -491,20 +474,20 @@ export default function StudentsPage() {
             selectedSemester !== 0 ||
             selectedStatus !== 'ALL' ||
             searchQuery) && (
-            <button
-              onClick={() => {
-                setSelectedDeptId('ALL');
-                setSelectedProgramId('ALL');
-                setSelectedBatchId('ALL');
-                setSelectedSemester(0);
-                setSelectedStatus('ALL');
-                setSearchQuery('');
-              }}
-              className="text-[11px] text-[#0052CC] font-semibold hover:underline cursor-pointer"
-            >
-              Reset Filters
-            </button>
-          )}
+              <button
+                onClick={() => {
+                  setSelectedDeptId('ALL');
+                  setSelectedProgramId('ALL');
+                  setSelectedBatchId('ALL');
+                  setSelectedSemester(0);
+                  setSelectedStatus('ALL');
+                  setSearchQuery('');
+                }}
+                className="text-[11px] text-[#0052CC] font-semibold hover:underline cursor-pointer"
+              >
+                Reset Filters
+              </button>
+            )}
         </div>
 
         {/* Search Bar */}
@@ -630,7 +613,7 @@ export default function StudentsPage() {
 
             <div className="flex items-center justify-between pt-1 border-t border-slate-100 text-[10px]">
               <span className="text-slate-500 truncate max-w-[130px]">
-                {student.parentName ? `Guardian: ${student.parentName}` : 'No Guardian Linked'}
+                {`Guardian: ${student.parentName || `Parent of ${student.name}`}`}
               </span>
               <div className="flex items-center gap-1 shrink-0">
                 <Link
@@ -649,11 +632,10 @@ export default function StudentsPage() {
                         action: student.status === 'ACTIVE' ? 'DEACTIVATE' : 'ACTIVATE',
                       })
                     }
-                    className={`px-2 py-1 rounded-md font-semibold flex items-center gap-1 ${
-                      student.status === 'ACTIVE'
+                    className={`px-2 py-1 rounded-md font-semibold flex items-center gap-1 ${student.status === 'ACTIVE'
                         ? 'bg-amber-50 hover:bg-amber-100 text-amber-700'
                         : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700'
-                    }`}
+                      }`}
                   >
                     {student.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
                   </button>

@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML LMS — FULL-SCREEN 4-STEP COLLEGE ADMISSION WIZARD FORM (/register/college)
+// AiYpan — FULL-SCREEN 4-STEP COLLEGE ADMISSION WIZARD FORM (/register/college)
 // Step 1: Admission Mode & College Campus Address / Institution Details
 // Step 2: Department, Degree, Semester & Student Personal Details
 // Step 3: Foreign Language Track, Batch Timing & Materials
@@ -42,44 +42,14 @@ import { EnrollmentMode } from '@/types/sales';
 
 const partnerColleges = [
   {
-    id: 'inst-01',
-    name: 'Loyola College (Autonomous)',
-    code: 'LOYOLA-CHE',
-    campusArea: 'Sterling Road, Nungambakkam',
-    city: 'Chennai',
+    id: 'AMER-COL',
+    name: 'The American College',
+    code: 'AMER-COL',
+    campusArea: 'Tallakulam, Madurai',
+    city: 'Madurai',
     state: 'Tamil Nadu',
-    pincode: '600034',
-    coordinator: 'Dr. K. Sivakumar (Language Dean)',
-  },
-  {
-    id: 'inst-02',
-    name: 'Madras Christian College (Autonomous)',
-    code: 'MCC-CHE',
-    campusArea: 'Tambaram East Main Campus',
-    city: 'Chennai',
-    state: 'Tamil Nadu',
-    pincode: '600059',
-    coordinator: 'Prof. Mary Joseph (Dean of Humanities)',
-  },
-  {
-    id: 'inst-03',
-    name: 'Stella Maris College (Autonomous)',
-    code: 'SMC-CHE',
-    campusArea: 'Cathedral Road, Teynampet',
-    city: 'Chennai',
-    state: 'Tamil Nadu',
-    pincode: '600086',
-    coordinator: 'Dr. Sr. Rosy (Academic VP)',
-  },
-  {
-    id: 'inst-04',
-    name: 'PSG College of Technology',
-    code: 'PSG-CBE',
-    campusArea: 'Avinashi Road, Peelamedu',
-    city: 'Coimbatore',
-    state: 'Tamil Nadu',
-    pincode: '641004',
-    coordinator: 'Dr. R. Venkatraman (International Cell)',
+    pincode: '625002',
+    coordinator: 'Academic Coordinator',
   },
 ];
 
@@ -299,7 +269,7 @@ export default function CollegeRegistrationPage() {
       }).catch(() => null);
 
       // 3. Post to Remote API if online
-      fetch('https://ismllms-production.up.railway.app/api/portals/admissions/register', {
+      fetch('/api/portals/admissions/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(studentPayload),

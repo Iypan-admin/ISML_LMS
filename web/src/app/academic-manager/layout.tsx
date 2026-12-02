@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import AcademicManagerAppShell from '@/components/academic-manager/layout/AcademicManagerAppShell';
 
 export const metadata: Metadata = {
-  title: 'Academic Manager Portal — ISML College LMS',
+  title: 'Academic Manager Portal — AiYpan LMS',
   description: 'Enterprise Academic Management System: Departments, Programs, Courses Builder, Batches, Live Classes, Recorded Sessions & Attendance',
 };
 

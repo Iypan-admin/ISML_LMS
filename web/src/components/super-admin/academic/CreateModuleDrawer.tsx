@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — CREATE ACADEMIC MODULE DRAWER
+// AiYpan LMS — CREATE ACADEMIC MODULE DRAWER
 // Curriculum Units, Estimated Hours & Coursework Planning
 // ============================================================================
 
@@ -8,7 +8,6 @@
 import React, { useState, useEffect } from 'react';
 import { Layers, X, Plus, Sparkles, BookOpen, Clock, FileText } from 'lucide-react';
 import { AcademicModule, AcademicLevel } from '@/types/rbac';
-import { mockSubjects, mockCourses, mockLevels } from '@/mock/superAdminData';
 import { useToast } from '@/context/ToastContext';
 
 interface CreateModuleDrawerProps {
@@ -32,14 +31,14 @@ export default function CreateModuleDrawer({
   defaultCourseId,
   defaultSubjectId,
   defaultLevelId,
-  levelsList = mockLevels,
+  levelsList = [],
 }: CreateModuleDrawerProps) {
   const { showSuccess, showError } = useToast();
 
   const isEditMode = Boolean(editModule);
 
-  const [selectedCourseId, setSelectedCourseId] = useState(mockCourses[0]?.id || 'crs-01');
-  const [selectedSubjectId, setSelectedSubjectId] = useState(mockSubjects[0]?.id || 'subj-fr101');
+  const [selectedCourseId, setSelectedCourseId] = useState('crs-01');
+  const [selectedSubjectId, setSelectedSubjectId] = useState('subj-fr101');
   const [selectedLevelId, setSelectedLevelId] = useState(defaultLevelId || 'lvl-fr-a1');
   const [moduleNumber, setModuleNumber] = useState(1);
   const [title, setTitle] = useState('');
@@ -49,7 +48,7 @@ export default function CreateModuleDrawer({
   useEffect(() => {
     if (isOpen) {
       if (editModule) {
-        setSelectedCourseId(editModule.courseId || mockCourses[0]?.id || 'crs-01');
+        setSelectedCourseId(editModule.courseId || 'crs-01');
         setSelectedSubjectId(editModule.subjectId);
         setSelectedLevelId(editModule.levelId || 'lvl-fr-a1');
         setModuleNumber(editModule.moduleNumber);
@@ -57,8 +56,8 @@ export default function CreateModuleDrawer({
         setDescription(editModule.description);
         setEstimatedHours(editModule.estimatedHours);
       } else {
-        const initialCourse = defaultCourseId || (defaultSubjectId ? mockSubjects.find(s => s.id === defaultSubjectId)?.courseId : undefined) || mockCourses[0]?.id || 'crs-01';
-        const initialSubject = defaultSubjectId || mockSubjects.find(s => s.courseId === initialCourse)?.id || mockSubjects[0]?.id || 'subj-fr101';
+        const initialCourse = defaultCourseId || 'crs-01';
+        const initialSubject = defaultSubjectId || 'subj-fr101';
         const initialLevel = defaultLevelId || levelsList.find(l => l.subjectId === initialSubject)?.id || levelsList[0]?.id || 'lvl-fr-a1';
         setSelectedCourseId(initialCourse);
         setSelectedSubjectId(initialSubject);
@@ -92,9 +91,9 @@ export default function CreateModuleDrawer({
       return;
     }
 
-    const matchedCourse = mockCourses.find((c) => c.id === selectedCourseId);
+    const matchedCourse = ([] as any[]).find((c) => c.id === selectedCourseId);
     const crsName = matchedCourse ? matchedCourse.name : undefined;
-    const sub = mockSubjects.find((s) => s.id === selectedSubjectId);
+    const sub = ([] as any[]).find((s) => s.id === selectedSubjectId);
     const subName = sub ? sub.name : 'Curriculum Subject';
     const lvl = levelsList.find((l) => l.id === selectedLevelId);
     const lvlCode = lvl ? lvl.levelCode : 'A1';
@@ -189,7 +188,7 @@ export default function CreateModuleDrawer({
                 onChange={(e) => setSelectedCourseId(e.target.value)}
                 className="w-full px-3 py-2 bg-blue-50/50 border border-blue-200 rounded-lg text-xs font-bold text-slate-900 focus:bg-white focus:ring-2 focus:ring-[#0052CC] outline-none"
               >
-                {mockCourses.map((c) => (
+                {([] as any[]).map((c) => (
                   <option key={c.id} value={c.id}>
                     📘 {c.name} ({c.code})
                   </option>
@@ -211,7 +210,7 @@ export default function CreateModuleDrawer({
                 }}
                 className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-800 focus:bg-white focus:ring-2 focus:ring-[#0052CC] outline-none cursor-pointer"
               >
-                {mockSubjects.map((s) => (
+                {([] as any[]).map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name} ({s.code})
                   </option>

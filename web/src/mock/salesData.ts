@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML LMS — SALES & ADMISSION CRM MOCK DATA STORE
+// AiYpan — SALES & ADMISSION CRM MOCK DATA STORE
 // Pre-seeded with College and School Admissions, CRM Leads, Counselors & Public Form Submissions
 // ============================================================================
 

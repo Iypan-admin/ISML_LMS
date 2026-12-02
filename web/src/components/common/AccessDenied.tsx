@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — ACCESS DENIED (403) COMPONENT
+// AiYpan LMS — ACCESS DENIED (403) COMPONENT
 // Enterprise RBAC Access Guard Feedback Screen
 // ============================================================================
 

@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — RESET PASSWORD DIALOG
+// AiYpan LMS — RESET PASSWORD DIALOG
 // Zero-Plaintext-Password Security Model
 // Dispatches Backend Tokenized Reset Workflow & Direct Credential Email
 // ============================================================================
@@ -79,10 +79,10 @@ export default function ResetPasswordDialog({
         {/* User Card */}
         <div className="flex items-center gap-3 p-3 bg-slate-50 rounded-xl border border-slate-200">
           <div className="w-10 h-10 rounded-full bg-[#0B2447] text-white flex items-center justify-center font-bold text-sm shrink-0">
-            {user.name.charAt(0)}
+            {(user.name || `${(user as any).firstName || ''} ${(user as any).lastName || ''}`.trim() || user.email || 'U').charAt(0).toUpperCase()}
           </div>
           <div className="min-w-0 flex-1">
-            <h4 className="font-bold text-[#0B2447] text-sm truncate">{user.name}</h4>
+            <h4 className="font-bold text-[#0B2447] text-sm truncate">{user.name || `${(user as any).firstName || ''} ${(user as any).lastName || ''}`.trim() || user.email}</h4>
             <p className="text-slate-500 truncate text-[11px]">{user.email}</p>
           </div>
           <span className="font-semibold text-xs text-[#0052CC] bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200">

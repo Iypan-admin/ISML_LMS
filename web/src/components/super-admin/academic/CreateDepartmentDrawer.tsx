@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — CREATE DEPARTMENT DRAWER
+// AiYpan LMS — CREATE DEPARTMENT DRAWER
 // Academic Department Provisioning & HOD Allocation
 // ============================================================================
 

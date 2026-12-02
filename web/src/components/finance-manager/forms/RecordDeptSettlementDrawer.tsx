@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — FINANCE MANAGER: RECORD DEPARTMENT / COHORT BULK SETTLEMENT DRAWER
+// AiYpan LMS — FINANCE MANAGER: RECORD DEPARTMENT / COHORT BULK SETTLEMENT DRAWER
 // Institution-Level Lump-Sum Fee Payment for Entire Department Cohorts (e.g., 60 Students)
 // ============================================================================
 
@@ -29,13 +29,7 @@ import {
 } from 'lucide-react';
 import { useToast } from '@/context/ToastContext';
 import { useCollege } from '@/context/CollegeContext';
-import {
-  mockInstitutions,
-  mockDepartments,
-  mockPrograms,
-  mockBatches,
-} from '@/mock/superAdminData';
-import { TransactionRecord } from '@/mock/financeManagerData';
+import type { TransactionRecord } from '@/mock/financeManagerData';
 import { financeProposalStore } from '@/services/financeProposalStore';
 import { Send } from 'lucide-react';
 
@@ -77,11 +71,11 @@ export default function RecordDeptSettlementDrawer({
   const { selectedCollegeId, isOverall } = useCollege();
 
   const [collegeId, setCollegeId] = useState(
-    !isOverall && selectedCollegeId ? selectedCollegeId : mockInstitutions[0]?.id || 'inst-01'
+    !isOverall && selectedCollegeId ? selectedCollegeId : 'inst-01'
   );
-  const [departmentId, setDepartmentId] = useState(mockDepartments[0]?.id || 'dept-01');
-  const [programId, setProgramId] = useState(mockPrograms[0]?.id || 'prog-01');
-  const [batchId, setBatchId] = useState(mockBatches[0]?.id || 'batch-01');
+  const [departmentId, setDepartmentId] = useState('dept-01');
+  const [programId, setProgramId] = useState('prog-01');
+  const [batchId, setBatchId] = useState('batch-01');
   const [studentCohortSize, setStudentCohortSize] = useState<number>(60);
   const [perStudentFee, setPerStudentFee] = useState<number>(48000);
   const [paymentMode, setPaymentMode] = useState<DepartmentCohortSettlement['paymentMode']>('CORPORATE_RTGS');
@@ -96,24 +90,24 @@ export default function RecordDeptSettlementDrawer({
 
   // Filtered Programs based on Department
   const availablePrograms = useMemo(() => {
-    return mockPrograms.filter((p) => p.departmentId === departmentId);
+    return ([] as any[]).filter((p) => p.departmentId === departmentId);
   }, [departmentId]);
 
   // Selected details
   const selectedCollegeObj = useMemo(() => {
-    return mockInstitutions.find((i) => i.id === collegeId) || mockInstitutions[0];
+    return null as any;
   }, [collegeId]);
 
   const selectedDeptObj = useMemo(() => {
-    return mockDepartments.find((d) => d.id === departmentId) || mockDepartments[0];
+    return null as any;
   }, [departmentId]);
 
   const selectedProgObj = useMemo(() => {
-    return mockPrograms.find((p) => p.id === programId) || availablePrograms[0] || mockPrograms[0];
+    return availablePrograms[0] || null;
   }, [programId, availablePrograms]);
 
   const selectedBatchObj = useMemo(() => {
-    return mockBatches.find((b) => b.id === batchId) || mockBatches[0];
+    return null as any;
   }, [batchId]);
 
   // Total Lump-Sum calculation
@@ -268,7 +262,7 @@ export default function RecordDeptSettlementDrawer({
                 onChange={(e) => setCollegeId(e.target.value)}
                 className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-800 outline-none focus:ring-2 focus:ring-[#0052CC]"
               >
-                {mockInstitutions.map((c) => (
+                {([] as any[]).map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
                   </option>
@@ -324,7 +318,7 @@ export default function RecordDeptSettlementDrawer({
                     onChange={(e) => setBatchId(e.target.value)}
                     className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-teal-600"
                   >
-                    {mockBatches.map((b) => (
+                    {([] as any[]).map((b) => (
                       <option key={b.id} value={b.id}>
                         {b.name} ({b.admissionYear}–{b.graduationYear})
                       </option>

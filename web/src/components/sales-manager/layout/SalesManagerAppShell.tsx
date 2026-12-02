@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML LMS — SALES MANAGER APP SHELL & LAYOUT
+// AiYpan — SALES MANAGER APP SHELL & LAYOUT
 // Premium Responsive Sidebar, Topbar, Campus Scoper & Quick Registration Triggers
 // ============================================================================
 
@@ -71,11 +71,11 @@ export function SalesManagerSidebar({ onClose, isMobile = false }: { onClose?: (
       <div className="px-4 py-3 bg-[#071730] border-b border-[#1E3A8A] flex items-center justify-between shrink-0">
         <Link href="/sales-manager/dashboard" className="flex items-center gap-2.5">
           <div className="relative w-7 h-7 shrink-0">
-            <Image src="/logo.png" alt="ISML Logo" fill sizes="28px" className="object-contain" priority />
+            <Image src="/brand/aiypan-icon.png" unoptimized alt="ISML Logo" fill sizes="28px" className="object-contain" priority />
           </div>
           <div>
             <div className="flex items-center gap-1.5">
-              <span className="font-extrabold text-sm text-white tracking-tight">ISML LMS</span>
+              <span className="font-extrabold text-sm text-white tracking-tight">AiYpan</span>
               <span className="px-1.5 py-0.5 rounded text-[9px] font-black bg-[#0052CC] text-white tracking-wider">
                 ADMISSION & SALES
               </span>
@@ -152,22 +152,20 @@ export function SalesManagerSidebar({ onClose, isMobile = false }: { onClose?: (
                     key={item.path}
                     href={item.path}
                     onClick={onClose}
-                    className={`flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all group ${
-                      isActive
+                    className={`flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all group ${isActive
                         ? 'bg-[#0052CC] text-white shadow-md shadow-blue-950/50 border-l-4 border-cyan-400 font-bold'
                         : 'text-slate-300 hover:text-white hover:bg-white/10'
-                    }`}
+                      }`}
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <Icon className={`w-4 h-4 shrink-0 transition-colors ${isActive ? 'text-cyan-200' : 'text-slate-400 group-hover:text-white'}`} />
                       <span className="truncate">{item.title}</span>
                     </div>
                     {item.badge && (
-                      <span className={`text-[9px] font-extrabold px-1.5 py-0.5 rounded-full ${
-                        isActive
+                      <span className={`text-[9px] font-extrabold px-1.5 py-0.5 rounded-full ${isActive
                           ? 'bg-cyan-400/20 text-cyan-300 border border-cyan-400/30'
                           : 'bg-white/10 text-slate-300 group-hover:bg-white/20'
-                      }`}>
+                        }`}>
                         {item.badge}
                       </span>
                     )}
@@ -199,7 +197,7 @@ export function SalesManagerSidebar({ onClose, isMobile = false }: { onClose?: (
               localStorage.removeItem('isml_token');
               localStorage.clear();
               sessionStorage.clear();
-            } catch {}
+            } catch { }
             window.location.href = '/login';
           }}
           title="Sign Out"
@@ -239,50 +237,45 @@ export function SalesManagerHeader({ onOpenMobile }: { onOpenMobile: () => void 
         <span className="font-extrabold text-sm text-[#0B2447]">Sales Portal</span>
       </div>
 
-      {/* 🏛️ School / College Quick Segmented Switcher in Header */}
-      <div className="hidden sm:flex items-center gap-2">
-        <div className="flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200">
-          <button
-            type="button"
-            onClick={() => setInstitutionCategory('COLLEGE')}
-            className={`px-3 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
-              institutionCategory === 'COLLEGE'
-                ? 'bg-[#0052CC] text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <GraduationCap className="w-3.5 h-3.5" />
-            <span>Colleges</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setInstitutionCategory('SCHOOL')}
-            className={`px-3 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 ${
-              institutionCategory === 'SCHOOL'
-                ? 'bg-emerald-600 text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            <School className="w-3.5 h-3.5" />
-            <span>Schools</span>
-          </button>
-        </div>
-
-        {/* Institution Scope Dropdown */}
+      {/* Compact Segment & Campus Dropdowns */}
+      <div className="flex items-center gap-1 sm:gap-1.5 bg-slate-100/90 p-1 rounded-xl border border-slate-200/80">
         <select
-          value={selectedCollegeId}
-          onChange={(e) => setSelectedCollegeId(e.target.value)}
-          className="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-[#0052CC]"
+          id="sm-header-segment-select"
+          value={institutionCategory}
+          onChange={(e) => setInstitutionCategory(e.target.value as 'ALL' | 'COLLEGE' | 'SCHOOL')}
+          className={`px-2 py-1 rounded-lg text-[11px] font-bold outline-none cursor-pointer border transition-colors ${institutionCategory === 'COLLEGE'
+              ? 'bg-[#0052CC] text-white border-[#0052CC]'
+              : institutionCategory === 'SCHOOL'
+                ? 'bg-emerald-600 text-white border-emerald-600'
+                : institutionCategory === 'RETAIL'
+                  ? 'bg-violet-600 text-white border-violet-600'
+                  : 'bg-slate-800 text-white border-slate-800'
+            }`}
+          title="Select Segment"
         >
-          <option value={OVERALL_COLLEGE_ID}>
-            {isSchoolMode ? '🏫 Overall (All Schools)' : '🏛️ Overall (All Colleges)'}
-          </option>
-          {filteredInstitutions.map((inst) => (
-            <option key={inst.id} value={inst.id}>
-              {inst.code} — {inst.name}
-            </option>
-          ))}
+          <option value="ALL" className="bg-white text-slate-800">All</option>
+          <option value="COLLEGE" className="bg-white text-slate-800">College</option>
+          <option value="SCHOOL" className="bg-white text-slate-800">School</option>
         </select>
+
+        {institutionCategory !== 'ALL' && (
+          <select
+            id="sm-header-college-select"
+            value={selectedCollegeId}
+            onChange={(e) => setSelectedCollegeId(e.target.value)}
+            className="bg-white border border-slate-200/80 rounded-lg px-2 py-1 text-slate-700 font-semibold text-[11px] outline-none cursor-pointer truncate max-w-[110px] sm:max-w-[180px] lg:max-w-[220px]"
+            title={`Select ${isSchoolMode ? 'School' : 'College'} Scope`}
+          >
+            <option value={OVERALL_COLLEGE_ID}>
+              {isSchoolMode ? 'All Schools' : 'All Colleges'}
+            </option>
+            {filteredInstitutions.map((inst) => (
+              <option key={inst.id} value={inst.id}>
+                {inst.name}
+              </option>
+            ))}
+          </select>
+        )}
       </div>
 
       {/* Right Actions: Clean Admissions Lead Badge */}
@@ -332,7 +325,7 @@ export default function SalesManagerAppShell({
             {/* Main Application Area (Padded on Desktop for Fixed Sidebar) */}
             <div className="flex-1 flex flex-col min-w-0 w-full max-w-full min-h-screen pb-24 lg:pb-0 lg:pl-72 overflow-x-hidden">
               <SalesManagerHeader onOpenMobile={() => setMobileOpen(true)} />
-              <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full min-w-0 overflow-x-hidden">
+              <main className="flex-1 p-4 sm:p-6 lg:p-8 w-full w-full min-w-0 overflow-x-hidden">
                 {children}
               </main>
             </div>

@@ -1,12 +1,19 @@
 // ============================================================================
-// ISML COLLEGE LMS — PARENT CONTEXT PROVIDER
+// AiYpan LMS — PARENT CONTEXT PROVIDER
 // Multi-child selection, active ward switching, parent profile & alerts
 // ============================================================================
 
 "use client";
 
 import React, { createContext, useContext, useState, useMemo } from 'react';
-import { mockParentUser, ParentProfile, StudentChild } from '@/mock/parentData';
+import type { ParentProfile, StudentChild } from '@/mock/parentData';
+
+const DEFAULT_PARENT_PROFILE: ParentProfile = {
+  id: '',
+  name: 'Parent',
+  email: '',
+  mobile: '',
+};
 
 interface ParentContextType {
   parent: ParentProfile;
@@ -28,7 +35,7 @@ export function ParentProvider({ children }: { children: React.ReactNode }) {
           const u = JSON.parse(stored);
           if (u.role === 'PARENT' && u.name) {
             return {
-              ...mockParentUser,
+              ...DEFAULT_PARENT_PROFILE,
               id: u.id || 'amer-p-1',
               name: u.name,
               email: u.email || 'parent1@americancollege.edu.in',
@@ -38,7 +45,7 @@ export function ParentProvider({ children }: { children: React.ReactNode }) {
       }
     } catch {}
     return {
-      ...mockParentUser,
+      ...DEFAULT_PARENT_PROFILE,
       name: 'Dr. S. Sundararajan',
       email: 'parent1@americancollege.edu.in',
     };

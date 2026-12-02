@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — COLLEGE ADMIN: PAYMENT LEDGER & SETTLEMENT HISTORY
+// AiYpan LMS — COLLEGE ADMIN: PAYMENT LEDGER & SETTLEMENT HISTORY
 // (/college-admin/fees/ledger)
 // ============================================================================
 
@@ -20,7 +20,6 @@ import {
   IndianRupee,
   ExternalLink,
 } from 'lucide-react';
-import { mockInstitutions } from '@/mock/superAdminData';
 
 interface SettlementRecord {
   id: string;
@@ -37,7 +36,7 @@ interface SettlementRecord {
 const mockLedger: SettlementRecord[] = [];
 
 export default function CollegeAdminPaymentLedgerPage() {
-  const currentCollege = mockInstitutions[0] || {
+  const currentCollege = {
     id: 'inst-default',
     name: 'Affiliated College Campus',
     code: 'COLLEGE',

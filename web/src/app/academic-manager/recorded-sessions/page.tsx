@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — ACADEMIC MANAGER: RECORDED CLASS SESSIONS
+// AiYpan LMS — ACADEMIC MANAGER: RECORDED CLASS SESSIONS
 // (/academic-manager/recorded-sessions)
 // Clean, organized video archives of completed live classes and study materials
 // ============================================================================
@@ -71,7 +71,7 @@ export default function AcademicManagerRecordedSessionsPage() {
   useEffect(() => {
     const fetchRecordings = async () => {
       try {
-        const res = await fetch('https://ismllms-production.up.railway.app/api/live-classes/recordings/all', { cache: 'no-store' });
+        const res = await fetch('/api/live-classes/recordings/all', { cache: 'no-store' });
         const json = await res.json();
         const list = Array.isArray(json) ? json : json?.data || [];
 
@@ -109,62 +109,9 @@ export default function AcademicManagerRecordedSessionsPage() {
           };
         });
 
-        // If no backend recordings returned yet, provide clean initial state matching existing completed classes
-        if (mapped.length === 0) {
-          setSessions([
-            {
-              id: 'rec-mrng-fri',
-              sessionTitle: 'Sample Course — Morning Live Class Session',
-              courseName: 'Sample Course',
-              batchName: 'Morning Batch',
-              batchCode: 'BAT-SAMPLE-MRNG',
-              instructorName: 'Joy JK',
-              recordedDate: '13 Nov 2026',
-              recordedDay: 'Friday',
-              durationMins: 90,
-              fileResolution: '1080p HD',
-              viewsCount: 10,
-              videoUrl: '',
-              campusName: 'The American College',
-            },
-            {
-              id: 'rec-evng-thu',
-              sessionTitle: 'Sample Course — Evening Class & Pronunciation Drill',
-              courseName: 'Sample Course',
-              batchName: 'Evening Batch',
-              batchCode: 'BAT-SAMPLE-EVNG',
-              instructorName: 'Joy JK',
-              recordedDate: '12 Nov 2026',
-              recordedDay: 'Thursday',
-              durationMins: 150,
-              fileResolution: '1080p HD',
-              viewsCount: 10,
-              videoUrl: '',
-              campusName: 'The American College',
-            },
-          ]);
-        } else {
-          setSessions(mapped);
-        }
+        setSessions(mapped);
       } catch (err) {
-        // Fallback clean session
-        setSessions([
-          {
-            id: 'rec-mrng-fri',
-            sessionTitle: 'Sample Course — Morning Live Class Session',
-            courseName: 'Sample Course',
-            batchName: 'Morning Batch',
-            batchCode: 'BAT-SAMPLE-MRNG',
-            instructorName: 'Joy JK',
-            recordedDate: '13 Nov 2026',
-            recordedDay: 'Friday',
-            durationMins: 90,
-            fileResolution: '1080p HD',
-            viewsCount: 10,
-            videoUrl: '',
-            campusName: 'The American College',
-          },
-        ]);
+        setSessions([]);
       }
     };
 

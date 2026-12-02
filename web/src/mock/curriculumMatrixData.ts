@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — MASTER CURRICULUM PERIOD & PACING MATRIX
+// AiYpan LMS — MASTER CURRICULUM PERIOD & PACING MATRIX
 // Dynamic Matrix Types & Helper Accessors
 // ============================================================================
 

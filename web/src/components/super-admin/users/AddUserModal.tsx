@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — ADD USER MODAL
+// AiYpan LMS — ADD USER MODAL
 // Multi-Section User Provisioning with Dynamic Role-Based Academic Mapping
 // Zero Plaintext Passwords — System Generated & Emailed Credentials
 // ============================================================================
@@ -25,13 +25,6 @@ import {
   X,
 } from 'lucide-react';
 import { Modal } from '@/components/common/Modal';
-import {
-  mockRoles,
-  mockInstitutions,
-  mockDepartments,
-  mockPrograms,
-  mockBatches,
-} from '@/mock/superAdminData';
 import { SuperAdminUser, RoleDefinition } from '@/types/rbac';
 
 interface AddUserModalProps {
@@ -53,11 +46,11 @@ export default function AddUserModal({
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
   const [mobile, setMobile] = useState('');
-  const [roleId, setRoleId] = useState<string>(mockRoles[4]?.id || 'role-teacher'); // Teacher default
-  const [collegeId, setCollegeId] = useState<string>(mockInstitutions[0]?.id || 'inst-01');
-  const [departmentId, setDepartmentId] = useState<string>(mockDepartments[0]?.id || 'dept-cs');
-  const [programId, setProgramId] = useState<string>(mockPrograms[0]?.id || 'prog-bsc-cs');
-  const [batchId, setBatchId] = useState<string>(mockBatches[0]?.id || 'batch-2026-cs');
+  const [roleId, setRoleId] = useState<string>('role-teacher'); // Teacher default
+  const [collegeId, setCollegeId] = useState<string>('inst-01');
+  const [departmentId, setDepartmentId] = useState<string>('dept-cs');
+  const [programId, setProgramId] = useState<string>('prog-bsc-cs');
+  const [batchId, setBatchId] = useState<string>('batch-2026-cs');
   const [semesterNumber, setSemesterNumber] = useState<number>(1);
   const [subjectsAssigned, setSubjectsAssigned] = useState<string>('');
 
@@ -66,15 +59,15 @@ export default function AddUserModal({
 
   if (!isOpen) return null;
 
-  const selectedRole = mockRoles.find((r) => r.id === roleId) || mockRoles[0];
+  const selectedRole: any = null;
   const isStudent = selectedRole.code === 'STUDENT';
   const isTeacher = selectedRole.code === 'TEACHER' || selectedRole.code === 'ASST_TEACHER' || selectedRole.code === 'DOUBT_TEACHER';
   const isAcademic = selectedRole.code === 'ACADEMIC_COORD';
   const isSuperAdmin = selectedRole.code === 'SUPER_ADMIN';
 
   // Cascading lists
-  const availablePrograms = mockPrograms.filter((p) => p.departmentId === departmentId);
-  const availableBatches = mockBatches.filter((b) => b.programId === programId);
+  const availablePrograms: any[] = [];
+  const availableBatches: any[] = [];
 
   const resetForm = () => {
     setStep(1);
@@ -82,7 +75,7 @@ export default function AddUserModal({
     setLastName('');
     setEmail('');
     setMobile('');
-    setRoleId(mockRoles[4]?.id || 'role-teacher');
+    setRoleId('role-teacher');
     setCreatedUserResult(null);
   };
 
@@ -100,10 +93,10 @@ export default function AddUserModal({
 
   const handleCreate = () => {
     const generatedId = `ISML2026${Math.floor(1000 + Math.random() * 9000)}`;
-    const college = mockInstitutions.find((c) => c.id === collegeId) || mockInstitutions[0];
-    const dept = mockDepartments.find((d) => d.id === departmentId);
-    const prog = mockPrograms.find((p) => p.id === programId);
-    const batch = mockBatches.find((b) => b.id === batchId);
+    const college: any = null;
+    const dept: any = null;
+    const prog: any = null;
+    const batch: any = null;
 
     const newUser: SuperAdminUser = {
       id: `usr-${Date.now()}`,
@@ -323,7 +316,7 @@ export default function AddUserModal({
                   onChange={(e) => setRoleId(e.target.value)}
                   className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 outline-none focus:ring-2 focus:ring-[#0052CC] font-semibold"
                 >
-                  {mockRoles.map((r) => (
+                  {([] as any[]).map((r) => (
                     <option key={r.id} value={r.id}>
                       {r.name} ({r.code})
                     </option>
@@ -385,7 +378,7 @@ export default function AddUserModal({
                   onChange={(e) => setCollegeId(e.target.value)}
                   className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 outline-none focus:ring-2 focus:ring-[#0052CC]"
                 >
-                  {mockInstitutions.map((inst) => (
+                  {([] as any[]).map((inst) => (
                     <option key={inst.id} value={inst.id}>
                       {inst.name} ({inst.code})
                     </option>
@@ -411,7 +404,7 @@ export default function AddUserModal({
                       onChange={(e) => setDepartmentId(e.target.value)}
                       className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 outline-none focus:ring-2 focus:ring-[#0052CC]"
                     >
-                      {mockDepartments.map((dept) => (
+                      {([] as any[]).map((dept) => (
                         <option key={dept.id} value={dept.id}>
                           {dept.name} ({dept.code})
                         </option>
@@ -535,7 +528,7 @@ export default function AddUserModal({
                 <div className="p-3 flex justify-between items-center">
                   <span className="font-bold text-slate-700">Institution:</span>
                   <span className="text-slate-800 font-semibold truncate max-w-xs">
-                    {mockInstitutions.find((c) => c.id === collegeId)?.name}
+                    {collegeId}
                   </span>
                 </div>
 
@@ -544,14 +537,14 @@ export default function AddUserModal({
                     <div className="p-3 flex justify-between items-center">
                       <span className="font-bold text-slate-700">Academic Track:</span>
                       <span className="text-slate-800">
-                        {mockPrograms.find((p) => p.id === programId)?.name} (Sem {semesterNumber})
+                        {programId} (Sem {semesterNumber})
                       </span>
                     </div>
 
                     <div className="p-3 flex justify-between items-center">
                       <span className="font-bold text-slate-700">Cohort Batch:</span>
                       <span className="text-slate-800">
-                        {mockBatches.find((b) => b.id === batchId)?.name}
+                        {batchId}
                       </span>
                     </div>
                   </>

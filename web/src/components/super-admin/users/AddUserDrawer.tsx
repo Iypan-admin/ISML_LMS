@@ -1,6 +1,6 @@
 // ============================================================================
 // ============================================================================
-// ISML COLLEGE LMS — ADD USER SLIDE-OVER DRAWER
+// AiYpan LMS — ADD USER SLIDE-OVER DRAWER
 // Enterprise Right-Side Slide-Over Provisioning Panel
 // Global Scope + Menu ID Access + Unified Student & Parent Portal Co-Provisioning
 // Strictly Zero Plaintext Passwords — System Generated & Emailed Credentials
@@ -48,18 +48,10 @@ import {
   ChevronRight,
   Video,
 } from 'lucide-react';
-import {
-  mockRoles,
-  mockInstitutions,
-  mockDepartments,
-  mockPrograms,
-  mockBatches,
-  mockStudents,
-  mockUsers,
-} from '@/mock/superAdminData';
 import { SUPER_ADMIN_MENU_GROUPS } from '@/config/menu';
 import { SuperAdminUser, RoleDefinition, MenuId, StudentUser, Institution } from '@/types/rbac';
 import { useCollege } from '@/context/CollegeContext';
+import { useToast } from '@/context/ToastContext';
 
 interface AddUserDrawerProps {
   isOpen: boolean;
@@ -172,12 +164,11 @@ export default function AddUserDrawer({
   initialRoleId,
 }: AddUserDrawerProps) {
   const { institutions: contextInstitutions } = useCollege();
-  const availableInstitutions = contextInstitutions && contextInstitutions.length > 0 ? contextInstitutions : mockInstitutions;
+  const { showError, showSuccess } = useToast();
+  const availableInstitutions = contextInstitutions && contextInstitutions.length > 0 ? contextInstitutions : [];
 
   // Navigation: 'ROLE_SELECT' | 'FORM' | 'SUCCESS'
-  const [currentStep, setCurrentStep] = useState<'ROLE_SELECT' | 'FORM' | 'SUCCESS'>(
-    initialRoleId ? 'FORM' : 'ROLE_SELECT'
-  );
+  const [currentStep, setCurrentStep] = useState<'ROLE_SELECT' | 'FORM' | 'SUCCESS'>('FORM');
 
   // Selected Role
   const [selectedRoleId, setSelectedRoleId] = useState<string>(
@@ -194,15 +185,16 @@ export default function AddUserDrawer({
 
   // College Scope: 'ALL_COLLEGES' (default) vs 'SPECIFIC_COLLEGE'
   const [scopeMode, setScopeMode] = useState<'ALL_COLLEGES' | 'SPECIFIC_COLLEGE'>('ALL_COLLEGES');
+  const [campusTypeFilter, setCampusTypeFilter] = useState<'ALL' | 'COLLEGE' | 'SCHOOL'>('ALL');
   const [specificCollegeId, setSpecificCollegeId] = useState<string>(
     availableInstitutions[0]?.id || 'inst-01'
   );
 
   // Student-specific fields (ONLY shown when role is Student)
   const [studentCollegeId, setStudentCollegeId] = useState<string>(availableInstitutions[0]?.id || 'inst-01');
-  const [studentDeptId, setStudentDeptId] = useState<string>(mockDepartments[0]?.id || 'dept-cs');
-  const [studentProgId, setStudentProgId] = useState<string>(mockPrograms[0]?.id || 'prog-bsc-cs');
-  const [studentBatchId, setStudentBatchId] = useState<string>(mockBatches[0]?.id || 'batch-2026-cs');
+  const [studentDeptId, setStudentDeptId] = useState<string>('dept-cs');
+  const [studentProgId, setStudentProgId] = useState<string>('prog-bsc-cs');
+  const [studentBatchId, setStudentBatchId] = useState<string>('batch-2026-cs');
   const [studentSemester, setStudentSemester] = useState<number>(1);
 
   // Parent Co-Provisioning Fields (When creating a Student)
@@ -238,7 +230,7 @@ export default function AddUserDrawer({
 
   // Selected role definition
   const selectedRole = useMemo(() => {
-    return mockRoles.find((r) => r.id === selectedRoleId) || mockRoles[0];
+    return { id: selectedRoleId, name: selectedRoleId, code: selectedRoleId } as any;
   }, [selectedRoleId]);
 
   const isStudentRole =
@@ -277,7 +269,7 @@ export default function AddUserDrawer({
         setSelectedRoleId(initialRoleId);
         setCurrentStep('FORM');
       } else {
-        setCurrentStep('ROLE_SELECT');
+        setCurrentStep('FORM');
       }
       setFirstName('');
       setLastName('');
@@ -348,9 +340,9 @@ export default function AddUserDrawer({
 
   // Search filtered students for Parent Role linking
   const searchableStudents = useMemo(() => {
-    if (!studentSearchQuery.trim()) return mockStudents.slice(0, 4);
+    if (!studentSearchQuery.trim()) return [];
     const q = studentSearchQuery.toLowerCase();
-    return mockStudents.filter(
+    return ([] as any[]).filter(
       (s) =>
         s.name.toLowerCase().includes(q) ||
         s.studentId.toLowerCase().includes(q) ||
@@ -361,9 +353,9 @@ export default function AddUserDrawer({
 
   // Search filtered students for Sibling / Multi-student linking when creating a Student
   const searchableSiblings = useMemo(() => {
-    if (!siblingSearchQuery.trim()) return mockStudents.slice(0, 4);
+    if (!siblingSearchQuery.trim()) return [];
     const q = siblingSearchQuery.toLowerCase();
-    return mockStudents.filter(
+    return ([] as any[]).filter(
       (s) =>
         s.name.toLowerCase().includes(q) ||
         s.studentId.toLowerCase().includes(q) ||
@@ -374,14 +366,25 @@ export default function AddUserDrawer({
 
   // Existing parents available in the system
   const existingParents = useMemo(() => {
-    return mockUsers.filter(
+    return ([] as any[]).filter(
       (u) => u.roleId === 'role-parent' || u.roleName.toLowerCase().includes('parent')
     );
   }, []);
 
   // Filtered Roles List for Step 1
   const filteredRoles = useMemo(() => {
-    return mockRoles.filter((r) => {
+    const baseRoles = [
+      { id: 'role-super-admin', name: 'Super Admin', code: 'SUPER_ADMIN', description: 'Full platform governance across all campuses', permissions: ['*'] },
+      { id: 'role-college-admin', name: 'College Admin', code: 'COLLEGE_ADMIN', description: 'College campus administration & operations', permissions: [] },
+      { id: 'role-school-admin', name: 'School Admin', code: 'SCHOOL_ADMIN', description: 'School campus administration & principal controls', permissions: [] },
+      { id: 'role-academic-manager', name: 'Academic Manager', code: 'ACADEMIC_MANAGER', description: 'Courses, batches, curriculum, faculty & timetable', permissions: [] },
+      { id: 'role-assistant-academic', name: 'Assistant Academic Manager', code: 'ASSISTANT_ACADEMIC_MANAGER', description: 'Supports academic operations, batches & attendance', permissions: [] },
+      { id: 'role-dept-head', name: 'Department Head', code: 'DEPARTMENT_HEAD', description: 'Department leadership, HOD approvals & faculty', permissions: [] },
+      { id: 'role-finance-manager', name: 'Finance Manager', code: 'FINANCE_MANAGER', description: 'Fee governance, invoicing & treasury', permissions: [] },
+      { id: 'role-sales-manager', name: 'Sales & Admissions Manager', code: 'SALES_MANAGER', description: 'Leads, admissions & B2C/campus onboarding', permissions: [] },
+      { id: 'role-tutor', name: 'Tutor / Faculty', code: 'TUTOR', description: 'Live classes, attendance & student grading', permissions: [] },
+    ];
+    return baseRoles.filter((r) => {
       const meta = ROLE_META[r.id];
       if (roleCategoryFilter !== 'ALL' && meta?.category !== roleCategoryFilter) {
         return false;
@@ -416,7 +419,7 @@ export default function AddUserDrawer({
     try {
       const collegeObj =
         scopeMode === 'SPECIFIC_COLLEGE'
-          ? mockInstitutions.find((c) => c.id === specificCollegeId)
+          ? ([] as any[]).find((c) => c.id === specificCollegeId)
           : null;
 
       const generatedId = isStudentRole
@@ -459,23 +462,23 @@ export default function AddUserDrawer({
             ? studentCollegeId
             : scopeMode === 'SPECIFIC_COLLEGE'
               ? specificCollegeId
-              : 'INST_ALL',
+              : (availableInstitutions[0]?.id || 'inst-01'),
         collegeName: isStudentRole
-          ? mockInstitutions.find((c) => c.id === studentCollegeId)?.name || 'ISML Campus'
+          ? ([] as any[]).find((c) => c.id === studentCollegeId)?.name || 'ISML Campus'
           : scopeMode === 'SPECIFIC_COLLEGE'
             ? collegeObj?.name || 'Assigned College'
             : 'All Institutions (Global Access)',
         departmentId: isStudentRole ? studentDeptId : undefined,
         departmentName: isStudentRole
-          ? mockDepartments.find((d) => d.id === studentDeptId)?.name
+          ? ([] as any[]).find((d) => d.id === studentDeptId)?.name
           : undefined,
         programId: isStudentRole ? studentProgId : undefined,
         programName: isStudentRole
-          ? mockPrograms.find((p) => p.id === studentProgId)?.name
+          ? ([] as any[]).find((p) => p.id === studentProgId)?.name
           : undefined,
         batchId: isStudentRole ? studentBatchId : undefined,
         batchName: isStudentRole
-          ? mockBatches.find((b) => b.id === studentBatchId)?.name
+          ? ([] as any[]).find((b) => b.id === studentBatchId)?.name
           : undefined,
         semesterNumber: isStudentRole ? studentSemester : undefined,
         permissions: selectedRole.permissions,
@@ -503,10 +506,14 @@ export default function AddUserDrawer({
 
       if (!apiRes.ok || resJson.status === 'error') {
         const errorMsg = resJson.message || 'Failed to create user account';
-        alert(`Creation Error: ${errorMsg}`);
+        const friendlyMsg = /prisma|constraint|invocation|fkey|sql|column/i.test(errorMsg)
+          ? 'Unable to create user. Please check the selected campus and details, then try again.'
+          : errorMsg;
+        showError(friendlyMsg);
         setIsSubmitting(false);
         return;
       }
+      showSuccess(`${firstName} ${lastName}`.trim() + ' created successfully!');
 
       if (resJson?.data?.emailSent) {
         setEmailDeliveryNotice(`Official credentials email successfully dispatched to ${email}`);
@@ -518,7 +525,7 @@ export default function AddUserDrawer({
       if (isStudentRole && autoCreateParent) {
         if (parentMode === 'EXISTING_PARENT' && selectedExistingParentId) {
           // Link new student to existing parent
-          const exParent = mockUsers.find((u) => u.id === selectedExistingParentId);
+          const exParent = ([] as any[]).find((u) => u.id === selectedExistingParentId);
           if (exParent) {
             const allLinked = Array.from(new Set([...(exParent.linkedStudentIds || []), generatedId, ...additionalStudentIds]));
             exParent.linkedStudentIds = allLinked;
@@ -554,7 +561,7 @@ export default function AddUserDrawer({
             linkedStudentsCount: allLinkedStudents.length,
             parentRelationship: parentRelationship,
           };
-          mockUsers.unshift(linkedParent);
+          // Parent linked via API
           setCreatedParentInfo({
             id: parentId,
             name: parentName.trim(),
@@ -737,21 +744,28 @@ export default function AddUserDrawer({
                         className: 'w-4 h-4',
                       })}
                     </div>
-                    <div>
-                      <span className="text-[10px] uppercase font-bold text-blue-600 tracking-wider block">
-                        Target Role
-                      </span>
-                      <h4 className="font-bold text-[#0B2447] text-sm">{selectedRole.name}</h4>
+                    <div className="flex-1 min-w-0">
+                      <label className="text-[10px] uppercase font-bold text-blue-600 tracking-wider block mb-1">
+                        Assign Role *
+                      </label>
+                      <select
+                        value={selectedRoleId}
+                        onChange={(e) => setSelectedRoleId(e.target.value)}
+                        className="w-full px-2.5 py-1.5 bg-white border border-blue-200 rounded-lg text-xs font-bold text-[#0B2447] outline-none cursor-pointer focus:ring-2 focus:ring-[#0052CC]"
+                      >
+                        <option value="role-super-admin">Super Admin</option>
+                        <option value="role-college-admin">College Admin</option>
+                        <option value="role-school-admin">School Admin</option>
+                        <option value="role-academic-manager">Academic Manager</option>
+                        <option value="role-assistant-academic">Assistant Academic Manager</option>
+                        <option value="role-finance-manager">Finance Manager</option>
+                        <option value="role-assistant-finance">Assistant Finance Manager</option>
+                        <option value="role-sales-manager">Sales &amp; Admissions Manager</option>
+                        <option value="role-assistant-sales">Assistant Sales Manager</option>
+                        <option value="role-tutor">Tutor / Faculty</option>
+                      </select>
                     </div>
                   </div>
-
-                  <button
-                    type="button"
-                    onClick={() => setCurrentStep('ROLE_SELECT')}
-                    className="px-2.5 py-1 bg-white hover:bg-slate-100 text-[#0052CC] rounded-lg font-bold text-[11px] border border-blue-200 transition-colors cursor-pointer"
-                  >
-                    Change Role
-                  </button>
                 </div>
 
                 {/* TAB 1: Account & Details */}
@@ -919,7 +933,7 @@ export default function AddUserDrawer({
                             </span>
                             <div className="flex flex-wrap gap-1.5">
                               {selectedStudentIds.map((sId) => {
-                                const st = mockStudents.find((s) => s.id === sId);
+                                const st = ([] as any[]).find((s) => s.id === sId);
                                 return (
                                   <span
                                     key={sId}
@@ -984,7 +998,7 @@ export default function AddUserDrawer({
                                 onChange={(e) => setStudentDeptId(e.target.value)}
                                 className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium"
                               >
-                                {mockDepartments.map((d) => (
+                                {([] as any[]).map((d) => (
                                   <option key={d.id} value={d.id}>
                                     {d.name}
                                   </option>
@@ -1003,7 +1017,7 @@ export default function AddUserDrawer({
                                 onChange={(e) => setStudentProgId(e.target.value)}
                                 className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium"
                               >
-                                {mockPrograms.map((p) => (
+                                {([] as any[]).map((p) => (
                                   <option key={p.id} value={p.id}>
                                     {p.name}
                                   </option>
@@ -1020,7 +1034,7 @@ export default function AddUserDrawer({
                                 onChange={(e) => setStudentBatchId(e.target.value)}
                                 className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium"
                               >
-                                {mockBatches.map((b) => (
+                                {([] as any[]).map((b) => (
                                   <option key={b.id} value={b.id}>
                                     {b.name}
                                   </option>
@@ -1322,20 +1336,40 @@ export default function AddUserDrawer({
                               </p>
 
                               {scopeMode === 'SPECIFIC_COLLEGE' && (
-                                <div className="mt-2.5">
-                                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                                    Select Restricted College:
-                                  </label>
+                                <div className="mt-2.5 space-y-2">
+                                  <div className="flex items-center justify-between gap-2">
+                                    <label className="block text-[11px] font-semibold text-slate-600">
+                                      Select Restricted Campus / Institution:
+                                    </label>
+                                    <div className="flex items-center gap-0.5 bg-slate-100 p-0.5 rounded-lg border border-slate-200">
+                                      {(['ALL', 'COLLEGE', 'SCHOOL'] as const).map((t) => (
+                                        <button
+                                          key={t}
+                                          type="button"
+                                          onClick={() => setCampusTypeFilter(t)}
+                                          className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition-colors cursor-pointer ${
+                                            campusTypeFilter === t
+                                              ? 'bg-[#0052CC] text-white'
+                                              : 'text-slate-600 hover:text-slate-900'
+                                          }`}
+                                        >
+                                          {t === 'ALL' ? 'All' : t === 'COLLEGE' ? 'Colleges' : 'Schools'}
+                                        </button>
+                                      ))}
+                                    </div>
+                                  </div>
                                   <select
                                     value={specificCollegeId}
                                     onChange={(e) => setSpecificCollegeId(e.target.value)}
                                     className="w-full p-2 bg-white border border-slate-300 rounded-lg text-xs font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-[#0052CC] cursor-pointer"
                                   >
-                                    {availableInstitutions.map((c) => (
-                                      <option key={c.id} value={c.id}>
-                                        {c.name}
-                                      </option>
-                                    ))}
+                                    {availableInstitutions
+                                      .filter((c) => campusTypeFilter === 'ALL' || c.type === campusTypeFilter)
+                                      .map((c) => (
+                                        <option key={c.id} value={c.id}>
+                                          {c.name} ({c.type || 'CAMPUS'})
+                                        </option>
+                                      ))}
                                   </select>
                                 </div>
                               )}
@@ -1378,7 +1412,8 @@ export default function AddUserDrawer({
                       Cancel
                     </button>
                     <button
-                      type="submit"
+                      type="button"
+                      onClick={(e) => handleSubmit(e as any)}
                       disabled={isSubmitting || !firstName.trim() || !email.trim()}
                       className="px-5 py-2 bg-[#0052CC] hover:bg-blue-700 text-white rounded-xl font-bold transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer text-xs disabled:opacity-50 disabled:cursor-not-allowed"
                     >
@@ -1500,7 +1535,7 @@ export default function AddUserDrawer({
                   <button
                     type="button"
                     onClick={() => {
-                      setCurrentStep('ROLE_SELECT');
+                      setCurrentStep('FORM');
                       setFirstName('');
                       setLastName('');
                       setEmail('');

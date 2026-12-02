@@ -143,7 +143,7 @@ export default function SchoolAdminAttendancePage() {
   // Batch-wise Aggregations
   const batchStats = useMemo(() => {
     const list = [
-      { name: 'Sivakasi Lions French Cohort A', code: 'BAT-SIVA-FR' },
+      { name: 'Morning Batch', code: 'BAT-SAMPLE-MRNG' },
     ];
 
     return list.map((b) => {

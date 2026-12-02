@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — BATCH SPECIFICATION INSPECTION DRAWER
+// AiYpan LMS — BATCH SPECIFICATION INSPECTION DRAWER
 // Clean Deep-Dive Slide-Over: Cohort Timing, Days, Capacity, Faculty & Approval Status
 // ============================================================================
 

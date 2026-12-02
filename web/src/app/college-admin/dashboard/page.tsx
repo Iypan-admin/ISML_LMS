@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — COLLEGE ADMIN: CAMPUS DASHBOARD
+// AiYpan LMS — COLLEGE ADMIN: CAMPUS DASHBOARD
 // (/college-admin/dashboard)
 // Executive Super-Admin Styled Campus Overview: Dark Navy `#0B2447` Header,
 // Production StatCards, Live Database Metrics & Quick Operations
@@ -318,12 +318,21 @@ export default function CollegeAdminDashboardPage() {
                 College can pay tuition fees in one consolidated transaction via RTGS/NEFT or Online Gateway to instantly unlock student LMS portals.
               </p>
             </div>
-            <Link
-              href="/college-admin/fees"
-              className="px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs rounded-xl shadow-md transition shrink-0"
-            >
-              Review & Unlock
-            </Link>
+            <div className="flex flex-col sm:flex-row items-center gap-2.5 shrink-0">
+              <Link
+                href="/college-admin/fees"
+                className="w-full sm:w-auto px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs rounded-xl shadow-md transition flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <CreditCard className="w-4 h-4" />
+                <span>Pay Institutional Fee (₹{(lockedAccountsCount * 11000).toLocaleString()})</span>
+              </Link>
+              <Link
+                href="/college-admin/fees/ledger"
+                className="w-full sm:w-auto px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white font-bold text-xs rounded-xl border border-white/20 transition flex items-center justify-center gap-1.5"
+              >
+                <span>View Bank Ledgers</span>
+              </Link>
+            </div>
           </div>
 
           {/* Active Cohorts Delivery Progress */}

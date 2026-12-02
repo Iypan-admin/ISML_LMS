@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — RESPONSIVE APPROVAL DIALOGS
+// AiYpan LMS — RESPONSIVE APPROVAL DIALOGS
 // Responsive modals for Approve, Reject, and Request Changes workflows
 // Zero native alert() or confirm()
 // ============================================================================

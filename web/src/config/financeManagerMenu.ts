@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — FINANCE MANAGER MENU REGISTRY
+// AiYpan LMS — FINANCE MANAGER MENU REGISTRY
 // Structured & Categorized Navigation Architecture for Campus Finance Operations
 // ============================================================================
 

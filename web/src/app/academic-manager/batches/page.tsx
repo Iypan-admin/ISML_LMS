@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — ACADEMIC MANAGER: BATCHES & COHORTS (/academic-manager/batches)
+// AiYpan LMS — ACADEMIC MANAGER: BATCHES & COHORTS (/academic-manager/batches)
 // Batch Creation, Multi-Cohort Management, Capacity Limits & Live Super Admin Approvals
 // ============================================================================
 
@@ -29,13 +29,8 @@ export default function AcademicManagerBatchesPage() {
   // Fetch live batches from backend API with local route fallback
   const fetchLiveBatches = useCallback(async () => {
     try {
-      let res;
-      try {
-        res = await fetch('/api/portals/batches', { cache: 'no-store' });
-        if (!res.ok) throw new Error();
-      } catch {
-        res = await fetch('https://ismllms-production.up.railway.app/api/portals/batches', { cache: 'no-store' });
-      }
+      const res = await fetch('/api/portals/batches', { cache: 'no-store' });
+      if (!res.ok) return;
       const json = await res.json();
       if (json && json.status === 'success' && Array.isArray(json.data)) {
         const liveBatches: Batch[] = json.data.map((b: any) => ({
@@ -52,7 +47,7 @@ export default function AcademicManagerBatchesPage() {
           graduationYear: Number(b.graduationYear) || 2027,
           currentSemesterNumber: b.currentSemesterNumber || 1,
           sectionsCount: b.sectionsCount || 1,
-          studentsCount: b.studentsCount || 35,
+          studentsCount: b.studentsCount ?? 0,
           courseIds: b.courseIds || (b.courseId ? [b.courseId] : []),
           courseNames: b.courseNames || [],
           batchTiming: b.batchTiming || '10:00 AM – 11:30 AM',
@@ -68,6 +63,12 @@ export default function AcademicManagerBatchesPage() {
       console.warn('Failed to fetch batches:', e);
     }
   }, []);
+
+  React.useEffect(() => {
+    const onSync = () => fetchLiveBatches();
+    window.addEventListener('isml_sync', onSync);
+    return () => window.removeEventListener('isml_sync', onSync);
+  }, [fetchLiveBatches]);
 
   useEffect(() => {
     fetchLiveBatches();

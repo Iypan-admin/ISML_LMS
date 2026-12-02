@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — BREADCRUMBS & SMART BACK NAVIGATION COMPONENT
+// AiYpan LMS — BREADCRUMBS & SMART BACK NAVIGATION COMPONENT
 // Contextual Navigation Trail for College Hierarchy with Responsive Back Button
 // ============================================================================
 
@@ -7,7 +7,7 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import { ChevronRight, Home, ArrowLeft } from 'lucide-react';
 
 export interface BreadcrumbItem {
@@ -31,18 +31,24 @@ export default function Breadcrumbs({
   backLabel = 'Back',
 }: BreadcrumbsProps) {
   const router = useRouter();
+  const pathname = usePathname() || '';
 
-  // Determine smart fallback URL if backHref is not provided:
-  // 1. If previous item in breadcrumbs has href, use it
-  // 2. Else default to dashboard
   const fallbackHref = React.useMemo<string>(() => {
     if (backHref) return backHref;
     for (let i = items.length - 2; i >= 0; i--) {
       const prevHref = items[i]?.href;
       if (prevHref) return prevHref;
     }
-    return '/super-admin/dashboard';
-  }, [backHref, items]);
+    if (pathname.startsWith('/academic-manager')) return '/academic-manager/dashboard';
+    if (pathname.startsWith('/tutor')) return '/tutor/dashboard';
+    if (pathname.startsWith('/finance-manager')) return '/finance-manager/dashboard';
+    if (pathname.startsWith('/sales-manager')) return '/sales-manager/dashboard';
+    if (pathname.startsWith('/college-admin')) return '/college-admin/dashboard';
+    if (pathname.startsWith('/school-admin')) return '/school-admin/dashboard';
+    if (pathname.startsWith('/parent')) return '/parent/dashboard';
+    if (pathname.startsWith('/super-admin')) return '/super-admin/dashboard';
+    return '/dashboard';
+  }, [backHref, items, pathname]);
 
   const handleBackClick = (e: React.MouseEvent) => {
     // If browser has history, use router.back(), otherwise navigate to fallbackHref
@@ -73,16 +79,6 @@ export default function Breadcrumbs({
       {/* ─── Breadcrumb Hierarchy Trail ─── */}
       <nav aria-label="Breadcrumb" className="flex-1 flex items-center text-xs text-slate-500 overflow-x-auto whitespace-nowrap scrollbar-none py-0.5 min-w-0">
         <ol className="flex items-center gap-1.5 min-w-0">
-          <li>
-            <Link
-              href="/super-admin/dashboard"
-              className="flex items-center gap-1 text-slate-400 hover:text-[#0052CC] transition-colors p-1 rounded-lg hover:bg-slate-100/80"
-              title="Super Admin Dashboard"
-            >
-              <Home className="w-3.5 h-3.5" />
-              <span className="sr-only">Dashboard</span>
-            </Link>
-          </li>
 
           {items.map((item, idx) => {
             const isLast = idx === items.length - 1;

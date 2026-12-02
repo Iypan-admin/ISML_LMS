@@ -6,6 +6,7 @@ import {
   BookOpen, 
   CheckCircle2, 
   Clock, 
+  ArrowLeft,
   ArrowRight, 
   ShieldCheck, 
   Check, 
@@ -46,7 +47,17 @@ export default function ExploreCoursesPage() {
   const institutionName = userProfile?.tenantName || userProfile?.collegeName || 'The American College';
 
   return (
-    <div className="space-y-6 pb-12 font-sans">
+    <div className="space-y-4 sm:space-y-6 pb-20 sm:pb-12 font-sans">
+      <div className="flex items-center justify-between">
+        <Link
+          href="/dashboard"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-xs font-bold text-slate-700 shadow-2xs transition"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          <span>Back to Dashboard</span>
+        </Link>
+      </div>
+
       {/* ─── Hero Header Banner ─── */}
       <div className="p-6 rounded-2xl shadow-lg border space-y-3 text-white bg-gradient-to-r from-[#0B2447] via-[#071730] to-[#1E3A8A] border-blue-900/50">
         <div className="flex flex-wrap items-center justify-between gap-2">

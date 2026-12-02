@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — ACADEMIC MANAGER: SUBJECTS (/academic-manager/subjects)
+// AiYpan LMS — ACADEMIC MANAGER: SUBJECTS (/academic-manager/subjects)
 // Subject Directory, Faculty Allotment & Curriculum Modules
 // ============================================================================
 
@@ -11,7 +11,6 @@ import Breadcrumbs from '@/components/common/Breadcrumbs';
 import DataTable, { Column } from '@/components/common/DataTable';
 import StatusBadge from '@/components/common/StatusBadge';
 import { Subject } from '@/types/rbac';
-import { mockSubjects, mockPrograms } from '@/mock/superAdminData';
 import CreateSubjectDrawer from '@/components/super-admin/academic/CreateSubjectDrawer';
 import DeleteConfirmDrawer from '@/components/common/DeleteConfirmDrawer';
 import CollegeFilterBar from '@/components/common/CollegeFilterBar';
@@ -19,7 +18,7 @@ import { useToast } from '@/context/ToastContext';
 
 export default function AcademicManagerSubjectsPage() {
   const { showSuccess } = useToast();
-  const [subjects, setSubjects] = useState<Subject[]>(mockSubjects);
+  const [subjects, setSubjects] = useState<Subject[]>([]);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [editSubject, setEditSubject] = useState<Subject | null>(null);
   const [deleteSubject, setDeleteSubject] = useState<Subject | null>(null);

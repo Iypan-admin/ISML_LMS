@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — CREATE / EDIT COURSE SLIDE-OVER DRAWER
+// AiYpan LMS — CREATE / EDIT COURSE SLIDE-OVER DRAWER
 // Duration & Days-Based Course Delivery (3 Months, 6 Months, 1 Year, or Custom Days)
 // Primary Faculty Incharge, Substitute Tutors & Doubt Resolution Tutors
 // Pure Course Creation — Batches removed, Fees managed in Finance module
@@ -31,7 +31,6 @@ import {
   School,
 } from 'lucide-react';
 import { CourseSummary, Institution } from '@/types/rbac';
-import { mockDepartments } from '@/mock/superAdminData';
 import { useToast } from '@/context/ToastContext';
 import { useCollege } from '@/context/CollegeContext';
 
@@ -67,7 +66,7 @@ export default function CreateCourseDrawer({
 
   // Fetch all live partner institutions directly from DB
   useEffect(() => {
-    fetch('https://ismllms-production.up.railway.app/api/portals/institutions')
+    fetch('/api/portals/institutions')
       .then((r) => r.json())
       .then((res) => {
         if (res?.data && Array.isArray(res.data) && res.data.length > 0) {
@@ -91,7 +90,7 @@ export default function CreateCourseDrawer({
               batchesCount: 0,
               coursesCount: 0,
               activeAcademicYear: '2026-2027',
-              logoUrl: '/logo.png',
+              logoUrl: '/brand/aiypan-icon.png',
               primaryColor: '#0052CC',
               createdAt: item.createdAt,
               updatedAt: item.updatedAt,
@@ -131,19 +130,14 @@ export default function CreateCourseDrawer({
   const [code, setCode] = useState('');
   const [collegeId, setCollegeId] = useState(defaultInst?.id || 'inst-01');
   const [collegeName, setCollegeName] = useState(defaultInst?.name || 'Loyola College');
-  const [department, setDepartment] = useState(mockDepartments[0]?.name || 'Foreign Languages');
+  const [department, setDepartment] = useState('Foreign Languages');
   const [academicYear, setAcademicYear] = useState('2026–2027');
 
   // Real Database Tutors from Backend
-  const DEFAULT_REAL_DB_TUTORS = [
-    { id: 'user-tutor', name: 'Madame Claire Dubois', designation: 'Certified French Language Trainer' },
-    { id: 'fac-373222', name: 'JK Faculty', designation: 'M.A. Linguistics / Certified Native C2' },
-    { id: 'fac-218604', name: 'Prof. Antoine Martin', designation: 'Certified Language Specialist' },
-  ];
-  const [dbTutors, setDbTutors] = useState<Array<{ id: string; name: string; designation?: string }>>(DEFAULT_REAL_DB_TUTORS);
+  const [dbTutors, setDbTutors] = useState<Array<{ id: string; name: string; designation?: string }>>([]);
 
   useEffect(() => {
-    fetch('https://ismllms-production.up.railway.app/api/portals/faculty')
+    fetch('/api/portals/faculty')
       .then((r) => r.json())
       .then((res) => {
         const list = Array.isArray(res) ? res : res?.data;
@@ -165,7 +159,10 @@ export default function CreateCourseDrawer({
   }, [editCourse]);
 
   // Faculty Leads & Substitute Support Tutors
-  const [primaryFaculty, setPrimaryFaculty] = useState('Madame Claire Dubois');
+  const [primaryFaculty, setPrimaryFaculty] = useState('');
+  const [courseFee, setCourseFee] = useState('');
+  const [emiEnabled, setEmiEnabled] = useState(false);
+  const [emiMonths, setEmiMonths] = useState('3');
   const [substituteTutors, setSubstituteTutors] = useState<string[]>([]);
   const [doubtSupportTutor, setDoubtSupportTutor] = useState('');
   const [assignedCollegeTutor, setAssignedCollegeTutor] = useState('');
@@ -272,12 +269,12 @@ export default function CreateCourseDrawer({
 
       } else {
         setName('');
-        setCode('');
+        setCode(`CRS-${Math.random().toString(36).substring(2, 6).toUpperCase()}-${Date.now().toString().slice(-3)}`);
         setCollegeId(defaultInst?.id || 'inst-01');
         setCollegeName(defaultInst?.name || 'Loyola College');
-        setDepartment(mockDepartments[0]?.name || 'Foreign Languages');
+        setDepartment('Foreign Languages');
         setAcademicYear('2026–2027');
-        setPrimaryFaculty('Madame Claire Dubois');
+        setPrimaryFaculty('');
         setSubstituteTutors(['JK Faculty']);
         setDoubtSupportTutor('Prof. Antoine Martin');
         setAssignedCollegeTutor('JK Faculty');
@@ -327,10 +324,6 @@ export default function CreateCourseDrawer({
       showError('Please enter course code.');
       return;
     }
-    if (!primaryFaculty.trim()) {
-      showError('Please assign primary faculty incharge.');
-      return;
-    }
 
     if (isEditMode && editCourse) {
       const updatedCourse: CourseSummary = {
@@ -338,6 +331,9 @@ export default function CreateCourseDrawer({
         code: code.toUpperCase(),
         name,
         collegeId,
+      courseFee: Number(courseFee) || 0,
+      emiEnabled,
+      emiMonths: emiEnabled ? Number(emiMonths) : 0,
         collegeName,
         department,
         academicYear: academicYear.trim(),
@@ -369,6 +365,9 @@ export default function CreateCourseDrawer({
       code: code.toUpperCase(),
       name,
       collegeId,
+      courseFee: Number(courseFee) || 0,
+      emiEnabled,
+      emiMonths: emiEnabled ? Number(emiMonths) : 0,
       collegeName,
       department,
       academicYear: academicYear.trim(),
@@ -393,13 +392,16 @@ export default function CreateCourseDrawer({
     };
 
     // Persist new course to centralized backend
-    fetch('https://ismllms-production.up.railway.app/api/portals/courses', {
+    fetch('/api/portals/courses', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         code: code.toUpperCase(),
         name,
         collegeId,
+      courseFee: Number(courseFee) || 0,
+      emiEnabled,
+      emiMonths: emiEnabled ? Number(emiMonths) : 0,
         collegeName,
         department,
         academicYear: academicYear.trim(),
@@ -600,30 +602,12 @@ export default function CreateCourseDrawer({
                 <input
                   type="text"
                   value={code}
-                  onChange={(e) => setCode(e.target.value.toUpperCase())}
-                  placeholder="e.g. FR-A1-101"
-                  className="w-full px-3 py-2 font-mono uppercase font-bold border border-slate-300 rounded-xl text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0052CC]"
+                  disabled
+                  placeholder="Auto-generated"
+                  className="w-full px-3 py-2 font-mono uppercase font-bold border border-slate-200 bg-slate-100 rounded-xl text-xs text-slate-500 cursor-not-allowed"
                   required
                 />
               </div>
-            </div>
-
-            {/* Academic Year Selection */}
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
-                <Calendar className="w-3.5 h-3.5 text-[#0052CC]" />
-                <span>Academic Year Term <span className="text-rose-500">*</span></span>
-              </label>
-              <select
-                value={academicYear}
-                onChange={(e) => setAcademicYear(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0052CC]"
-              >
-                <option value="2026–2027">2026–2027 (Active Term)</option>
-                <option value="2025–2026">2025–2026</option>
-                <option value="2027–2028">2027–2028</option>
-                <option value="2028–2029">2028–2029</option>
-              </select>
             </div>
 
             {/* ─── COURSE SCHEDULE: START DATE & END DATE ─── */}
@@ -706,217 +690,53 @@ export default function CreateCourseDrawer({
 
 
             {/* ─── PRIMARY FACULTY INCHARGE ─── */}
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Primary Faculty Incharge <span className="text-rose-500">*</span>
-              </label>
-              <select
-                value={primaryFaculty}
-                onChange={(e) => setPrimaryFaculty(e.target.value)}
-                className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0052CC]"
-                required
-              >
-                {dbTutors.length === 0 ? (
-                  <option value={primaryFaculty}>{primaryFaculty || 'Select Lead Faculty'}</option>
-                ) : (
-                  dbTutors.map((t) => (
-                    <option key={t.id} value={t.name}>
-                      👤 {t.name} ({t.designation || 'Instructor'})
-                    </option>
-                  ))
-                )}
-              </select>
-            </div>
-
-            {/* ─── CAMPUS-ASSIGNED COLLEGE TUTOR / CAMPUS-WISE TUTOR ALLOCATION ─── */}
-            {!isMultiCampus ? (
-              <div className="p-3.5 bg-blue-50/60 border border-blue-200/80 rounded-2xl space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="block text-xs font-bold text-[#0B2447] flex items-center gap-1.5">
-                    <GraduationCap className="w-4 h-4 text-[#0052CC]" />
-                    <span>Campus-Assigned College Tutor ({collegeName})</span>
-                  </label>
-                  <span className="text-[10px] bg-blue-100 text-[#0052CC] font-bold px-2 py-0.5 rounded-full">
-                    College Incharge
-                  </span>
-                </div>
-                <p className="text-[10px] text-slate-500">
-                  Dedicated ISML tutor assigned specifically for <strong className="text-slate-700">{collegeName}</strong> to take on-campus live classes, offline labs, viva speaking assessments and resolve local student doubts.
-                </p>
-                <select
-                  value={assignedCollegeTutor}
-                  onChange={(e) => setAssignedCollegeTutor(e.target.value)}
-                  className="w-full px-3 py-2 bg-white border border-blue-300 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0052CC]"
-                >
-                  <option value="">-- Select Dedicated Campus Tutor --</option>
-                  {dbTutors.map((t) => (
-                    <option key={t.id} value={t.name}>
-                      🎓 {t.name} ({collegeName} Campus Lead)
-                    </option>
-                  ))}
-                </select>
-              </div>
-            ) : (
-              <div className="p-3.5 bg-blue-50/60 border border-blue-200/80 rounded-2xl space-y-3">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <label className="block text-xs font-bold text-[#0B2447] flex items-center gap-1.5">
-                      <Building2 className="w-4 h-4 text-[#0052CC]" />
-                      <span>Campus-Wise Tutor Allocation (Each College/School Assigned Tutor)</span>
-                    </label>
-                    <p className="text-[10px] text-slate-500 mt-0.5">
-                      Assign a dedicated ISML campus tutor individually for each partner institution in this cohort.
-                    </p>
-                  </div>
-                  <span className="text-[10px] bg-blue-100 text-[#0052CC] font-bold px-2.5 py-0.5 rounded-full shrink-0">
-                    {relevantInstitutions.length} Campuses
-                  </span>
-                </div>
-
-                <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
-                  {relevantInstitutions.map((inst, index) => {
-                    const currentTutor = campusTutors[inst.id] || dbTutors[index % (dbTutors.length || 1)]?.name || dbTutors[0]?.name || '';
-                    return (
-                      <div
-                        key={inst.id}
-                        className="p-2.5 bg-white border border-slate-200 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-2xs"
-                      >
-                        <div className="min-w-0 flex-1">
-                          <p className="text-xs font-bold text-slate-900 truncate">
-                            {inst.name}
-                          </p>
-                          <p className="text-[10px] text-slate-500">
-                            {inst.type} • {inst.code}
-                          </p>
-                        </div>
-                        <select
-                          value={currentTutor}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            setCampusTutors((prev: Record<string, string>) => ({ ...prev, [inst.id]: val }));
-                          }}
-                          className="px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded-lg text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0052CC] min-w-[200px]"
-                        >
-                          {dbTutors.map((t) => (
-                            <option key={t.id} value={t.name}>
-                              👤 {t.name}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {/* ─── SUBSTITUTE TUTORS & DOUBT CLEARING SUPPORT ─── */}
-            <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
-              <div className="flex items-center justify-between">
-                <div>
-                  <label className="block text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                    <UserCheck className="w-3.5 h-3.5 text-indigo-600" />
-                    <span>Substitute Tutors & Doubt Support</span>
-                  </label>
-                  <p className="text-[10px] text-slate-500 mt-0.5">
-                    Assigned tutors available to take classes when lead faculty is away, and assist students with doubts.
-                  </p>
-                </div>
-              </div>
-
-              {/* Dedicated Doubt Resolving Tutor */}
+            {/* Course Fee (INR) & Optional EMI */}
+            <div className="space-y-2.5">
               <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1 flex items-center gap-1">
-                  <HelpCircle className="w-3 h-3 text-[#0052CC]" />
-                  <span>Doubt Resolution / Teaching Assistant (TA)</span>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Course Fee (₹) <span className="text-rose-500">*</span>
                 </label>
-                <select
-                  value={doubtSupportTutor}
-                  onChange={(e) => setDoubtSupportTutor(e.target.value)}
-                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0052CC]"
-                >
-                  <option value="">-- Select Doubt Support Tutor --</option>
-                  {dbTutors.map((t) => (
-                    <option key={t.id} value={t.name}>
-                      💬 {t.name} (Doubt Support / TA)
-                    </option>
-                  ))}
-                </select>
+                <input
+                  type="number"
+                  min={0}
+                  value={courseFee}
+                  onChange={(e) => setCourseFee(e.target.value)}
+                  placeholder="e.g. 15000"
+                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0052CC]"
+                  required
+                />
               </div>
-
-              {/* Substitute Tutors List */}
-              <div className="space-y-1.5">
-                <label className="block text-[11px] font-bold text-slate-700">
-                  Substitute Tutors (Takes class in absence of lead)
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+                <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={emiEnabled}
+                    onChange={(e) => setEmiEnabled(e.target.checked)}
+                    className="w-4 h-4 rounded accent-[#0052CC] cursor-pointer"
+                  />
+                  <span>Enable EMI / Installments (Optional)</span>
                 </label>
-
-                {substituteTutors.length > 0 ? (
-                  <div className="flex flex-wrap gap-1.5">
-                    {substituteTutors.map((tutor, idx) => (
-                      <span
-                        key={idx}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white border border-indigo-200 text-indigo-800 text-xs font-semibold rounded-lg shadow-2xs"
-                      >
-                        <UserCheck className="w-3 h-3 text-indigo-500" />
-                        <span>{tutor}</span>
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveSubTutor(idx)}
-                          className="text-slate-400 hover:text-rose-600 ml-0.5 cursor-pointer"
-                          title="Remove tutor"
-                        >
-                          <X className="w-3 h-3" />
-                        </button>
-                      </span>
-                    ))}
+                {emiEnabled && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[11px] font-bold text-slate-600">Installments:</span>
+                      <input
+                        type="number"
+                        min={2}
+                        max={24}
+                        value={emiMonths}
+                        onChange={(e) => setEmiMonths(e.target.value)}
+                        className="w-20 px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-xs font-bold text-[#0B2447] focus:outline-none focus:border-[#0052CC]"
+                      />
+                    </div>
+                    <span className="px-2.5 py-1 rounded-lg bg-blue-50 text-[#0052CC] text-xs font-extrabold border border-blue-100">
+                      ₹{Math.round((Number(courseFee) || 0) / Math.max(1, Number(emiMonths) || 1)).toLocaleString()} / installment
+                    </span>
                   </div>
-                ) : (
-                  <p className="text-[11px] text-slate-400 italic">No substitute tutors added yet.</p>
                 )}
-
-                {/* Add New Substitute Tutor Dropdown from DB */}
-                <div className="flex items-center gap-2 pt-1">
-                  <select
-                    value={newSubTutorInput}
-                    onChange={(e) => setNewSubTutorInput(e.target.value)}
-                    className="flex-1 px-3 py-1.5 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0052CC]"
-                  >
-                    <option value="">-- Select Substitute Tutor from Database --</option>
-                    {dbTutors
-                      .filter((t) => !substituteTutors.includes(t.name) && t.name !== primaryFaculty)
-                      .map((t) => (
-                        <option key={t.id} value={t.name}>
-                          👤 {t.name} ({t.designation || 'Instructor'})
-                        </option>
-                      ))}
-                  </select>
-                  <button
-                    type="button"
-                    disabled={!newSubTutorInput}
-                    onClick={handleAddSubTutor}
-                    className="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white rounded-xl text-xs font-bold transition-colors flex items-center gap-1 cursor-pointer shrink-0 shadow-sm"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Add</span>
-                  </button>
-                </div>
               </div>
             </div>
 
-            {/* Publication Status */}
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Initial Publication Status
-              </label>
-              <select
-                value={status}
-                onChange={(e) => setStatus(e.target.value as any)}
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0052CC]"
-              >
-                <option value="PUBLISHED">Published (Visible to Enrolled Students)</option>
-                <option value="DRAFT">Draft (Under Curriculum Preparation)</option>
-              </select>
-            </div>
           </div>
 
           {/* Footer Actions */}

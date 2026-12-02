@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — ADD USER PAGE (/super-admin/users/new)
+// AiYpan LMS — ADD USER PAGE (/super-admin/users/new)
 // Standalone Dedicated User Provisioning Flow with Dynamic Academic Mapping
 // Production RBAC Protection (USER_CREATE)
 // ============================================================================
@@ -28,13 +28,7 @@ import {
 } from 'lucide-react';
 import Breadcrumbs from '@/components/common/Breadcrumbs';
 import { Can, useRbac } from '@/context/AuthRbacContext';
-import {
-  mockRoles,
-  mockInstitutions,
-  mockDepartments,
-  mockPrograms,
-  mockBatches,
-} from '@/mock/superAdminData';
+import { useCollege } from '@/context/CollegeContext';
 import { SuperAdminUser, RoleDefinition } from '@/types/rbac';
 import { useToast } from '@/context/ToastContext';
 import { userService } from '@/services/userService';
@@ -43,6 +37,7 @@ export default function NewUserPage() {
   const router = useRouter();
   const { hasPermission } = useRbac();
   const { showSuccess, showError } = useToast();
+  const { institutions } = useCollege();
 
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
 
@@ -51,11 +46,11 @@ export default function NewUserPage() {
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
   const [mobile, setMobile] = useState('');
-  const [roleId, setRoleId] = useState<string>(mockRoles[4]?.id || 'role-teacher');
-  const [collegeId, setCollegeId] = useState<string>(mockInstitutions[0]?.id || 'inst-01');
-  const [departmentId, setDepartmentId] = useState<string>(mockDepartments[0]?.id || 'dept-cs');
-  const [programId, setProgramId] = useState<string>(mockPrograms[0]?.id || 'prog-bsc-cs');
-  const [batchId, setBatchId] = useState<string>(mockBatches[0]?.id || 'batch-2026-cs');
+  const [roleId, setRoleId] = useState<string>('role-teacher');
+  const [collegeId, setCollegeId] = useState<string>(institutions[0]?.id || '');
+  const [departmentId, setDepartmentId] = useState<string>('');
+  const [programId, setProgramId] = useState<string>('');
+  const [batchId, setBatchId] = useState<string>('');
   const [semesterNumber, setSemesterNumber] = useState<number>(1);
 
   // Submission State
@@ -63,22 +58,16 @@ export default function NewUserPage() {
   const [createdUser, setCreatedUser] = useState<SuperAdminUser | null>(null);
 
   // Selected role object
-  const selectedRole = mockRoles.find((r) => r.id === roleId) || mockRoles[0];
+  const selectedRole: any = null;
   const roleCodeUpper = (selectedRole.code || selectedRole.name).toUpperCase();
   const isStudent = roleCodeUpper.includes('STUDENT');
   const isTeacher = roleCodeUpper.includes('TEACHER') || roleCodeUpper.includes('FACULTY');
   const isSuperAdmin = roleCodeUpper.includes('SUPER_ADMIN') || roleCodeUpper.includes('SUPER ADMIN');
 
   // Filtered dropdowns
-  const availableDepartments = mockDepartments.filter(
-    (d) => !d.institutionId || d.institutionId === collegeId
-  );
-  const availablePrograms = mockPrograms.filter(
-    (p) => p.departmentId === departmentId
-  );
-  const availableBatches = mockBatches.filter(
-    (b) => b.programId === programId
-  );
+  const availableDepartments: any[] = [];
+  const availablePrograms: any[] = [];
+  const availableBatches: any[] = [];
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -89,10 +78,10 @@ export default function NewUserPage() {
 
     setIsSubmitting(true);
     try {
-      const selectedCollege = mockInstitutions.find((c) => c.id === collegeId);
-      const selectedDept = mockDepartments.find((d) => d.id === departmentId);
-      const selectedProg = mockPrograms.find((p) => p.id === programId);
-      const selectedBatch = mockBatches.find((b) => b.id === batchId);
+      const selectedCollege = institutions.find((c) => c.id === collegeId);
+      const selectedDept: any = null;
+      const selectedProg: any = null;
+      const selectedBatch: any = null;
 
       const generatedId = `ISML${new Date().getFullYear()}${Math.floor(1000 + Math.random() * 9000)}`;
 
@@ -314,7 +303,7 @@ export default function NewUserPage() {
                       onChange={(e) => setRoleId(e.target.value)}
                       className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-800 focus:bg-white focus:ring-2 focus:ring-[#0052CC] outline-none cursor-pointer"
                     >
-                      {mockRoles.map((r) => (
+                      {([] as any[]).map((r) => (
                         <option key={r.id} value={r.id}>
                           {r.name} ({r.permissions.length} privileges granted)
                         </option>
@@ -360,7 +349,7 @@ export default function NewUserPage() {
                       onChange={(e) => setCollegeId(e.target.value)}
                       className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-800 focus:bg-white focus:ring-2 focus:ring-[#0052CC] outline-none cursor-pointer"
                     >
-                      {mockInstitutions.map((c) => (
+                      {institutions.map((c) => (
                         <option key={c.id} value={c.id}>
                           {c.name}
                         </option>
@@ -471,14 +460,14 @@ export default function NewUserPage() {
                     <div className="py-2 flex justify-between">
                       <span className="text-slate-500">College / Institution:</span>
                       <span className="font-medium text-slate-800">
-                        {mockInstitutions.find((c) => c.id === collegeId)?.name}
+                        {institutions.find((c) => c.id === collegeId)?.name}
                       </span>
                     </div>
                     {!isSuperAdmin && (
                       <div className="py-2 flex justify-between">
                         <span className="text-slate-500">Department:</span>
                         <span className="font-medium text-slate-800">
-                          {mockDepartments.find((d) => d.id === departmentId)?.name}
+                          {departmentId}
                         </span>
                       </div>
                     )}
@@ -487,13 +476,13 @@ export default function NewUserPage() {
                         <div className="py-2 flex justify-between">
                           <span className="text-slate-500">Program:</span>
                           <span className="font-medium text-slate-800">
-                            {mockPrograms.find((p) => p.id === programId)?.name}
+                            {programId}
                           </span>
                         </div>
                         <div className="py-2 flex justify-between">
                           <span className="text-slate-500">Batch Cohort:</span>
                           <span className="font-medium text-slate-800">
-                            {mockBatches.find((b) => b.id === batchId)?.name}
+                            {batchId}
                           </span>
                         </div>
                         <div className="py-2 flex justify-between">

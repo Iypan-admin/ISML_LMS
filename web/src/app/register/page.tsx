@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML LMS — PUBLIC MULTI-TIER REGISTRATION HUB (/register)
+// AiYpan — PUBLIC MULTI-TIER REGISTRATION HUB (/register)
 // Clean, Bright, Premium Professional SaaS Theme (White & Slate Blue)
 // 2-WAY ARCHITECTURE:
 // 1. INSTITUTIONAL MoUs (College Deans & School Admins Bulk Batch Upload)
@@ -311,7 +311,7 @@ export default function PublicRegistrationPage() {
         }).catch(() => null);
 
         // 2. Dispatch Institutional Onboarding Request to Super Admin API
-        fetch('https://ismllms-production.up.railway.app/api/portals/institutions/request', {
+        fetch('/api/portals/institutions/request', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(institutionalPayload),
@@ -440,7 +440,7 @@ export default function PublicRegistrationPage() {
         }).catch(() => null);
 
         // 3. Dispatch to remote backend if online
-        fetch('https://ismllms-production.up.railway.app/api/portals/admissions/register', {
+        fetch('/api/portals/admissions/register', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(studentRegPayload),

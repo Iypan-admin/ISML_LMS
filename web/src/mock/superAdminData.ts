@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — SUPER ADMIN MOCK FIXTURES
+// AiYpan LMS — SUPER ADMIN MOCK FIXTURES
 // Development fixtures for College hierarchy, RBAC, and operational metrics
 // ============================================================================
 
@@ -2145,7 +2145,7 @@ export const mockNotifications: NotificationItem[] = [
   {
     id: 'notif-02',
     title: 'Scheduled System Maintenance Notice',
-    message: 'ISML College LMS core cluster will undergo routine security patching on Sunday, 12 Oct at 02:00 AM IST.',
+    message: 'AiYpan LMS core cluster will undergo routine security patching on Sunday, 12 Oct at 02:00 AM IST.',
     type: 'SYSTEM',
     audience: 'SUPER_ADMINS',
     sentBy: 'DevOps Security Team',
@@ -2477,7 +2477,7 @@ export const mockFeeStructures: FeeStructure[] = [
       { componentCode: 'REGISTRATION_FEE', componentName: 'University Registration', amount: 2500, isOptional: false },
       { componentCode: 'LAB_FEE', componentName: 'Computing & Hardware Lab', amount: 6500, isOptional: false },
       { componentCode: 'EXAMINATION_FEE', componentName: 'CIA & Exam Evaluations', amount: 3500, isOptional: false },
-      { componentCode: 'TECHNOLOGY_FEE', componentName: 'ISML LMS & AI Audio Engine', amount: 2000, isOptional: false },
+      { componentCode: 'TECHNOLOGY_FEE', componentName: 'AiYpan & AI Audio Engine', amount: 2000, isOptional: false },
     ],
   },
   {

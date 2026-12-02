@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — PROFESSIONAL FULL SCREEN ASSIGNMENT CREATOR STUDIO
+// AiYpan LMS — PROFESSIONAL FULL SCREEN ASSIGNMENT CREATOR STUDIO
 // Maps Assignments to Courses, Batches, Subjects, and LSRW Skills
 // Includes dual attachments: Academic Manager Worksheet / Audio & Student Deliverable Specs
 // ============================================================================
@@ -36,8 +36,7 @@ import {
   ShieldCheck,
   AlertCircle
 } from 'lucide-react';
-import { HomeworkAssignment, AssignmentLsrwSkill } from '@/mock/assignments';
-import { mockSubjects, mockCourses } from '@/mock/superAdminData';
+import type { HomeworkAssignment, AssignmentLsrwSkill } from '@/mock/assignments';
 import { useToast } from '@/context/ToastContext';
 import { useCollege } from '@/context/CollegeContext';
 
@@ -94,10 +93,18 @@ export default function CreateAssignmentDrawer({
   }, [isOpen]);
 
   const [activeTab, setActiveTab] = useState<'STUDIO' | 'PREVIEW'>('STUDIO');
+  const [lsrwSkill, setLsrwSkill] = useState<AssignmentLsrwSkill>('WRITING');
+  const toggleSkill = (sk: AssignmentLsrwSkill) => {
+    setSelectedSkills((prev) => {
+      const next = prev.includes(sk) ? prev.filter((x) => x !== sk) : [...prev, sk];
+      if (next.length > 0) setLsrwSkill(next[0]);
+      return next.length > 0 ? next : [sk];
+    });
+  };
 
-  const [selectedSubjectId, setSelectedSubjectId] = useState(mockSubjects[0]?.id || 'subj-fr101');
+  const [selectedSubjectId, setSelectedSubjectId] = useState('subj-fr101');
   const selectedSubject = useMemo(() => {
-    return mockSubjects.find(s => s.id === selectedSubjectId) || mockSubjects[0];
+    return null;
   }, [selectedSubjectId]);
 
   // Infer Language Family
@@ -110,15 +117,28 @@ export default function CreateAssignmentDrawer({
     return 'FRENCH';
   }, [selectedSubject]);
 
+  const [realCourses, setRealCourses] = useState<any[]>([]);
+  const [batchDropdownOpen, setBatchDropdownOpen] = useState(false);
+  useEffect(() => {
+    fetch('/api/portals/courses')
+      .then((r) => r.json())
+      .then((j) => {
+        if (j?.data && Array.isArray(j.data)) {
+          setRealCourses(j.data);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   // Filter Courses and Batches relevant
   const availableCourses = useMemo(() => {
-    return mockCourses.filter(c => c.department?.includes((selectedSubject?.name || '').split(':')[0]) || c.name.toLowerCase().includes(languageFamily.toLowerCase()));
-  }, [selectedSubject, languageFamily]);
+    return realCourses;
+  }, [realCourses]);
 
-  const [selectedCourseId, setSelectedCourseId] = useState(mockCourses[0]?.id || 'crs-01');
+  const [selectedCourseId, setSelectedCourseId] = useState('');
   const selectedCourse = useMemo(() => {
-    return mockCourses.find(c => c.id === selectedCourseId) || mockCourses[0];
-  }, [selectedCourseId]);
+    return realCourses.find((c) => c.id === selectedCourseId) || null;
+  }, [selectedCourseId, realCourses]);
 
   const [selectedBatchIds, setSelectedBatchIds] = useState<string[]>([]);
   const selectedBatches = useMemo(() => {
@@ -150,7 +170,14 @@ export default function CreateAssignmentDrawer({
     }
   };
 
-  const [lsrwSkill, setLsrwSkill] = useState<AssignmentLsrwSkill>('WRITING');
+  const [selectedSkills, setSelectedSkills] = useState<AssignmentLsrwSkill[]>(['WRITING']);
+  const [mcqQuestions, setMcqQuestions] = useState<{ question: string; options: string[]; correctIdx: number }[]>([]);
+  const [writtenQuestions, setWrittenQuestions] = useState<string[]>([]);
+  const [newWrittenQ, setNewWrittenQ] = useState('');
+  const [newMcqQ, setNewMcqQ] = useState('');
+  const [newMcqOpts, setNewMcqOpts] = useState(['', '', '', '']);
+  const [newMcqCorrect, setNewMcqCorrect] = useState(0);
+  const [answerMode, setAnswerMode] = useState<'TYPED' | 'FILE_UPLOAD' | 'AUDIO_RECORDING' | 'SPEAKING'>('TYPED');
   const [title, setTitle] = useState('');
   const [instructions, setInstructions] = useState('');
   const [moduleName, setModuleName] = useState('Module 1: Foundations & Phonetics');
@@ -225,18 +252,10 @@ export default function CreateAssignmentDrawer({
   }, [lsrwSkill, languageFamily]);
 
   // File Upload state (auto-updates dynamically with skill selection)
-  const [attachedFile, setAttachedFile] = useState<{ name: string; size: string; type?: string } | null>({
-    name: 'french_handwriting_worksheet_template.pdf',
-    size: '1.2 MB'
-  });
+  const [attachedFile, setAttachedFile] = useState<{ name: string; size: string; type?: string } | null>(null);
 
   // When LSRW skill changes, set appropriate default formats and presets
   React.useEffect(() => {
-    setAttachedFile({
-      name: skillFileConfig.defaultName,
-      size: skillFileConfig.defaultSize
-    });
-
     if (lsrwSkill === 'LISTENING') {
       setAllowedStudentFormats(['.pdf', '.docx', '.txt']);
     } else if (lsrwSkill === 'SPEAKING') {
@@ -345,98 +364,49 @@ export default function CreateAssignmentDrawer({
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center font-sans bg-slate-900/70 backdrop-blur-xs animate-in fade-in">
-      {/* Full-Screen Workspace Form Container */}
-      <div className="relative w-full h-full bg-white flex flex-col z-10 animate-in zoom-in-95 duration-200">
+    <div className="fixed inset-0 z-[100] flex justify-end font-sans bg-slate-900/60 backdrop-blur-xs animate-in fade-in">
+      {/* Right-Side Slide-Over Drawer Container */}
+      <div className="relative w-full max-w-2xl h-full bg-white flex flex-col z-10 shadow-2xl border-l border-slate-200 animate-in slide-in-from-right duration-200">
         
-        {/* Top Executive Header */}
-        <div className="px-6 py-3.5 border-b border-slate-200 bg-gradient-to-r from-slate-950 via-[#0B2447] to-[#1E3A8A] text-white flex items-center justify-between shrink-0 shadow-sm">
-          <div className="flex items-center gap-3.5">
-            <div className="w-10 h-10 rounded-xl bg-blue-500/20 border border-blue-400/30 flex items-center justify-center shrink-0 shadow-inner">
-              <ClipboardList className="w-5 h-5 text-blue-300" />
+        {/* Clean 2-Line Dark Navy Drawer Header */}
+        <div className="px-5 py-4 border-b border-blue-900/50 bg-gradient-to-r from-slate-950 via-[#0B2447] to-[#1E3A8A] text-white flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-blue-500/20 border border-blue-400/30 text-blue-200 flex items-center justify-center shrink-0">
+              <ClipboardList className="w-5 h-5" />
             </div>
             <div>
-              <div className="flex items-center gap-2.5 flex-wrap">
-                <h2 className="text-sm sm:text-base font-bold text-white tracking-tight">
-                  Academic Assignment & Worksheet Publishing Studio
-                </h2>
-                <span className="px-2 py-0.5 rounded text-[10px] font-black bg-blue-500/20 text-blue-200 border border-blue-400/30 uppercase tracking-wider">
-                  FULL SCREEN STUDIO
-                </span>
-                <span className="px-2 py-0.5 rounded text-[10px] font-black bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 uppercase tracking-wider flex items-center gap-1">
-                  <ShieldCheck className="w-3 h-3 text-emerald-400" />
-                  <span>NAAC / CEFR Standards</span>
-                </span>
-              </div>
-              <p className="text-[11px] text-blue-200 mt-0.5">
-                Target Foreign Language • Batch Cohort Mapping • Audio/Doc Resource Upload • Student Submission Controls
-              </p>
+              <h2 className="text-base font-extrabold text-white">Create Assignment</h2>
+              <p className="text-[11px] text-blue-200">Configure course, batch, skill & deadline</p>
             </div>
           </div>
-
-          <div className="flex items-center gap-3">
-            <div className="hidden sm:flex items-center gap-2 bg-blue-900/60 px-3.5 py-1.5 rounded-xl border border-blue-700/60 text-xs">
-              <span className="text-slate-300 font-bold">Max Marks:</span>
-              <span className="font-mono font-black text-amber-300 text-sm">
-                {maxScore}
-              </span>
-              <span className="text-slate-400">|</span>
-              <span className="text-slate-300 font-bold">Skill:</span>
-              <span className="font-mono font-black text-cyan-300 text-xs">
-                {lsrwSkill}
-              </span>
+          <div className="flex items-center gap-2">
+            <div className="flex items-center bg-white/10 rounded-xl p-0.5 border border-white/15">
+              <button
+                type="button"
+                onClick={() => setActiveTab('STUDIO')}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                  activeTab === 'STUDIO' ? 'bg-white text-[#0B2447]' : 'text-blue-100 hover:text-white'
+                }`}
+              >
+                Form
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('PREVIEW')}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                  activeTab === 'PREVIEW' ? 'bg-white text-[#0B2447]' : 'text-blue-100 hover:text-white'
+                }`}
+              >
+                Student Preview
+              </button>
             </div>
-
             <button
               onClick={onClose}
               className="p-2 text-slate-300 hover:text-white hover:bg-white/10 rounded-xl cursor-pointer transition-colors"
-              title="Close Full Screen Studio"
+              title="Close"
             >
               <X className="w-5 h-5" />
             </button>
-          </div>
-        </div>
-
-        {/* Tab Navigation & Fast Metadata Summary */}
-        <div className="px-6 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-2 overflow-x-auto shrink-0">
-          <div className="flex items-center gap-1 py-2">
-            <button
-              type="button"
-              onClick={() => setActiveTab('STUDIO')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
-                activeTab === 'STUDIO'
-                  ? 'bg-[#0052CC] text-white shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-white'
-              }`}
-            >
-              <Sliders className="w-4 h-4" />
-              <span>Assignment Studio & Configuration</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('PREVIEW')}
-              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 ${
-                activeTab === 'PREVIEW'
-                  ? 'bg-[#0052CC] text-white shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-white'
-              }`}
-            >
-              <Eye className="w-4 h-4" />
-              <span>Student Portal Preview</span>
-            </button>
-          </div>
-
-          <div className="hidden md:flex items-center gap-3 text-xs text-slate-600">
-            <span className="flex items-center gap-1">
-              <BookOpen className="w-3.5 h-3.5 text-blue-600" />
-              <strong className="text-slate-800">{selectedCourse?.name || 'Course Track'}</strong>
-            </span>
-            <span>•</span>
-            <span className="flex items-center gap-1">
-              <Users className="w-3.5 h-3.5 text-indigo-600" />
-              <strong className="text-indigo-900">{selectedBatchSummary}</strong>
-            </span>
           </div>
         </div>
 
@@ -452,50 +422,36 @@ export default function CreateAssignmentDrawer({
                   <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                     <span className="text-xs font-black text-[#0B2447] uppercase tracking-wider flex items-center gap-2">
                       <span className="w-5 h-5 rounded-full bg-blue-100 text-[#0052CC] flex items-center justify-center text-[11px] font-black">1</span>
-                      <span>Target Language, Course & Batch Cohort</span>
+                      <span>Course & Batch</span>
                     </span>
                     <span className="text-[11px] text-slate-500 font-medium">
-                      Select which cohort will receive and submit this assignment
+                      Choose course and batches
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    {/* Foreign Language Subject */}
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
-                        Foreign Language Level / Subject <span className="text-rose-500">*</span>
-                      </label>
-                      <select
-                        value={selectedSubjectId}
-                        onChange={(e) => setSelectedSubjectId(e.target.value)}
-                        className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0052CC]"
-                      >
-                        {mockSubjects.map((s) => (
-                          <option key={s.id} value={s.id}>
-                            {s.code} — {s.name}
-                          </option>
-                        ))}
-                      </select>
-                      <p className="text-[10px] text-slate-500 mt-1">
-                        Language Family: <strong>{languageFamily}</strong>
-                      </p>
-                    </div>
-
+                  <div className="grid grid-cols-1 gap-4">
                     {/* Course */}
                     <div>
                       <label className="block text-xs font-bold text-slate-700 mb-1">
-                        Target Course Curriculum <span className="text-rose-500">*</span>
+                        Course <span className="text-rose-500">*</span>
                       </label>
                       <select
                         value={selectedCourseId}
                         onChange={(e) => setSelectedCourseId(e.target.value)}
                         className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0052CC]"
                       >
-                        {mockCourses.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.name}
-                          </option>
-                        ))}
+                        {availableCourses.length === 0 ? (
+                          <option value="">Loading courses...</option>
+                        ) : (
+                          <>
+                            <option value="">-- Select Course --</option>
+                            {availableCourses.map((c) => (
+                              <option key={c.id} value={c.id}>
+                                {c.name}
+                              </option>
+                            ))}
+                          </>
+                        )}
                       </select>
                       <p className="text-[10px] text-slate-500 mt-1">
                         Code: {selectedCourse?.code || 'CRS' || 'CRS-ISML'}
@@ -504,61 +460,61 @@ export default function CreateAssignmentDrawer({
 
                     {/* Batch Cohort Multi-Select */}
                     <div className="space-y-1.5">
-                      <div className="flex items-center justify-between">
-                        <label className="block text-xs font-bold text-slate-700">
-                          Target Student Batch Cohorts ({selectedBatchIds.length} Selected) <span className="text-rose-500">*</span>
-                        </label>
-                        {realBatches.length > 0 && (
-                          <button
-                            type="button"
-                            onClick={selectAllBatches}
-                            className="text-[11px] font-bold text-[#0052CC] hover:underline cursor-pointer"
-                          >
-                            {selectedBatchIds.length === realBatches.length ? 'Deselect All' : 'Select All Batches'}
-                          </button>
+                      <label className="block text-xs font-bold text-slate-700">
+                        Batch <span className="text-rose-500">*</span>
+                      </label>
+
+                      {/* Collapsible Batch Cohort Multi-Select Dropdown */}
+                      <div className="relative">
+                        <button
+                          type="button"
+                          disabled={loadingBatches || !selectedCourseId}
+                          onClick={() => setBatchDropdownOpen((v) => !v)}
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-800 flex items-center justify-between focus:outline-none focus:border-[#0052CC] disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed cursor-pointer"
+                        >
+                          <span className="truncate">
+                            {!selectedCourseId
+                              ? '-- Select Course First --'
+                              : loadingBatches
+                              ? 'Loading active cohorts...'
+                              : selectedBatchIds.length === 0
+                              ? '-- Select Batch Cohort(s) --'
+                              : selectedBatchSummary}
+                          </span>
+                          <span className="text-slate-400 text-[10px] ml-2">{batchDropdownOpen ? '▲' : '▼'}</span>
+                        </button>
+
+                        {batchDropdownOpen && selectedCourseId && !loadingBatches && (
+                          <div className="mt-1.5 max-h-44 overflow-y-auto p-2 bg-white border border-slate-200 rounded-xl shadow-lg space-y-1.5 z-20">
+                            {realBatches.map((b) => {
+                              const isChecked = selectedBatchIds.includes(b.id);
+                              return (
+                                <label
+                                  key={b.id}
+                                  className={`flex items-center justify-between p-2 rounded-lg border text-xs cursor-pointer transition ${
+                                    isChecked
+                                      ? 'bg-blue-50/80 border-[#0052CC] text-blue-950 font-bold'
+                                      : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                                  }`}
+                                >
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    <input
+                                      type="checkbox"
+                                      checked={isChecked}
+                                      onChange={() => toggleBatch(b.id)}
+                                      className="w-3.5 h-3.5 text-[#0052CC] rounded cursor-pointer"
+                                    />
+                                    <span className="truncate">{b.name}</span>
+                                  </div>
+                                  {b.batchTiming && (
+                                    <span className="text-[10px] font-mono text-slate-500 shrink-0">{b.batchTiming}</span>
+                                  )}
+                                </label>
+                              );
+                            })}
+                          </div>
                         )}
                       </div>
-
-                      {/* Multi-Batch Checkbox Grid */}
-                      {loadingBatches ? (
-                        <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl text-center text-xs text-slate-500">
-                          Loading active cohorts...
-                        </div>
-                      ) : realBatches.length === 0 ? (
-                        <div className="p-4 bg-slate-50 border border-dashed border-slate-300 rounded-xl text-center text-xs text-slate-500">
-                          No active cohorts registered yet.
-                        </div>
-                      ) : (
-                        <div className="max-h-44 overflow-y-auto p-2 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5 scrollbar-thin">
-                          {realBatches.map((b) => {
-                            const isChecked = selectedBatchIds.includes(b.id);
-                            return (
-                              <label
-                                key={b.id}
-                                onClick={() => toggleBatch(b.id)}
-                                className={`flex items-center justify-between p-2 rounded-lg border text-xs cursor-pointer transition-all ${
-                                  isChecked
-                                    ? 'bg-blue-50/80 border-[#0052CC] text-blue-950 font-bold shadow-2xs'
-                                    : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100/70 font-medium'
-                                }`}
-                              >
-                                <div className="flex items-center gap-2 min-w-0 pr-2">
-                                  <input
-                                    type="checkbox"
-                                    checked={isChecked}
-                                    onChange={() => {}}
-                                    className="w-3.5 h-3.5 text-[#0052CC] rounded focus:ring-[#0052CC] cursor-pointer"
-                                  />
-                                  <span className="truncate">{b.name}</span>
-                                </div>
-                                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white border text-slate-500 shrink-0">
-                                  {b.batchTiming || 'Flexible'}
-                                </span>
-                              </label>
-                            );
-                          })}
-                        </div>
-                      )}
 
                       <p className="text-[10px] text-indigo-700 font-semibold mt-1">
                         {realBatches.length > 0
@@ -569,106 +525,21 @@ export default function CreateAssignmentDrawer({
                   </div>
                 </div>
 
-                {/* SECTION 2: LSRW COMPETENCY & SKILL FOCUS */}
-                <div className="p-5 bg-white rounded-2xl border border-slate-200/90 shadow-2xs space-y-4">
-                  <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                    <span className="text-xs font-black text-[#0B2447] uppercase tracking-wider flex items-center gap-2">
-                      <span className="w-5 h-5 rounded-full bg-blue-100 text-[#0052CC] flex items-center justify-center text-[11px] font-black">2</span>
-                      <span>LSRW Competency & Primary Skill Focus</span>
-                    </span>
-                    <span className="text-[11px] text-slate-500 font-medium">
-                      Select primary modality to adapt student upload requirements
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                    <button
-                      type="button"
-                      onClick={() => setLsrwSkill('LISTENING')}
-                      className={`p-3.5 rounded-2xl text-left border transition-all cursor-pointer flex flex-col justify-between gap-3 ${
-                        lsrwSkill === 'LISTENING'
-                          ? 'bg-blue-50/90 border-blue-500 ring-2 ring-blue-500/20 shadow-xs'
-                          : 'bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50'
-                      }`}
-                    >
-                      <div className="w-8 h-8 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center">
-                        <Headphones className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <span className="text-xs font-black text-slate-900 block">Listening (Compréhension)</span>
-                        <p className="text-[10px] text-slate-500 mt-0.5">Audio/Podcast drill with response worksheet</p>
-                      </div>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setLsrwSkill('SPEAKING')}
-                      className={`p-3.5 rounded-2xl text-left border transition-all cursor-pointer flex flex-col justify-between gap-3 ${
-                        lsrwSkill === 'SPEAKING'
-                          ? 'bg-rose-50/90 border-rose-500 ring-2 ring-rose-500/20 shadow-xs'
-                          : 'bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50'
-                      }`}
-                    >
-                      <div className="w-8 h-8 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center">
-                        <Mic className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <span className="text-xs font-black text-slate-900 block">Speaking (Production Orale)</span>
-                        <p className="text-[10px] text-slate-500 mt-0.5">Phonetics viva or voice monologue recording</p>
-                      </div>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setLsrwSkill('READING')}
-                      className={`p-3.5 rounded-2xl text-left border transition-all cursor-pointer flex flex-col justify-between gap-3 ${
-                        lsrwSkill === 'READING'
-                          ? 'bg-emerald-50/90 border-emerald-500 ring-2 ring-emerald-500/20 shadow-xs'
-                          : 'bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50'
-                      }`}
-                    >
-                      <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
-                        <FileText className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <span className="text-xs font-black text-slate-900 block">Reading (Compréhension Écrite)</span>
-                        <p className="text-[10px] text-slate-500 mt-0.5">Passage analysis & text comprehension</p>
-                      </div>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setLsrwSkill('WRITING')}
-                      className={`p-3.5 rounded-2xl text-left border transition-all cursor-pointer flex flex-col justify-between gap-3 ${
-                        lsrwSkill === 'WRITING'
-                          ? 'bg-purple-50/90 border-purple-500 ring-2 ring-purple-500/20 shadow-xs'
-                          : 'bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50'
-                      }`}
-                    >
-                      <div className="w-8 h-8 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center">
-                        <PenTool className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <span className="text-xs font-black text-slate-900 block">Writing (Production Écrite)</span>
-                        <p className="text-[10px] text-slate-500 mt-0.5">Handwritten worksheet or composition essay</p>
-                      </div>
-                    </button>
-                  </div>
-                </div>
+                {/* SECTION 2: ASSIGNMENT DETAILS */}
 
                 {/* SECTION 3: ASSIGNMENT TITLE, MODULE & DETAILED INSTRUCTIONS */}
                 <div className="p-5 bg-white rounded-2xl border border-slate-200/90 shadow-2xs space-y-4">
                   <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                     <span className="text-xs font-black text-[#0B2447] uppercase tracking-wider flex items-center gap-2">
                       <span className="w-5 h-5 rounded-full bg-blue-100 text-[#0052CC] flex items-center justify-center text-[11px] font-black">3</span>
-                      <span>Task Brief & Student Instructions</span>
+                      <span>Assignment Details</span>
                     </span>
                     <span className="text-[11px] text-slate-500 font-medium">
-                      Clear prompt guidelines and CEFR rubric instructions
+                      Title, module & instructions
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className="grid grid-cols-1 gap-4">
                     <div className="md:col-span-2">
                       <label className="block text-xs font-bold text-slate-700 mb-1">
                         Assignment Title <span className="text-rose-500">*</span>
@@ -685,7 +556,7 @@ export default function CreateAssignmentDrawer({
 
                     <div>
                       <label className="block text-xs font-bold text-slate-700 mb-1">
-                        Curriculum Module Tag <span className="text-rose-500">*</span>
+                        Module <span className="text-rose-500">*</span>
                       </label>
                       <input
                         type="text"
@@ -700,7 +571,7 @@ export default function CreateAssignmentDrawer({
 
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Detailed Student Homework Instructions & Rubric Brief <span className="text-rose-500">*</span>
+                      Instructions <span className="text-rose-500">*</span>
                     </label>
                     <textarea
                       rows={4}
@@ -711,129 +582,348 @@ export default function CreateAssignmentDrawer({
                       required
                     />
                   </div>
-                </div>
 
-                {/* SECTION 4: TEACHER ATTACHMENT & STUDENT UPLOAD CONTROLS */}
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                  
-                  {/* Left Column: Academic Manager Resource Upload */}
-                  <div className={`p-5 rounded-2xl border ${skillFileConfig.borderColor} ${skillFileConfig.bgColor} space-y-3.5`}>
+                  {/* Clean Google-Forms Style Questions Builder */}
+                  <div className="space-y-3 pt-3 border-t border-slate-100">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-black text-slate-900 uppercase tracking-wider flex items-center gap-2">
-                        <Upload className="w-4 h-4 text-[#0052CC]" />
-                        <span>Teacher Resource / Audio Attachment</span>
-                      </span>
-                      <span className="text-[10px] font-bold text-slate-700 bg-white px-2 py-0.5 rounded-full border border-slate-200">
-                        {skillFileConfig.fileTypeTag}
-                      </span>
-                    </div>
-
-                    <div className="border-2 border-dashed border-slate-300 rounded-xl p-4 text-center bg-white hover:border-blue-400 transition-all">
-                      <input
-                        type="file"
-                        id="fullscreen-assignment-file"
-                        accept={skillFileConfig.accept}
-                        className="hidden"
-                        onChange={(e) => {
-                          const f = e.target.files?.[0];
-                          if (f) {
-                            const sizeFormatted = f.size > 1024 * 1024
-                              ? `${(f.size / (1024 * 1024)).toFixed(1)} MB`
-                              : `${(f.size / 1024).toFixed(0)} KB`;
-                            setAttachedFile({
-                              name: f.name,
-                              size: sizeFormatted
-                            });
-                          }
-                        }}
-                      />
-                      <label htmlFor="fullscreen-assignment-file" className="cursor-pointer block">
-                        <div className="w-10 h-10 mx-auto mb-2 rounded-full bg-slate-100 flex items-center justify-center text-slate-700 shadow-2xs">
-                          {lsrwSkill === 'LISTENING' && <Volume2 className="w-5 h-5 text-blue-600" />}
-                          {lsrwSkill === 'SPEAKING' && <Mic className="w-5 h-5 text-rose-600" />}
-                          {lsrwSkill === 'READING' && <FileText className="w-5 h-5 text-emerald-600" />}
-                          {lsrwSkill === 'WRITING' && <PenTool className="w-5 h-5 text-purple-600" />}
-                        </div>
-
-                        <p className="text-xs font-bold text-slate-800">
-                          Click to upload {lsrwSkill === 'LISTENING' ? 'Audio Track (.mp3, .wav)' : 'Worksheet / Prompt File (.pdf, .docx)'}
-                        </p>
-                        <p className="text-[11px] text-slate-500 mt-0.5">
-                          {skillFileConfig.hint}
-                        </p>
+                      <label className="text-xs font-extrabold text-[#0B2447] uppercase tracking-wider">
+                        Questions ({writtenQuestions.length})
                       </label>
-
-                      {attachedFile && (
-                        <div className="mt-3 p-3 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-between text-left">
-                          <div className="flex items-center gap-2 overflow-hidden">
-                            {lsrwSkill === 'LISTENING' ? (
-                              <Volume2 className="w-5 h-5 text-blue-600 shrink-0" />
-                            ) : (
-                              <FileCheck2 className="w-5 h-5 text-emerald-600 shrink-0" />
-                            )}
-                            <div className="truncate">
-                              <p className="text-xs font-bold text-slate-800 truncate">{attachedFile.name}</p>
-                              <p className="text-[10px] text-slate-500 font-medium">
-                                {attachedFile.size} • Attached to Student Assignment Portal
-                              </p>
+                      <button
+                        type="button"
+                        onClick={() => setWrittenQuestions((prev) => [...prev, ''])}
+                        className="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#0052CC] text-xs font-bold cursor-pointer transition"
+                      >
+                        + Add Another Question
+                      </button>
+                    </div>
+                    {writtenQuestions.length === 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => setWrittenQuestions([''])}
+                        className="w-full py-4 rounded-2xl border-2 border-dashed border-slate-300 text-xs font-bold text-slate-500 hover:border-[#0052CC] hover:text-[#0052CC] hover:bg-blue-50/30 cursor-pointer transition"
+                      >
+                        + Click to Add Question 1
+                      </button>
+                    ) : (
+                      <div className="space-y-3">
+                        {writtenQuestions.map((q, idx) => (
+                          <div
+                            key={idx}
+                            className="p-3.5 rounded-2xl bg-slate-50/80 border border-slate-200/80 space-y-2.5"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="px-2.5 py-0.5 rounded-full bg-white border border-slate-200 text-[11px] font-extrabold text-[#0B2447]">
+                                Question {idx + 1}
+                              </span>
+                              <div className="flex items-center gap-2">
+                                <select
+                                  value={answerMode}
+                                  onChange={(e) => setAnswerMode(e.target.value as any)}
+                                  className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-bold text-[#0B2447] focus:outline-none focus:border-[#0052CC] cursor-pointer"
+                                >
+                                  <option value="TYPED">Answer: Typed Answer</option>
+                                  <option value="FILE_UPLOAD">Answer: File Upload</option>
+                                  <option value="AUDIO_RECORDING">Answer: Audio Upload</option>
+                                  <option value="SPEAKING">Answer: Live Speaking</option>
+                                </select>
+                                <label className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-[11px] font-bold text-slate-600 cursor-pointer transition">
+                                  Attach File
+                                  <input
+                                    type="file"
+                                    accept=".pdf,.docx,.mp3,.m4a,.wav,.png,.jpg"
+                                    className="hidden"
+                                    onChange={(e) => {
+                                      const fName = e.target.files?.[0]?.name;
+                                      if (fName) {
+                                        const next = [...writtenQuestions];
+                                        next[idx] = `${next[idx]} [${fName}]`.trim();
+                                        setWrittenQuestions(next);
+                                      }
+                                    }}
+                                  />
+                                </label>
+                                <button
+                                  type="button"
+                                  onClick={() => setWrittenQuestions((prev) => prev.filter((_, i) => i !== idx))}
+                                  className="px-2 py-1 rounded-lg text-rose-500 hover:bg-rose-50 text-xs font-bold cursor-pointer"
+                                >
+                                  Remove
+                                </button>
+                              </div>
+                            </div>
+                            <div className="space-y-1.5">
+                              <label className="text-[11px] font-bold text-slate-500">
+                                Question Prompt
+                              </label>
+                              <textarea
+                                rows={3}
+                                value={q}
+                                onChange={(e) => {
+                                  const next = [...writtenQuestions];
+                                  next[idx] = e.target.value;
+                                  setWrittenQuestions(next);
+                                }}
+                                placeholder={`Type question ${idx + 1} prompt, instructions, or passage here...`}
+                                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-900 leading-relaxed focus:outline-none focus:border-[#0052CC] focus:ring-2 focus:ring-blue-100 resize-y"
+                              />
                             </div>
                           </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* SECTION 4: QUESTIONS BUILDER */}
+                <div className="space-y-4">
+
+                  {/* Written & MCQ Questions Builder */}
+                  <div className="p-4 bg-slate-50/80 rounded-2xl border border-slate-200/80 space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-black text-[#0B2447] uppercase tracking-wider">
+                        Questions (Written / MCQ)
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const csv = [
+                              'type,question,option_a,option_b,option_c,option_d,correct_answer',
+                              'MCQ,"What does Bonjour mean?","Hello / Good morning","Good night","Goodbye","Thank you",A',
+                              'MCQ,"Which is a vowel?","B","E","K","T",B',
+                              'WRITTEN,"Write 3 sentences introducing yourself.",,,,,',
+                            ].join('\n');
+                            const blob = new Blob([csv], { type: 'text/csv' });
+                            const url = URL.createObjectURL(blob);
+                            const a = document.createElement('a');
+                            a.href = url;
+                            a.download = 'assignment_questions_template.csv';
+                            a.click();
+                            URL.revokeObjectURL(url);
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-[11px] font-bold text-slate-700 cursor-pointer"
+                        >
+                          ↓ Sample CSV
+                        </button>
+                        <label className="px-2.5 py-1 rounded-lg bg-[#0052CC] hover:bg-blue-700 text-white text-[11px] font-bold cursor-pointer">
+                          ↑ Bulk Upload CSV
+                          <input
+                            type="file"
+                            accept=".csv"
+                            className="hidden"
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              if (!file) return;
+                              const reader = new FileReader();
+                              reader.onload = () => {
+                                const text = String(reader.result || '');
+                                const lines = text.split(/\r?\n/).slice(1).filter((l) => l.trim());
+                                const newWritten: string[] = [];
+                                const newMcq: { question: string; options: string[]; correctIdx: number }[] = [];
+                                lines.forEach((line) => {
+                                  const cols = line.match(/(".*?"|[^",\s]+)(?=\s*,|\s*$)/g)?.map((c) => c.replace(/^"|"$/g, '').trim()) || line.split(',').map((c) => c.trim());
+                                  const qType = (cols[0] || '').toUpperCase();
+                                  const qText = cols[1] || '';
+                                  if (!qText) return;
+                                  if (qType === 'MCQ') {
+                                    const ansMap: Record<string, number> = { A: 0, B: 1, C: 2, D: 3 };
+                                    const ansKey = (cols[6] || 'A').toUpperCase();
+                                    newMcq.push({
+                                      question: qText,
+                                      options: [cols[2] || '', cols[3] || '', cols[4] || '', cols[5] || ''],
+                                      correctIdx: ansMap[ansKey] ?? 0,
+                                    });
+                                  } else {
+                                    newWritten.push(qText);
+                                  }
+                                });
+                                if (newWritten.length) setWrittenQuestions((p) => [...p, ...newWritten]);
+                                if (newMcq.length) setMcqQuestions((p) => [...p, ...newMcq]);
+                              };
+                              reader.readAsText(file);
+                              e.target.value = '';
+                            }}
+                          />
+                        </label>
+                      </div>
+                    </div>
+
+                    {/* Add Written Question */}
+                    <div className="space-y-2">
+                      <label className="block text-[11px] font-bold text-slate-600">Add Written Question</label>
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          value={newWrittenQ}
+                          onChange={(e) => setNewWrittenQ(e.target.value)}
+                          placeholder="Type a question for students to answer..."
+                          className="flex-1 px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs focus:outline-none focus:border-[#0052CC]"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!newWrittenQ.trim()) return;
+                            setWrittenQuestions((prev) => [...prev, newWrittenQ.trim()]);
+                            setNewWrittenQ('');
+                          }}
+                          className="px-3 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold cursor-pointer shrink-0"
+                        >
+                          + Add
+                        </button>
+                      </div>
+                      {writtenQuestions.map((q, idx) => (
+                        <div key={idx} className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs">
+                          <span className="truncate">{idx + 1}. {q}</span>
                           <button
                             type="button"
-                            onClick={() => setAttachedFile(null)}
-                            className="p-1 text-slate-400 hover:text-rose-600 transition-colors cursor-pointer shrink-0 ml-2"
-                            title="Remove file"
+                            onClick={() => setWrittenQuestions((prev) => prev.filter((_, i) => i !== idx))}
+                            className="text-rose-500 font-bold ml-2 cursor-pointer"
                           >
-                            <Trash2 className="w-4 h-4" />
+                            ×
                           </button>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Add MCQ Question */}
+                    <div className="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/80 space-y-3.5 mt-3">
+                      <div className="flex items-center justify-between">
+                        <label className="text-xs font-extrabold text-[#0B2447] uppercase tracking-wider">
+                          Add MCQ Question ({mcqQuestions.length} added)
+                        </label>
+                        <span className="text-[11px] font-semibold text-slate-500">
+                          Multiple Choice
+                        </span>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label className="text-[11px] font-bold text-slate-600">
+                          Question Prompt
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={newMcqQ}
+                          onChange={(e) => setNewMcqQ(e.target.value)}
+                          placeholder="Type the multiple choice question here..."
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-900 focus:outline-none focus:border-[#0052CC] focus:ring-2 focus:ring-blue-100 resize-y"
+                        />
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label className="text-[11px] font-bold text-slate-600">
+                          Answer Options
+                        </label>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          {newMcqOpts.map((opt, idx) => {
+                            const letter = String.fromCharCode(65 + idx);
+                            const isCorrect = newMcqCorrect === idx;
+                            return (
+                              <div
+                                key={idx}
+                                className={`flex items-center gap-2 px-3 py-2 rounded-xl border bg-white transition ${
+                                  isCorrect
+                                    ? 'border-emerald-400 ring-2 ring-emerald-100'
+                                    : 'border-slate-200 focus-within:border-[#0052CC]'
+                                }`}
+                              >
+                                <span
+                                  className={`w-6 h-6 rounded-lg flex items-center justify-center text-[11px] font-extrabold shrink-0 ${
+                                    isCorrect
+                                      ? 'bg-emerald-600 text-white'
+                                      : 'bg-slate-100 text-slate-600'
+                                  }`}
+                                >
+                                  {letter}
+                                </span>
+                                <input
+                                  type="text"
+                                  value={opt}
+                                  onChange={(e) => {
+                                    const next = [...newMcqOpts];
+                                    next[idx] = e.target.value;
+                                    setNewMcqOpts(next);
+                                  }}
+                                  placeholder={`Option ${letter}...`}
+                                  className="w-full text-xs font-medium text-slate-900 bg-transparent focus:outline-none"
+                                />
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[11px] font-bold text-slate-600">
+                            Correct Answer:
+                          </span>
+                          <select
+                            value={newMcqCorrect}
+                            onChange={(e) => setNewMcqCorrect(Number(e.target.value))}
+                            className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-[#0B2447] focus:outline-none focus:border-[#0052CC] cursor-pointer"
+                          >
+                            <option value={0}>Option A</option>
+                            <option value={1}>Option B</option>
+                            <option value={2}>Option C</option>
+                            <option value={3}>Option D</option>
+                          </select>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!newMcqQ.trim()) return;
+                            setMcqQuestions((prev) => [
+                              ...prev,
+                              { question: newMcqQ.trim(), options: [...newMcqOpts], correctIdx: newMcqCorrect },
+                            ]);
+                            setNewMcqQ('');
+                            setNewMcqOpts(['', '', '', '']);
+                          }}
+                          className="px-4 py-2 rounded-xl bg-[#0052CC] hover:bg-blue-700 text-white text-xs font-bold cursor-pointer transition shadow-xs"
+                        >
+                          + Add MCQ Question
+                        </button>
+                      </div>
+
+                      {mcqQuestions.length > 0 && (
+                        <div className="space-y-2 pt-2 border-t border-slate-200/70">
+                          {mcqQuestions.map((m, idx) => (
+                            <div
+                              key={idx}
+                              className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-xs"
+                            >
+                              <div className="min-w-0 flex-1">
+                                <span className="font-extrabold text-[#0052CC] mr-2">
+                                  MCQ {idx + 1}
+                                </span>
+                                <span className="font-medium text-slate-800 truncate">
+                                  {m.question}
+                                </span>
+                                <span className="ml-2 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold">
+                                  Ans: {String.fromCharCode(65 + m.correctIdx)}
+                                </span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => setMcqQuestions((prev) => prev.filter((_, i) => i !== idx))}
+                                className="px-2 py-1 rounded-lg text-rose-500 hover:bg-rose-50 text-xs font-bold cursor-pointer shrink-0"
+                              >
+                                Remove
+                              </button>
+                            </div>
+                          ))}
                         </div>
                       )}
                     </div>
                   </div>
 
-                  {/* Right Column: Permitted Student Upload Formats & Due Date */}
-                  <div className="p-5 bg-white rounded-2xl border border-slate-200/90 shadow-2xs space-y-4">
-                    <span className="text-xs font-black text-[#0B2447] uppercase tracking-wider block">
-                      Permitted Student Submission Formats
-                    </span>
-                    <p className="text-[11px] text-slate-500">
-                      Select which file types students are allowed to submit for this assignment:
-                    </p>
-
-                    <div className="flex items-center gap-2 flex-wrap">
-                      {[
-                        { ext: '.pdf', label: 'PDF Document' },
-                        { ext: '.mp3', label: 'MP3 Voice / Audio' },
-                        { ext: '.m4a', label: 'M4A Audio' },
-                        { ext: '.wav', label: 'WAV Audio' },
-                        { ext: '.docx', label: 'Word Document' },
-                        { ext: '.jpg', label: 'Scanned Image (.jpg)' },
-                        { ext: '.png', label: 'Photo (.png)' },
-                        { ext: '.mp4', label: 'Video Clip (.mp4)' },
-                      ].map((item) => {
-                        const isSelected = allowedStudentFormats.includes(item.ext);
-                        return (
-                          <button
-                            key={item.ext}
-                            type="button"
-                            onClick={() => toggleStudentFormat(item.ext)}
-                            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-                              isSelected
-                                ? 'bg-[#0052CC] text-white shadow-xs'
-                                : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-                            }`}
-                          >
-                            <span>{item.label}</span>
-                            <span className="text-[10px] font-mono opacity-80 uppercase">{item.ext}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    <div className="border-t border-slate-100 pt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {/* Due Date & Deadline Time (Inside same card) */}
+                  <div className="pt-3 border-t border-slate-200/70">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label className="block text-xs font-bold text-slate-700 mb-1">
-                          Submission Deadline Date <span className="text-rose-500">*</span>
+                          Due Date <span className="text-rose-500">*</span>
                         </label>
                         <input
                           type="date"
@@ -846,26 +936,15 @@ export default function CreateAssignmentDrawer({
 
                       <div>
                         <label className="block text-xs font-bold text-slate-700 mb-1">
-                          Deadline Time & Max Marks <span className="text-rose-500">*</span>
+                          Deadline Time <span className="text-rose-500">*</span>
                         </label>
-                        <div className="grid grid-cols-2 gap-2">
-                          <input
-                            type="time"
-                            value={dueTime}
-                            onChange={(e) => setDueTime(e.target.value)}
-                            className="w-full px-2.5 py-2 border border-slate-300 rounded-xl text-xs font-semibold text-slate-900"
-                            required
-                          />
-                          <input
-                            type="number"
-                            value={maxScore}
-                            onChange={(e) => setMaxScore(Number(e.target.value))}
-                            min={10}
-                            max={200}
-                            className="w-full px-2.5 py-2 border border-slate-300 rounded-xl text-xs font-bold text-slate-900"
-                            required
-                          />
-                        </div>
+                        <input
+                          type="time"
+                          value={dueTime}
+                          onChange={(e) => setDueTime(e.target.value)}
+                          className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-semibold text-slate-900"
+                          required
+                        />
                       </div>
                     </div>
                   </div>
@@ -943,19 +1022,105 @@ export default function CreateAssignmentDrawer({
                       </div>
                     )}
 
-                    {/* Student Submission Upload Box */}
-                    <div className="p-5 border-2 border-dashed border-slate-300 rounded-2xl bg-slate-50/70 text-center space-y-2">
-                      <div className="w-10 h-10 mx-auto rounded-full bg-blue-100 text-[#0052CC] flex items-center justify-center">
-                        <Upload className="w-5 h-5" />
+                    {/* Student Questions & Answer Preview (Dynamic based on Form) */}
+                    {writtenQuestions.length > 0 && (
+                      <div className="space-y-3">
+                        <h4 className="text-xs font-extrabold text-[#0B2447] uppercase tracking-wider">
+                          Questions ({writtenQuestions.length})
+                        </h4>
+                        {writtenQuestions.map((q, idx) => (
+                          <div key={idx} className="p-4 rounded-2xl border border-slate-200 bg-slate-50/60 space-y-3">
+                            <div className="flex items-start justify-between gap-2">
+                              <p className="text-xs font-bold text-slate-900 leading-relaxed">
+                                <span className="text-[#0052CC] mr-1.5">Q{idx + 1}.</span>
+                                {q || `Question ${idx + 1} prompt...`}
+                              </p>
+                              <span className="px-2 py-0.5 rounded-full bg-white border border-slate-200 text-[10px] font-bold text-slate-600 shrink-0">
+                                {answerMode === 'TYPED'
+                                  ? 'Typed Answer'
+                                  : answerMode === 'FILE_UPLOAD'
+                                  ? 'File Upload'
+                                  : answerMode === 'AUDIO_RECORDING'
+                                  ? 'Audio Upload'
+                                  : 'Live Speaking'}
+                              </span>
+                            </div>
+
+                            {answerMode === 'TYPED' && (
+                              <textarea
+                                rows={2}
+                                disabled
+                                placeholder="Student will type their answer here..."
+                                className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs text-slate-400 resize-none cursor-not-allowed"
+                              />
+                            )}
+                            {answerMode === 'FILE_UPLOAD' && (
+                              <div className="p-3 border border-dashed border-slate-300 rounded-xl bg-white text-center text-[11px] font-semibold text-slate-500">
+                                Student File Upload Area (.PDF, .DOCX, .JPG)
+                              </div>
+                            )}
+                            {answerMode === 'AUDIO_RECORDING' && (
+                              <div className="p-3 border border-dashed border-blue-200 rounded-xl bg-blue-50/40 text-center text-[11px] font-semibold text-[#0052CC]">
+                                Student Audio Record / Upload (.MP3, .WAV)
+                              </div>
+                            )}
+                            {answerMode === 'SPEAKING' && (
+                              <div className="p-3 border border-dashed border-emerald-200 rounded-xl bg-emerald-50/40 text-center text-[11px] font-semibold text-emerald-700">
+                                Live Speaking & Pronunciation Assessment
+                              </div>
+                            )}
+                          </div>
+                        ))}
                       </div>
-                      <p className="text-xs font-bold text-slate-800">Student Upload Area</p>
-                      <p className="text-[11px] text-slate-500">
-                        Permitted formats: {allowedStudentFormats.join(', ').toUpperCase()}
-                      </p>
-                      <button type="button" disabled className="px-4 py-1.5 bg-slate-200 text-slate-500 rounded-xl text-xs font-bold cursor-not-allowed">
-                        Browse Student File to Submit
-                      </button>
-                    </div>
+                    )}
+
+                    {/* Student MCQ Preview */}
+                    {(mcqQuestions.length > 0 || newMcqQ.trim().length > 0) && (
+                      <div className="space-y-3">
+                        <h4 className="text-xs font-extrabold text-[#0B2447] uppercase tracking-wider">
+                          Multiple Choice Questions ({mcqQuestions.length + (newMcqQ.trim() ? 1 : 0)})
+                        </h4>
+                        {[
+                          ...mcqQuestions,
+                          ...(newMcqQ.trim()
+                            ? [{ question: newMcqQ.trim(), options: newMcqOpts, correctIdx: newMcqCorrect }]
+                            : []),
+                        ].map((m, idx) => (
+                          <div key={idx} className="p-4 rounded-2xl border border-slate-200 bg-slate-50/60 space-y-2.5">
+                            <p className="text-xs font-bold text-slate-900">
+                              <span className="text-[#0052CC] mr-1.5">MCQ {idx + 1}.</span>
+                              {m.question}
+                            </p>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                              {m.options.map((opt, oIdx) => (
+                                <div
+                                  key={oIdx}
+                                  className="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs text-slate-700"
+                                >
+                                  <span className="w-5 h-5 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center text-[10px] font-bold shrink-0">
+                                    {String.fromCharCode(65 + oIdx)}
+                                  </span>
+                                  <span className="truncate">{opt || `Option ${String.fromCharCode(65 + oIdx)}`}</span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Fallback Submission Box when no questions added yet */}
+                    {writtenQuestions.length === 0 && mcqQuestions.length === 0 && !newMcqQ.trim() && (
+                      <div className="p-5 border-2 border-dashed border-slate-300 rounded-2xl bg-slate-50/70 text-center space-y-2">
+                        <div className="w-10 h-10 mx-auto rounded-full bg-blue-100 text-[#0052CC] flex items-center justify-center">
+                          <Upload className="w-5 h-5" />
+                        </div>
+                        <p className="text-xs font-bold text-slate-800">Student Submission Area</p>
+                        <p className="text-[11px] text-slate-500">
+                          Answer Mode: {answerMode === 'TYPED' ? 'Typed Answer' : answerMode === 'FILE_UPLOAD' ? 'File Upload' : answerMode === 'AUDIO_RECORDING' ? 'Audio Upload' : 'Live Speaking'}
+                        </p>
+                      </div>
+                    )}
 
                     <div className="flex items-center justify-between text-xs text-slate-500 border-t border-slate-100 pt-3">
                       <span className="flex items-center gap-1 font-semibold text-rose-600">

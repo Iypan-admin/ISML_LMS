@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — SUPER ADMIN TIMETABLE HUB & SCHEDULER MATRIX
+// AiYpan LMS — SUPER ADMIN TIMETABLE HUB & SCHEDULER MATRIX
 // Full Administrative Authority: Real DB timetable sync, Add, Edit & DELETE
 // ============================================================================
 

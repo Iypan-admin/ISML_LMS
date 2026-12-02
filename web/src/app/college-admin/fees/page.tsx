@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — COLLEGE ADMIN: BULK FEES & BANK CHALLAN CONSOLE
+// AiYpan LMS — COLLEGE ADMIN: BULK FEES & BANK CHALLAN CONSOLE
 // (/college-admin/fees)
 // Supports:
 // 1. Direct Razorpay Online Gateway

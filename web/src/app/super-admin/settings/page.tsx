@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — SYSTEM SETTINGS
+// AiYpan LMS — SYSTEM SETTINGS
 // Modular Settings with Permission-Controlled Updates
 // ============================================================================
 

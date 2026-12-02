@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — CREATE REFUND POLICY DRAWER
+// AiYpan LMS — CREATE REFUND POLICY DRAWER
 // Statutory UGC & Institutional Tuition Refund Percentage Schedules
 // ============================================================================
 

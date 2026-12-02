@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — ACADEMIC MANAGER: MODULES & TOPICS
+// AiYpan LMS — ACADEMIC MANAGER: MODULES & TOPICS
 // (/academic-manager/modules & /academic-manager/topics)
 // Structured Curriculum Units, Chapters, Learning Objectives & LSRW Skills
 // ============================================================================
@@ -12,7 +12,6 @@ import Breadcrumbs from '@/components/common/Breadcrumbs';
 import DataTable, { Column } from '@/components/common/DataTable';
 import StatusBadge from '@/components/common/StatusBadge';
 import { AcademicModule } from '@/types/rbac';
-import { mockModules } from '@/mock/superAdminData';
 import CreateModuleDrawer from '@/components/super-admin/academic/CreateModuleDrawer';
 import DeleteConfirmDrawer from '@/components/common/DeleteConfirmDrawer';
 import CollegeFilterBar from '@/components/common/CollegeFilterBar';
@@ -20,7 +19,7 @@ import { useToast } from '@/context/ToastContext';
 
 export default function AcademicManagerModulesPage() {
   const { showSuccess } = useToast();
-  const [modules, setModules] = useState<AcademicModule[]>(mockModules);
+  const [modules, setModules] = useState<AcademicModule[]>([]);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [editModule, setEditModule] = useState<AcademicModule | null>(null);
   const [deleteModule, setDeleteModule] = useState<AcademicModule | null>(null);

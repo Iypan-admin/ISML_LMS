@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — CREATE SEMESTER DRAWER
+// AiYpan LMS — CREATE SEMESTER DRAWER
 // Academic Term Configuration, Date Windows & Promotion Setup
 // ============================================================================
 
@@ -8,7 +8,6 @@
 import React, { useState, useEffect } from 'react';
 import { Calendar, X, Plus, Sparkles, BookOpen, Clock } from 'lucide-react';
 import { Semester } from '@/types/rbac';
-import { mockPrograms } from '@/mock/superAdminData';
 import { useToast } from '@/context/ToastContext';
 
 interface CreateSemesterDrawerProps {
@@ -30,7 +29,7 @@ export default function CreateSemesterDrawer({
 
   const isEditMode = Boolean(editSemester);
 
-  const [selectedProgramId, setSelectedProgramId] = useState(mockPrograms[0]?.id || 'prog-01');
+  const [selectedProgramId, setSelectedProgramId] = useState('prog-01');
   const [semesterNumber, setSemesterNumber] = useState(1);
   const [name, setName] = useState('Semester 1');
   const [academicYear, setAcademicYear] = useState('2024-2025');
@@ -55,7 +54,7 @@ export default function CreateSemesterDrawer({
         setEndDate(editSemester.endDate);
         setStatus(editSemester.status);
       } else {
-        setSelectedProgramId(mockPrograms[0]?.id || 'prog-01');
+        setSelectedProgramId('prog-01');
         setSemesterNumber(1);
         setName('Semester 1');
         setAcademicYear('2024-2025');
@@ -82,7 +81,7 @@ export default function CreateSemesterDrawer({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const prog = mockPrograms.find((p) => p.id === selectedProgramId);
+    const prog = ([] as any[]).find((p) => p.id === selectedProgramId);
     const progName = prog ? prog.name : 'Degree Program';
 
     if (isEditMode && editSemester) {
@@ -168,7 +167,7 @@ export default function CreateSemesterDrawer({
                 onChange={(e) => setSelectedProgramId(e.target.value)}
                 className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-800 focus:bg-white focus:ring-2 focus:ring-[#0052CC] outline-none"
               >
-                {mockPrograms.map((p) => (
+                {([] as any[]).map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name} ({p.code})
                   </option>

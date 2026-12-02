@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — FINANCE MANAGER: PROPOSALS & APPROVAL DETAILS DRAWER
+// AiYpan LMS — FINANCE MANAGER: PROPOSALS & APPROVAL DETAILS DRAWER
 // Detailed inspection of submitted fee proposals and payment vouchers
 // showing status, audit trail, diff analysis, and Super Admin review comments.
 // ============================================================================

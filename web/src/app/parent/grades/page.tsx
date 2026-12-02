@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — PARENT: MARKS & GRADEBOOK (/parent/grades)
+// AiYpan LMS — PARENT: MARKS & GRADEBOOK (/parent/grades)
 // Official DELF/CEFR Benchmark Scorecards, Oral Viva Audio Ratings,
 // LSRW Radar Analysis & Faculty Remarks
 // ============================================================================

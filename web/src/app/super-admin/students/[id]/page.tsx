@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — STUDENT DETAIL VIEW
+// AiYpan LMS — STUDENT DETAIL VIEW
 // 360-Degree Learner Overview: Academics, Attendance, Courses, Doubts & Security
 // RBAC: STUDENT_VIEW, STUDENT_STATUS_UPDATE, USER_RESET_PASSWORD, STUDENT_EXPORT
 // ============================================================================
@@ -41,11 +41,8 @@ import Breadcrumbs from '@/components/common/Breadcrumbs';
 import StatusBadge from '@/components/common/StatusBadge';
 import { Can, useRbac } from '@/context/AuthRbacContext';
 import { StudentUser, UserStatus } from '@/types/rbac';
-import {
-  mockStudents,
-  mockSubjects,
-} from '@/mock/superAdminData';
 import { useToast } from '@/context/ToastContext';
+import { fastFetch } from '@/lib/fastCache';
 import ResetPasswordDialog from '@/components/super-admin/users/ResetPasswordDialog';
 import StatusConfirmDialog from '@/components/super-admin/users/StatusConfirmDialog';
 
@@ -56,41 +53,32 @@ export default function StudentDetailPage() {
   const { hasPermission } = useRbac();
   const { showSuccess, showInfo } = useToast();
 
-  // Find student by id or studentId (roll no)
-  const initialStudent = useMemo(() => {
-    return (
-      mockStudents.find(
-        (s) => s.id === studentIdParam || s.studentId === studentIdParam
-      ) || null
-    );
-  }, [studentIdParam]);
+  const [student, setStudent] = useState<StudentUser | null>(null);
+  const [loading, setLoading] = useState(true);
 
-  const [student, setStudent] = useState<StudentUser | null>(initialStudent);
-
-  // Fallback: If not in static mockStudents, fetch or synthesize from real admissions / roster
   React.useEffect(() => {
-    if (studentIdParam) {
-      // Check local API first
-      fetch(`/api/portals/students?collegeId=ALL`)
-        .then((r) => r.json())
-        .then((json) => {
-          if (json && json.data) {
-            const found = json.data.find(
-              (s: any) => s.id === studentIdParam || s.studentId === studentIdParam || s.id === `amer-${studentIdParam}`
-            );
-            if (found) {
-              setStudent({
-                id: found.id,
-                studentId: found.studentId,
-                name: found.name,
-                email: found.email,
-                phone: found.phone || '+91 98421 00001',
-                role: 'STUDENT',
-                status: found.status || 'ACTIVE',
-                institutionId: 'inst-amer',
-                institutionName: 'The American College',
-                departmentId: 'dept-lang',
-                departmentName: 'Department of Foreign Languages',
+    if (!studentIdParam) {
+      setLoading(false);
+      return;
+    }
+    fastFetch('/api/portals/students', (json) => {
+      if (json && json.data) {
+        const found = json.data.find(
+          (s: any) => s.id === studentIdParam || s.studentId === studentIdParam || s.id === `amer-${studentIdParam}`
+        );
+        if (found) {
+          setStudent({
+            id: found.id,
+            studentId: found.studentId,
+            name: found.name,
+            email: found.email,
+            phone: found.phone || found.mobile || '+91 98421 00001',
+            role: 'STUDENT',
+            status: found.status || 'ACTIVE',
+            institutionId: found.collegeId || found.institutionId || 'inst-amer',
+            institutionName: found.collegeName || found.institutionName || 'The American College',
+            departmentId: 'dept-lang',
+            departmentName: found.departmentName || 'Department of Foreign Languages',
                 programId: 'prog-lang',
                 programName: found.courseName || 'German A1 Professional Track',
                 batchId: 'batch-2026',
@@ -106,9 +94,8 @@ export default function StudentDetailPage() {
               return;
             }
           }
-        })
-        .catch(() => {});
-    }
+          setLoading(false);
+        });
   }, [studentIdParam]);
 
   // Active Tab
@@ -120,10 +107,23 @@ export default function StudentDetailPage() {
   const [isResetModalOpen, setIsResetModalOpen] = useState(false);
   const [isStatusDialogOpen, setIsStatusDialogOpen] = useState(false);
 
-  // Enrolled subjects — strictly empty until assigned by Academic Manager / Admin
-  const enrolledCourses = useMemo(() => {
-    return [];
+  const [enrolledCourses, setEnrolledCourses] = useState<any[]>([]);
+
+  React.useEffect(() => {
+    fastFetch('/api/portals/courses', (json) => {
+      if (Array.isArray(json?.data)) {
+        setEnrolledCourses(json.data);
+      }
+    });
   }, []);
+
+  if (loading && !student) {
+    return (
+      <div className="p-8 text-center text-xs text-slate-500 font-medium">
+        Loading student profile...
+      </div>
+    );
+  }
 
   if (!student) {
     return (
@@ -275,23 +275,10 @@ export default function StudentDetailPage() {
           <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
             <span className="text-[11px] text-slate-500 font-medium block">Enrolled Courses</span>
             <div className="flex items-baseline gap-1.5 mt-0.5">
-              <span className="text-xl font-bold text-slate-700">0</span>
+              <span className="text-xl font-bold text-slate-700">{enrolledCourses.length}</span>
             </div>
           </div>
 
-          <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
-            <span className="text-[11px] text-slate-500 font-medium block">Cumulative GPA</span>
-            <div className="flex items-baseline gap-1.5 mt-0.5">
-              <span className="text-xl font-bold text-slate-500">—</span>
-            </div>
-          </div>
-
-          <div className="bg-slate-50 p-3 rounded-xl border border-slate-200">
-            <span className="text-[11px] text-slate-500 font-medium block">Active Doubts</span>
-            <div className="flex items-baseline gap-1.5 mt-0.5">
-              <span className="text-xl font-bold text-slate-700">0</span>
-            </div>
-          </div>
         </div>
 
         {/* Navigation Tabs */}
@@ -322,23 +309,56 @@ export default function StudentDetailPage() {
 
       {/* Tab 1: Academic Hierarchy */}
       {activeTab === 'ACADEMIC' && (
-        <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-2xs text-center">
-          <Layers className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-          <h4 className="font-bold text-slate-800 text-sm">No Academic Hierarchy Configured</h4>
-          <p className="text-xs text-slate-400 mt-1">
-            Department and degree hierarchy will appear once configured in Academic Architecture.
-          </p>
+        <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-2xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Institution / Campus</span>
+            <p className="text-xs font-bold text-[#0B2447] mt-1">{(student as any).institutionName || (student as any).collegeName || '—'}</p>
+          </div>
+          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Assigned Batch(es)</span>
+            <p className="text-xs font-bold text-[#0B2447] mt-1">{(student as any).batchName || 'Not Assigned'}</p>
+          </div>
+          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Email Address</span>
+            <p className="text-xs font-bold text-[#0B2447] mt-1 truncate">{student.email}</p>
+          </div>
+          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Contact Number</span>
+            <p className="text-xs font-bold text-[#0B2447] mt-1">{(student as any).phone || (student as any).mobile || '—'}</p>
+          </div>
+          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Account Status</span>
+            <p className="text-xs font-bold text-emerald-700 mt-1">{student.status}</p>
+          </div>
         </div>
       )}
 
       {/* Tab 2: Enrolled Courses */}
       {activeTab === 'COURSES' && (
-        <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-2xs text-center">
-          <BookOpen className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-          <h4 className="font-bold text-slate-800 text-sm">No Courses Enrolled</h4>
-          <p className="text-xs text-slate-400 mt-1">
-            This student has not been enrolled in any courses or batches yet.
-          </p>
+        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs">
+          {enrolledCourses.length === 0 ? (
+            <div className="p-6 text-center">
+              <BookOpen className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+              <h4 className="font-bold text-slate-800 text-sm">No Courses Enrolled</h4>
+              <p className="text-xs text-slate-400 mt-1">
+                This student has not been enrolled in any courses or batches yet.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {enrolledCourses.map((c: any) => (
+                <div key={c.id} className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-[#0B2447] truncate">{c.name}</p>
+                    <p className="text-[11px] text-slate-500 font-mono">{c.code}</p>
+                  </div>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
+                    {c.status || 'PUBLISHED'}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -377,12 +397,23 @@ export default function StudentDetailPage() {
 
       {/* Tab: Parent & Guardian Portal */}
       {activeTab === 'PARENT' && (
-        <div className="bg-white rounded-2xl border border-slate-200 p-8 shadow-2xs text-center">
-          <HeartHandshake className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-          <h4 className="font-bold text-slate-800 text-sm">No Parent Linked</h4>
-          <p className="text-xs text-slate-400 mt-1">
-            No guardian profile has been linked to this student record yet.
-          </p>
+        <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-2xs grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Guardian Name</span>
+            <p className="text-xs font-bold text-[#0B2447] mt-1">
+              {((student as any).parentName || student.name || '').replace(/^Parent of\s+/i, '') || '—'}
+            </p>
+          </div>
+          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Guardian Email</span>
+            <p className="text-xs font-bold text-[#0B2447] mt-1 truncate">
+              {(student as any).parentEmail || `parent.${student.email.replace('@', '.')}@isml.edu`}
+            </p>
+          </div>
+          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Relationship</span>
+            <p className="text-xs font-bold text-emerald-700 mt-1">Primary Guardian</p>
+          </div>
         </div>
       )}
 

@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — REUSABLE DATA TABLE COMPONENT
+// AiYpan LMS — REUSABLE DATA TABLE COMPONENT
 // Production-grade Search, Filter, Sort, Pagination & Mobile-first Card Adaptability
 // ============================================================================
 

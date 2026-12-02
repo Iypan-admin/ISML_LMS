@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — REUSABLE COLLEGE FILTER BAR
+// AiYpan LMS — REUSABLE COLLEGE FILTER BAR
 // Compact, executive campus-scoping dropdown bar used across pages
 // ============================================================================
 

@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — PARENT OVERSIGHT DASHBOARD (/parent/dashboard)
+// AiYpan LMS — PARENT OVERSIGHT DASHBOARD (/parent/dashboard)
 // Multi-Child Monitoring Switchboard, Real Database Synchronized Data,
 // Course Tracks, Batches, Live Classes Today, and Continuous Assessments
 // Zero mock data — Dynamically fetches real students, batches, & live classes

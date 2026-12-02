@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — PROGRAMS & DEGREE COURSES MANAGEMENT
+// AiYpan LMS — PROGRAMS & DEGREE COURSES MANAGEMENT
 // Degree Programs, Per-Semester Fee Structures, Cohort Batches & Curriculum Hub
 // ============================================================================
 
@@ -25,7 +25,6 @@ import DataTable, { Column } from '@/components/common/DataTable';
 import StatusBadge from '@/components/common/StatusBadge';
 import { Can } from '@/context/AuthRbacContext';
 import { Program, Batch } from '@/types/rbac';
-import { mockPrograms, mockDepartments, mockBatches } from '@/mock/superAdminData';
 import { useToast } from '@/context/ToastContext';
 import CreateProgramDrawer from '@/components/super-admin/academic/CreateProgramDrawer';
 import ProgramDetailDrawer from '@/components/super-admin/academic/ProgramDetailDrawer';
@@ -36,7 +35,7 @@ import { useCollege } from '@/context/CollegeContext';
 export default function ProgramsPage() {
   const { showSuccess } = useToast();
   const { selectedCollegeId, isOverall } = useCollege();
-  const [programs, setPrograms] = useState<Program[]>(mockPrograms);
+  const [programs, setPrograms] = useState<Program[]>([]);
   const [isCreateDrawerOpen, setIsCreateDrawerOpen] = useState(false);
   const [inspectProgram, setInspectProgram] = useState<Program | null>(null);
   const [editProgram, setEditProgram] = useState<Program | null>(null);
@@ -45,15 +44,14 @@ export default function ProgramsPage() {
   // Filter programs based on selected college or overall
   const displayPrograms = programs.filter((p) => {
     if (isOverall) return true;
-    const dept = mockDepartments.find((d) => d.id === p.departmentId);
+    const dept = ([] as any[]).find((d) => d.id === p.departmentId);
     return !dept?.institutionId || dept.institutionId === selectedCollegeId;
   });
 
   // Handlers
   const handleProgramCreated = (newProgram: Program, newBatches: Batch[]) => {
     setPrograms((prev) => [newProgram, ...prev]);
-    // Also simulate adding batches to mock pool
-    newBatches.forEach((b) => mockBatches.unshift(b));
+    // Batches are persisted via API
   };
 
   const handleProgramUpdated = (updatedProgram: Program) => {
@@ -251,7 +249,7 @@ export default function ProgramsPage() {
           {
             key: 'departmentId',
             label: 'Department',
-            options: mockDepartments.map((d) => ({ label: d.code, value: d.id })),
+            options: ([] as any[]).map((d) => ({ label: d.code, value: d.id })),
           },
         ]}
         mobileCardRender={(row) => (

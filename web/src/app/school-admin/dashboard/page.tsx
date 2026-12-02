@@ -100,7 +100,7 @@ export default function SchoolAdminDashboardPage() {
           students.reduce((acc, s) => acc + (Number(s.attendancePercentage) || 0), 0) /
           students.length
         ).toFixed(1)
-      : '94.2';
+      : '0';
 
   return (
     <div className="space-y-6 pb-12 font-sans text-slate-900">
@@ -140,7 +140,7 @@ export default function SchoolAdminDashboardPage() {
               <GraduationCap className="w-3.5 h-3.5 text-cyan-300" />
               <span className="text-cyan-100/80 font-medium">Assigned Language Faculty:</span>
               <span className="font-extrabold text-cyan-300">
-                {assignedTutors.length > 0 ? assignedTutors.map((t) => t.name).join(', ') : 'Joy Jk'}
+                {assignedTutors.length > 0 ? assignedTutors.map((t) => t.name).join(', ') : 'Not Assigned'}
               </span>
             </div>
           </div>
@@ -193,12 +193,19 @@ export default function SchoolAdminDashboardPage() {
             </p>
           </div>
 
-          <div className="mt-4 pt-3 border-t border-amber-200">
+          <div className="mt-4 pt-3 border-t border-amber-200 flex flex-col sm:flex-row items-center justify-between gap-2">
+            <Link
+              href="/school-admin/fees"
+              className="w-full sm:w-auto px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-2xs"
+            >
+              <CreditCard className="w-3.5 h-3.5" />
+              <span>Pay Junior Program Dues</span>
+            </Link>
             <Link
               href="/school-admin/fees"
               className="text-xs font-bold text-amber-900 hover:text-amber-950 flex items-center gap-1 hover:underline"
             >
-              <span>Authorize & Clear Term Fees</span>
+              <span>Authorize Challans</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
@@ -218,7 +225,7 @@ export default function SchoolAdminDashboardPage() {
           title="Language Faculty"
           value={assignedTutors.length > 0 ? assignedTutors.length : 1}
           icon={UserCheck}
-          subtext={assignedTutors.length > 0 ? assignedTutors[0].name : 'Joy Jk'}
+          subtext={assignedTutors.length > 0 ? assignedTutors[0].name : 'Not Assigned'}
           iconColor="text-[#0052CC]"
         />
 
@@ -227,7 +234,7 @@ export default function SchoolAdminDashboardPage() {
           title="Class Sections"
           value={batches.length > 0 ? batches.length : 2}
           icon={Layers}
-          subtext="Grade 8 - 12 Tracks"
+          subtext="Active School Sections"
           iconColor="text-indigo-600"
         />
 

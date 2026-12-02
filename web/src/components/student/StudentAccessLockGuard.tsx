@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — STUDENT ACCESS LOCK GUARD
+// AiYpan LMS — STUDENT ACCESS LOCK GUARD
 // Enforces 10.0 Hours (600 Mins) Free Pass Policy for Unpaid Learners
 // Locks Live Classes, Curriculum, & Practice when trial ends until payment
 // ============================================================================

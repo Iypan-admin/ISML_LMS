@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — RESULTS, ASSESSMENTS, ASSIGNMENTS & MARK LISTS
+// AiYpan LMS — RESULTS, ASSESSMENTS, ASSIGNMENTS & MARK LISTS
 // Batch-wise & Student-wise mark records across Foreign Languages
 // ============================================================================
 

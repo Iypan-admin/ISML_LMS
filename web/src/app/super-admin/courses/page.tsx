@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — COURSES MANAGEMENT
+// AiYpan LMS — COURSES MANAGEMENT
 // Active Teaching Courses, Faculty Allocations & Course Fees
 // ============================================================================
 
@@ -24,7 +24,15 @@ import { fastFetch } from '@/lib/fastCache';
 export default function CoursesPage() {
   const { showSuccess } = useToast();
   const { selectedCollegeId, isOverall } = useCollege();
-  const [courses, setCourses] = useState<CourseSummary[]>([]);
+  const [courses, setCourses] = useState<CourseSummary[]>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const cached = sessionStorage.getItem('isml_sa_courses_cache');
+        if (cached) return JSON.parse(cached);
+      } catch {}
+    }
+    return [];
+  });
   const [dbStudents, setDbStudents] = useState<any[]>([]);
   const [studentsDrawerCourse, setStudentsDrawerCourse] = useState<CourseSummary | null>(null);
   const [deleteCourse, setDeleteCourse] = useState<CourseSummary | null>(null);
@@ -89,6 +97,9 @@ export default function CoursesPage() {
           };
         });
         setCourses(live);
+        try {
+          sessionStorage.setItem('isml_sa_courses_cache', JSON.stringify(live));
+        } catch {}
       }
     });
   }, []);

@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — SUPER ADMIN RESPONSIVE HEADER
+// AiYpan LMS — SUPER ADMIN RESPONSIVE HEADER
 // Modern Top Navigation with Institution / College Scoping ("Overall" default)
 // Fully responsive across Mobile, Tablet, and Desktop viewports
 // ============================================================================
@@ -69,77 +69,56 @@ export default function SuperAdminHeader() {
               className="flex items-center gap-2 shrink-0 group focus:outline-none"
             >
               <div className="relative w-7 h-7 sm:w-8 sm:h-8 shrink-0 transition-transform group-hover:scale-105">
-                <Image src="/logo.png" alt="ISML Logo" fill sizes="(max-width: 640px) 28px, 32px" className="object-contain" priority />
+                <Image src="/brand/aiypan-icon.png" unoptimized alt="ISML Logo" fill sizes="(max-width: 640px) 28px, 32px" className="object-contain" priority />
               </div>
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="hidden sm:flex items-center shrink-0">
                 <span className="font-extrabold text-xs sm:text-sm text-[#0B2447] tracking-tight whitespace-nowrap">
-                  ISML LMS
-                </span>
-                <span className="hidden sm:inline-block px-1.5 py-0.5 rounded text-[9px] font-black bg-[#0052CC] text-white tracking-wider">
-                  ADMIN
+                  AiYpan
                 </span>
               </div>
             </Link>
 
-            {/* College vs School Segmented Switcher & Campus Scope */}
-            <div className="hidden md:flex items-center gap-1.5 bg-slate-100 p-1 rounded-2xl border border-slate-200 shadow-2xs">
-              {/* Mode Toggle: College vs School */}
-              <div className="flex items-center bg-white/90 p-0.5 rounded-xl border border-slate-200/80 shadow-2xs">
-                <button
-                  type="button"
-                  onClick={() => setInstitutionCategory('COLLEGE')}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-black transition-all flex items-center gap-1 cursor-pointer ${institutionCategory === 'COLLEGE'
-                      ? 'bg-[#0052CC] text-white shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-                    }`}
-                  title="Switch to College Scope (Degrees, Semesters, Batches)"
-                >
-                  <Building2 className="w-3.5 h-3.5" />
-                  <span>College</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setInstitutionCategory('SCHOOL')}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-black transition-all flex items-center gap-1 cursor-pointer ${institutionCategory === 'SCHOOL'
-                      ? 'bg-emerald-600 text-white shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-                    }`}
-                  title="Switch to School Scope (Grades, Sections, Terms)"
-                >
-                  <GraduationCap className="w-3.5 h-3.5" />
-                  <span>School</span>
-                </button>
-              </div>
+            {/* Compact Segment & Campus Dropdowns */}
+            <div className="flex items-center gap-1 sm:gap-1.5 bg-slate-100/90 p-1 rounded-xl border border-slate-200/80">
+              <select
+                id="header-segment-select"
+                value={institutionCategory}
+                onChange={(e) => setInstitutionCategory(e.target.value as 'ALL' | 'COLLEGE' | 'SCHOOL')}
+                className={`px-2 py-1 rounded-lg text-[11px] font-bold outline-none cursor-pointer border transition-colors ${
+                  institutionCategory === 'COLLEGE'
+                    ? 'bg-[#0052CC] text-white border-[#0052CC]'
+                    : institutionCategory === 'SCHOOL'
+                      ? 'bg-emerald-600 text-white border-emerald-600'
+                      : institutionCategory === 'RETAIL'
+                        ? 'bg-violet-600 text-white border-violet-600'
+                        : 'bg-slate-800 text-white border-slate-800'
+                }`}
+                title="Select Segment"
+              >
+                <option value="ALL" className="bg-white text-slate-800">All</option>
+                <option value="COLLEGE" className="bg-white text-slate-800">College</option>
+                <option value="SCHOOL" className="bg-white text-slate-800">School</option>
+              </select>
 
-              {/* Scoped Institution Dropdown */}
-              <div className="flex items-center pl-1.5 pr-2 py-0.5">
+              {/* Clean Campus Scope Dropdown */}
+              {institutionCategory !== 'ALL' && (
                 <select
                   id="header-college-select-desktop"
                   value={selectedCollegeId}
                   onChange={(e) => setSelectedCollegeId(e.target.value)}
-                  className="bg-transparent text-slate-800 font-bold text-xs outline-none cursor-pointer pr-1 truncate max-w-[180px] lg:max-w-[240px]"
+                  className="bg-white border border-slate-200/80 rounded-lg px-2 py-1 text-slate-700 font-semibold text-[11px] outline-none cursor-pointer truncate max-w-[110px] sm:max-w-[180px] lg:max-w-[220px]"
                   title={`Select ${isSchoolMode ? 'School' : 'College'} Scope`}
                 >
                   <option value={OVERALL_COLLEGE_ID}>
-                    {isSchoolMode ? '🏫 Overall (All Schools)' : '🏛️ Overall (All Colleges)'}
+                    {isSchoolMode ? 'All Schools' : 'All Colleges'}
                   </option>
                   {filteredInstitutions.map((inst) => (
                     <option key={inst.id} value={inst.id}>
-                      {inst.type === 'SCHOOL' ? '🏫' : '🎓'} {inst.name}
+                      {inst.name}
                     </option>
                   ))}
                 </select>
-                {isOverall ? (
-                  <span className={`ml-1 px-1.5 py-0.5 rounded text-[10px] font-black uppercase tracking-wider shrink-0 ${isSchoolMode ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-blue-50 text-[#0052CC] border border-blue-200'
-                    }`}>
-                    All
-                  </span>
-                ) : (
-                  <span className="ml-1 px-1.5 py-0.5 rounded text-[10px] font-black bg-slate-900 text-white uppercase tracking-wider shrink-0">
-                    Active
-                  </span>
-                )}
-              </div>
+              )}
             </div>
           </div>
 
@@ -163,37 +142,8 @@ export default function SuperAdminHeader() {
             )}
           </div>
 
-          {/* ─── Right: Mobile College Scoper, Notifications & Profile (No Search Icon on Mobile) ─── */}
+          {/* ─── Right: Notifications & Profile ─── */}
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-            {/* Mobile College/School Selector Pill */}
-            <div className="flex md:hidden items-center bg-slate-100 border border-slate-200 rounded-xl px-1.5 py-1 text-xs shrink-0 max-w-[150px] gap-1">
-              <button
-                type="button"
-                onClick={() => setInstitutionCategory(isSchoolMode ? 'COLLEGE' : 'SCHOOL')}
-                className={`p-1 rounded-lg text-[10px] font-black shrink-0 ${isSchoolMode ? 'bg-emerald-600 text-white' : 'bg-[#0052CC] text-white'
-                  }`}
-                title={`Currently in ${isSchoolMode ? 'School' : 'College'} Mode. Tap to switch.`}
-              >
-                {isSchoolMode ? 'SCH' : 'COL'}
-              </button>
-              <select
-                id="header-college-select-mobile"
-                value={selectedCollegeId}
-                onChange={(e) => setSelectedCollegeId(e.target.value)}
-                className="bg-transparent text-slate-900 font-bold text-[11px] outline-none cursor-pointer w-full truncate pr-0.5"
-                title={`Select ${isSchoolMode ? 'School' : 'College'} Scope`}
-              >
-                <option value={OVERALL_COLLEGE_ID}>
-                  {isSchoolMode ? '🏫 All Schools' : '🏛️ All Colleges'}
-                </option>
-                {filteredInstitutions.map((inst) => (
-                  <option key={inst.id} value={inst.id}>
-                    {inst.type === 'SCHOOL' ? '🏫' : '🎓'} {inst.code}
-                  </option>
-                ))}
-              </select>
-            </div>
-
             {/* Notifications Bell */}
             <button
               type="button"

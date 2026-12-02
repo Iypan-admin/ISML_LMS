@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — REPORTS & ANALYTICS
+// AiYpan LMS — REPORTS & ANALYTICS
 // Permission-Gated Export Capabilities (REPORT_EXPORT)
 // ============================================================================
 

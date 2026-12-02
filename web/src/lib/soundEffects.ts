@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML LMS — LIGHTWEIGHT AUDIO SYNTHESIS CHIME (ZERO EXTERNAL ASSETS NEEDED)
+// AiYpan — LIGHTWEIGHT AUDIO SYNTHESIS CHIME (ZERO EXTERNAL ASSETS NEEDED)
 // Produces native, pleasant messenger bleeps & outgoing pop sounds via Web Audio API
 // ============================================================================
 

@@ -73,6 +73,12 @@ export class AuthService {
         if (dbUser.isSuperAdmin) {
           role = 'SUPER_ADMIN';
           portalRoute = '/super-admin/dashboard';
+        } else if (dbUser.userType === 'STUDENT') {
+          role = 'STUDENT';
+          portalRoute = '/dashboard';
+        } else if (dbUser.userType === 'PARENT') {
+          role = 'PARENT';
+          portalRoute = '/parent/dashboard';
         } else if (isTutor) {
           role = 'TUTOR';
           portalRoute = '/tutor/dashboard';

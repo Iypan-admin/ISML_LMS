@@ -88,6 +88,21 @@ export async function POST(request: Request) {
       }
     }
 
+    // Super Admin Approval / Rejection workflow
+    if ((body.action === 'APPROVE' || body.action === 'REJECT') && body.assignmentId) {
+      const idx = items.findIndex((a: any) => a.id === body.assignmentId);
+      if (idx !== -1) {
+        items[idx].approvalStatus = body.action === 'APPROVE' ? 'APPROVED' : 'REJECTED';
+        items[idx].reviewedAt = new Date().toISOString();
+        saveAssignments(items);
+        return NextResponse.json({
+          status: 'success',
+          message: `Assignment ${body.action === 'APPROVE' ? 'approved' : 'rejected'} successfully`,
+          data: items[idx],
+        });
+      }
+    }
+
     const newAssignment = {
       id: body.id || `asg-${Date.now().toString().slice(-6)}`,
       title: body.title || 'Homework Assignment',
@@ -103,6 +118,7 @@ export async function POST(request: Request) {
       moduleName: body.moduleName,
       dueDate: body.dueDate,
       status: body.status || 'ACTIVE',
+      approvalStatus: body.approvalStatus || 'PENDING_APPROVAL',
       instructions: body.instructions || '',
       maxScore: body.maxScore || 100,
       assignedTutorName: body.assignedTutorName || 'Assigned Course Tutor',

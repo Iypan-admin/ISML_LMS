@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — ACADEMIC MANAGER: UNIFIED FACULTY & ALLOCATIONS HUB
+// AiYpan LMS — ACADEMIC MANAGER: UNIFIED FACULTY & ALLOCATIONS HUB
 // (/academic-manager/faculty)
 // Unified Master Control: Faculty Profiles & Course/Batch Allocations
 // ============================================================================
@@ -7,6 +7,7 @@
 "use client";
 
 import React, { useState, useMemo, useEffect } from 'react';
+import CreateTeamMemberDrawer from '@/components/shared/CreateTeamMemberDrawer';
 import {
   UserCheck,
   UserCog,
@@ -35,9 +36,7 @@ import Breadcrumbs from '@/components/common/Breadcrumbs';
 import CollegeFilterBar from '@/components/common/CollegeFilterBar';
 import StatusToggleSwitch from '@/components/common/StatusToggleSwitch';
 import { useToast } from '@/context/ToastContext';
-import {
-  mockFacultyMembers,
-  mockFacultyAllocations,
+import type {
   FacultyMember,
   FacultyAllocationItem,
   TutorRoleType
@@ -73,7 +72,43 @@ export default function AcademicManagerFacultyUnifiedPage({
   const fetchFaculty = async () => {
     fastFetch('/api/portals/faculty', (json) => {
       if (json) {
-        if (json.data) setFacultyList(json.data);
+        if (json.data) {
+          fetch('/api/portals/users', { cache: 'no-store' })
+            .then((r) => (r.ok ? r.json() : { data: [] }))
+            .then((uJson) => {
+              const staffUsers = Array.isArray(uJson?.data)
+                ? uJson.data
+                    .filter(
+                      (u: any) =>
+                        u.userType === 'STAFF' &&
+                        !u.isSuperAdmin &&
+                        (u.roleCode === 'ASSISTANT_ACADEMIC_MANAGER' ||
+                          u.role === 'ASSISTANT_ACADEMIC_MANAGER' ||
+                          /assistant.*academic/i.test(u.roleName || '') ||
+                          (!u.roleCode && !u.role && !/(finance|sales|college|school|tutor|academics@isml)/i.test(u.email || '')))
+                    )
+                    .map((u: any) => ({
+                      id: u.id,
+                      name: `${u.firstName || ''} ${u.lastName || ''}`.trim() || u.email,
+                      email: u.email,
+                      designation: u.roleName || 'Assistant Academic Manager',
+                      qualification: 'Academic Operations',
+                      nativeCountry: 'India',
+                      primaryLanguage: 'FRENCH',
+                      assignedRoles: ['ASSISTANT_TUTOR'],
+                      status: u.status || 'ACTIVE',
+                    }))
+                : [];
+              const merged = [...json.data];
+              staffUsers.forEach((su: any) => {
+                if (!merged.some((m: any) => m.email === su.email || m.id === su.id)) {
+                  merged.push(su);
+                }
+              });
+              setFacultyList(merged);
+            })
+            .catch(() => setFacultyList(json.data));
+        }
         if (json.allocations) setAllocations(json.allocations);
       }
     });
@@ -85,22 +120,29 @@ export default function AcademicManagerFacultyUnifiedPage({
     return () => clearInterval(interval);
   }, []);
 
-  const handleToggleFacultyStatus = (facultyId: string, currentStatus: string) => {
-    const nextStatus = currentStatus === 'ACTIVE' ? 'ON_LEAVE' : 'ACTIVE';
+  const handleToggleFacultyStatus = async (facultyId: string, currentStatus: string) => {
+    const nextStatus = currentStatus === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
     setFacultyList((prev) =>
       prev.map((f) => (f.id === facultyId ? { ...f, status: nextStatus as any } : f))
     );
+    try {
+      await fetch('/api/portals/users', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: facultyId, status: nextStatus }),
+      });
+    } catch {}
     if (nextStatus === 'ACTIVE') {
-      showSuccess(`Faculty marked active & available for live studio classes.`);
+      showSuccess(`Account enabled — user can now sign in.`);
     } else {
-      showInfo(`Faculty marked on-leave. Substitute standby alert triggered.`);
+      showInfo(`Account disabled — user login blocked.`);
     }
   };
 
   const handleDeleteFaculty = async (facultyId: string, facultyName: string) => {
     if (!confirm(`Are you sure you want to remove tutor ${facultyName}?`)) return;
     try {
-      await fetch(`https://ismllms-production.up.railway.app/api/portals/faculty/${facultyId}/delete`, { method: 'POST' });
+      await fetch(`/api/portals/faculty/${facultyId}/delete`, { method: 'POST' });
       setFacultyList((prev) => prev.filter((f) => f.id !== facultyId));
       showSuccess(`Tutor ${facultyName} removed.`);
     } catch (e) {
@@ -116,6 +158,7 @@ export default function AcademicManagerFacultyUnifiedPage({
 
   // Drawer Controls
   const [isAssignDrawerOpen, setIsAssignDrawerOpen] = useState(false);
+  const [isAddAssistantOpen, setIsAddAssistantOpen] = useState(false);
   const [drawerDefaultRole, setDrawerDefaultRole] = useState<TutorRoleType>('LEAD_TRAINER');
 
   // Filtered Faculty List
@@ -194,6 +237,14 @@ export default function AcademicManagerFacultyUnifiedPage({
         {!isSuperAdmin && (
           <div className="flex items-center gap-2">
             <button
+              type="button"
+              onClick={() => setIsAddAssistantOpen(true)}
+              className="px-3.5 py-2 bg-white hover:bg-slate-50 text-[#0B2447] border border-slate-200 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <Plus className="w-4 h-4 text-[#0052CC]" />
+              <span>Add Assistant</span>
+            </button>
+            <button
               onClick={() => {
                 setDrawerDefaultRole('LEAD_TRAINER');
                 setIsAssignDrawerOpen(true);
@@ -250,7 +301,7 @@ export default function AcademicManagerFacultyUnifiedPage({
       {activeTab === 'DIRECTORY' && (
         <div className="space-y-5 animate-in fade-in duration-200">
           {/* Master Role Distribution KPI Cards */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div 
               onClick={() => setSelectedRoleFilter(selectedRoleFilter === 'LEAD_TRAINER' ? 'ALL' : 'LEAD_TRAINER')}
               className={`p-4 rounded-2xl border transition-all cursor-pointer ${
@@ -258,25 +309,11 @@ export default function AcademicManagerFacultyUnifiedPage({
               }`}
             >
               <div className="flex items-center justify-between mb-1.5">
-                <span className="text-[11px] font-bold text-blue-800">Lead Native Trainers</span>
+                <span className="text-[11px] font-bold text-blue-800">Lead Tutors</span>
                 <GraduationCap className="w-4 h-4 text-blue-600" />
               </div>
               <p className="text-2xl font-extrabold text-[#0B2447]">{totalLead}</p>
-              <p className="text-[10px] text-slate-500 mt-0.5">Primary course delivery leads</p>
-            </div>
-
-            <div 
-              onClick={() => setSelectedRoleFilter(selectedRoleFilter === 'SUBSTITUTE_TUTOR' ? 'ALL' : 'SUBSTITUTE_TUTOR')}
-              className={`p-4 rounded-2xl border transition-all cursor-pointer ${
-                selectedRoleFilter === 'SUBSTITUTE_TUTOR' ? 'bg-amber-50 border-amber-600 ring-2 ring-amber-500' : 'bg-white border-slate-200 hover:border-amber-300'
-              }`}
-            >
-              <div className="flex items-center justify-between mb-1.5">
-                <span className="text-[11px] font-bold text-amber-800">Substitute Tutors</span>
-                <ShieldCheck className="w-4 h-4 text-amber-600" />
-              </div>
-              <p className="text-2xl font-extrabold text-[#0B2447]">{totalSubstitutes}</p>
-              <p className="text-[10px] text-slate-500 mt-0.5">Emergency standby & leave coverage</p>
+              <p className="text-[10px] text-slate-500 mt-0.5">Primary course &amp; batch delivery leads</p>
             </div>
 
             <div 
@@ -286,11 +323,11 @@ export default function AcademicManagerFacultyUnifiedPage({
               }`}
             >
               <div className="flex items-center justify-between mb-1.5">
-                <span className="text-[11px] font-bold text-emerald-800">Doubt Solving Tutors</span>
-                <LifeBuoy className="w-4 h-4 text-emerald-600" />
+                <span className="text-[11px] font-bold text-emerald-800">Moderators</span>
+                <ShieldCheck className="w-4 h-4 text-emerald-600" />
               </div>
-              <p className="text-2xl font-extrabold text-[#0B2447]">{totalDoubtSolvers}</p>
-              <p className="text-[10px] text-slate-500 mt-0.5">1-on-1 Q&A desk & remediation</p>
+              <p className="text-2xl font-extrabold text-[#0B2447]">{totalDoubtSolvers + totalSubstitutes + totalAssistants}</p>
+              <p className="text-[10px] text-slate-500 mt-0.5">Live session &amp; student doubt moderators</p>
             </div>
 
             <div 
@@ -300,11 +337,11 @@ export default function AcademicManagerFacultyUnifiedPage({
               }`}
             >
               <div className="flex items-center justify-between mb-1.5">
-                <span className="text-[11px] font-bold text-purple-800">Assistant Tutors (TA)</span>
-                <FileCheck2 className="w-4 h-4 text-purple-600" />
+                <span className="text-[11px] font-bold text-purple-800">Assistant Academic Managers</span>
+                <UserCog className="w-4 h-4 text-purple-600" />
               </div>
               <p className="text-2xl font-extrabold text-[#0B2447]">{totalAssistants}</p>
-              <p className="text-[10px] text-slate-500 mt-0.5">Grading, drills & viva assessment</p>
+              <p className="text-[10px] text-slate-500 mt-0.5">Scoped academic operations assistants</p>
             </div>
           </div>
 
@@ -323,7 +360,7 @@ export default function AcademicManagerFacultyUnifiedPage({
 
             {/* Language Filter */}
             <div className="flex items-center gap-1.5 overflow-x-auto">
-              {['ALL', 'FRENCH', 'JAPANESE', 'KOREAN', 'SPANISH', 'GERMAN'].map((lang) => (
+              {['ALL', ...Array.from(new Set(facultyList.map((f: any) => f.primaryLanguage).filter(Boolean)))].map((lang) => (
                 <button
                   key={lang}
                   onClick={() => setSelectedLanguageFilter(lang)}
@@ -339,132 +376,69 @@ export default function AcademicManagerFacultyUnifiedPage({
             </div>
           </div>
 
-          {/* Faculty Cards Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filteredFaculty.map((faculty) => (
-              <div
-                key={faculty.id}
-                className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between space-y-4"
-              >
-                <div className="space-y-3">
-                  {/* Profile Top Row */}
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white font-black text-sm flex items-center justify-center shrink-0 shadow-xs">
-                        {faculty.name.split(' ').map(n => n[0]).slice(0, 2).join('')}
-                      </div>
-                      <div>
-                        <h3 className="text-sm font-bold text-[#0B2447] leading-snug">{faculty.name}</h3>
-                        <p className="text-[11px] text-slate-500 font-medium">{faculty.designation}</p>
-                        <span className="inline-flex items-center gap-1 text-[10px] text-blue-700 font-bold bg-blue-50 px-1.5 py-0.2 rounded mt-0.5">
-                          <Globe2 className="w-2.5 h-2.5" />
-                          <span>{faculty.primaryLanguage} Specialist • {faculty.nativeCountry}</span>
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <StatusToggleSwitch
-                        checked={faculty.status === 'ACTIVE' || faculty.status === 'AVAILABLE'}
-                        onChange={() => handleToggleFacultyStatus(faculty.id, faculty.status)}
-                        activeLabel="Active"
-                        inactiveLabel="Leave"
-                        showLabels={false}
-                      />
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                        (faculty as any).status === 'PENDING_APPROVAL' ? 'bg-amber-100 text-amber-900 border border-amber-300' :
-                        faculty.status === 'ACTIVE' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
-                        faculty.status === 'AVAILABLE' ? 'bg-cyan-50 text-cyan-700 border border-cyan-200' :
-                        'bg-slate-100 text-slate-700 border border-slate-300'
-                      }`}>
-                        {(faculty as any).status === 'PENDING_APPROVAL' ? 'PENDING APPROVAL ⏳' : faculty.status}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Qualifications & Experience */}
-                  <div className="p-3 bg-slate-50/80 rounded-xl border border-slate-100 text-xs text-slate-700 space-y-1">
-                    <p className="font-semibold text-slate-900 leading-snug">{faculty.qualification}</p>
-                    <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1 border-t border-slate-200/60">
-                      <span>Experience: <strong>{faculty.experienceYears} Years</strong></span>
-                      <span>Active Batches: <strong className="text-blue-700">{faculty.activeBatchesCount} Cohorts</strong></span>
-                    </div>
-                  </div>
-
-                  {/* Roles Badges */}
-                  <div>
-                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
-                      Active Pedagogical Roles
-                    </p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {faculty.assignedRoles.map((role) => (
-                        <span
-                          key={role}
-                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold ${
-                            role === 'LEAD_TRAINER' ? 'bg-blue-100 text-blue-800' :
-                            role === 'SUBSTITUTE_TUTOR' ? 'bg-amber-100 text-amber-800' :
-                            role === 'DOUBT_SOLVING_TUTOR' ? 'bg-emerald-100 text-emerald-800' :
-                            'bg-purple-100 text-purple-800'
-                          }`}
-                        >
-                          {role === 'LEAD_TRAINER' && <GraduationCap className="w-3 h-3" />}
-                          {role === 'SUBSTITUTE_TUTOR' && <ShieldCheck className="w-3 h-3" />}
-                          {role === 'DOUBT_SOLVING_TUTOR' && <LifeBuoy className="w-3 h-3" />}
-                          {role === 'ASSISTANT_TUTOR' && <FileCheck2 className="w-3 h-3" />}
-                          <span>{role.replace(/_/g, ' ')}</span>
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Workload Progress Bar */}
-                  <div>
-                    <div className="flex items-center justify-between text-[11px] font-medium text-slate-600 mb-1">
-                      <span>Weekly Workload</span>
-                      <span className="font-bold text-slate-900">{faculty.allocatedHours} / {faculty.weeklyHoursLimit} hrs</span>
-                    </div>
-                    <div className="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
-                      <div
-                        className={`h-full rounded-full ${
-                          (faculty.allocatedHours / faculty.weeklyHoursLimit) > 0.8 ? 'bg-amber-500' : 'bg-blue-600'
-                        }`}
-                        style={{ width: `${Math.min(100, (faculty.allocatedHours / faculty.weeklyHoursLimit) * 100)}%` }}
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Quick Actions */}
-                <div className="pt-2 border-t border-slate-100 flex items-center gap-2">
-                  {!isSuperAdmin ? (
-                    <button
-                      onClick={() => {
-                        setDrawerDefaultRole('LEAD_TRAINER');
-                        setIsAssignDrawerOpen(true);
-                      }}
-                      className="w-full py-1.5 bg-blue-50 hover:bg-blue-100 text-[#0052CC] rounded-xl text-xs font-bold border border-blue-200 transition-colors cursor-pointer text-center"
-                    >
-                      Assign Batch
-                    </button>
+          {/* Faculty & Staff Table View */}
+          <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="bg-slate-50/80 border-b border-slate-200 text-[11px] font-extrabold text-slate-500 uppercase tracking-wider">
+                    <th className="px-4 py-3">Name &amp; Email</th>
+                    <th className="px-4 py-3">Role / Designation</th>
+                    <th className="px-4 py-3">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-xs">
+                  {filteredFaculty.length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="px-4 py-10 text-center text-slate-500 font-medium">
+                        No faculty or assistant managers found.
+                      </td>
+                    </tr>
                   ) : (
-                    <div className="w-full flex items-center justify-between text-xs py-1">
-                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                        Faculty Status
-                      </span>
-                      <span className="font-bold text-slate-700 bg-slate-100 px-2.5 py-0.5 rounded-lg border border-slate-200 text-[11px]">
-                        {faculty.status === 'ACTIVE' ? 'Active Duty' : faculty.status}
-                      </span>
-                    </div>
+                    filteredFaculty.map((faculty) => (
+                      <tr key={faculty.id} className="hover:bg-slate-50/70 transition-colors">
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-3">
+                            <div className="w-9 h-9 rounded-xl bg-[#0052CC] text-white font-black text-xs flex items-center justify-center shrink-0">
+                              {(faculty.name || 'F').slice(0, 2).toUpperCase()}
+                            </div>
+                            <div className="min-w-0">
+                              <p className="font-bold text-[#0B2447] truncate">{faculty.name}</p>
+                              <p className="text-[11px] text-slate-500 truncate">{faculty.email || '—'}</p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3">
+                          <span className="px-2.5 py-1 rounded-full bg-blue-50 text-[#0052CC] border border-blue-100 text-[11px] font-bold">
+                            {faculty.designation || 'Faculty'}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3">
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={faculty.status === 'ACTIVE'}
+                            onClick={() => handleToggleFacultyStatus(faculty.id, faculty.status)}
+                            className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer ${
+                              faculty.status === 'ACTIVE' ? 'bg-emerald-500' : 'bg-slate-300'
+                            }`}
+                          >
+                            <span
+                              className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform shadow-xs ${
+                                faculty.status === 'ACTIVE' ? 'translate-x-6' : 'translate-x-1'
+                              }`}
+                            />
+                          </button>
+                        </td>
+                      </tr>
+                    ))
                   )}
-                </div>
-              </div>
-            ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}
-
-      {/* ═══════════════════════════════════════════════════════════════════ */}
-      {/* TAB 2: COURSE & BATCH ALLOCATIONS VIEW */}
       {/* ═══════════════════════════════════════════════════════════════════ */}
       {activeTab === 'ALLOCATIONS' && (
         <div className="space-y-5 animate-in fade-in duration-200">
@@ -498,10 +472,8 @@ export default function AcademicManagerFacultyUnifiedPage({
           <div className="flex items-center gap-2 overflow-x-auto border-b border-slate-200 pb-2">
             {[
               { key: 'ALL', label: 'All Allocations', icon: Layers, count: allocations.length },
-              { key: 'LEAD_TRAINER', label: 'Lead Native Trainers', icon: GraduationCap, count: allocations.filter(a => a.tutorRole === 'LEAD_TRAINER').length },
-              { key: 'SUBSTITUTE_TUTOR', label: 'Substitute Tutors (Standby)', icon: ShieldCheck, count: allocations.filter(a => a.tutorRole === 'SUBSTITUTE_TUTOR').length },
-              { key: 'DOUBT_SOLVING_TUTOR', label: 'Doubt Solving Tutors', icon: LifeBuoy, count: allocations.filter(a => a.tutorRole === 'DOUBT_SOLVING_TUTOR').length },
-              { key: 'ASSISTANT_TUTOR', label: 'Assistant Tutors (TAs)', icon: FileCheck2, count: allocations.filter(a => a.tutorRole === 'ASSISTANT_TUTOR').length },
+              { key: 'LEAD_TRAINER', label: 'Lead Tutors', icon: GraduationCap, count: allocations.filter(a => a.tutorRole === 'LEAD_TRAINER').length },
+              { key: 'DOUBT_SOLVING_TUTOR', label: 'Moderators', icon: ShieldCheck, count: allocations.filter(a => a.tutorRole !== 'LEAD_TRAINER').length },
             ].map((tab) => {
               const Icon = tab.icon;
               const isActive = allocRoleFilter === tab.key;
@@ -541,7 +513,7 @@ export default function AcademicManagerFacultyUnifiedPage({
             </div>
 
             <div className="flex items-center gap-1.5 overflow-x-auto">
-              {['ALL', 'FRENCH', 'JAPANESE', 'KOREAN', 'SPANISH', 'GERMAN'].map((lang) => (
+              {['ALL', ...Array.from(new Set(facultyList.map((f: any) => f.primaryLanguage).filter(Boolean)))].map((lang) => (
                 <button
                   key={lang}
                   onClick={() => setAllocLangFilter(lang)}
@@ -608,7 +580,7 @@ export default function AcademicManagerFacultyUnifiedPage({
 
                     <div className="text-[11px] text-slate-600 flex items-start gap-1.5 pt-1 border-t border-slate-200/60">
                       <Clock className="w-3 h-3 text-slate-400 shrink-0 mt-0.5" />
-                      <span>{alloc.scheduleSlots.join(', ')}</span>
+                      <span>{(alloc.scheduleSlots || []).join(', ') || 'Scheduled'}</span>
                     </div>
                   </div>
 
@@ -659,6 +631,31 @@ export default function AcademicManagerFacultyUnifiedPage({
           onAllocationCreated={handleAllocationCreated}
         />
       )}
+      <CreateTeamMemberDrawer
+        isOpen={isAddAssistantOpen}
+        onClose={() => setIsAddAssistantOpen(false)}
+        title="Add Assistant Academic Manager"
+        subtitle="Create a scoped sub-admin account under Academic Operations"
+        allowedRoles={[
+          { id: 'ASSISTANT_ACADEMIC_MANAGER', label: 'Assistant Academic Manager' },
+        ]}
+        onCreated={(u) => {
+          setFacultyList((prev) => [
+            {
+              id: u?.id || `asst-${Date.now()}`,
+              name: `${u?.firstName || 'Assistant'} ${u?.lastName || ''}`.trim(),
+              email: u?.email || '',
+              designation: 'Assistant Academic Manager',
+              qualification: 'Academic Operations',
+              nativeCountry: 'India',
+              primaryLanguage: 'FRENCH',
+              assignedRoles: ['ASSISTANT_TUTOR'],
+              status: 'ACTIVE',
+            } as any,
+            ...prev,
+          ]);
+        }}
+      />
     </div>
   );
 }

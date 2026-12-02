@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — INSTITUTIONS MANAGEMENT
+// AiYpan LMS — INSTITUTIONS MANAGEMENT
 // ============================================================================
 
 "use client";
@@ -29,15 +29,16 @@ import StatusToggleSwitch from '@/components/common/StatusToggleSwitch';
 import DeleteConfirmDrawer from '@/components/common/DeleteConfirmDrawer';
 import { Can } from '@/context/AuthRbacContext';
 import { Institution } from '@/types/rbac';
-import { mockInstitutions } from '@/mock/superAdminData';
 import { useToast } from '@/context/ToastContext';
 import OnboardCollegeDrawer from '@/components/super-admin/institutions/OnboardCollegeDrawer';
 import { fastFetch } from '@/lib/fastCache';
-import realDbStudents from '@/lib/realDbStudents.json';
+import { useCollege } from '@/context/CollegeContext';
+const realDbStudents: any[] = [];
 
 export default function InstitutionsPage() {
   const { showSuccess, showInfo } = useToast();
-  const [institutions, setInstitutions] = useState<Institution[]>(mockInstitutions);
+  const { institutionCategory, selectedCollegeId, isOverall } = useCollege();
+  const [institutions, setInstitutions] = useState<Institution[]>([]);
   const [editingInst, setEditingInst] = useState<Institution | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Institution | null>(null);
   const [isOnboardDrawerOpen, setIsOnboardDrawerOpen] = useState(false);
@@ -121,7 +122,7 @@ export default function InstitutionsPage() {
     setEditingInst(null);
 
     // Persist update to Supabase backend database
-    fetch(`https://ismllms-production.up.railway.app/api/portals/institutions/${updatedInst.id}/update`, {
+    fetch(`/api/portals/institutions/${updatedInst.id}/update`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(updatedInst),
@@ -136,7 +137,7 @@ export default function InstitutionsPage() {
     setDeleteTarget(null);
 
     // Delete in Supabase backend database
-    fetch(`https://ismllms-production.up.railway.app/api/portals/institutions/${targetId}/delete`, {
+    fetch(`/api/portals/institutions/${targetId}/delete`, {
       method: 'POST',
     }).catch(() => null);
   };
@@ -152,7 +153,7 @@ export default function InstitutionsPage() {
     );
 
     // Sync status with Supabase backend database
-    fetch(`https://ismllms-production.up.railway.app/api/portals/institutions/${inst.id}/update`, {
+    fetch(`/api/portals/institutions/${inst.id}/update`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status: nextStatus }),
@@ -316,7 +317,11 @@ export default function InstitutionsPage() {
       </div>
 
       <DataTable
-        data={institutions}
+        data={institutions.filter((inst) => {
+          if (institutionCategory === 'ALL') return false;
+          if (!isOverall && selectedCollegeId) return inst.id === selectedCollegeId;
+          return inst.type === institutionCategory;
+        })}
         columns={columns}
         rowKey={(row) => row.id}
         searchPlaceholder="Search institution name, code, affiliation..."

@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — TUTOR / FACULTY NOTIFICATIONS PAGE
+// AiYpan LMS — TUTOR / FACULTY NOTIFICATIONS PAGE
 // ============================================================================
 
 "use client";

@@ -1,27 +1,17 @@
-import { NextResponse } from 'next/server';
-import realDbInstitutions from '@/lib/realDbInstitutions.json';
+import { proxyToBackend } from '@/lib/backendProxy';
 
 export async function GET(request: Request) {
-  try {
-    const { searchParams } = new URL(request.url);
-    const type = searchParams.get('type') || '';
-
-    let data = [...realDbInstitutions];
-
-    if (type) {
-      data = data.filter((i) => i.type === type.toUpperCase());
-    }
-
-    return NextResponse.json({
-      status: 'success',
-      total: data.length,
-      data,
-    });
-  } catch (error: any) {
-    return NextResponse.json(
-      { status: 'error', message: error.message, data: [] },
-      { status: 500 }
-    );
-  }
+  return proxyToBackend(request, '/api/portals/institutions');
 }
 
+export async function POST(request: Request) {
+  return proxyToBackend(request, '/api/portals/institutions');
+}
+
+export async function PATCH(request: Request) {
+  return proxyToBackend(request, '/api/portals/institutions');
+}
+
+export async function DELETE(request: Request) {
+  return proxyToBackend(request, '/api/portals/institutions');
+}

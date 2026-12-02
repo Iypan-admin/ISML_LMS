@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — ACADEMIC MANAGER: STUDENT ENROLLMENTS
+// AiYpan LMS — ACADEMIC MANAGER: STUDENT ENROLLMENTS
 // (/academic-manager/enrollments)
 // ============================================================================
 
@@ -10,7 +10,6 @@ import { UserPlus, Plus, CheckCircle2, Users, Layers, GraduationCap } from 'luci
 import Breadcrumbs from '@/components/common/Breadcrumbs';
 import DataTable, { Column } from '@/components/common/DataTable';
 import StatusBadge from '@/components/common/StatusBadge';
-import { mockStudents, mockBatches } from '@/mock/superAdminData';
 import CollegeFilterBar from '@/components/common/CollegeFilterBar';
 import { useToast } from '@/context/ToastContext';
 
@@ -44,7 +43,7 @@ export default function AcademicManagerEnrollmentsPage() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {mockBatches.slice(0, 3).map((b) => (
+        {([] as any[]).slice(0, 3).map((b) => (
           <div key={b.id} className="p-4 bg-white rounded-2xl border border-slate-200/90 shadow-2xs space-y-2">
             <div className="flex items-center justify-between">
               <span className="font-mono text-[10px] font-bold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">

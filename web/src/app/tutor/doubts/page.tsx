@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — TUTOR: DOUBT CLEARANCE DESK (/tutor/doubts)
+// AiYpan LMS — TUTOR: DOUBT CLEARANCE DESK (/tutor/doubts)
 // Step-by-Step Clean & User-Friendly Hierarchy:
 // STEP 1: Select Course (French A1, French A2, French B1, French B2) in pastel cards
 // STEP 2: Select Assigned Batch / Cohort Q&A Desk

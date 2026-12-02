@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — ACADEMIC MANAGER: CREATE TUTOR & ISSUE CREDENTIALS DRAWER
+// AiYpan LMS — ACADEMIC MANAGER: CREATE TUTOR & ISSUE CREDENTIALS DRAWER
 // Academic Manager creates Tutor profiles, assigns courses & generates credentials
 // ============================================================================
 
@@ -164,7 +164,7 @@ export default function CreateTutorDrawer({
     };
 
     try {
-      const res = await fetch('https://ismllms-production.up.railway.app/api/portals/faculty', {
+      const res = await fetch('/api/portals/faculty', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),

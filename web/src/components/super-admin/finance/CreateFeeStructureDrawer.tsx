@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — SUPER ADMIN: CREATE/EDIT COURSE FEE STRUCTURE DRAWER
+// AiYpan LMS — SUPER ADMIN: CREATE/EDIT COURSE FEE STRUCTURE DRAWER
 // Course-Level Fee Schedules (Degree Program & Semester completely replaced by Course & Track)
 // ============================================================================
 
@@ -20,7 +20,6 @@ import {
   BookOpen,
 } from 'lucide-react';
 import { FeeStructure, FeeStructureItem, RequestStatus } from '@/types/rbac';
-import { mockCourses, mockBatches, mockInstitutions } from '@/mock/superAdminData';
 import { useToast } from '@/context/ToastContext';
 import { useCollege, OVERALL_COLLEGE_ID } from '@/context/CollegeContext';
 
@@ -52,8 +51,8 @@ export default function CreateFeeStructureDrawer({
 
   // 2. Course Selection (All courses for the selected college or all)
   const availableCourses = useMemo(() => {
-    const list = mockCourses.filter((c) => !c.collegeId || c.collegeId === selectedCollegeId);
-    return list.length > 0 ? list : mockCourses;
+    const list = ([] as any[]).filter((c) => !c.collegeId || c.collegeId === selectedCollegeId);
+    return list;
   }, [selectedCollegeId]);
 
   const [courseId, setCourseId] = useState<string>(
@@ -61,13 +60,13 @@ export default function CreateFeeStructureDrawer({
   );
 
   const selectedCourse = useMemo(() => {
-    return mockCourses.find((c) => c.id === courseId) || availableCourses[0] || mockCourses[0];
+    return availableCourses[0] || null;
   }, [courseId, availableCourses]);
 
   // 3. Batch Selection
   const availableBatches = useMemo(() => {
-    const list = mockBatches.filter((b) => !b.institutionId || b.institutionId === selectedCollegeId);
-    return list.length > 0 ? list : mockBatches;
+    const list = ([] as any[]).filter((b) => !b.institutionId || b.institutionId === selectedCollegeId);
+    return list;
   }, [selectedCollegeId]);
 
   const [batchId, setBatchId] = useState<string>(
@@ -75,7 +74,7 @@ export default function CreateFeeStructureDrawer({
   );
 
   const selectedBatch = useMemo(() => {
-    return mockBatches.find((b) => b.id === batchId) || availableBatches[0] || mockBatches[0];
+    return availableBatches[0] || null;
   }, [batchId, availableBatches]);
 
   // 4. Academic Cycle & Duration Track (No Semester)
@@ -110,7 +109,7 @@ export default function CreateFeeStructureDrawer({
     if (isOpen) {
       if (editFeeStructure) {
         // Find matching course by name or code
-        const matched = mockCourses.find(
+        const matched = ([] as any[]).find(
           (c) =>
             c.name.toLowerCase() === editFeeStructure.programName.toLowerCase() ||
             c.code.toLowerCase() === editFeeStructure.code.toLowerCase()
@@ -137,7 +136,7 @@ export default function CreateFeeStructureDrawer({
       } else {
         if (initialCourseId) {
           setCourseId(initialCourseId);
-          const found = mockCourses.find((c) => c.id === initialCourseId);
+          const found = ([] as any[]).find((c) => c.id === initialCourseId);
           if (found?.courseFee) {
             setTuitionAmount(found.courseFee);
           }
@@ -158,7 +157,7 @@ export default function CreateFeeStructureDrawer({
   // When selected course changes, update default tuition
   const handleCourseChange = (newCourseId: string) => {
     setCourseId(newCourseId);
-    const crs = mockCourses.find((c) => c.id === newCourseId);
+    const crs = ([] as any[]).find((c) => c.id === newCourseId);
     if (crs && crs.courseFee && crs.courseFee > 0) {
       setTuitionAmount(crs.courseFee);
     }
@@ -186,7 +185,7 @@ export default function CreateFeeStructureDrawer({
       { componentCode: 'LAB_FEE', componentName: 'Practical Lab & Digital Sandbox', amount: labAmount, isOptional: false },
       { componentCode: 'EXAM_FEE', componentName: 'Certification & Course Evaluations', amount: examAmount, isOptional: false },
       { componentCode: 'REGISTRATION_FEE', componentName: 'Course Registration & Enrollment', amount: registrationAmount, isOptional: false },
-      { componentCode: 'TECH_FEE', componentName: 'ISML LMS & Technology Access Fee', amount: techAmount, isOptional: false },
+      { componentCode: 'TECH_FEE', componentName: 'AiYpan & Technology Access Fee', amount: techAmount, isOptional: false },
     ];
 
     if (isEditMode && editFeeStructure) {
@@ -287,7 +286,7 @@ export default function CreateFeeStructureDrawer({
                 onChange={(e) => setSelectedCollegeId(e.target.value)}
                 className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0052CC] cursor-pointer"
               >
-                {mockInstitutions.map((c) => (
+                {([] as any[]).map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name} ({c.code})
                   </option>

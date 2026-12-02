@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — SUPER ADMIN MOBILE NAVIGATION & DRAWER
+// AiYpan LMS — SUPER ADMIN MOBILE NAVIGATION & DRAWER
 // Mobile-first bottom bar + slide-up drawer matching Student Portal UX
 // ============================================================================
 

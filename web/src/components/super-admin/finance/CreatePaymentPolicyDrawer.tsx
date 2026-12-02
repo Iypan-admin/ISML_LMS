@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — CREATE PAYMENT POLICY DRAWER
+// AiYpan LMS — CREATE PAYMENT POLICY DRAWER
 // Institutional Installment Terms, Grace Periods & Late Surcharge Engine
 // ============================================================================
 

@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — COLLEGE ADMIN: BATCHES & TIMETABLES
+// AiYpan LMS — COLLEGE ADMIN: BATCHES & TIMETABLES
 // (/college-admin/batches)
 // Active batches with schedule timings, student counts, and assigned tutor profiles
 // ============================================================================

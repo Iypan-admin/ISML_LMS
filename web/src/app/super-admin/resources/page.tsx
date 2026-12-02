@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — DIGITAL RESOURCES & REPOSITORY
+// AiYpan LMS — DIGITAL RESOURCES & REPOSITORY
 // Approval, Publishing & Permission-Gated Actions
 // ============================================================================
 
@@ -24,7 +24,6 @@ import DataTable, { Column } from '@/components/common/DataTable';
 import StatusBadge from '@/components/common/StatusBadge';
 import { Can } from '@/context/AuthRbacContext';
 import { ResourceItem } from '@/types/rbac';
-import { mockResources } from '@/mock/superAdminData';
 import { useToast } from '@/context/ToastContext';
 import UploadResourceDrawer from '@/components/super-admin/resources/UploadResourceDrawer';
 import ViewResourceDetailDrawer from '@/components/super-admin/resources/ViewResourceDetailDrawer';
@@ -34,7 +33,7 @@ import { useCollege } from '@/context/CollegeContext';
 
 export default function ResourcesPage() {
   const { selectedCollegeId, isOverall } = useCollege();
-  const [resources, setResources] = useState<ResourceItem[]>(mockResources);
+  const [resources, setResources] = useState<ResourceItem[]>([]);
   const [isUploadOpen, setIsUploadOpen] = useState(false);
   const [viewResource, setViewResource] = useState<ResourceItem | null>(null);
   const [editResource, setEditResource] = useState<ResourceItem | null>(null);

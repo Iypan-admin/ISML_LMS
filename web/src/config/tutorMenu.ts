@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — TUTOR / FACULTY MENU CONFIGURATION
+// AiYpan LMS — TUTOR / FACULTY MENU CONFIGURATION
 // Clean, Dedicated Navigation Architecture for Tutor Portal
 // ============================================================================
 
@@ -84,13 +84,6 @@ export const TUTOR_NAV_SECTIONS: TutorMenuSection[] = [
   {
     title: 'Content & Resources',
     items: [
-      {
-        id: 'TUTOR_COURSES',
-        label: 'Course Curriculum',
-        route: '/tutor/curriculum',
-        iconName: 'BookOpen',
-        description: 'Course syllabus breakdown, grammar chapters & CEFR competencies',
-      },
       {
         id: 'TUTOR_RESOURCES',
         label: 'Teaching Materials',

@@ -1,476 +1,305 @@
-// ============================================================================
-// ISML COLLEGE LMS — SUPER ADMIN DASHBOARD
-// Simplified Approval-First Executive Overview
-// ============================================================================
-
 "use client";
 
-import React from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
-  Users,
   Building2,
-  GraduationCap,
-  Layers,
   BookOpen,
-  CalendarDays,
+  Layers,
+  GraduationCap,
   ShieldCheck,
-  CheckSquare,
-  ArrowRight,
-  Activity,
+  Users,
+  Video,
   CheckCircle2,
-  ScrollText,
-  UserCheck,
-  BadgeDollarSign,
-  FileBarChart2,
-  Clock,
-  Sparkles,
+  ChevronRight,
+  Wallet,
 } from 'lucide-react';
-import StatCard from '@/components/common/StatCard';
-import StatusBadge from '@/components/common/StatusBadge';
-import { useAuth } from '@/context/AuthRbacContext';
-import { useCollege, OVERALL_COLLEGE_ID } from '@/context/CollegeContext';
-import CollegeFilterBar from '@/components/common/CollegeFilterBar';
-import { fastFetch } from '@/lib/fastCache';
+import { useCollege } from '@/context/CollegeContext';
 
 export default function SuperAdminDashboardPage() {
-  const { currentUser } = useAuth();
-  const {
-    selectedCollegeId,
-    setSelectedCollegeId,
-    selectedCollege,
-    isOverall,
-    institutions,
-    filteredInstitutions,
-    isSchoolMode,
-    isCollegeMode,
-    labels,
-  } = useCollege();
+  const { institutions, filteredInstitutions, institutionCategory, selectedCollege, isOverall } = useCollege();
+  const [rawData, setRawData] = useState<{
+    courses: any[];
+    batches: any[];
+    students: any[];
+    approvals: number;
+  }>({
+    courses: [],
+    batches: [],
+    students: [],
+    approvals: 0,
+  });
 
-  // Dynamic statistics based on selected college/school or overall filtered
-  const activeInstitutionsPool = isOverall ? filteredInstitutions : (selectedCollege ? [selectedCollege] : filteredInstitutions);
-
-  const totalStudents = activeInstitutionsPool.reduce((acc, i) => acc + i.studentsCount, 0);
-  const totalFaculty = activeInstitutionsPool.reduce((acc, i) => acc + i.facultyCount, 0);
-
-  const [dbApprovals, setDbApprovals] = React.useState<any[]>([]);
-  const [dbCourses, setDbCourses] = React.useState<any[]>([]);
-  const [dbMetrics, setDbMetrics] = React.useState<{
-    totalStudents: number;
-    totalFaculty: number;
-    activeCourses: number;
-    activeBatches: number;
-    pendingApprovals: number;
-    registeredInstitutions: number;
-  } | null>(null);
-
-  React.useEffect(() => {
-    // 1. Fetch live metrics from local DB routes
+  useEffect(() => {
     Promise.all([
-      fetch('/api/portals/students').then((r) => r.json()).catch(() => ({ data: [] })),
-      fetch('/api/portals/faculty').then((r) => r.json()).catch(() => ({ data: [] })),
-      fetch('/api/portals/courses').then((r) => r.json()).catch(() => ({ data: [] })),
-      fetch('/api/portals/batches').then((r) => r.json()).catch(() => ({ data: [] })),
-      fetch('/api/portals/approvals').then((r) => r.json()).catch(() => ({ data: [] })),
-    ]).then(([stRes, facRes, crsRes, batRes, appRes]) => {
-      const stList = Array.isArray(stRes.data) ? stRes.data : [];
-      const facList = Array.isArray(facRes.data) ? facRes.data : [];
-      const crsList = Array.isArray(crsRes.data) ? crsRes.data : [];
-      const batList = Array.isArray(batRes.data) ? batRes.data : [];
-      const appList = Array.isArray(appRes.data) ? appRes.data : [];
-
-      setDbCourses(crsList);
-      setDbApprovals(appList);
-
-      const pending = appList.filter(
-        (r: any) => r.currentStatus === 'PENDING' || r.currentStatus === 'UNDER_REVIEW'
-      ).length;
-
-      setDbMetrics({
-        totalStudents: stList.length || 20,
-        totalFaculty: facList.length || 2,
-        activeCourses: crsList.length,
-        activeBatches: batList.length,
-        pendingApprovals: pending,
-        registeredInstitutions: 2,
+      fetch('/api/portals/courses?includeDrafts=true', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : { data: [] })).catch(() => ({ data: [] })),
+      fetch('/api/portals/batches', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : { data: [] })).catch(() => ({ data: [] })),
+      fetch('/api/portals/students', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : { data: [] })).catch(() => ({ data: [] })),
+      fetch('/api/portals/approvals', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : { data: [] })).catch(() => ({ data: [] })),
+    ]).then(([c, b, s, a]) => {
+      const pendingApprovals = Array.isArray(a?.data)
+        ? a.data.filter((item: any) => item.status === 'PENDING' || item.status === 'PENDING_APPROVAL').length
+        : 0;
+      setRawData({
+        courses: Array.isArray(c?.data) ? c.data : [],
+        batches: Array.isArray(b?.data) ? b.data : [],
+        students: Array.isArray(s?.data) ? s.data : [],
+        approvals: pendingApprovals,
       });
     });
   }, []);
 
-  const pendingApprovalsCount = dbMetrics ? dbMetrics.pendingApprovals : dbApprovals.filter(
-    (r) => r.currentStatus === 'PENDING' || r.currentStatus === 'UNDER_REVIEW'
-  ).length;
+  const { scopedInstitutions, counts, scopeLabel } = useMemo(() => {
+    const isRetail = institutionCategory === 'RETAIL';
+    const isAll = institutionCategory === 'ALL';
+    const insts = isRetail
+      ? []
+      : isAll
+        ? institutions
+        : !isOverall && selectedCollege
+          ? [selectedCollege]
+          : filteredInstitutions;
 
-  const displayApprovals = dbApprovals;
+    const instIds = new Set(insts.map((i) => i.id));
+    const getInstId = (item: any) => item?.institutionId || item?.institution?.id || item?.collegeId || null;
+
+    const scopedCourses = rawData.courses.filter((c: any) => {
+      if (isAll) return true;
+      const cInstId = getInstId(c);
+      if (isRetail) return c.targetSegment === 'RETAIL' || (!cInstId && !c.targetSegment);
+      if (!isOverall && selectedCollege) {
+        return cInstId === selectedCollege.id || (!cInstId && c.targetSegment === institutionCategory);
+      }
+      return c.targetSegment === institutionCategory || (cInstId && instIds.has(cInstId));
+    });
+
+    const courseIds = new Set(scopedCourses.map((c: any) => c.id));
+
+    const scopedBatches = rawData.batches.filter((b: any) => {
+      if (isAll) return true;
+      const bInstId = getInstId(b);
+      if (bInstId && !isRetail) {
+        return !isOverall && selectedCollege ? bInstId === selectedCollege.id : instIds.has(bInstId);
+      }
+      return courseIds.has(b.courseId || b.course?.id);
+    });
+
+    const scopedStudents = rawData.students.filter((s: any) => {
+      if (isAll) return true;
+      const sInstId = getInstId(s);
+      if (isRetail) return !sInstId;
+      if (!isOverall && selectedCollege) return sInstId === selectedCollege.id;
+      return sInstId && instIds.has(sInstId);
+    });
+
+    const label = isAll
+      ? 'All Campuses'
+      : isRetail
+        ? 'Retail / Individual'
+        : !isOverall && selectedCollege
+          ? selectedCollege.name
+          : institutionCategory === 'SCHOOL'
+            ? 'All Schools'
+            : 'All Colleges';
+
+    return {
+      scopedInstitutions: insts,
+      scopeLabel: label,
+      counts: {
+        courses: scopedCourses.length,
+        batches: scopedBatches.length,
+        students: scopedStudents.length,
+        approvals: rawData.approvals,
+      },
+    };
+  }, [rawData, institutionCategory, selectedCollege, isOverall, filteredInstitutions]);
 
   return (
-    <div className="space-y-6 pb-8 font-sans">
-      {/* ─── Campus Scoping Quick Selector Bar ─── */}
-      <CollegeFilterBar />
+    <div className="bg-[#F7F6FB] p-2 sm:p-3 min-h-screen space-y-5 pb-12 font-sans w-full">
+      {/* 1. Clean White Welcome Card */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs">
+        <div className="flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-xl bg-[#0052CC] text-white flex items-center justify-center font-black text-sm shrink-0 shadow-xs">
+            SA
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <h1 className="text-base sm:text-lg font-black text-[#0B2447] tracking-tight">
+                Welcome, Super Admin!
+              </h1>
+              <span className="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-blue-50 text-[#0052CC] border border-blue-100">
+                {institutionCategory === 'ALL' ? 'RETAIL' : isOverall ? 'ALL' : selectedCollege?.code || 'CAMPUS'}
+              </span>
+            </div>
+            <p className="text-xs text-slate-500 mt-0.5">
+              AiYpan Executive Control • {scopeLabel}
+            </p>
+          </div>
+        </div>
 
-      {/* ─── 1. Welcome & Executive Status Banner ─── */}
-      <div className={`p-5 sm:p-6 rounded-2xl shadow-md border text-white flex flex-col md:flex-row items-start md:items-center justify-between gap-4 transition-all ${
-        isSchoolMode
-          ? 'bg-gradient-to-r from-[#064E3B] via-[#047857] to-[#0F766E] border-emerald-700/60'
-          : 'bg-gradient-to-r from-[#0B2447] via-[#071730] to-[#1E3A8A] border-blue-900/50'
-      }`}>
-        <div className="space-y-1.5 min-w-0">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider flex items-center gap-1 border ${
-              isSchoolMode
-                ? 'bg-emerald-400/20 text-emerald-200 border-emerald-300/40'
-                : 'bg-cyan-500/20 text-cyan-300 border-cyan-400/30'
-            }`}>
-              <ShieldCheck className="w-3.5 h-3.5" />
-              <span>{isSchoolMode ? 'SUPER ADMIN — SCHOOLS OVERSIGHT' : 'SUPER ADMIN EXECUTIVE PORTAL'}</span>
+        <div className="flex items-center gap-2 flex-wrap">
+          <Link
+            href="/super-admin/users"
+            className="px-3.5 py-2 bg-white hover:bg-slate-50 text-[#0B2447] border border-slate-200 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5"
+          >
+            <Users className="w-3.5 h-3.5 text-[#0052CC]" />
+            <span>Manage Users</span>
+          </Link>
+          <Link
+            href="/super-admin/approvals"
+            className="px-3.5 py-2 bg-[#0052CC] hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 shadow-xs"
+          >
+            <ShieldCheck className="w-3.5 h-3.5" />
+            <span>Approvals ({counts.approvals})</span>
+          </Link>
+        </div>
+      </div>
+
+      {/* 2. Deep Navy Hero Banner */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-gradient-to-r from-[#061A36] via-[#092B5A] to-[#0052CC] p-5 sm:p-6 rounded-2xl text-white shadow-md">
+        <div className="space-y-1.5">
+          <div className="flex items-center gap-2">
+            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-cyan-400/20 text-cyan-300 border border-cyan-400/30 uppercase tracking-wider">
+              Governance Hub
             </span>
-            <span className="text-xs text-white/50">•</span>
-            <span className="text-xs font-semibold text-emerald-100 truncate">
-              {isOverall
-                ? isSchoolMode ? '🏫 Consolidated (All K-12 Schools)' : '🏛️ Overall (All Colleges)'
-                : `${isSchoolMode ? '🏫' : '🎓'} ${selectedCollege?.name}`}
+            <span className="text-xs text-blue-200 font-medium">
+              {counts.students} Enrolled Learners • {counts.courses} Courses • {counts.batches} Batches
             </span>
           </div>
-
-          <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight">
-            Good day, {currentUser.name}!
-          </h1>
-
-          <p className="text-xs text-emerald-100/90 max-w-2xl leading-relaxed">
-            {isOverall
-              ? isSchoolMode
-                ? 'Consolidated Multi-School Management across CBSE, ICSE & International K-12 partner schools.'
-                : 'Consolidated multi-college view across all affiliated university campuses and autonomous colleges.'
-              : `Viewing institutional metrics, student rosters and financial ledgers scoped to ${selectedCollege?.name}.`}
+          <h2 className="text-base sm:text-lg font-extrabold text-white tracking-tight">
+            AiYpan Platform Overview — {scopeLabel}
+          </h2>
+          <p className="text-xs text-blue-100/80">
+            Approve new courses, batches, and assignments, and monitor campus operations from one place.
           </p>
         </div>
 
-        {/* Limited Quick Actions */}
-        <div className="flex items-center gap-2 shrink-0 flex-wrap">
-          <Link
-            href="/super-admin/approvals"
-            className="px-3.5 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl text-xs font-bold transition-all shadow-md flex items-center gap-1.5 cursor-pointer"
-          >
-            <CheckSquare className="w-4 h-4" />
-            <span>Review Approvals ({pendingApprovalsCount})</span>
-          </Link>
-          <Link
-            href="/super-admin/users"
-            className="px-3.5 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold transition-all shadow-md flex items-center gap-1.5 cursor-pointer"
-          >
-            <Users className="w-4 h-4" />
-            <span>+ Add New Users</span>
-          </Link>
-          <Link
-            href="/super-admin/finance"
-            className="px-3 py-2 bg-white/10 hover:bg-white/20 text-white border border-white/20 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5"
-          >
-            <BadgeDollarSign className="w-4 h-4 text-emerald-300" />
-            <span>Finance Master</span>
-          </Link>
-          <Link
-            href="/super-admin/academic"
-            className="px-3 py-2 bg-white/10 hover:bg-white/20 text-white border border-white/20 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5"
-          >
-            <Layers className="w-4 h-4 text-cyan-200" />
-            <span>{isSchoolMode ? 'Grades & Curriculum' : 'Academic'}</span>
-          </Link>
-        </div>
+        <Link
+          href="/super-admin/approvals"
+          className="px-4 py-2.5 bg-white text-[#0B2447] hover:bg-slate-100 rounded-xl text-xs font-extrabold transition-colors flex items-center gap-1.5 shadow-md shrink-0"
+        >
+          <CheckCircle2 className="w-4 h-4 text-[#0052CC]" />
+          <span>Review Approvals →</span>
+        </Link>
       </div>
 
-      {/* ─── 2. Key Executive KPIs (Prioritizing Pending Approvals) ─── */}
-      <div className="grid grid-cols-2 lg:grid-cols-6 gap-3 sm:gap-4">
-        {/* Most Important KPI: Pending Approvals */}
-        <div className="col-span-2 lg:col-span-2 bg-gradient-to-br from-amber-500/10 via-amber-500/5 to-white p-4.5 rounded-2xl border-2 border-amber-300 shadow-xs flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-amber-900 flex items-center gap-1.5">
-                <Clock className="w-4 h-4 text-amber-600" />
-                Pending Approvals
-              </span>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800">
-                Action Required
-              </span>
-            </div>
-            <div className="text-3xl font-black text-amber-950 mt-1">
-              {pendingApprovalsCount}
-            </div>
-            <p className="text-xs text-amber-800 mt-1">
-              Requests awaiting Super Admin authorization across Academic & Finance.
-            </p>
+      {/* 3. 4 Clean KPI Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <Link href="/super-admin/institutions" className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs hover:border-[#0052CC]/40 transition">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold text-slate-500 uppercase">Campuses</span>
+            <Building2 className="w-4 h-4 text-[#0052CC]" />
           </div>
+          <p className="text-2xl font-black text-[#0B2447] mt-1">{scopedInstitutions.length}</p>
+          <p className="text-[11px] text-slate-400 mt-0.5">{institutionCategory === 'SCHOOL' ? 'Schools' : institutionCategory === 'COLLEGE' ? 'Colleges' : 'Direct B2C'}</p>
+        </Link>
 
-          <div className="mt-4 pt-3 border-t border-amber-200">
-            <Link
-              href="/super-admin/approvals"
-              className="text-xs font-bold text-amber-900 hover:text-amber-950 flex items-center gap-1 hover:underline"
-            >
-              <span>View Requests in Approval Center</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+        <Link href="/super-admin/courses" className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs hover:border-[#0052CC]/40 transition">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold text-slate-500 uppercase">Courses</span>
+            <BookOpen className="w-4 h-4 text-indigo-600" />
+          </div>
+          <p className="text-2xl font-black text-[#0B2447] mt-1">{counts.courses}</p>
+          <p className="text-[11px] text-slate-400 mt-0.5">Published &amp; Draft</p>
+        </Link>
+
+        <Link href="/super-admin/academic/batches" className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs hover:border-[#0052CC]/40 transition">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold text-slate-500 uppercase">Batches</span>
+            <Layers className="w-4 h-4 text-purple-600" />
+          </div>
+          <p className="text-2xl font-black text-[#0B2447] mt-1">{counts.batches}</p>
+          <p className="text-[11px] text-slate-400 mt-0.5">Active Cohorts</p>
+        </Link>
+
+        <Link href="/super-admin/students" className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs hover:border-[#0052CC]/40 transition">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold text-slate-500 uppercase">Students</span>
+            <GraduationCap className="w-4 h-4 text-emerald-600" />
+          </div>
+          <p className="text-2xl font-black text-[#0B2447] mt-1">{counts.students}</p>
+          <p className="text-[11px] text-slate-400 mt-0.5">Registered Learners</p>
+        </Link>
+      </div>
+
+      {/* 4. Two-Column Clean Hub */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        {/* Left: Active Campuses */}
+        <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 space-y-3.5">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+            <h3 className="text-xs font-extrabold text-[#0B2447] uppercase tracking-wider">
+              {institutionCategory === 'ALL' ? 'Retail Scope' : `Partner Campuses (${scopedInstitutions.length})`}
+            </h3>
+            <Link href="/super-admin/institutions" className="text-xs font-bold text-[#0052CC] hover:underline">
+              View All →
             </Link>
           </div>
-        </div>
-
-        {/* Total Students */}
-        <StatCard
-          title={isSchoolMode ? 'Enrolled Pupils' : 'Total Students'}
-          value={dbMetrics ? dbMetrics.totalStudents.toLocaleString() : '0'}
-          icon={Users}
-          subtext={isOverall ? 'Admitted Students in Supabase' : selectedCollege?.code || 'Enrolled'}
-          iconColor={isSchoolMode ? 'text-emerald-700' : 'text-[#0052CC]'}
-        />
-
-        {/* ISML Central Tutors / Teachers */}
-        <StatCard
-          title={isSchoolMode ? 'Language Teachers' : 'ISML Tutors'}
-          value={dbMetrics ? dbMetrics.totalFaculty : 0}
-          icon={UserCheck}
-          subtext={isOverall ? 'Certified Native Faculty' : `Teaching at ${selectedCollege?.code || 'campus'}`}
-          iconColor="text-emerald-600"
-        />
-
-        {/* Active Courses / Grades */}
-        <StatCard
-          title={isSchoolMode ? 'Grades & Subjects' : 'Active Courses'}
-          value={dbMetrics ? dbMetrics.activeCourses : dbCourses.length}
-          icon={BookOpen}
-          subtext="CEFR Language Catalog"
-          iconColor={isSchoolMode ? 'text-emerald-600' : 'text-indigo-600'}
-        />
-
-        {/* Active Batches / Class Sections */}
-        <StatCard
-          title={isSchoolMode ? 'Class Sections' : 'Active Batches'}
-          value={dbMetrics ? dbMetrics.activeBatches : 0}
-          icon={Layers}
-          subtext="Language Cohorts"
-          iconColor={isSchoolMode ? 'text-teal-600' : 'text-cyan-600'}
-        />
-      </div>
-
-      {/* ─── 3. Main Dashboard Split: Recent Approval Requests vs System Status ─── */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left Column (2 Cols): Courses & Core Systems */}
-        <div className="lg:col-span-2 space-y-6">
-          {/* Real-time Courses & Curriculum Catalog */}
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs p-4 sm:p-5">
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-2">
-                <div className="p-1.5 rounded-lg bg-blue-50 text-[#0052CC]">
-                  <BookOpen className="w-4.5 h-4.5" />
-                </div>
-                <div>
-                  <h2 className="text-sm font-bold text-[#0B2447]">
-                    Live Courses & Curriculum Catalog ({dbCourses.length})
-                  </h2>
-                  <p className="text-[11px] text-slate-500">
-                    Active language courses, CEFR modules & tracks created across academic departments
-                  </p>
-                </div>
-              </div>
-              <Link
-                href="/super-admin/courses"
-                className="text-xs font-bold text-[#0052CC] hover:underline flex items-center gap-1"
-              >
-                <span>All Courses ({dbCourses.length})</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
-            </div>
-
-            <div className="space-y-2.5">
-              {dbCourses.length === 0 ? (
-                <div className="p-6 text-center bg-slate-50 rounded-xl border border-dashed border-slate-200 text-xs text-slate-500">
-                  No courses created yet. New courses submitted from the Academic Manager portal will automatically reflect here.
-                </div>
-              ) : (
-                dbCourses.slice(0, 5).map((crs) => (
-                  <div
-                    key={crs.id}
-                    className="p-3 rounded-xl border border-slate-100 bg-slate-50/70 hover:bg-slate-50 transition-colors flex items-center justify-between gap-3"
-                  >
-                    <div className="space-y-1 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-mono text-[10px] font-black bg-blue-100 text-blue-900 px-1.5 py-0.5 rounded border border-blue-200">
-                          {crs.code}
-                        </span>
-                        <span className="text-[10px] font-bold text-slate-600 bg-white px-1.5 py-0.5 rounded border border-slate-200">
-                          AY {crs.academicYear || '2026–2027'}
-                        </span>
-                        <span className="text-[10px] font-bold text-purple-700 bg-purple-50 px-1.5 py-0.5 rounded">
-                          ⏳ {crs.durationDays ? `${crs.durationDays} Days` : (crs.duration || '90 Days Track')}
-                        </span>
-                        <span
-                          className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-full ${
-                            crs.status === 'PUBLISHED'
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : 'bg-amber-100 text-amber-900'
-                          }`}
-                        >
-                          {crs.status === 'PUBLISHED' ? 'Active ✓' : 'Draft'}
-                        </span>
-                      </div>
-                      <h4 className="text-xs font-bold text-[#0B2447] truncate">{crs.name}</h4>
-                      <p className="text-[10px] text-slate-500">
-                        Lead Faculty: <strong className="text-slate-700">{crs.facultyName || 'Lead Academic Faculty'}</strong> • {crs.teachingHours || 80}h Teaching • {crs.assessmentsCount || 4} Assessments
-                      </p>
-                    </div>
-
-                    <div className="shrink-0 flex items-center gap-1.5">
-                      <Link
-                        href="/super-admin/courses"
-                        className="px-3 py-1.5 bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-[#0052CC] border border-slate-200 rounded-lg text-xs font-bold transition-colors"
-                      >
-                        Manage
-                      </Link>
-                    </div>
+          <div className="divide-y divide-slate-100">
+            {scopedInstitutions.length === 0 ? (
+              <p className="py-4 text-xs text-slate-500">
+                {institutionCategory === 'ALL'
+                  ? 'Direct B2C & individual language enrollments outside college/school campuses.'
+                  : 'No campuses found for this filter.'}
+              </p>
+            ) : (
+              scopedInstitutions.map((inst) => (
+                <div key={inst.id} className="py-3 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-[#0B2447] truncate">{inst.name}</p>
+                    <p className="text-[11px] text-slate-500">{inst.code} • {inst.type}</p>
                   </div>
-                ))
-              )}
-            </div>
-
-            {dbCourses.length > 5 && (
-              <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-                <span>Showing 5 of {dbCourses.length} active courses</span>
-                <Link
-                  href="/super-admin/courses"
-                  className="font-bold text-[#0052CC] hover:underline flex items-center gap-1"
-                >
-                  <span>View All {dbCourses.length} Courses in Catalog</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </Link>
-              </div>
+                  <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-extrabold shrink-0">
+                    ACTIVE
+                  </span>
+                </div>
+              ))
             )}
           </div>
-
-          {/* Quick Access to Core Portals */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <Link
-              href="/super-admin/academic"
-              className={`p-4 bg-white rounded-xl border transition-all shadow-2xs group ${
-                isSchoolMode ? 'hover:border-emerald-300' : 'hover:border-blue-300'
-              }`}
-            >
-              <div className={`p-2 w-fit rounded-lg mb-2 group-hover:scale-105 transition-transform ${
-                isSchoolMode ? 'bg-emerald-50 text-emerald-700' : 'bg-blue-50 text-[#0052CC]'
-              }`}>
-                <Layers className="w-5 h-5" />
-              </div>
-              <h3 className="text-xs font-bold text-slate-900">
-                {isSchoolMode ? 'Grades, Terms & Sections' : 'Academic Structure'}
-              </h3>
-              <p className="text-[11px] text-slate-500 mt-0.5">
-                {isSchoolMode ? 'K-12 Classes, Subjects & CBSE Timetables' : 'Departments, Programs & Batches'}
-              </p>
-            </Link>
-
-            <Link
-              href="/super-admin/finance"
-              className={`p-4 bg-white rounded-xl border transition-all shadow-2xs group ${
-                isSchoolMode ? 'hover:border-teal-300' : 'hover:border-emerald-300'
-              }`}
-            >
-              <div className={`p-2 w-fit rounded-lg mb-2 group-hover:scale-105 transition-transform ${
-                isSchoolMode ? 'bg-teal-50 text-teal-700' : 'bg-emerald-50 text-emerald-600'
-              }`}>
-                <BadgeDollarSign className="w-5 h-5" />
-              </div>
-              <h3 className="text-xs font-bold text-slate-900">
-                {isSchoolMode ? 'School Fee & Kit Ledgers' : 'Finance Master Portal'}
-              </h3>
-              <p className="text-[11px] text-slate-500 mt-0.5">
-                {isSchoolMode ? 'Term Fees, Language Books & Bulk Unlock' : 'Fee Structures & Components'}
-              </p>
-            </Link>
-
-            <Link
-              href="/super-admin/students"
-              className={`p-4 bg-white rounded-xl border transition-all shadow-2xs group ${
-                isSchoolMode ? 'hover:border-purple-300' : 'hover:border-indigo-300'
-              }`}
-            >
-              <div className={`p-2 w-fit rounded-lg mb-2 group-hover:scale-105 transition-transform ${
-                isSchoolMode ? 'bg-purple-50 text-purple-700' : 'bg-indigo-50 text-indigo-600'
-              }`}>
-                <GraduationCap className="w-5 h-5" />
-              </div>
-              <h3 className="text-xs font-bold text-slate-900">
-                {isSchoolMode ? 'School Pupil Directory' : 'College Students Roster'}
-              </h3>
-              <p className="text-[11px] text-slate-500 mt-0.5">
-                {isSchoolMode ? 'Admission IDs, Section Allocations & Wards' : 'Enrolled Undergraduates & Attendance'}
-              </p>
-            </Link>
-          </div>
         </div>
 
-        {/* Right Column (1 Col): System Status & Audit Logs */}
-        <div className="space-y-6">
-          {/* Active Campuses / Institutions Roster Card */}
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs p-4 sm:p-5">
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2">
-                <div className={`p-1.5 rounded-lg ${
-                  isSchoolMode ? 'bg-emerald-50 text-emerald-700' : 'bg-blue-50 text-[#0052CC]'
-                }`}>
-                  {isSchoolMode ? <GraduationCap className="w-4 h-4" /> : <Building2 className="w-4 h-4" />}
-                </div>
-                <div>
-                  <h2 className="text-sm font-bold text-[#0B2447]">
-                    {isSchoolMode ? 'Affiliated K-12 Schools' : 'Affiliated Autonomous Colleges'}
-                  </h2>
-                  <p className="text-[10px] text-slate-400">
-                    {filteredInstitutions.length} {labels.institutionPlural} registered in portal
-                  </p>
-                </div>
-              </div>
-              <Link
-                href="/super-admin/institutions"
-                className={`text-[11px] font-bold hover:underline ${
-                  isSchoolMode ? 'text-emerald-700' : 'text-[#0052CC]'
-                }`}
-              >
-                Manage
-              </Link>
+        {/* Right: Retail Learners + Quick Controls */}
+        <div className="space-y-4">
+          <Link
+            href="/super-admin/students"
+            className="block bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 hover:border-[#0052CC]/40 transition space-y-2"
+          >
+            <div className="flex items-center justify-between">
+              <span className="px-2.5 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-100 text-[10px] font-extrabold uppercase">
+                Retail / Individual
+              </span>
+              <ChevronRight className="w-4 h-4 text-slate-400" />
             </div>
+            <h3 className="text-sm font-black text-[#0B2447]">Retail &amp; Direct Learners</h3>
+            <p className="text-xs text-slate-500">
+              Direct B2C &amp; individual language enrollments outside college/school campuses.
+            </p>
+          </Link>
 
-            <div className="space-y-2">
-              {filteredInstitutions.slice(0, 4).map((inst) => {
-                const isSelected = selectedCollegeId === inst.id;
-                return (
-                  <button
-                    key={inst.id}
-                    type="button"
-                    onClick={() => setSelectedCollegeId(inst.id)}
-                    className={`w-full text-left p-2.5 rounded-xl border transition-all flex items-center justify-between cursor-pointer ${
-                      isSelected
-                        ? isSchoolMode
-                          ? 'bg-emerald-50/80 border-emerald-300 ring-1 ring-emerald-200'
-                          : 'bg-blue-50/80 border-blue-300 ring-1 ring-blue-200'
-                        : 'bg-slate-50/70 border-slate-100 hover:bg-slate-100 hover:border-slate-200'
-                    }`}
-                  >
-                    <div className="min-w-0 pr-2">
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-bold text-xs text-[#0B2447] truncate">{inst.name}</span>
-                        <span className="text-[9px] font-black px-1.5 py-0.2 rounded bg-white border text-slate-600 font-mono">
-                          {inst.code}
-                        </span>
-                      </div>
-                      <p className="text-[10px] text-slate-500 truncate mt-0.5">
-                        {inst.affiliation} • {inst.studentsCount.toLocaleString()} {labels.studentPlural.toLowerCase()}
-                      </p>
-                    </div>
-                    <span className={`text-[9px] font-extrabold px-1.5 py-0.5 rounded-full shrink-0 ${
-                      isSelected
-                        ? isSchoolMode ? 'bg-emerald-600 text-white' : 'bg-[#0052CC] text-white'
-                        : 'bg-slate-200 text-slate-600'
-                    }`}>
-                      {isSelected ? 'Active' : 'Select'}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 space-y-3">
+          <h3 className="text-xs font-extrabold text-[#0B2447] uppercase tracking-wider border-b border-slate-100 pb-3">
+            Quick Controls
+          </h3>
+          {[
+            { label: 'Users & RBAC Roles', href: '/super-admin/users', icon: Users },
+            { label: 'Pending Approvals', href: '/super-admin/approvals', icon: ShieldCheck },
+            { label: 'Live Classes', href: '/super-admin/classes', icon: Video },
+            { label: 'Finance & Treasury', href: '/super-admin/finance', icon: Wallet },
+          ].map((item) => {
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className="flex items-center justify-between p-3 rounded-xl bg-slate-50 hover:bg-blue-50/70 border border-slate-200/70 transition"
+              >
+                <div className="flex items-center gap-2.5">
+                  <Icon className="w-4 h-4 text-[#0052CC]" />
+                  <span className="text-xs font-bold text-[#0B2447]">{item.label}</span>
+                </div>
+                <ChevronRight className="w-4 h-4 text-slate-400" />
+              </Link>
+            );
+          })}
           </div>
         </div>
       </div>

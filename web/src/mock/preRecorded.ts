@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — PRE-RECORDED LECTURE SESSIONS MASTER FIXTURE
+// AiYpan LMS — PRE-RECORDED LECTURE SESSIONS MASTER FIXTURE
 // Shared across Academic Manager (/academic-manager/recorded-sessions) and Student Portal (/pre-recorded)
 // Includes Batch Mapping, Date, Day, Tutor, and Module Details
 // ============================================================================

@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — REFUND POLICIES MASTER
+// AiYpan LMS — REFUND POLICIES MASTER
 // Statutory UGC & Institutional Tuition Refund Percentage Schedules
 // ============================================================================
 
@@ -15,7 +15,6 @@ import {
   ShieldCheck,
   FileText,
 } from 'lucide-react';
-import { mockRefundPolicies } from '@/mock/superAdminData';
 import { RefundPolicy } from '@/types/rbac';
 import StatusBadge from '@/components/common/StatusBadge';
 import { useToast } from '@/context/ToastContext';
@@ -23,7 +22,7 @@ import CreateRefundPolicyDrawer from '@/components/super-admin/finance/CreateRef
 
 export default function RefundPoliciesPage() {
   const { showSuccess } = useToast();
-  const [policies, setPolicies] = useState<RefundPolicy[]>(mockRefundPolicies);
+  const [policies, setPolicies] = useState<RefundPolicy[]>([]);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
 
   const handlePolicyCreated = (newPolicy: RefundPolicy) => {

@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — PARENT: LIVE ATTENDANCE LEDGER (/parent/attendance)
+// AiYpan LMS — PARENT: LIVE ATTENDANCE LEDGER (/parent/attendance)
 // Real-time roll call history, NAAC 75% compliance tracker, leave slips & export
 // ============================================================================
 

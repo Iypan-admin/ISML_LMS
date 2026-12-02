@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — PARENT & GUARDIAN DATA ARCHITECTURE
+// AiYpan LMS — PARENT & GUARDIAN DATA ARCHITECTURE
 // Comprehensive Multi-Child Schema, Academic History, Live Attendance,
 // Gradebook, Live Classes Schedule & Tutor Direct Connect
 // Zero mock data — Dynamically loaded from database

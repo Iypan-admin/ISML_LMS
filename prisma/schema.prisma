@@ -365,6 +365,27 @@ enum SpeakingSubmissionStatusEnum {
   FAILED
 }
 
+enum SpeakingSessionStatusEnum {
+  ACTIVE
+  COMPLETED
+  ABANDONED
+  FAILED
+}
+
+enum SpeakingLearningModeEnum {
+  STRUCTURED
+  PERSONAL_PRACTICE
+}
+
+enum SpeakingScenarioEnum {
+  FREE_CONVERSATION
+  ROLEPLAY
+  TOPIC_SPEAKING
+  PRONUNCIATION_DRILL
+  INTERVIEW_PREP
+  MOCK_EXAM
+}
+
 enum ReadingActivityTypeEnum {
   COMPREHENSION
   JUMBLED_LETTERS
@@ -2033,6 +2054,40 @@ model SpeakingAIEvaluations {
   evaluatedAt           DateTime @default(now())
 
   submission SpeakingAudioSubmissions @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+}
+
+model SpeakingPracticeSessions {
+  id                    String                    @id @default(uuid())
+  tenantId              String
+  studentUserId         String
+  roomName              String                    @unique
+  language              String                    @default("en") // "de", "fr", "es", "ja", "en"
+  proficiencyLevel      String                    @default("A1") // "A1"-"C2", "N5"-"N1"
+  learningMode          SpeakingLearningModeEnum  @default(PERSONAL_PRACTICE)
+  scenario              SpeakingScenarioEnum      @default(FREE_CONVERSATION)
+  courseId              String?
+  lessonId              String?
+  topic                 String?
+  status                SpeakingSessionStatusEnum @default(ACTIVE)
+  startedAt             DateTime                  @default(now())
+  endedAt               DateTime?
+  durationSeconds       Int                       @default(0)
+  totalTurns            Int                       @default(0)
+  pronunciationScorePct Decimal                   @default(0.00) @db.Decimal(5, 2)
+  fluencyScorePct       Decimal                   @default(0.00) @db.Decimal(5, 2)
+  grammarScorePct       Decimal                   @default(0.00) @db.Decimal(5, 2)
+  vocabularyScorePct    Decimal                   @default(0.00) @db.Decimal(5, 2)
+  accuracyScorePct      Decimal                   @default(0.00) @db.Decimal(5, 2)
+  overallScorePct       Decimal                   @default(0.00) @db.Decimal(5, 2)
+  aiFeedbackText        String?
+  rollingSummary        String?
+  evaluationPayload     Json?
+  createdAt             DateTime                  @default(now())
+  updatedAt             DateTime                  @updatedAt
+
+  @@index([tenantId, studentUserId])
+  @@index([status, startedAt])
+  @@index([language, proficiencyLevel])
 }
 
 // ============================================================================

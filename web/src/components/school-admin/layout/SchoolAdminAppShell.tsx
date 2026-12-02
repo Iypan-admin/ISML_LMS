@@ -113,7 +113,7 @@ export default function SchoolAdminAppShell({ children }: { children: React.Reac
     } catch { }
 
     // Fetch genuine schools from backend
-    fetch('https://ismllms-production.up.railway.app/api/portals/institutions')
+    fetch('/api/portals/institutions')
       .then((res) => res.json())
       .then((json) => {
         if (json && json.data) {
@@ -135,7 +135,7 @@ export default function SchoolAdminAppShell({ children }: { children: React.Reac
             </div>
             <div>
               <div className="flex items-center gap-1.5">
-                <span className="font-black text-sm text-white tracking-tight">ISML LMS</span>
+                <span className="font-black text-sm text-white tracking-tight">AiYpan</span>
                 <span className="text-[9px] font-black uppercase px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
                   SCHOOL ADMIN
                 </span>
@@ -281,7 +281,7 @@ export default function SchoolAdminAppShell({ children }: { children: React.Reac
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full">
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 w-full w-full">
           {children}
         </main>
       </div>

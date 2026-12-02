@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — PERMISSION REGISTRY
+// AiYpan LMS — PERMISSION REGISTRY
 // Centralized MODULE_RESOURCE_ACTION Permission Definitions
 // Enhanced with Approval Workflow and Master Finance Entitlements
 // ============================================================================

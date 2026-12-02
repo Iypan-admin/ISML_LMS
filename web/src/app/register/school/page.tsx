@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML LMS — FULL-SCREEN 4-STEP SCHOOL ADMISSION WIZARD FORM (/register/school)
+// AiYpan — FULL-SCREEN 4-STEP SCHOOL ADMISSION WIZARD FORM (/register/school)
 // Step 1: Admission Mode, School Campus Name & Address Details
 // Step 2: Pupil Grade, Board & Parent / Guardian Contact Details
 // Step 3: Foreign Language Program Track & Schedule Slots
@@ -42,37 +42,15 @@ import { EnrollmentMode } from '@/types/sales';
 
 const partnerSchools = [
   {
-    id: 'school-01',
-    name: 'Delhi Public School (DPS International Campus)',
-    code: 'DPS-INT-CHE',
-    board: 'CBSE',
-    campusArea: 'Greenways Road, R.A. Puram',
-    city: 'Chennai',
+    id: 'SIVA-LIONS',
+    name: 'Sivakasi Lions Matriculation Higher Secondary School',
+    code: 'SIVA-LIONS',
+    board: 'Matriculation',
+    campusArea: 'Sivakasi',
+    city: 'Sivakasi',
     state: 'Tamil Nadu',
-    pincode: '600028',
-    principalContact: 'Mrs. Radhika Sundaram (Vice Principal)',
-  },
-  {
-    id: 'school-02',
-    name: 'National Public School (NPS Senior Wing)',
-    code: 'NPS-SR-CHE',
-    board: 'CBSE',
-    campusArea: 'Harrington Road, Chetpet',
-    city: 'Chennai',
-    state: 'Tamil Nadu',
-    pincode: '600031',
-    principalContact: 'Mr. Venkatesh Raghavan (Academic Coordinator)',
-  },
-  {
-    id: 'school-03',
-    name: 'DAV Senior Secondary Academy',
-    code: 'DAV-SSA-CHE',
-    board: 'CBSE',
-    campusArea: 'Anna Nagar West 2nd Avenue',
-    city: 'Chennai',
-    state: 'Tamil Nadu',
-    pincode: '600040',
-    principalContact: 'Dr. Anandhakumar V. (Head of Languages)',
+    pincode: '626123',
+    principalContact: 'Academic Coordinator',
   },
 ];
 
@@ -276,7 +254,7 @@ export default function SchoolRegistrationPage() {
       }).catch(() => null);
 
       // 3. Dispatch to remote backend if online
-      fetch('https://ismllms-production.up.railway.app/api/portals/admissions/register', {
+      fetch('/api/portals/admissions/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(studentPayload),

@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — ACADEMIC MANAGER: PROGRAMS (/academic-manager/programs)
+// AiYpan LMS — ACADEMIC MANAGER: PROGRAMS (/academic-manager/programs)
 // Degree Programs, Foreign Language Diploma Pathways, Semesters & Batches
 // ============================================================================
 
@@ -11,7 +11,6 @@ import Breadcrumbs from '@/components/common/Breadcrumbs';
 import DataTable, { Column } from '@/components/common/DataTable';
 import StatusBadge from '@/components/common/StatusBadge';
 import { Program } from '@/types/rbac';
-import { mockPrograms, mockDepartments } from '@/mock/superAdminData';
 import CreateProgramDrawer from '@/components/super-admin/academic/CreateProgramDrawer';
 import ProgramDetailDrawer from '@/components/super-admin/academic/ProgramDetailDrawer';
 import DeleteConfirmDrawer from '@/components/common/DeleteConfirmDrawer';
@@ -22,7 +21,7 @@ import { useToast } from '@/context/ToastContext';
 export default function AcademicManagerProgramsPage() {
   const { showSuccess } = useToast();
   const { selectedCollegeId, isOverall } = useCollege();
-  const [programs, setPrograms] = useState<Program[]>(mockPrograms);
+  const [programs, setPrograms] = useState<Program[]>([]);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [editProgram, setEditProgram] = useState<Program | null>(null);
   const [deleteProgram, setDeleteProgram] = useState<Program | null>(null);
@@ -30,7 +29,7 @@ export default function AcademicManagerProgramsPage() {
 
   const displayPrograms = programs.filter((p) => {
     if (isOverall) return true;
-    const dept = mockDepartments.find((d) => d.id === p.departmentId);
+    const dept = ([] as any[]).find((d) => d.id === p.departmentId);
     return !dept?.institutionId || dept.institutionId === selectedCollegeId;
   });
 

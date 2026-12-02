@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — FINANCE MANAGER NOTIFICATIONS PAGE
+// AiYpan LMS — FINANCE MANAGER NOTIFICATIONS PAGE
 // ============================================================================
 
 "use client";

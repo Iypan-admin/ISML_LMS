@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — ASSIGN TUTOR ROLE DRAWER
+// AiYpan LMS — ASSIGN TUTOR ROLE DRAWER
 // Multi-Role Faculty Allocation Engine: Lead, Substitute, Doubt Solver, Assistant Tutor
 // ============================================================================
 
@@ -29,14 +29,11 @@ import {
 import {
   FacultyAllocationItem,
   TutorRoleType,
-  mockFacultyMembers,
-  mockFacultyAllocations,
   FacultyMember
 } from '@/mock/facultyAssignments';
-import { mockSubjects } from '@/mock/superAdminData';
-import realDbCourses from '@/lib/realDbCourses.json';
-import realDbBatches from '@/lib/realDbBatches.json';
-import realDbInstitutions from '@/lib/realDbInstitutions.json';
+const realDbCourses: any[] = [];
+const realDbBatches: any[] = [];
+const realDbInstitutions: any[] = [];
 import { useToast } from '@/context/ToastContext';
 
 interface AssignTutorDrawerProps {
@@ -58,9 +55,9 @@ export default function AssignTutorDrawer({
 
   const [tutorRole, setTutorRole] = useState<TutorRoleType>(defaultRole);
 
-  const [selectedSubjectId, setSelectedSubjectId] = useState(mockSubjects[0]?.id || 'subj-fr101');
+  const [selectedSubjectId, setSelectedSubjectId] = useState('subj-fr101');
   const selectedSubject = useMemo(() => {
-    return mockSubjects.find(s => s.id === selectedSubjectId) || mockSubjects[0];
+    return null;
   }, [selectedSubjectId]);
 
   // Determine Language Family
@@ -183,7 +180,7 @@ export default function AssignTutorDrawer({
     }
     return {
       id: `batch-${institutionType.toLowerCase()}-01`,
-      name: institutionType === 'COLLEGE' ? 'MRNG BATCH (The American College)' : 'Sivakasi Lions French Cohort A',
+      name: 'Morning Batch',
     };
   }, [availableBatches, selectedBatchId, institutionType]);
 
@@ -208,7 +205,7 @@ export default function AssignTutorDrawer({
     if (!selectedFaculty || scheduleSlot.includes('Standby')) return null;
 
     // Check if the selected faculty is ALREADY assigned to ANY batch in this EXACT same schedule slot
-    const existingFacultyAllocation = mockFacultyAllocations.find(alloc => 
+    const existingFacultyAllocation = ([] as any[]).find(alloc => 
       alloc.facultyId === selectedFaculty.id &&
       alloc.scheduleSlots.some(s => s.toLowerCase().includes(scheduleSlot.toLowerCase()))
     );
@@ -226,7 +223,7 @@ export default function AssignTutorDrawer({
 
     // Also check if the TARGET BATCH already has another Lead Trainer in this same slot
     if (tutorRole === 'LEAD_TRAINER') {
-      const batchClash = mockFacultyAllocations.find(alloc =>
+      const batchClash = ([] as any[]).find(alloc =>
         alloc.batchId === selectedBatch?.id &&
         alloc.tutorRole === 'LEAD_TRAINER' &&
         alloc.scheduleSlots.some(s => s.toLowerCase().includes(scheduleSlot.toLowerCase()))
@@ -517,7 +514,7 @@ export default function AssignTutorDrawer({
                   onChange={(e) => setSelectedSubjectId(e.target.value)}
                   className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
                 >
-                  {mockSubjects.map((s) => (
+                  {([] as any[]).map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.code} — {s.name}
                     </option>
@@ -589,7 +586,7 @@ export default function AssignTutorDrawer({
                 >
                   {availableBatches.length === 0 ? (
                     <option value="batch-default-01">
-                      {institutionType === 'COLLEGE' ? 'MRNG BATCH (The American College)' : 'Sivakasi Lions French Cohort A'}
+                      Morning Batch
                     </option>
                   ) : (
                     availableBatches.map((b) => (

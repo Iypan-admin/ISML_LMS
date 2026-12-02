@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — REUSABLE SLIDE-OVER DELETE CONFIRMATION DRAWER
+// AiYpan LMS — REUSABLE SLIDE-OVER DELETE CONFIRMATION DRAWER
 // Replaces standard browser alerts & modals with a sleek right-side drawer
 // ============================================================================
 

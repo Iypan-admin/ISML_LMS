@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML LMS — SALES MANAGER NAVIGATION DEFINITION
+// AiYpan — SALES MANAGER NAVIGATION DEFINITION
 // ============================================================================
 
 export interface SalesMenuItem {

@@ -28,8 +28,13 @@ import {
   AlertTriangle
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { currentStudent } from '@/mock/students';
-import { mockNotifications } from '@/mock/notifications';
+const currentStudent = {
+  name: 'Student',
+  rollNo: '',
+  subLevel: '',
+  collegeName: 'AiYpan',
+  avatarUrl: '/brand/aiypan-icon.png',
+};
 
 const mobileNavLinks = [
   { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
@@ -53,22 +58,26 @@ export default function Header() {
   const router = useRouter();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showSignOutModal, setShowSignOutModal] = useState(false);
-  const unreadCount = mockNotifications.filter(n => !n.isRead).length;
+  const [showAccountMenu, setShowAccountMenu] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [passwordSaved, setPasswordSaved] = useState(false);
+  const unreadCount = 0;
 
   if (pathname === '/login') return null;
 
   return (
     <>
-      <header className="fixed lg:sticky top-0 left-0 right-0 lg:left-auto lg:right-auto z-50 bg-white/98 backdrop-blur-md border-b border-slate-200 px-4 py-2.5 flex items-center justify-between shadow-2xs w-full transition-all">
+      <header className="fixed lg:sticky top-0 left-0 right-0 lg:left-auto lg:right-auto z-50 bg-white/90 backdrop-blur-xl border-b border-slate-200/80 px-3.5 sm:px-4 py-2 sm:py-2.5 flex items-center justify-between shadow-2xs w-full transition-all">
         {/* Left: Mobile Brand Logo & Search */}
         <div className="flex items-center gap-3">
           <Link href="/dashboard" className="flex items-center gap-2 lg:hidden">
             <div className="relative w-8 h-8 shrink-0">
-              <Image src="/logo.png" alt="ISML Logo" fill sizes="32px" className="object-contain" priority />
+              <Image src="/brand/aiypan-icon.png" unoptimized alt="ISML Logo" fill sizes="32px" className="object-contain" priority />
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
-              <span className="font-extrabold text-sm text-[#0B2447] tracking-tight">ISML LMS</span>
-              <span className="px-1.5 py-0.5 rounded text-[9px] font-black bg-[#0052CC] text-white tracking-wider">
+              <span className="font-extrabold text-sm text-[#0B2447] tracking-tight">AiYpan</span>
+              <span className="hidden sm:inline-block px-1.5 py-0.5 rounded text-[9px] font-black bg-[#0052CC] text-white tracking-wider">
                 STUDENT
               </span>
             </div>
@@ -123,12 +132,6 @@ export default function Header() {
             <span>{currentStudent.collegeName}</span>
           </div>
 
-          {/* User Avatar */}
-          <Link href="/profile" className="flex items-center gap-2 pl-1 border-l border-slate-200 hover:opacity-90">
-            <div className="relative w-8 h-8 rounded-full overflow-hidden border border-[#0052CC] shrink-0 shadow-2xs">
-              <Image src={currentStudent.avatarUrl} alt={currentStudent.name} fill className="object-cover" />
-            </div>
-          </Link>
         </div>
       </header>
 
@@ -147,10 +150,10 @@ export default function Header() {
             <div className="p-4 border-b border-[#1E3A8A] flex items-center justify-between bg-[#071730]">
               <div className="flex items-center gap-3">
                 <div className="relative w-9 h-9 rounded-xl overflow-hidden bg-white p-1 border border-slate-300 shrink-0">
-                  <Image src="/logo.png" alt="ISML Logo" fill className="object-contain" />
+                  <Image src="/brand/aiypan-icon.png" unoptimized alt="ISML Logo" fill className="object-contain" />
                 </div>
                 <div>
-                  <h2 className="font-extrabold text-sm text-white">ISML LMS Portal</h2>
+                  <h2 className="font-extrabold text-sm text-white">AiYpan Portal</h2>
                   <p className="text-[10px] text-cyan-300 font-mono">{currentStudent.collegeName}</p>
                 </div>
               </div>

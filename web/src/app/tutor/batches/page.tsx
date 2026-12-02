@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — TUTOR: MY BATCHES & ENROLLED STUDENTS (/tutor/batches)
+// AiYpan LMS — TUTOR: MY BATCHES & ENROLLED STUDENTS (/tutor/batches)
 // Step-by-Step Clean & User-Friendly Hierarchy:
 // STEP 1: Select Course (French A1, French A2, French B1, French B2) in pastel cards
 // STEP 2: View and Select Batches under that specific course
@@ -100,10 +100,18 @@ const PASTEL_STYLES = [
 
 export default function TutorBatchesPage() {
   const { currentFaculty, myAllocations } = useTutor();
-  const [coursesPortfolio, setCoursesPortfolio] = useState<CoursePortfolioItem[]>([]);
+  const [coursesPortfolio, setCoursesPortfolio] = useState<CoursePortfolioItem[]>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const cached = sessionStorage.getItem('isml_tutor_batches_cache');
+        if (cached) return JSON.parse(cached);
+      } catch {}
+    }
+    return [];
+  });
   const [selectedCourseId, setSelectedCourseId] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState('');
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(false);
 
   // Fetch live courses and batches dynamically, filtered by tutor's allocations with 0ms fast cache
   useEffect(() => {
@@ -122,7 +130,7 @@ export default function TutorBatchesPage() {
           fastFetch('/api/portals/batches', (bJson) => {
             if (bJson?.data) rawBatches = bJson.data;
           }),
-          fastFetch('/api/portals/students?collegeId=AMER-COL', (sJson) => {
+          fastFetch('/api/portals/students', (sJson) => {
             if (sJson?.data) rawStudents = sJson.data;
           }),
         ]);
@@ -178,41 +186,38 @@ export default function TutorBatchesPage() {
               // Filter students strictly belonging to this batch's institution (e.g. The American College)
               const batchInstitutionId = b.institutionId || '521323cd-00da-49a6-98ed-6b7918d181b4';
               const collegeStudents = (rawStudents || []).filter((std: any) => {
-                const tenantId = std.tenantId || std.institutionId;
-                const tenantCode = std.tenantCode || '';
-                const tenantName = (std.tenantName || '').toLowerCase();
-                // Strictly exclude any Lions School / other tenants
-                if (/lion|siva|school/i.test(tenantCode) || /lion|siva|school/i.test(tenantName)) {
-                  return false;
+                if (std.batchName && b.name) {
+                  return std.batchName.toLowerCase().includes(b.name.toLowerCase());
                 }
-                return (
-                  tenantId === batchInstitutionId ||
-                  tenantId === '521323cd-00da-49a6-98ed-6b7918d181b4' ||
-                  tenantCode === 'AMER-COL' ||
-                  tenantName.includes('american')
-                );
+                const tenantId = std.collegeId || std.tenantId || std.institutionId;
+                return tenantId === batchInstitutionId;
               });
 
-              // Map real students for this batch
+              // Map strictly live DB students for this batch (zero hardcoded mock values)
               const batchStudents: BatchStudent[] = collegeStudents.map((std: any, sIdx: number) => ({
                 id: std.id || std.studentId || `std-${sIdx + 1}`,
-                name: std.name || 'Verified Student',
-                rollNo: std.studentId || std.rollNo || `AMER-STD-${100 + sIdx}`,
-                email: std.email || `student${sIdx + 1}@americancollege.edu.in`,
-                mobile: std.phone || std.mobile || '+91 98401 12345',
-                avatarUrl: `https://images.unsplash.com/photo-${1534528741775 + sIdx}?w=150`,
-                collegeName: std.tenantName || 'The American College',
-                attendancePercentage: std.attendancePercentage || 95,
-                cefrLevel: 'A1',
-                lsrwStatus: {
-                  listening: 85,
-                  speaking: 88,
-                  reading: 82,
-                  writing: 80,
+                name: std.name || 'Student',
+                rollNo: std.studentId || std.rollNo || '—',
+                email: std.email || '—',
+                mobile: std.phone || std.mobile || '—',
+                avatarUrl: '',
+                collegeName: std.tenantName || std.collegeName || '—',
+                attendancePercentage: typeof std.attendancePercentage === 'number' ? std.attendancePercentage : 0,
+                cefrLevel: std.currentLevel || std.cefrLevel || 'A1',
+                lsrwStatus: std.lsrwStatus || {
+                  listening: 0,
+                  speaking: 0,
+                  reading: 0,
+                  writing: 0,
                 },
-                assessmentsCompleted: 12,
-                doubtsRaised: 1,
-                gradeStatus: 'EXCELLENT',
+                assessmentsCompleted: typeof std.assessmentsCompleted === 'number' ? std.assessmentsCompleted : 0,
+                doubtsRaised: typeof std.doubtsRaised === 'number' ? std.doubtsRaised : 0,
+                gradeStatus:
+                  (std.attendancePercentage ?? 0) >= 85
+                    ? 'EXCELLENT'
+                    : (std.attendancePercentage ?? 0) >= 70
+                    ? 'GOOD'
+                    : 'NEEDS_ATTENTION',
               }));
 
               return {
@@ -223,7 +228,7 @@ export default function TutorBatchesPage() {
                 schedule,
                 dutyRole,
                 dutyBadgeColor: 'bg-blue-50 text-[#0052CC] border-blue-200',
-                studentsCount: batchStudents.length > 0 ? batchStudents.length : (b.studentsCount || 10),
+                studentsCount: batchStudents.length > 0 ? batchStudents.length : (b.studentsCount || 0),
                 students: batchStudents,
               };
             });
@@ -241,6 +246,9 @@ export default function TutorBatchesPage() {
 
         if (!isCancelled) {
           setCoursesPortfolio(portfolio);
+          try {
+            sessionStorage.setItem('isml_tutor_batches_cache', JSON.stringify(portfolio));
+          } catch {}
           if (portfolio.length > 0) {
             setSelectedCourseId((prev) => prev || portfolio[0].id);
           }
@@ -302,13 +310,8 @@ export default function TutorBatchesPage() {
   }, [currentBatches, searchQuery]);
 
   return (
-    <div className="space-y-6 pb-12 font-sans relative">
-      <Breadcrumbs
-        items={[
-          { label: 'Faculty Console', href: '/tutor/dashboard' },
-          { label: 'Assigned Cohorts & Student Directory' },
-        ]}
-      />
+    <div className="-m-4 sm:-m-6 min-h-[calc(100dvh-4rem)] bg-[#F7F6FB] text-slate-900 px-3.5 py-4 pb-24 sm:p-6 lg:p-8 font-sans relative">
+      <div className="max-w-7xl mx-auto space-y-5">
 
       {/* ─── Page Header Title ─── */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -498,30 +501,6 @@ export default function TutorBatchesPage() {
                     </div>
                   </div>
 
-                  {/* Avatar Peek Preview */}
-                  <div className="flex items-center gap-2 pt-1">
-                    {b.students.length > 0 ? (
-                      <>
-                        <div className="flex -space-x-2 overflow-hidden">
-                          {b.students.slice(0, 4).map((st) => (
-                            <img
-                              key={st.id}
-                              src={st.avatarUrl}
-                              alt={st.name}
-                              className="inline-block h-6 w-6 rounded-full ring-2 ring-white object-cover"
-                            />
-                          ))}
-                        </div>
-                        <span className="text-[11px] font-bold text-slate-500">
-                          +{b.studentsCount > 4 ? b.studentsCount - 4 : 0} enrolled students
-                        </span>
-                      </>
-                    ) : (
-                      <span className="text-[11px] font-medium text-slate-400 italic">
-                        No learners enrolled yet
-                      </span>
-                    )}
-                  </div>
                 </div>
 
                 {/* Action Buttons: High-Fidelity Professional Bar */}
@@ -557,15 +536,6 @@ export default function TutorBatchesPage() {
                     >
                       <CheckSquare className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                       <span>Take Attendance</span>
-                    </Link>
-
-                    <Link
-                      href="/tutor/live-classes"
-                      className="flex-1 sm:flex-initial px-3 py-2 bg-[#0052CC] hover:bg-blue-700 active:scale-95 text-white rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-xs hover:shadow-md cursor-pointer"
-                      title="Enter live webinar broadcast studio"
-                    >
-                      <Radio className="w-3.5 h-3.5 animate-pulse text-cyan-300 shrink-0" />
-                      <span>Live Studio</span>
                     </Link>
                   </div>
                 </div>
@@ -627,11 +597,9 @@ export default function TutorBatchesPage() {
 
                   {/* Student Header Card */}
                   <div className="p-4 bg-gradient-to-r from-blue-50 to-indigo-50/50 rounded-2xl border border-blue-200/80 flex items-center gap-3.5">
-                    <img
-                      src={inspectStudent.avatarUrl}
-                      alt={inspectStudent.name}
-                      className="w-14 h-14 rounded-full object-cover ring-2 ring-white shadow-xs"
-                    />
+                    <div className="w-12 h-12 rounded-2xl bg-indigo-600 text-white font-black text-base flex items-center justify-center shrink-0 shadow-xs">
+                      {(inspectStudent.name || 'S').charAt(0).toUpperCase()}
+                    </div>
                     <div>
                       <h3 className="text-sm font-black text-slate-900">{inspectStudent.name}</h3>
                       <p className="text-xs text-blue-700 font-mono font-bold">{inspectStudent.rollNo}</p>
@@ -742,11 +710,9 @@ export default function TutorBatchesPage() {
                           className="p-3.5 rounded-xl border border-slate-200/90 hover:border-blue-300 hover:bg-slate-50/50 transition-all flex items-center justify-between gap-3 bg-white"
                         >
                           <div className="flex items-center gap-3 min-w-0">
-                            <img
-                              src={st.avatarUrl}
-                              alt={st.name}
-                              className="w-10 h-10 rounded-full object-cover ring-2 ring-slate-100 shrink-0"
-                            />
+                            <div className="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-700 font-extrabold text-xs flex items-center justify-center shrink-0">
+                              {(st.name || 'S').charAt(0).toUpperCase()}
+                            </div>
                             <div className="min-w-0">
                               <h4 className="text-xs font-bold text-slate-900 truncate">{st.name}</h4>
                               <p className="text-[11px] font-mono text-slate-500">{st.rollNo}</p>
@@ -796,6 +762,7 @@ export default function TutorBatchesPage() {
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 }

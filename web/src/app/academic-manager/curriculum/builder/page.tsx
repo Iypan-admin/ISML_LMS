@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — ADVANCED 3-PANEL COURSE BUILDER STUDIO
+// AiYpan LMS — ADVANCED 3-PANEL COURSE BUILDER STUDIO
 // Modeled directly after NEET Platform Enterprise Course Builder Architecture:
 // 1. Left Panel: Interactive Course Syllabus Tree (Subjects -> Chapters -> Topics)
 // 2. Center Panel: Modular Content Block Workspace (Key Concept, Notes, Formulas, 
@@ -62,13 +62,6 @@ import {
 } from 'lucide-react';
 import Breadcrumbs from '@/components/common/Breadcrumbs';
 import StatusBadge from '@/components/common/StatusBadge';
-import {
-  mockCourses,
-  mockSubjects,
-  mockLevels,
-  mockModules,
-  mockTopics,
-} from '@/mock/superAdminData';
 import { useToast } from '@/context/ToastContext';
 
 // Block types matching NEET_platform & ISML language pedagogy
@@ -207,7 +200,7 @@ function NeetCourseBuilderContent() {
   const searchParams = useSearchParams();
   const { showSuccess, showError } = useToast();
 
-  const courseIdParam = searchParams.get('courseId') || mockCourses[0]?.id || 'crs-01';
+  const courseIdParam = searchParams.get('courseId') || 'crs-01';
   const topicIdParam = searchParams.get('topicId') || '';
   const moduleIdParam = searchParams.get('moduleId') || '';
   const subjectIdParam = searchParams.get('subjectId') || '';
@@ -215,13 +208,13 @@ function NeetCourseBuilderContent() {
   // Active Selected Course
   const [activeCourseId, setActiveCourseId] = useState(courseIdParam);
   const selectedCourse = useMemo(() => {
-    return mockCourses.find((c) => c.id === activeCourseId) || mockCourses[0];
+    return null;
   }, [activeCourseId]);
 
   // Selected Topic in outline
   const [selectedTopicId, setSelectedTopicId] = useState<string>(() => {
     if (topicIdParam) return topicIdParam;
-    return mockTopics[0]?.id || 'top-fr-01';
+    return 'top-fr-01';
   });
 
   // Expanded nodes state
@@ -240,7 +233,7 @@ function NeetCourseBuilderContent() {
 
   // Active Topic entity
   const activeTopic = useMemo(() => {
-    return mockTopics.find((t) => t.id === selectedTopicId) || mockTopics[0];
+    return null;
   }, [selectedTopicId]);
 
   // Topic Metadata in right properties panel
@@ -365,7 +358,7 @@ function NeetCourseBuilderContent() {
   // Update properties when selected topic changes
   const handleSelectTopic = (topicId: string) => {
     setSelectedTopicId(topicId);
-    const found = mockTopics.find((t) => t.id === topicId);
+    const found = ([] as any[]).find((t) => t.id === topicId);
     if (found) {
       setTopicName(found.title);
       setTopicObjective(found.learningObjective);
@@ -586,17 +579,17 @@ function NeetCourseBuilderContent() {
                 </span>
               </div>
               <span className="text-[10px] font-bold bg-white text-slate-600 px-2 py-0.5 rounded-full border border-slate-200/70 shadow-2xs">
-                {mockModules.length} Chapters
+                {0} Chapters
               </span>
             </div>
 
             {/* Tree Container with Level Grouping (e.g. A1, A2 or N5, N4) */}
             <div className="flex-1 overflow-y-auto p-3 space-y-3">
-              {mockLevels.slice(0, 3).map((lvl) => {
-                const lvlModules = mockModules.filter(
+              {([] as any[]).slice(0, 3).map((lvl) => {
+                const lvlModules = ([] as any[]).filter(
                   (m) => m.levelId === lvl.id || (m.subjectId === lvl.subjectId && m.levelCode === lvl.levelCode)
                 );
-                const lvlTopicsCount = mockTopics.filter((t) => lvlModules.some((m) => m.id === t.moduleId)).length;
+                const lvlTopicsCount = ([] as any[]).filter((t) => lvlModules.some((m) => m.id === t.moduleId)).length;
 
                 return (
                   <div key={lvl.id} className="space-y-2">
@@ -615,9 +608,9 @@ function NeetCourseBuilderContent() {
 
                     {/* Modules under this level */}
                     <div className="space-y-2 pl-1.5 border-l-2 border-purple-200/70">
-                      {(lvlModules.length > 0 ? lvlModules : mockModules.slice(0, 1)).map((mod) => {
+                      {lvlModules.map((mod) => {
                         const isExpanded = expandedModules[mod.id] ?? true;
-                        const modTopics = mockTopics.filter((t) => t.moduleId === mod.id);
+                        const modTopics = ([] as any[]).filter((t) => t.moduleId === mod.id);
 
                         return (
                           <div key={mod.id} className="rounded-xl border border-slate-200 bg-slate-50/40 overflow-hidden transition-all">

@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — MODULES MANAGEMENT
+// AiYpan LMS — MODULES MANAGEMENT
 // ============================================================================
 
 "use client";
@@ -11,7 +11,6 @@ import DataTable, { Column } from '@/components/common/DataTable';
 import StatusBadge from '@/components/common/StatusBadge';
 import { Can } from '@/context/AuthRbacContext';
 import { AcademicModule } from '@/types/rbac';
-import { mockModules, mockSubjects, mockPrograms, mockDepartments } from '@/mock/superAdminData';
 import CreateModuleDrawer from '@/components/super-admin/academic/CreateModuleDrawer';
 import DeleteConfirmDrawer from '@/components/common/DeleteConfirmDrawer';
 import CollegeFilterBar from '@/components/common/CollegeFilterBar';
@@ -21,7 +20,7 @@ import { useToast } from '@/context/ToastContext';
 export default function ModulesPage() {
   const { showSuccess } = useToast();
   const { selectedCollegeId, isOverall } = useCollege();
-  const [modules, setModules] = useState<AcademicModule[]>(mockModules);
+  const [modules, setModules] = useState<AcademicModule[]>([]);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [editModule, setEditModule] = useState<AcademicModule | null>(null);
   const [deleteModule, setDeleteModule] = useState<AcademicModule | null>(null);
@@ -29,9 +28,9 @@ export default function ModulesPage() {
   // Filter modules based on selected college or overall
   const displayModules = modules.filter((m) => {
     if (isOverall) return true;
-    const sub = mockSubjects.find((s) => s.id === m.subjectId);
-    const prog = mockPrograms.find((p) => p.id === sub?.programId);
-    const dept = mockDepartments.find((d) => d.id === prog?.departmentId);
+    const sub = ([] as any[]).find((s) => s.id === m.subjectId);
+    const prog = ([] as any[]).find((p) => p.id === sub?.programId);
+    const dept = ([] as any[]).find((d) => d.id === prog?.departmentId);
     return !dept?.institutionId || dept.institutionId === selectedCollegeId;
   });
 

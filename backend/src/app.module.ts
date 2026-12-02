@@ -6,6 +6,7 @@ import { PrismaModule } from './prisma/prisma.module';
 import { AuthModule } from './auth/auth.module';
 import { LiveClassesModule } from './live-classes/live-classes.module';
 import { PortalsDataModule } from './portals/portals.module';
+import { SpeakingModule } from './speaking/speaking.module';
 
 @Module({
   imports: [
@@ -14,6 +15,7 @@ import { PortalsDataModule } from './portals/portals.module';
     AuthModule,
     LiveClassesModule,
     PortalsDataModule,
+    SpeakingModule,
   ],
   controllers: [AppController],
   providers: [AppService],

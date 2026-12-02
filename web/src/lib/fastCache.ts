@@ -71,29 +71,23 @@ export function prefetchAllPortalData() {
   if (typeof window === 'undefined') return;
 
   const endpoints = [
-    'https://ismllms-production.up.railway.app/api/portals/student/learning',
-    'https://ismllms-production.up.railway.app/api/portals/student/profile',
-    'https://ismllms-production.up.railway.app/api/live-classes',
-    'https://ismllms-production.up.railway.app/api/portals/batches',
-    'https://ismllms-production.up.railway.app/api/portals/courses',
-    'https://ismllms-production.up.railway.app/api/portals/faculty',
-    'https://ismllms-production.up.railway.app/api/portals/approvals',
-    'https://ismllms-production.up.railway.app/api/portals/executive-metrics',
-    'https://ismllms-production.up.railway.app/api/portals/institutions',
-    'https://ismllms-production.up.railway.app/api/portals/recordings',
-    'https://ismllms-production.up.railway.app/api/portals/users',
-    'https://ismllms-production.up.railway.app/api/portals/finance/fee-structures',
-    'https://ismllms-production.up.railway.app/api/portals/college/bulk-payments',
-    'https://ismllms-production.up.railway.app/api/portals/curriculum-matrices/schools',
-    'https://ismllms-production.up.railway.app/api/portals/curriculum-matrices/colleges',
+    '/api/live-classes',
+    '/api/portals/batches',
+    '/api/portals/courses',
+    '/api/portals/faculty',
+    '/api/portals/approvals',
+    '/api/portals/institutions',
+    '/api/portals/users',
+    '/api/portals/students',
+    '/api/portals/assignments',
   ];
 
   endpoints.forEach((url) => {
     if (!fastCache.get(url)) {
       fetch(url)
-        .then((r) => r.json())
+        .then((r) => (r.ok ? r.json() : null))
         .then((data) => {
-          fastCache.set(url, data);
+          if (data) fastCache.set(url, data);
         })
         .catch(() => {});
     }

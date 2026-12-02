@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — TOAST NOTIFICATION SYSTEM
+// AiYpan LMS — TOAST NOTIFICATION SYSTEM
 // Non-intrusive, animated, accessible feedback toasts (Replaces native alerts)
 // ============================================================================
 
@@ -27,12 +27,22 @@ interface ToastContextType {
 
 const ToastContext = createContext<ToastContextType | null>(null);
 
+function sanitizeMessage(raw: string): string {
+  const msg = String(raw || '').trim();
+  if (!msg) return 'Something went wrong. Please try again.';
+  if (/prisma|constraint|invocation|fkey|sql|column|econnrefused|typeerror|referenceerror|unexpected token/i.test(msg)) {
+    return 'Unable to complete this action. Please check your details and try again.';
+  }
+  return msg;
+}
+
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   const addToast = useCallback((type: ToastType, message: string, title?: string) => {
+    const cleanMsg = type === 'ERROR' ? sanitizeMessage(message) : message;
     const id = `toast-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
-    const newToast: ToastMessage = { id, type, title, message };
+    const newToast: ToastMessage = { id, type, title, message: cleanMsg };
     setToasts((prev) => [...prev, newToast]);
 
     // Auto-dismiss after 4.5 seconds
@@ -40,6 +50,19 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 4500);
   }, []);
+
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const origAlert = window.alert;
+    window.alert = (msg?: any) => {
+      const text = String(msg ?? '');
+      const isErr = /error|fail|invalid|unable|violat|denied|not found/i.test(text);
+      addToast(isErr ? 'ERROR' : 'INFO', sanitizeMessage(text), isErr ? 'Action Failed' : 'Notice');
+    };
+    return () => {
+      window.alert = origAlert;
+    };
+  }, [addToast]);
 
   const showSuccess = useCallback((message: string, title = 'Action Approved') => {
     addToast('SUCCESS', message, title);

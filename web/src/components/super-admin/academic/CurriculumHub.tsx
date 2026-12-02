@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML LMS — UNIFIED CURRICULUM & SYLLABUS MONITORING HUB
+// AiYpan — UNIFIED CURRICULUM & SYLLABUS MONITORING HUB
 // Strictly Read-Only / Real-time Monitoring for Schools & Colleges
 // Exact Master Architecture based on Official ISML Curriculum Matrix
 // ============================================================================
@@ -463,7 +463,7 @@ export default function CurriculumHub({ portalRole = 'super-admin' }: Curriculum
     async function fetchCourses() {
       try {
         setIsLoadingCourses(true);
-        const res = await fetch('https://ismllms-production.up.railway.app/api/portals/courses');
+        const res = await fetch('/api/portals/courses');
         if (res.ok) {
           const data = await res.json();
           if (isMounted) {

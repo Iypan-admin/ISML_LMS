@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — FINANCE AUDIT & WORKFLOW TIMELINE
+// AiYpan LMS — FINANCE AUDIT & WORKFLOW TIMELINE
 // Forensic Record of Fee Revisions, Submissions, Approvals & Rejections
 // ============================================================================
 
@@ -18,7 +18,6 @@ import {
   User,
   Calendar,
 } from 'lucide-react';
-import { mockApprovalRequests } from '@/mock/superAdminData';
 
 export default function FinanceAuditPage() {
   const [searchQuery, setSearchQuery] = useState('');

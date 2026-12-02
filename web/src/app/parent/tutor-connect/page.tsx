@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — PARENT: TUTOR DIRECT CONNECT (/parent/tutor-connect)
+// AiYpan LMS — PARENT: TUTOR DIRECT CONNECT (/parent/tutor-connect)
 // Direct messaging desk with Lead Tutors, parent queries, notes & call schedule
 // ============================================================================
 

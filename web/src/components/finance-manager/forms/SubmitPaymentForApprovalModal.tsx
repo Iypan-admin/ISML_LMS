@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — FINANCE MANAGER: SUBMIT PAYMENT VOUCHER FOR SUPER ADMIN
+// AiYpan LMS — FINANCE MANAGER: SUBMIT PAYMENT VOUCHER FOR SUPER ADMIN
 // Modal allowing Finance Manager to verify instrument documents and submit
 // to Super Admin for official authorization. (FM cannot directly self-approve).
 // ============================================================================

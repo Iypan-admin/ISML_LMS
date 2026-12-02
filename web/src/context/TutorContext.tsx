@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — TUTOR / FACULTY CONTEXT & ALLOCATION ENGINE
+// AiYpan LMS — TUTOR / FACULTY CONTEXT & ALLOCATION ENGINE
 // Simulates Multi-Role Faculty Profiles (Marie, Kenji, Anandhakumar, Priya, etc.)
 // Dynamic Permissions: LEAD_TRAINER, SUBSTITUTE_TUTOR, DOUBT_SOLVING_TUTOR, ASSISTANT_TUTOR
 // ============================================================================

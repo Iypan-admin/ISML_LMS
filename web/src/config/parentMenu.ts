@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — PARENT PORTAL NAVIGATION CONFIGURATION
+// AiYpan LMS — PARENT PORTAL NAVIGATION CONFIGURATION
 // Structured sections for Academics, Attendance, Live Classes, Grades & Finances
 // ============================================================================
 

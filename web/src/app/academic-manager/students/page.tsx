@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — ACADEMIC MANAGER: STUDENTS DIRECTORY
+// AiYpan LMS — ACADEMIC MANAGER: STUDENTS DIRECTORY
 // (/academic-manager/students)
 // Dedicated Academic Learner Roster, Batch Tracking & Personal Details
 // ============================================================================
@@ -32,24 +32,25 @@ import {
   X
 } from 'lucide-react';
 import Breadcrumbs from '@/components/common/Breadcrumbs';
-import CollegeFilterBar from '@/components/common/CollegeFilterBar';
 import { useCollege } from '@/context/CollegeContext';
 import StatusBadge from '@/components/common/StatusBadge';
 import StatusToggleSwitch from '@/components/common/StatusToggleSwitch';
 import { useToast } from '@/context/ToastContext';
 import { StudentUser, UserStatus } from '@/types/rbac';
-import {
-  mockInstitutions,
-  mockDepartments,
-  mockPrograms,
-  mockBatches
-} from '@/mock/superAdminData';
-import realDbStudents from '@/lib/realDbStudents.json';
+import { fastFetch } from '@/lib/fastCache';
 
 export default function AcademicManagerStudentsPage() {
   const { showSuccess, showInfo } = useToast();
-  const { selectedCollegeId, isOverall, isSchoolMode } = useCollege();
-  const [students, setStudents] = useState<StudentUser[]>(() => (realDbStudents as unknown as StudentUser[]) || []);
+  const { selectedCollegeId, isOverall, institutionCategory } = useCollege();
+  const [students, setStudents] = useState<StudentUser[]>([]);
+
+  React.useEffect(() => {
+    fastFetch('/api/portals/students', (json) => {
+      if (Array.isArray(json?.data)) {
+        setStudents(json.data);
+      }
+    });
+  }, []);
 
   // Filters
   const [selectedBatch, setSelectedBatch] = useState<string>('ALL');
@@ -82,11 +83,11 @@ export default function AcademicManagerStudentsPage() {
         s.departmentName?.toLowerCase().includes('school') ||
         s.collegeId === 'c37b62d5-6ca4-47cb-bed7-899ad75a3144';
 
-      if (isSchoolMode && !isStudentSchool) return false;
-      if (!isSchoolMode && isStudentSchool) return false;
+      if (institutionCategory === 'SCHOOL' && !isStudentSchool) return false;
+      if (institutionCategory === 'COLLEGE' && isStudentSchool) return false;
 
       // 2. Specific Institution Filter (if not Overall)
-      if (!isOverall && s.collegeId !== selectedCollegeId) {
+      if (!isOverall && s.collegeId !== selectedCollegeId && (s as any).tenantId !== selectedCollegeId) {
         return false;
       }
 
@@ -108,7 +109,7 @@ export default function AcademicManagerStudentsPage() {
       }
       return true;
     });
-  }, [students, isSchoolMode, isOverall, selectedCollegeId, selectedBatch, selectedProgram, selectedStatus, searchQuery]);
+  }, [students, institutionCategory, isOverall, selectedCollegeId, selectedBatch, selectedProgram, selectedStatus, searchQuery]);
 
   // Summary Metrics based on filtered scope
   const totalEnrolled = filteredStudents.length;
@@ -121,8 +122,6 @@ export default function AcademicManagerStudentsPage() {
   return (
     <div className="space-y-6 pb-12 font-sans">
       <Breadcrumbs items={[{ label: 'People & Faculty' }, { label: 'Students Directory' }]} />
-
-      <CollegeFilterBar />
 
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -207,9 +206,9 @@ export default function AcademicManagerStudentsPage() {
             className="bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold rounded-xl px-3 py-2 outline-none cursor-pointer"
           >
             <option value="ALL">All Cohorts / Batches</option>
-            {mockBatches.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
+            {Array.from(new Set(students.map((s: any) => s.batchName).filter(Boolean))).map((bName: any) => (
+              <option key={bName} value={bName}>
+                {bName}
               </option>
             ))}
           </select>
@@ -407,7 +406,7 @@ export default function AcademicManagerStudentsPage() {
                     </div>
                     <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-center">
                       <span className="text-[10px] text-emerald-700 font-bold block">CGPA Score</span>
-                      <p className="text-lg font-extrabold text-emerald-900 mt-0.5">{inspectStudent.cgpa || '8.2'}</p>
+                      <p className="text-lg font-extrabold text-emerald-900 mt-0.5">{inspectStudent.cgpa || '—'}</p>
                     </div>
                   </div>
                 </div>

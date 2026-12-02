@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML COLLEGE LMS — USER STATUS CONFIRMATION DIALOG
+// AiYpan LMS — USER STATUS CONFIRMATION DIALOG
 // Production-Grade Activation / Deactivation / Suspension Modal
 // Strictly Zero Native alerts/confirms — Responsive Action Drawer/Dialog
 // ============================================================================
@@ -97,10 +97,10 @@ export default function StatusConfirmDialog({
         {/* User Card */}
         <div className="flex items-center gap-3 p-3 bg-slate-50 rounded-xl border border-slate-200">
           <div className="w-10 h-10 rounded-full bg-[#0B2447] text-white flex items-center justify-center font-bold text-sm shrink-0">
-            {user.name.charAt(0)}
+            {(user.name || `${(user as any).firstName || ''} ${(user as any).lastName || ''}`.trim() || user.email || 'U').charAt(0).toUpperCase()}
           </div>
           <div className="min-w-0 flex-1">
-            <h4 className="font-bold text-[#0B2447] text-sm truncate">{user.name}</h4>
+            <h4 className="font-bold text-[#0B2447] text-sm truncate">{user.name || `${(user as any).firstName || ''} ${(user as any).lastName || ''}`.trim() || user.email}</h4>
             <p className="text-slate-500 truncate text-[11px]">{user.email}</p>
           </div>
           <div className="text-right">

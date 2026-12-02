@@ -1,11 +1,11 @@
 // ============================================================================
-// ISML COLLEGE LMS — TUTOR / FACULTY APP SHELL & NAVIGATION FRAMEWORK
+// AiYpan LMS — TUTOR / FACULTY APP SHELL & NAVIGATION FRAMEWORK
 // Standard Super Admin & Academic Manager Theme (#0B2447 Navy, #0052CC Blue, Cyan Accents)
 // ============================================================================
 
 "use client";
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
@@ -96,52 +96,15 @@ export function TutorSidebar({ activeFacultyId }: { activeFacultyId?: string }) 
       <div className="px-4 py-3 bg-[#071730] border-b border-[#1E3A8A] flex items-center justify-between shrink-0">
         <Link href="/tutor/dashboard" className="flex items-center gap-2.5">
           <div className="relative w-7 h-7 shrink-0">
-            <Image src="/logo.png" alt="ISML Logo" fill sizes="28px" className="object-contain" priority />
+            <Image src="/brand/aiypan-icon.png" unoptimized alt="ISML Logo" fill sizes="28px" className="object-contain" priority />
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="font-extrabold text-sm text-white tracking-tight">ISML LMS</span>
+            <span className="font-extrabold text-sm text-white tracking-tight">AiYpan</span>
             <span className="px-1.5 py-0.5 rounded text-[9px] font-black bg-[#0052CC] text-white tracking-wider">
               FACULTY
             </span>
           </div>
         </Link>
-      </div>
-
-      {/* Faculty Profile Summary Strip */}
-      <div className="px-4 py-3 bg-[#071730]/60 border-b border-[#1E3A8A] flex items-center justify-between shrink-0">
-        <div className="flex items-center gap-2.5 overflow-hidden">
-          <div className="relative w-8 h-8 rounded-full overflow-hidden border border-cyan-400/40 shrink-0">
-            <Image
-              src={currentFaculty.avatarUrl || 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150'}
-              alt={currentFaculty.name}
-              fill
-              className="object-cover"
-            />
-          </div>
-          <div className="truncate">
-            <p className="text-[10px] text-cyan-400 uppercase tracking-wider font-extrabold flex items-center gap-1">
-              <span>{currentFaculty.primaryLanguage} Lead</span>
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-            </p>
-            <p className="text-xs font-bold text-slate-100 truncate" title={currentFaculty.name}>
-              {currentFaculty.name}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Role Pill Banner */}
-      <div className="px-3.5 py-2 bg-[#0052CC]/15 border-b border-[#1E3A8A] flex items-center justify-between shrink-0">
-        <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-200 min-w-0">
-          <UserCheck className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
-          <span className="shrink-0">Active Duties:</span>
-          <span className="font-bold text-white text-[11px] truncate" title={activeDutiesText}>
-            {activeDutiesText}
-          </span>
-        </div>
-        <span className="px-1.5 py-0.5 bg-cyan-500/20 text-cyan-300 text-[9px] font-extrabold rounded border border-cyan-400/30 uppercase tracking-wider shrink-0 ml-1">
-          {myAllocations.length} Active
-        </span>
       </div>
 
       {/* All Navigation Sections Open Simultaneously (No Dropdowns) */}
@@ -169,7 +132,7 @@ export function TutorSidebar({ activeFacultyId }: { activeFacultyId?: string }) 
                         : 'text-slate-300 hover:bg-white/10 hover:text-white'
                     }`}
                   >
-                    <div className="flex items-center gap-2.5 truncate">
+                    <div className="flex items-center gap-2.5 min-w-0">
                       <Icon
                         className={`w-4 h-4 shrink-0 ${
                           isActive ? 'text-cyan-200' : 'text-slate-400'
@@ -177,11 +140,6 @@ export function TutorSidebar({ activeFacultyId }: { activeFacultyId?: string }) 
                       />
                       <span className="truncate">{item.label}</span>
                     </div>
-                    {item.badge && (
-                      <span className="px-1.5 py-0.5 text-[9px] font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-400/30 rounded-full tracking-wider">
-                        {item.badge}
-                      </span>
-                    )}
                   </Link>
                 );
               })}
@@ -224,28 +182,37 @@ export function TutorHeader({ activeFacultyId }: { activeFacultyId?: string }) {
   const { currentFaculty } = useTutor();
   const [showProfileMenu, setShowProfileMenu] = useState(false);
 
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem('isml_user');
+      if (raw) {
+        const u = JSON.parse(raw);
+        if (u?.role === 'STUDENT' || u?.userType === 'STUDENT') {
+          window.location.href = '/dashboard';
+        }
+      }
+    } catch {}
+  }, []);
+
   return (
-    <header className="sticky top-0 z-30 bg-white border-b border-slate-200 shadow-2xs font-sans">
+    <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-2xs font-sans">
       <div className="px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3">
-        {/* Left: Brand / Title */}
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2">
-            <span className="px-2.5 py-1 rounded-lg text-xs font-bold bg-blue-50 text-[#0052CC] border border-blue-200 flex items-center gap-1.5">
-              <UserCheck className="w-3.5 h-3.5" />
-              <span>Tutor Master Console</span>
-            </span>
-            <span className="hidden sm:inline text-xs text-slate-400">•</span>
-            <span className="hidden sm:inline text-xs font-bold text-slate-700">
-              Foreign Language Pedagogy & Live Studio
-            </span>
-          </div>
+        {/* Left: Clean Portal Context */}
+        <div className="flex items-center gap-2.5">
+          <span className="px-3 py-1 rounded-xl text-xs font-extrabold bg-blue-50 text-[#0052CC] border border-blue-100 flex items-center gap-1.5">
+            <UserCheck className="w-3.5 h-3.5" />
+            <span>Tutor Console</span>
+          </span>
+          <span className="hidden md:inline text-xs font-semibold text-slate-500">
+            Classes, Batches & Student Grading
+          </span>
         </div>
 
-        {/* Right: Quick Portals & Profile */}
+        {/* Right: Live Studio & Profile */}
         <div className="flex items-center gap-2.5 shrink-0">
           <Link
             href="/tutor/live-classes"
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 text-xs font-bold hover:bg-rose-100 transition-all shadow-2xs"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200/80 text-rose-600 text-xs font-bold hover:bg-rose-100 transition-all"
           >
             <span className="relative flex h-2 w-2">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
@@ -255,26 +222,22 @@ export function TutorHeader({ activeFacultyId }: { activeFacultyId?: string }) {
             <span className="hidden sm:inline">Live Studio</span>
           </Link>
 
-          <Link
-            href="/academic-manager/dashboard"
-            className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors"
-          >
-            <span>Academic Portal</span>
-          </Link>
-
           {/* Profile Dropdown */}
           <div className="relative">
             <button
               onClick={() => setShowProfileMenu(!showProfileMenu)}
-              className="flex items-center gap-2 pl-2 border-l border-slate-200 cursor-pointer"
+              className="flex items-center gap-2 pl-2.5 border-l border-slate-200 cursor-pointer hover:opacity-90 transition"
             >
-              <div className="relative w-8 h-8 rounded-full overflow-hidden border border-[#0052CC] shrink-0 shadow-2xs">
-                <Image
-                  src={currentFaculty.avatarUrl || 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150'}
-                  alt={currentFaculty.name}
-                  fill
-                  className="object-cover"
-                />
+              <div className="w-8 h-8 rounded-xl bg-[#0052CC] text-white flex items-center justify-center text-xs font-black shrink-0 shadow-xs">
+                {(currentFaculty.name || 'TR').slice(0, 2).toUpperCase()}
+              </div>
+              <div className="hidden sm:block text-left">
+                <p className="text-xs font-bold text-[#0B2447] leading-none truncate max-w-[130px]">
+                  {currentFaculty.name}
+                </p>
+                <p className="text-[10px] font-medium text-slate-400 mt-0.5 leading-none">
+                  Faculty
+                </p>
               </div>
               <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
             </button>
@@ -287,28 +250,6 @@ export function TutorHeader({ activeFacultyId }: { activeFacultyId?: string }) {
                     <p className="font-bold text-slate-900">{currentFaculty.name}</p>
                     <p className="text-[11px] text-slate-500 truncate">{currentFaculty.email}</p>
                   </div>
-                  <Link
-                    href="/dashboard"
-                    className="block px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-50 font-medium"
-                    onClick={() => setShowProfileMenu(false)}
-                  >
-                    Switch to Student View
-                  </Link>
-                  <Link
-                    href="/academic-manager/dashboard"
-                    className="block px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-50 font-medium"
-                    onClick={() => setShowProfileMenu(false)}
-                  >
-                    Switch to Academic Manager
-                  </Link>
-                  <Link
-                    href="/super-admin/dashboard"
-                    className="block px-3 py-2 rounded-xl text-slate-700 hover:bg-slate-50 font-medium"
-                    onClick={() => setShowProfileMenu(false)}
-                  >
-                    Switch to Super Admin
-                  </Link>
-                  <div className="border-t border-slate-100 my-1" />
                   <button
                     onClick={() => {
                       setShowProfileMenu(false);
@@ -453,7 +394,7 @@ function TutorAppShellInner({ children }: { children: React.ReactNode }) {
       <TutorSidebar activeFacultyId={activeFacultyId} />
       <div className="flex-1 flex flex-col min-w-0 w-full max-w-full min-h-screen pb-24 lg:pb-0 lg:pl-72 overflow-x-hidden">
         <TutorHeader activeFacultyId={activeFacultyId} />
-        <main className="flex-1 p-3 sm:p-5 md:p-6 lg:p-8 max-w-7xl mx-auto w-full min-w-0">{children}</main>
+        <main className="flex-1 p-3 sm:p-5 md:p-6 lg:p-8 w-full w-full min-w-0">{children}</main>
       </div>
       <TutorMobileNav />
     </div>
