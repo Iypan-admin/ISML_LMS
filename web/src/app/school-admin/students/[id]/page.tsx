@@ -252,12 +252,29 @@ export default function SchoolAdminPupilProfilePage() {
 
       {/* ─── TAB 6: PARENT & GUARDIAN PORTAL ─── */}
       {activeTab === 'PARENT' && (
-        <div className="bg-white rounded-3xl border border-emerald-100 p-10 text-center shadow-xs">
-          <HeartHandshake className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-          <h4 className="font-bold text-slate-800 text-sm">Parent & Guardian Portal (0)</h4>
-          <p className="text-xs text-slate-400 mt-1">
-            0 parents connected.
-          </p>
+        <div className="bg-white rounded-3xl border border-emerald-100 p-6 shadow-xs space-y-3">
+          <h4 className="font-bold text-slate-800 text-sm flex items-center gap-2">
+            <HeartHandshake className="w-4 h-4 text-emerald-600" />
+            Parent &amp; Guardian Details
+          </h4>
+          {pupil.parentName || pupil.parentEmail || pupil.parentPhone ? (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+                <span className="text-slate-400 font-semibold block">Parent / Guardian Name</span>
+                <span className="font-bold text-slate-800 mt-0.5 block">{pupil.parentName || '—'}</span>
+              </div>
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+                <span className="text-slate-400 font-semibold block">Parent Email</span>
+                <span className="font-bold text-slate-800 mt-0.5 block">{pupil.parentEmail || '—'}</span>
+              </div>
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+                <span className="text-slate-400 font-semibold block">Parent Phone</span>
+                <span className="font-bold text-slate-800 mt-0.5 block">{pupil.parentPhone || '—'}</span>
+              </div>
+            </div>
+          ) : (
+            <p className="text-xs text-slate-400">No parent or guardian details linked yet.</p>
+          )}
         </div>
       )}
 
