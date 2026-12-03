@@ -3516,7 +3516,17 @@ export class PortalsDataController {
         where,
         include: {
           tenant: true,
-          studentProfile: true,
+          studentProfile: {
+            include: {
+              batchEnrollments: {
+                include: {
+                  batch: {
+                    include: { course: true },
+                  },
+                },
+              },
+            },
+          },
         },
       });
 
@@ -3715,7 +3725,17 @@ export class PortalsDataController {
         where,
         include: {
           tenant: true,
-          studentProfile: true,
+          studentProfile: {
+            include: {
+              batchEnrollments: {
+                include: {
+                  batch: {
+                    include: { course: true },
+                  },
+                },
+              },
+            },
+          },
         },
         orderBy: { firstName: 'asc' },
       });
@@ -3729,9 +3749,10 @@ export class PortalsDataController {
       }
 
       const mapped = users.map((u: any, idx: number) => {
+        const enrolledBatch = u.studentProfile?.batchEnrollments?.[0]?.batch;
         const attendance = u.studentProfile?.attendancePercentage ?? 0;
-        const courseName = u.studentProfile?.courseName || 'Unassigned';
-        const batchName = u.studentProfile?.batchName || 'Unassigned';
+        const courseName = enrolledBatch?.course?.name || u.studentProfile?.courseName || 'Unassigned';
+        const batchName = enrolledBatch?.name || u.studentProfile?.batchName || 'Unassigned';
         const studentCode = u.studentProfile?.studentCode || (u.email ? u.email.split('@')[0].toUpperCase() : `STU-${u.id.slice(-6).toUpperCase()}`);
         return {
           id: u.id,
