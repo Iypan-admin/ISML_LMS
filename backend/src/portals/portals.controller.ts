@@ -1530,17 +1530,6 @@ export class PortalsDataController {
         requestType: 'STUDENT_ADMISSION',
         module: 'Admissions',
         title: `Batch Enrolment Authorization: ${results.length} Students (${institutionName})`,
-        submittedPayload: {
-          pendingEmails: results.map((r) => ({
-            studentName: r.name,
-            studentEmail: r.email,
-            studentPassword: r.studentCredentials?.password,
-            parentName: r.parentCredentials?.parentName,
-            parentEmail: r.parentCredentials?.username,
-            parentPassword: r.parentCredentials?.password,
-            institutionName,
-          })),
-        },
         description: `Bulk student roster containing ${results.length} students submitted for ${institutionName}. Batch Ref: ${batchRef}. Requires Super Admin review & activation.`,
         entityType: 'STUDENT',
         entityId: batchRef,
@@ -1555,6 +1544,15 @@ export class PortalsDataController {
           institutionName,
           studentsCount: results.length,
           roster: results,
+          pendingEmails: results.map((r) => ({
+            studentName: r.name,
+            studentEmail: r.email,
+            studentPassword: r.studentCredentials?.password,
+            parentName: r.parentCredentials?.parentName,
+            parentEmail: r.parentCredentials?.username,
+            parentPassword: r.parentCredentials?.password,
+            institutionName,
+          })),
           submittedBy: {
             name: payload.signatory || 'Admissions Desk Officer',
             role: `${category === 'SCHOOL' ? 'School' : 'College'} Admissions Desk`,
