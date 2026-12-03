@@ -157,76 +157,37 @@ export default function CollegeAdminDashboardPage() {
 
   return (
     <div className="space-y-6 pb-12 font-sans text-slate-900">
-      {/* ─── 1. Super-Admin Style Deep Navy Executive Header ─── */}
-      <div className="bg-[#0B2447] text-white p-5 sm:p-7 rounded-2xl sm:rounded-3xl shadow-lg border border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-5 relative overflow-hidden">
-        {/* Subtle Decorative Gradient Accents */}
-        <div className="absolute top-0 right-0 w-96 h-96 bg-blue-500/10 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20" />
-        <div className="absolute bottom-0 left-1/3 w-64 h-64 bg-indigo-500/10 rounded-full blur-2xl pointer-events-none" />
-
-        <div className="space-y-2 min-w-0 relative z-10">
-          {/* Institutional Badge Pill & Affiliation */}
+      {/* ─── 1. Clean Mobile-First Campus Header ─── */}
+      <div className="bg-[#0B2447] text-white p-5 sm:p-6 rounded-2xl shadow-sm border border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="space-y-1.5 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider flex items-center gap-1.5 border bg-blue-500/20 text-cyan-300 border-cyan-400/30">
-              <ShieldCheck className="w-3.5 h-3.5 text-cyan-300" />
-              <span>CAMPUS REGISTRAR & ADMIN CONSOLE</span>
-            </span>
-
-            <span className="text-xs text-white/40">•</span>
-
-            <span className="text-xs font-mono font-bold text-cyan-200 bg-white/10 px-2 py-0.5 rounded-md border border-white/10">
+            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-blue-500/20 text-cyan-300 border border-cyan-400/30">
               {currentCollege.code}
             </span>
-
-            <span className="text-xs font-medium text-slate-300 hidden sm:inline">
-              • {currentCollege.affiliation}
+            <span className="text-xs text-slate-300 truncate">
+              {currentUser?.name || 'Campus Admin'}
             </span>
           </div>
-
-          {/* College Legal Name */}
-          <h1 className="text-xl sm:text-2xl md:text-3xl font-black text-white tracking-tight truncate">
+          <h1 className="text-lg sm:text-2xl font-black text-white tracking-tight truncate">
             {currentCollege.name}
           </h1>
-
-          {/* Status Bar: Logged in & Single Assigned Tutor */}
-          <div className="flex flex-wrap items-center gap-2.5 pt-1">
-            <div className="flex items-center gap-1.5 px-3 py-1 bg-white/10 border border-white/15 rounded-lg text-xs backdrop-blur-xs">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              <span className="text-slate-300 font-medium">Logged in as:</span>
-              <span className="font-bold text-white">{currentUser?.name || 'Authorized Campus Admin'}</span>
-              <span className="text-slate-400">({currentUser?.email || 'admin@campus.edu'})</span>
-            </div>
-
-            <div className="flex items-center gap-1.5 px-3 py-1 bg-cyan-500/15 border border-cyan-400/30 rounded-lg text-xs text-cyan-200 backdrop-blur-xs">
-              <GraduationCap className="w-3.5 h-3.5 text-cyan-300" />
-              <span className="text-cyan-100/80 font-medium">Assigned Language Faculty:</span>
-              <span className="font-extrabold text-cyan-300">
-                {assignedTutors.length > 0 ? assignedTutors.map((t) => t.name).join(', ') : 'Joy Jk'}
-              </span>
-            </div>
-          </div>
-
-          <p className="text-xs text-slate-300 max-w-3xl leading-relaxed pt-1">
-            Real-time campus registry: Manage learner admissions, batch progress, unlock student curriculum via bulk fee clearance, and monitor CEFR language training.
-          </p>
         </div>
 
-        {/* Quick Bulk Action Buttons */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0 relative z-10">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
           <Link
             href="/college-admin/fees"
-            className="px-4.5 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs sm:text-sm rounded-xl transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer text-center"
+            className="px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs sm:text-sm rounded-xl transition flex items-center justify-center gap-2"
           >
-            <CreditCard className="w-4 h-4 text-slate-950" />
-            <span>Fees Pay & Unlock</span>
-            <ArrowRight className="w-4 h-4" />
+            <CreditCard className="w-4 h-4" />
+            <span>Fees &amp; Unlock</span>
           </Link>
 
           <Link
             href="/college-admin/students"
-            className="px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white border border-white/20 font-bold text-xs sm:text-sm rounded-xl transition-all flex items-center justify-center gap-2 text-center"
+            className="px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white border border-white/20 font-bold text-xs sm:text-sm rounded-xl transition flex items-center justify-center gap-2"
           >
             <GraduationCap className="w-4 h-4 text-cyan-300" />
-            <span>Student Roster</span>
+            <span>Students ({students.length})</span>
           </Link>
         </div>
       </div>
@@ -276,9 +237,9 @@ export default function CollegeAdminDashboardPage() {
         {/* Assigned Faculty */}
         <StatCard
           title="Campus Faculty"
-          value={assignedTutors.length > 0 ? assignedTutors.length : 1}
+          value={assignedTutors.length}
           icon={UserCheck}
-          subtext={assignedTutors.length > 0 ? assignedTutors[0].name : 'Joy Jk'}
+          subtext={assignedTutors.length > 0 ? assignedTutors[0].name : 'Unassigned'}
           iconColor="text-[#0052CC]"
         />
 
@@ -294,7 +255,11 @@ export default function CollegeAdminDashboardPage() {
         {/* Attendance Rate */}
         <StatCard
           title="Attendance"
-          value="96.4%"
+          value={
+            students.length > 0
+              ? `${Math.round(students.reduce((sum, s) => sum + (Number(s.attendancePercentage) || 0), 0) / students.length)}%`
+              : '0%'
+          }
           icon={TrendingUp}
           subtext="Class Attendance Met"
           iconColor="text-blue-600"
@@ -305,36 +270,6 @@ export default function CollegeAdminDashboardPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left Column (2 Cols): Quick Bulk Fees & Student Activity */}
         <div className="lg:col-span-2 space-y-6">
-          {/* Quick Bulk Unlock Banner Card */}
-          <div className="bg-gradient-to-r from-[#0052CC] via-[#0B2447] to-slate-900 text-white p-6 rounded-2xl sm:rounded-3xl shadow-md border border-blue-900/40 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div className="space-y-1 text-center sm:text-left">
-              <span className="text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full bg-blue-500/30 text-cyan-200 border border-cyan-400/30">
-                FEE SETTLEMENT & ACCESS UNLOCK
-              </span>
-              <h3 className="text-lg font-black text-white">
-                {lockedAccountsCount} Students Pending Semester Fees
-              </h3>
-              <p className="text-xs text-slate-200 max-w-md">
-                College can pay tuition fees in one consolidated transaction via RTGS/NEFT or Online Gateway to instantly unlock student LMS portals.
-              </p>
-            </div>
-            <div className="flex flex-col sm:flex-row items-center gap-2.5 shrink-0">
-              <Link
-                href="/college-admin/fees"
-                className="w-full sm:w-auto px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs rounded-xl shadow-md transition flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <CreditCard className="w-4 h-4" />
-                <span>Pay Institutional Fee (₹{(lockedAccountsCount * 11000).toLocaleString()})</span>
-              </Link>
-              <Link
-                href="/college-admin/fees/ledger"
-                className="w-full sm:w-auto px-4 py-2.5 bg-white/10 hover:bg-white/20 text-white font-bold text-xs rounded-xl border border-white/20 transition flex items-center justify-center gap-1.5"
-              >
-                <span>View Bank Ledgers</span>
-              </Link>
-            </div>
-          </div>
-
           {/* Active Cohorts Delivery Progress */}
           <div className="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200/90 shadow-2xs space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">

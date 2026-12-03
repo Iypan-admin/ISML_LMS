@@ -280,6 +280,13 @@ export class PortalsDataController {
       item.reviewerRemarks = body.remarks;
       item.reviewedAt = new Date().toISOString();
 
+      // Dispatch queued welcome emails only after Super Admin approves
+      if (body.action === 'APPROVED' && Array.isArray(item.submittedPayload?.pendingEmails)) {
+        item.submittedPayload.pendingEmails.forEach((em: any) => {
+          PortalsDataController.enqueueAdmissionEmails(em);
+        });
+      }
+
       // If this was a COLLEGE_ONBOARDING / INSTITUTION_CREATION approval, activate or create institution
       if (item.requestType === 'INSTITUTION_CREATION' || item.entityType === 'INSTITUTION' || item.entityType === 'COLLEGE') {
         const payload = item.submittedPayload || {};
@@ -1040,6 +1047,70 @@ export class PortalsDataController {
     }
   }
 
+  private static emailQueue: Array<{ to: string; subject: string; html: string }> = [];
+  private static isProcessingEmailQueue = false;
+
+  private static enqueueEmail(to: string, subject: string, html: string) {
+    if (!to || to.endsWith('@isml.edu')) return;
+    PortalsDataController.emailQueue.push({ to, subject, html });
+    if (!PortalsDataController.isProcessingEmailQueue) {
+      void PortalsDataController.processEmailQueue();
+    }
+  }
+
+  private static async processEmailQueue() {
+    if (PortalsDataController.isProcessingEmailQueue) return;
+    PortalsDataController.isProcessingEmailQueue = true;
+    const apiKey = process.env.RESEND_API_KEY;
+    const fromEmail = process.env.RESEND_FROM_EMAIL || 'ISML LMS <onboarding@joyautomations.in>';
+    while (PortalsDataController.emailQueue.length > 0) {
+      const job = PortalsDataController.emailQueue.shift();
+      if (!job || !apiKey) continue;
+      try {
+        await fetch('https://api.resend.com/emails', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${apiKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            from: fromEmail,
+            to: [job.to],
+            subject: job.subject,
+            html: job.html,
+          }),
+        });
+      } catch {}
+      // 600ms delay between emails to respect Resend rate limits for 500+ bulk batches
+      await new Promise((r) => setTimeout(r, 600));
+    }
+    PortalsDataController.isProcessingEmailQueue = false;
+  }
+
+  private static enqueueAdmissionEmails(opts: {
+    studentName: string;
+    studentEmail: string;
+    studentPassword: string;
+    parentName?: string;
+    parentEmail?: string;
+    parentPassword?: string;
+    institutionName?: string;
+  }) {
+    const campus = opts.institutionName || 'ISML Campus';
+    PortalsDataController.enqueueEmail(
+      opts.studentEmail,
+      `Welcome to ${campus} — Your ISML LMS Student Credentials`,
+      `<p>Hi <strong>${opts.studentName}</strong>,</p><p>Your student account at <strong>${campus}</strong> is ready.</p><p><strong>Login ID:</strong> ${opts.studentEmail}<br/><strong>Password:</strong> ${opts.studentPassword}</p><p>Login at: <a href="https://isml-lms.vercel.app/login">https://isml-lms.vercel.app/login</a></p>`,
+    );
+    if (opts.parentEmail && opts.parentPassword) {
+      PortalsDataController.enqueueEmail(
+        opts.parentEmail,
+        `Parent Portal Access — ${opts.studentName} (${campus})`,
+        `<p>Dear <strong>${opts.parentName || 'Parent/Guardian'}</strong>,</p><p>Your ward <strong>${opts.studentName}</strong> has been enrolled at <strong>${campus}</strong>.</p><p><strong>Parent Login ID:</strong> ${opts.parentEmail}<br/><strong>Password:</strong> ${opts.parentPassword}</p><p>Login at: <a href="https://isml-lms.vercel.app/login">https://isml-lms.vercel.app/login</a></p>`,
+      );
+    }
+  }
+
   @Post('admissions/register')
   async registerAdmission(@Body() payload: any) {
     try {
@@ -1243,6 +1314,17 @@ export class PortalsDataController {
             email: studentEmail,
             role: 'Applicant (Online Registration)',
           },
+          pendingEmails: [
+            {
+              studentName: fullName,
+              studentEmail,
+              studentPassword,
+              parentName,
+              parentEmail,
+              parentPassword,
+              institutionName,
+            },
+          ],
         },
       };
 
@@ -1448,6 +1530,17 @@ export class PortalsDataController {
         requestType: 'STUDENT_ADMISSION',
         module: 'Admissions',
         title: `Batch Enrolment Authorization: ${results.length} Students (${institutionName})`,
+        submittedPayload: {
+          pendingEmails: results.map((r) => ({
+            studentName: r.name,
+            studentEmail: r.email,
+            studentPassword: r.studentCredentials?.password,
+            parentName: r.parentCredentials?.parentName,
+            parentEmail: r.parentCredentials?.username,
+            parentPassword: r.parentCredentials?.password,
+            institutionName,
+          })),
+        },
         description: `Bulk student roster containing ${results.length} students submitted for ${institutionName}. Batch Ref: ${batchRef}. Requires Super Admin review & activation.`,
         entityType: 'STUDENT',
         entityId: batchRef,
@@ -3638,9 +3731,9 @@ export class PortalsDataController {
       }
 
       const mapped = users.map((u: any, idx: number) => {
-        const attendance = u.studentProfile?.attendancePercentage ?? (85 + ((idx * 7 + 3) % 15));
-        const courseName = u.studentProfile?.courseName || (u.tenant?.name?.includes('School') ? 'School Language Track' : 'Degree Language Immersion');
-        const batchName = u.studentProfile?.batchName || 'AY 2026–2027 Cohort';
+        const attendance = u.studentProfile?.attendancePercentage ?? 0;
+        const courseName = u.studentProfile?.courseName || 'Unassigned';
+        const batchName = u.studentProfile?.batchName || 'Unassigned';
         const studentCode = u.studentProfile?.studentCode || (u.email ? u.email.split('@')[0].toUpperCase() : `STU-${u.id.slice(-6).toUpperCase()}`);
         return {
           id: u.id,

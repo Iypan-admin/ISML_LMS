@@ -138,7 +138,7 @@ export default function CollegeAdminEnrollStudentPage() {
             <div>
               <label className="block text-[11px] font-bold text-slate-600 mb-1">Mobile Contact Phone *</label>
               <input
-                type="tel"
+                type="tel" maxLength={10} pattern="[0-9]{10}" inputMode="numeric"
                 required
                 placeholder="+91 98765 43210"
                 value={formData.mobile}
@@ -224,7 +224,7 @@ export default function CollegeAdminEnrollStudentPage() {
             <div>
               <label className="block text-[11px] font-bold text-slate-600 mb-1">Guardian Mobile</label>
               <input
-                type="tel"
+                type="tel" maxLength={10} pattern="[0-9]{10}" inputMode="numeric"
                 placeholder="+91 94440 XXXXX"
                 value={formData.parentMobile}
                 onChange={(e) => setFormData({ ...formData, parentMobile: e.target.value })}

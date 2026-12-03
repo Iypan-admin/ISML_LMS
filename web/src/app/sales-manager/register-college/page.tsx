@@ -484,7 +484,7 @@ export default function SalesRegisterCollegePage() {
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">Student Mobile Number *</label>
                     <input
-                      type="tel"
+                      type="tel" maxLength={10} pattern="[0-9]{10}" inputMode="numeric"
                       required
                       placeholder="+91 97890 00000"
                       value={studentPhone}
@@ -528,7 +528,7 @@ export default function SalesRegisterCollegePage() {
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">Parent Phone / Emergency Contact</label>
                     <input
-                      type="tel"
+                      type="tel" maxLength={10} pattern="[0-9]{10}" inputMode="numeric"
                       placeholder="+91 97890 11000"
                       value={parentPhone}
                       onChange={(e) => setParentPhone(e.target.value)}
@@ -721,7 +721,7 @@ export default function SalesRegisterCollegePage() {
                             </td>
                             <td className="py-2 px-3">
                               <input
-                                type="tel"
+                                type="tel" maxLength={10} pattern="[0-9]{10}" inputMode="numeric"
                                 placeholder="+91 97890 00000"
                                 value={s.phone}
                                 onChange={(e) => {

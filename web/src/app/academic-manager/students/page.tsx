@@ -6,6 +6,8 @@
 
 "use client";
 
+import StudentAdmissionModal from '@/components/shared/StudentAdmissionModal';
+
 import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import {
@@ -118,6 +120,7 @@ export default function AcademicManagerStudentsPage() {
     ? (filteredStudents.reduce((acc, s) => acc + s.attendancePercentage, 0) / filteredStudents.length).toFixed(1)
     : '0.0';
   const totalParentsLinked = filteredStudents.filter(s => s.parentName).length;
+  const [admissionOpen, setAdmissionOpen] = useState(false);
 
   return (
     <div className="space-y-6 pb-12 font-sans">
@@ -136,6 +139,12 @@ export default function AcademicManagerStudentsPage() {
         </div>
 
         <div className="flex items-center gap-2">
+          <button
+            onClick={() => setAdmissionOpen(true)}
+            className="px-4 py-2 bg-[#0052CC] hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition shadow-md"
+          >
+            + Register / Bulk Upload
+          </button>
           <button
             onClick={() => showSuccess('Exporting student directory CSV report...')}
             className="px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors border border-slate-200 cursor-pointer shadow-2xs"
@@ -486,6 +495,10 @@ export default function AcademicManagerStudentsPage() {
           </div>
         </div>
       )}
+      <StudentAdmissionModal
+        isOpen={admissionOpen}
+        onClose={() => setAdmissionOpen(false)}
+      />
     </div>
   );
 }

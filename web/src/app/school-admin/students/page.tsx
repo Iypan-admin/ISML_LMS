@@ -7,6 +7,7 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
+import StudentAdmissionModal from '@/components/shared/StudentAdmissionModal';
 import {
   GraduationCap,
   Search,
@@ -23,6 +24,7 @@ export default function SchoolAdminStudentsPage() {
   const [students, setStudents] = useState<any[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [admissionOpen, setAdmissionOpen] = useState(false);
   const [activeSchool, setActiveSchool] = useState({
     id: 'SIVA-LIONS',
     name: 'Sivakasi Lions Matriculation Higher Secondary School',
@@ -85,13 +87,21 @@ export default function SchoolAdminStudentsPage() {
           </p>
         </div>
 
-        <Link
-          href="/school-admin/fees"
-          className="px-4 py-2 bg-[#0052CC] hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-md"
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            onClick={() => setAdmissionOpen(true)}
+            className="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white rounded-xl text-xs font-bold transition shadow-md"
+          >
+            + Register / Bulk Upload
+          </button>
+          <Link
+            href="/school-admin/fees"
+            className="px-4 py-2 bg-[#0052CC] hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-md"
         >
           <CreditCard className="w-4 h-4" />
           <span>Term Fees Clearance</span>
         </Link>
+        </div>
       </div>
 
       {/* Filter toolbar */}
@@ -180,6 +190,11 @@ export default function SchoolAdminStudentsPage() {
           </table>
         </div>
       </div>
+      <StudentAdmissionModal
+        isOpen={admissionOpen}
+        onClose={() => setAdmissionOpen(false)}
+        defaultCampusType="SCHOOL"
+      />
     </div>
   );
 }

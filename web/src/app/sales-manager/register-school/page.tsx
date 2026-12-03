@@ -524,7 +524,7 @@ export default function SalesRegisterSchoolPage() {
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">Parent Phone / WhatsApp *</label>
                     <input
-                      type="tel"
+                      type="tel" maxLength={10} pattern="[0-9]{10}" inputMode="numeric"
                       required
                       placeholder="+91 94440 00000"
                       value={parentPhone}
@@ -741,7 +741,7 @@ export default function SalesRegisterSchoolPage() {
                             </td>
                             <td className="py-2 px-3">
                               <input
-                                type="tel"
+                                type="tel" maxLength={10} pattern="[0-9]{10}" inputMode="numeric"
                                 placeholder="+91 94440 00000"
                                 value={p.parentPhone}
                                 onChange={(e) => {

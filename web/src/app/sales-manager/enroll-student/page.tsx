@@ -10,6 +10,8 @@
 
 "use client";
 
+import StudentAdmissionModal from '@/components/shared/StudentAdmissionModal';
+
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import {
@@ -463,7 +465,7 @@ export default function IndividualStudentEnrollmentPage() {
                   Mobile Phone Number <span className="text-rose-500">*</span>
                 </label>
                 <input
-                  type="tel"
+                  type="tel" maxLength={10} pattern="[0-9]{10}" inputMode="numeric"
                   required
                   placeholder="+91 98840 12345"
                   value={phone}
@@ -544,7 +546,7 @@ export default function IndividualStudentEnrollmentPage() {
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">Father's Contact Number</label>
                 <input
-                  type="tel"
+                  type="tel" maxLength={10} pattern="[0-9]{10}" inputMode="numeric"
                   placeholder="+91 94440 98765"
                   value={fatherPhone}
                   onChange={(e) => setFatherPhone(e.target.value)}
@@ -582,7 +584,7 @@ export default function IndividualStudentEnrollmentPage() {
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">Mother's Contact Number</label>
                 <input
-                  type="tel"
+                  type="tel" maxLength={10} pattern="[0-9]{10}" inputMode="numeric"
                   placeholder="+91 94440 12345"
                   value={motherPhone}
                   onChange={(e) => setMotherPhone(e.target.value)}
@@ -621,7 +623,7 @@ export default function IndividualStudentEnrollmentPage() {
                   Emergency Phone Number <span className="text-rose-500">*</span>
                 </label>
                 <input
-                  type="tel"
+                  type="tel" maxLength={10} pattern="[0-9]{10}" inputMode="numeric"
                   required
                   placeholder="+91 94440 99999"
                   value={emergencyContactNumber}

@@ -279,7 +279,7 @@ export default function NewUserPage() {
                         Mobile Phone Number
                       </label>
                       <input
-                        type="tel"
+                        type="tel" maxLength={10} pattern="[0-9]{10}" inputMode="numeric"
                         value={mobile}
                         onChange={(e) => setMobile(e.target.value)}
                         placeholder="+91 98401 23456"

@@ -800,7 +800,7 @@ export default function PublicRegistrationPage() {
                         Coordinator Mobile *
                       </label>
                       <input
-                        type="tel"
+                        type="tel" maxLength={10} pattern="[0-9]{10}" inputMode="numeric"
                         required
                         value={adminPhone}
                         onChange={(e) => setAdminPhone(e.target.value)}
@@ -941,7 +941,7 @@ export default function PublicRegistrationPage() {
                         WhatsApp Mobile No *
                       </label>
                       <input
-                        type="tel"
+                        type="tel" maxLength={10} pattern="[0-9]{10}" inputMode="numeric"
                         required
                         placeholder="+91 98840 12345"
                         value={phone}

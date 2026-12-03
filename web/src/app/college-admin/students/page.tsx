@@ -9,6 +9,7 @@
 
 import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
+import StudentAdmissionModal from '@/components/shared/StudentAdmissionModal';
 import {
   GraduationCap,
   UserPlus,
@@ -112,6 +113,7 @@ export default function CollegeAdminStudentsPage() {
 
   const [selectedCourseFilter, setSelectedCourseFilter] = useState('ALL');
   const [selectedBatchFilter, setSelectedBatchFilter] = useState('ALL');
+  const [admissionOpen, setAdmissionOpen] = useState(false);
   const [selectedStatusFilter, setSelectedStatusFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -173,6 +175,12 @@ export default function CollegeAdminStudentsPage() {
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          <button
+            onClick={() => setAdmissionOpen(true)}
+            className="px-4 py-2 bg-[#0052CC] hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition shadow-md"
+          >
+            + Register / Bulk Upload
+          </button>
           <Link
             href="/college-admin/students/enroll"
             className="px-4 py-2 bg-[#0052CC] hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-md cursor-pointer"
@@ -348,6 +356,11 @@ export default function CollegeAdminStudentsPage() {
           </table>
         </div>
       </div>
+      <StudentAdmissionModal
+        isOpen={admissionOpen}
+        onClose={() => setAdmissionOpen(false)}
+        defaultCampusType="COLLEGE"
+      />
     </div>
   );
 }

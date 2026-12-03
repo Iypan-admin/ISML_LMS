@@ -651,7 +651,7 @@ export default function CollegeRegistrationPage() {
                       Mobile No (WhatsApp) *
                     </label>
                     <input
-                      type="tel"
+                      type="tel" maxLength={10} pattern="[0-9]{10}" inputMode="numeric"
                       required
                       placeholder="+91 98840 12345"
                       value={phone}

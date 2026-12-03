@@ -132,6 +132,22 @@ export default function SuperAdminApprovalsPage() {
                 {st === 'ALL' ? 'All' : st.charAt(0) + st.slice(1).toLowerCase()}
               </button>
             ))}
+            {approvals.some((a) => (a.currentStatus || a.status || 'PENDING').toUpperCase().includes('PENDING')) && (
+              <button
+                type="button"
+                onClick={async () => {
+                  const pending = approvals.filter((a) =>
+                    (a.currentStatus || a.status || 'PENDING').toUpperCase().includes('PENDING'),
+                  );
+                  for (const item of pending) {
+                    await handleAction(item.id, 'APPROVE');
+                  }
+                }}
+                className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition shadow-2xs"
+              >
+                ✓ Approve All Pending
+              </button>
+            )}
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">

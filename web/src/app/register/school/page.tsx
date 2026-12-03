@@ -635,7 +635,7 @@ export default function SchoolRegistrationPage() {
                       Parent Mobile (WhatsApp) *
                     </label>
                     <input
-                      type="tel"
+                      type="tel" maxLength={10} pattern="[0-9]{10}" inputMode="numeric"
                       required
                       placeholder="+91 94441 88990"
                       value={parentEmergencyPhone}

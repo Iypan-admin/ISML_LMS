@@ -223,6 +223,7 @@ export default function AcademicManagerCareerPage() {
               <label className="block text-xs font-bold text-slate-700 mb-1">Schedule Date & Time</label>
               <input
                 type="datetime-local"
+                min={new Date().toISOString().slice(0, 16)}
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
                 className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"

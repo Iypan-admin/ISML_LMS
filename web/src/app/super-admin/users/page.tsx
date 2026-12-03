@@ -6,6 +6,8 @@
 
 "use client";
 
+import StudentAdmissionModal from '@/components/shared/StudentAdmissionModal';
+
 import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import {
@@ -422,6 +424,8 @@ export default function UsersPage() {
     },
   ];
 
+  const [admissionOpen, setAdmissionOpen] = useState(false);
+
   return (
     <div className="space-y-4 sm:space-y-6 pb-12 font-sans">
       <Breadcrumbs items={[{ label: 'Administration' }, { label: 'Administrators & Staff' }]} />
@@ -440,6 +444,12 @@ export default function UsersPage() {
         </div>
 
         <div className="flex items-center gap-2 self-start sm:self-auto">
+          <button
+            onClick={() => setAdmissionOpen(true)}
+            className="px-4 py-2 bg-[#0052CC] hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition shadow-md"
+          >
+            + Register / Bulk Student
+          </button>
           <Can permission="USER_EXPORT">
             <button
               onClick={handleExportUsers}
@@ -778,6 +788,10 @@ export default function UsersPage() {
         onClose={() => setResetModalUser(null)}
         user={resetModalUser}
         onPasswordResetInitiated={handlePasswordResetInitiated}
+      />
+      <StudentAdmissionModal
+        isOpen={admissionOpen}
+        onClose={() => setAdmissionOpen(false)}
       />
     </div>
   );
