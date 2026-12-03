@@ -166,7 +166,7 @@ export default function SchoolAdminStudentsPage() {
                     </td>
                     <td className="py-3 px-4">
                       <span className="font-bold text-emerald-700">
-                        {s.attendancePercentage || 94}%
+                        {s.attendancePercentage ?? 0}%
                       </span>
                     </td>
                     <td className="py-3 px-4">
