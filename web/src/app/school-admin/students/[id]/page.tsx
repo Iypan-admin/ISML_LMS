@@ -111,43 +111,43 @@ export default function SchoolAdminPupilProfilePage() {
           </div>
         </div>
 
-        {/* 4 Metric Counters (All 0) */}
+        {/* 4 Live Metric Counters */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 mt-6 pt-5 border-t border-slate-100 text-xs">
           <div className="p-3.5 sm:p-4 bg-emerald-50/50 rounded-2xl border border-emerald-100">
             <span className="text-slate-400 font-bold block text-[11px]">Pupil Attendance</span>
-            <p className="text-xl sm:text-2xl font-black text-slate-700 mt-1">0%</p>
-            <span className="text-[10px] text-slate-400 font-medium mt-0.5 block">0 Periods</span>
+            <p className="text-xl sm:text-2xl font-black text-slate-800 mt-1">{pupil.attendancePercentage ?? 0}%</p>
+            <span className="text-[10px] text-slate-500 font-medium mt-0.5 block">Live Attendance</span>
           </div>
 
           <div className="p-3.5 sm:p-4 bg-emerald-50/50 rounded-2xl border border-emerald-100">
             <span className="text-slate-400 font-bold block text-[11px]">Enrolled Language</span>
-            <p className="text-xl sm:text-2xl font-black text-slate-700 mt-1">0</p>
-            <span className="text-[10px] text-slate-400 font-medium mt-0.5 block">0 Tracks</span>
+            <p className="text-sm sm:text-base font-black text-slate-800 mt-1 truncate">{pupil.courseName || 'Unassigned'}</p>
+            <span className="text-[10px] text-slate-500 font-medium mt-0.5 block">Course Track</span>
           </div>
 
           <div className="p-3.5 sm:p-4 bg-emerald-50/50 rounded-2xl border border-emerald-100">
-            <span className="text-slate-400 font-bold block text-[11px]">Section / Grade</span>
-            <p className="text-xl sm:text-2xl font-black text-slate-700 mt-1">0</p>
-            <span className="text-[10px] text-slate-400 font-medium mt-0.5 block">0 Sections</span>
+            <span className="text-slate-400 font-bold block text-[11px]">Section / Batch</span>
+            <p className="text-sm sm:text-base font-black text-slate-800 mt-1 truncate">{pupil.batchName || 'Unassigned'}</p>
+            <span className="text-[10px] text-slate-500 font-medium mt-0.5 block">{pupil.collegeName || 'School Campus'}</span>
           </div>
 
           <div className="p-3.5 sm:p-4 bg-emerald-50/50 rounded-2xl border border-emerald-100">
-            <span className="text-slate-400 font-bold block text-[11px]">Term Tuition Fee</span>
-            <p className="text-xl sm:text-2xl font-black text-slate-700 mt-1">₹0</p>
-            <span className="text-[10px] text-slate-400 font-medium mt-0.5 block">0 Fee Due</span>
+            <span className="text-slate-400 font-bold block text-[11px]">Account Status</span>
+            <p className="text-sm sm:text-base font-black text-emerald-700 mt-1">{pupil.status || 'ACTIVE'}</p>
+            <span className="text-[10px] text-slate-500 font-medium mt-0.5 block">Verified Pupil</span>
           </div>
         </div>
 
         {/* Responsive Horizontal Navigation Tabs */}
         <div className="flex border-b border-emerald-100 mt-6 gap-2 sm:gap-6 text-xs font-semibold overflow-x-auto scrollbar-none pb-1">
           {[
-            { id: 'ACADEMIC', label: 'Academic Hierarchy (0)', icon: Layers },
-            { id: 'COURSES', label: 'Courses (0)', icon: BookOpen },
-            { id: 'ATTENDANCE', label: 'Attendance Breakdown (0)', icon: Clock },
-            { id: 'ASSESSMENTS', label: 'Assessments & Marks (0)', icon: Award },
-            { id: 'DOUBTS', label: 'Doubt Clearing Activity (0)', icon: HelpCircle },
-            { id: 'PARENT', label: 'Parent & Guardian Portal (0)', icon: HeartHandshake },
-            { id: 'SECURITY', label: 'Account Security (0)', icon: Lock },
+            { id: 'ACADEMIC', label: `Academic Hierarchy (${pupil.batchName && pupil.batchName !== 'Unassigned' ? 1 : 0})`, icon: Layers },
+            { id: 'COURSES', label: `Courses (${pupil.courseName && pupil.courseName !== 'Unassigned' ? 1 : 0})`, icon: BookOpen },
+            { id: 'ATTENDANCE', label: `Attendance (${pupil.attendancePercentage ?? 0}%)`, icon: Clock },
+            { id: 'ASSESSMENTS', label: 'Assessments & Marks', icon: Award },
+            { id: 'DOUBTS', label: 'Doubt Clearing Activity', icon: HelpCircle },
+            { id: 'PARENT', label: `Parent & Guardian (${pupil.parentName ? 1 : 0})`, icon: HeartHandshake },
+            { id: 'SECURITY', label: 'Account Security', icon: Lock },
           ].map((tab) => {
             const IconC = tab.icon;
             const isActive = activeTab === tab.id;
