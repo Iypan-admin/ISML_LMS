@@ -409,7 +409,7 @@ export default function ProposeFeeStructureDrawer({
       entityName: `${courseDisplayName} (${courseDisplayCode}) — [${targetCollege?.name}]`,
       submittedBy: {
         name: 'Finance Controller',
-        email: 'finance@isml.edu',
+        email: 'finance@AiYpan.edu',
         role: 'Finance Manager',
       },
       impactAnalysis: impactText,

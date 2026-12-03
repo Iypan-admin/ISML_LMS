@@ -190,7 +190,7 @@ export default function UniversalChangePasswordView({
           </div>
           <div className="text-left">
             <p className="text-xs font-bold text-slate-900 truncate max-w-[160px]">{currentName || 'Verified Admin'}</p>
-            <p className="text-[10px] font-mono text-slate-500 truncate max-w-[160px]">{currentEmail || 'admin@isml.edu'}</p>
+            <p className="text-[10px] font-mono text-slate-500 truncate max-w-[160px]">{currentEmail || 'admin@AiYpan.edu'}</p>
           </div>
         </div>
       </div>

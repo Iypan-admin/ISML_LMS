@@ -124,6 +124,24 @@ export default function NotificationDrawer({ isOpen, onClose, institutionId, ins
       if (institutionName && item.institutionName && item.institutionName !== institutionName) return false;
     } else if (currentPortalKey === 'SCHOOL_ADMIN') {
       if (allText.includes('american college') || allText.includes('amer-col')) return false;
+    } else if (currentPortalKey === 'ACADEMIC') {
+      const mod = (item.targetModule || '').toUpperCase();
+      const academicMods = ['COURSE', 'BATCH', 'LIVE_CLASS', 'ASSESSMENT', 'FACULTY', 'CURRICULUM'];
+      if (mod ? !academicMods.includes(mod) : !(allText.includes('course') || allText.includes('batch') || allText.includes('curriculum') || allText.includes('tutor'))) {
+        return false;
+      }
+    } else if (currentPortalKey === 'FINANCE') {
+      const mod = (item.targetModule || '').toUpperCase();
+      const financeMods = ['FEE', 'PAYMENT', 'INVOICE', 'TRANSACTION', 'FINANCE', 'CHALLAN'];
+      if (mod ? !financeMods.includes(mod) : !(allText.includes('fee') || allText.includes('challan') || allText.includes('payment') || allText.includes('invoice'))) {
+        return false;
+      }
+    } else if (currentPortalKey === 'SALES') {
+      const mod = (item.targetModule || '').toUpperCase();
+      const salesMods = ['ADMISSION', 'ENROLMENT', 'ENROLLMENT', 'LEAD', 'INSTITUTION', 'SALES'];
+      if (mod ? !salesMods.includes(mod) : !(allText.includes('admission') || allText.includes('enrol') || allText.includes('lead'))) {
+        return false;
+      }
     }
     if (filter === 'UNREAD') return !item.isRead;
     if (filter === 'APPROVALS') return item.type === 'APPROVAL_REQUEST' || item.type === 'APPROVAL_REVIEWED';

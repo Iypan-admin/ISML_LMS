@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML SCHOOL LMS — SCHOOL ADMIN (PRINCIPAL DESK) LAYOUT
+// AiYpan SCHOOL LMS — SCHOOL ADMIN (PRINCIPAL DESK) LAYOUT
 // ============================================================================
 
 import React from 'react';

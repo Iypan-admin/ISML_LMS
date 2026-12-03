@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML ENTERPRISE NOTIFICATIONS STORE & REALTIME DISPATCHER
+// AiYpan ENTERPRISE NOTIFICATIONS STORE & REALTIME DISPATCHER
 // Reactive, synchronized across tabs (BroadcastChannel), live audio feedback
 // Role-based / Portal-targeted notifications with instant chime audio
 // ============================================================================

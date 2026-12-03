@@ -32,7 +32,7 @@ export interface StudentProfile {
 export const currentStudent: StudentProfile = {
   id: "",
   name: "Enrolled Student",
-  email: "student@isml.edu",
+  email: "student@AiYpan.edu",
   rollNo: "STUDENT",
   avatarUrl: "/avatars/default.png",
   collegeName: "Affiliated Institution",

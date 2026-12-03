@@ -317,7 +317,7 @@ export default function SpeakingPracticePage() {
 
               <div className="space-y-1">
                 <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
-                  ISML AI Voice Coach
+                  AiYpan AI Voice Coach
                 </h2>
                 <p className="text-xs sm:text-sm text-slate-400">
                   Speak naturally — ask any doubt, practice conversation, or get instant feedback.

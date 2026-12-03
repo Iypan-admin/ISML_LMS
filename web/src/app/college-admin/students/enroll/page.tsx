@@ -70,7 +70,7 @@ export default function CollegeAdminEnrollStudentPage() {
 
     setTimeout(() => {
       setIsSubmitting(false);
-      showSuccess(`Enrolled student "${formData.name}" successfully! ID: ISML2026${Math.floor(1000 + Math.random() * 9000)}`);
+      showSuccess(`Enrolled student "${formData.name}" successfully! ID: AiYpan2026${Math.floor(1000 + Math.random() * 9000)}`);
       router.push('/college-admin/students');
     }, 800);
   };
@@ -128,7 +128,7 @@ export default function CollegeAdminEnrollStudentPage() {
               <input
                 type="email"
                 required
-                placeholder="student@isml.edu"
+                placeholder="student@AiYpan.edu"
                 value={formData.email}
                 onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-[#0052CC] outline-none"

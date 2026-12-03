@@ -152,7 +152,7 @@ export default function IndividualStudentEnrollmentPage() {
     setIsSubmitting(true);
 
     const resolvedInst = institutions.find((i) => i.id === selectedInstId);
-    const institutionName = resolvedInst?.name || (applicantType === 'DIRECT_INDIVIDUAL' ? 'ISML Language Center (Direct Applicant)' : 'Partner Campus');
+    const institutionName = resolvedInst?.name || (applicantType === 'DIRECT_INDIVIDUAL' ? 'AiYpan Language Center (Direct Applicant)' : 'Partner Campus');
     const fullName = `${firstName.trim()} ${lastName.trim()}`.trim();
 
     const effectiveMode = applicantType === 'SCHOOL_PUPIL' || (applicantType === 'DIRECT_INDIVIDUAL' && directTrackType === 'SCHOOL') ? 'SCHOOL' : 'COLLEGE';
@@ -379,7 +379,7 @@ export default function IndividualStudentEnrollmentPage() {
                 {
                   id: 'DIRECT_INDIVIDUAL',
                   title: 'Direct Walk-in / Working Professional',
-                  desc: 'Direct learner studying independently at ISML center',
+                  desc: 'Direct learner studying independently at AiYpan center',
                   icon: Briefcase,
                   color: 'text-purple-600',
                 },
@@ -854,9 +854,9 @@ export default function IndividualStudentEnrollmentPage() {
             {applicantType === 'DIRECT_INDIVIDUAL' && (
               <div className="p-4 bg-purple-50/60 rounded-xl border border-purple-200 text-xs text-purple-900 space-y-3">
                 <div>
-                  <span className="font-bold block">ISML Center Direct Enrollment Track</span>
+                  <span className="font-bold block">AiYpan Center Direct Enrollment Track</span>
                   <p className="text-[11px] text-purple-700">
-                    Learner will be registered directly under the ISML Center umbrella with personalized LMS dashboard and 1:1 speaking sessions.
+                    Learner will be registered directly under the AiYpan Center umbrella with personalized LMS dashboard and 1:1 speaking sessions.
                   </p>
                 </div>
 

@@ -77,7 +77,7 @@ export async function POST(request: Request) {
           const aiMsg = {
             id: `msg-ai-${Date.now()}`,
             sender: 'AI_ASSISTANT',
-            senderName: 'ISML AI Academic Assistant',
+            senderName: 'AiYpan AI Academic Assistant',
             text: aiResponseText,
             timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ', ' + new Date().toLocaleDateString([], { month: 'short', day: 'numeric' }),
             isNightShiftAI: true,
@@ -113,7 +113,7 @@ export async function POST(request: Request) {
       initialMessages.push({
         id: `msg-ai-${Date.now()}`,
         sender: 'AI_ASSISTANT',
-        senderName: 'ISML AI Academic Assistant',
+        senderName: 'AiYpan AI Academic Assistant',
         text: aiResponseText,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ', ' + new Date().toLocaleDateString([], { month: 'short', day: 'numeric' }),
         isNightShiftAI: true,

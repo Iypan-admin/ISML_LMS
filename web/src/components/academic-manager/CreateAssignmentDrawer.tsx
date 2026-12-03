@@ -343,7 +343,7 @@ export default function CreateAssignmentDrawer({
           institutionId: selectedBatches[0]?.institutionId || 'inst-01',
           submittedBy: {
             name: 'Academic Manager',
-            email: 'academics@isml.edu',
+            email: 'academics@AiYpan.edu',
             role: 'Academic Coordinator'
           },
           assignmentPayload: newAssignment
@@ -454,7 +454,7 @@ export default function CreateAssignmentDrawer({
                         )}
                       </select>
                       <p className="text-[10px] text-slate-500 mt-1">
-                        Code: {selectedCourse?.code || 'CRS' || 'CRS-ISML'}
+                        Code: {selectedCourse?.code || 'CRS' || 'CRS-AiYpan'}
                       </p>
                     </div>
 

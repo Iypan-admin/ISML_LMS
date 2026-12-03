@@ -268,7 +268,7 @@ export default function PublicRegistrationPage() {
           stage: 'ENROLLED',
           source: isCollege ? 'COLLEGE_PARTNER' : 'SCHOOL_MOU',
           assignedSalesOfficer: isCollege ? 'Priya Dharshini' : 'Arun Kumar V.',
-          assignedOfficerEmail: isCollege ? 'priya.sales@isml.edu' : 'arun.schools@isml.edu',
+          assignedOfficerEmail: isCollege ? 'priya.sales@AiYpan.edu' : 'arun.schools@AiYpan.edu',
           leadScore: 100,
           notes: [
             `Public Institutional Batch registered by ${signatoryName} (${adminOfficialEmail}).`,
@@ -337,7 +337,7 @@ export default function PublicRegistrationPage() {
           institutionId: instId,
           institutionName: instName,
           fullName: fullName || 'Direct Applicant',
-          email: email || 'applicant@isml.edu',
+          email: email || 'applicant@AiYpan.edu',
           phone: phone || '+91 98840 00000',
           dob: isCollege ? '2005-04-12' : '2012-07-20',
           gender: 'MALE',
@@ -385,7 +385,7 @@ export default function PublicRegistrationPage() {
           stage: 'ENROLLED',
           source: 'WEBSITE_FORM',
           assignedSalesOfficer: isCollege ? 'Priya Dharshini' : 'Arun Kumar V.',
-          assignedOfficerEmail: isCollege ? 'priya.sales@isml.edu' : 'arun.schools@isml.edu',
+          assignedOfficerEmail: isCollege ? 'priya.sales@AiYpan.edu' : 'arun.schools@AiYpan.edu',
           leadScore: 95,
           notes: [
             `Direct individual registration via Public Enrolment Portal.`,
@@ -465,11 +465,11 @@ export default function PublicRegistrationPage() {
       <header className="h-16 border-b border-slate-200/90 px-4 sm:px-8 flex items-center justify-between bg-white/95 backdrop-blur-md sticky top-0 z-40 shadow-2xs">
         <div className="flex items-center gap-3">
           <div className="relative w-9 h-9 rounded-xl bg-gradient-to-tr from-[#0052CC] to-blue-500 p-1 flex items-center justify-center shadow-xs">
-            <Image src="/logo.png" alt="ISML Logo" width={28} height={28} className="object-contain" priority />
+            <Image src="/logo.png" alt="AiYpan Logo" width={28} height={28} className="object-contain" priority />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-sm font-extrabold tracking-tight text-[#0B2447] uppercase">ISML ADMISSIONS</h1>
+              <h1 className="text-sm font-extrabold tracking-tight text-[#0B2447] uppercase">AiYpan ADMISSIONS</h1>
               <span className="text-[10px] bg-blue-50 text-[#0052CC] font-bold px-2 py-0.5 rounded-full border border-blue-200">
                 Official Registration
               </span>
@@ -929,7 +929,7 @@ export default function PublicRegistrationPage() {
                       <input
                         type="email"
                         required
-                        placeholder="student@isml.edu"
+                        placeholder="student@AiYpan.edu"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0052CC]"
@@ -1044,7 +1044,7 @@ export default function PublicRegistrationPage() {
       {/* Footer */}
       <footer className="text-center text-xs text-slate-500 py-4 border-t border-slate-200/80 bg-white">
         <div className="flex items-center justify-center gap-4 text-slate-500 mb-1">
-          <span>ISML Learning Management System © 2026–2027</span>
+          <span>AiYpan Learning Management System © 2026–2027</span>
           <span>•</span>
           <Link href="/login" className="font-semibold text-slate-700 hover:text-[#0052CC] underline">
             Direct Portal Login

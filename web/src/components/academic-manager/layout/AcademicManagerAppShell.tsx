@@ -129,7 +129,7 @@ export function AcademicManagerSidebar() {
       <div className="px-4 py-3 bg-[#041226] border-b border-[#153460] flex items-center justify-between shrink-0">
         <Link href="/academic-manager/dashboard" className="flex items-center gap-2.5">
           <div className="relative w-7 h-7 shrink-0">
-            <Image src="/brand/aiypan-icon.png" unoptimized alt="ISML Logo" fill sizes="28px" className="object-contain" priority />
+            <Image src="/brand/aiypan-icon.png" unoptimized alt="AiYpan Logo" fill sizes="28px" className="object-contain" priority />
           </div>
           <div className="flex items-center gap-1.5">
             <span className="font-extrabold text-sm text-white tracking-tight">AiYpan</span>
@@ -250,7 +250,7 @@ export function AcademicManagerSidebar() {
           </div>
           <div className="truncate">
             <p className="text-xs font-bold text-slate-200 truncate">Academic Coordinator</p>
-            <p className="text-[10px] text-slate-400 truncate">academics@isml.edu</p>
+            <p className="text-[10px] text-slate-400 truncate">academics@AiYpan.edu</p>
           </div>
         </div>
         <Link
@@ -287,7 +287,7 @@ export function AcademicManagerHeader() {
               className="flex items-center gap-2 shrink-0 group focus:outline-none"
             >
               <div className="relative w-7 h-7 sm:w-8 sm:h-8 shrink-0 transition-transform group-hover:scale-105">
-                <Image src="/brand/aiypan-icon.png" unoptimized alt="ISML Logo" fill className="object-contain" priority />
+                <Image src="/brand/aiypan-icon.png" unoptimized alt="AiYpan Logo" fill className="object-contain" priority />
               </div>
               <div className="hidden sm:flex items-center shrink-0">
                 <span className="font-extrabold text-xs sm:text-sm text-[#061A36] tracking-tight whitespace-nowrap">

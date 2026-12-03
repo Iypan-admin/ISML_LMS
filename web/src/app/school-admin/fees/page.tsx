@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML SCHOOL LMS — SCHOOL ADMIN: TERM FEES & BANK CHALLAN DESK
+// AiYpan SCHOOL LMS — SCHOOL ADMIN: TERM FEES & BANK CHALLAN DESK
 // (/school-admin/fees)
 // Supports:
 // 1. Bank CMS Challans & Counter Deposit Slips

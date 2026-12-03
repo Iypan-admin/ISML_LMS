@@ -16,7 +16,7 @@ export const GENERATE_PRESET_5_LSRW_QUESTIONS = (examTitle: string): AssessmentQ
       questionType: 'MCQ',
       marks: 10,
       contextPrompt: 'Listen to Audio Track #01 (SNCF Paris Gare de Lyon announcement) and determine train destination, track number & departure schedule.',
-      audioPromptUrl: 'https://assets.isml.edu.in/audio/french/sncf_announcement_a1.mp3',
+      audioPromptUrl: 'https://assets.AiYpan.edu.in/audio/french/sncf_announcement_a1.mp3',
       referenceFileName: 'sncf_gare_de_lyon_track01.mp3',
       options: [
         'Option A: TGV 6604 à destination de Lyon Part-Dieu, départ Voie A à 14h20',
@@ -47,7 +47,7 @@ export const GENERATE_PRESET_5_LSRW_QUESTIONS = (examTitle: string): AssessmentQ
       marks: 10,
       contextPrompt: 'Read the official RATP public transit notice posted at Station Châtelet. Answer the two comprehension questions in 2-3 concise French sentences.',
       referenceFileName: 'ratp_chatelet_metro_notice.pdf',
-      referenceFileUrl: 'https://assets.isml.edu.in/notices/ratp_closure_oct2026.pdf',
+      referenceFileUrl: 'https://assets.AiYpan.edu.in/notices/ratp_closure_oct2026.pdf',
       wordLimit: 50,
       correctAnswer: 'La station est fermée pour travaux le week-end du 24 au 25 octobre. Les usagers doivent prendre les bus de substitution n° 38.',
       sampleModelAnswer: '1. Date/heure exacte de fermeture (samedi 06h à dimanche 20h). 2. Moyen de transport de remplacement fourni aux voyageurs (bus de substitution RATP).',
@@ -152,7 +152,7 @@ export const assessmentStore = {
       entityName: `${newAssessment.title} (${newAssessment.questionsCount} Questions • ${newAssessment.totalMarks} Marks)`,
       submittedBy: {
         name: 'Dr. K. Swaminathan',
-        email: 'academic.manager@isml.edu.in',
+        email: 'academic.manager@AiYpan.edu.in',
         role: 'Academic Manager'
       },
       impactAnalysis: `Submitted ${newAssessment.questionsCount} questions (LSRW & Grammar benchmark) for cohort: "${newAssessment.batchName}". Max marks: ${newAssessment.totalMarks}, Duration: ${newAssessment.durationMins} mins. Super Admin approval is mandatory prior to student portal release.`

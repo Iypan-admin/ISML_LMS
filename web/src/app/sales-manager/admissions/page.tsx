@@ -113,7 +113,7 @@ function SalesAdmissionsPageContent() {
             stage: item.leadStage || 'ENROLLED',
             source: item.leadSource || 'CAMPUS_DRIVE',
             assignedSalesOfficer: 'Sales Desk Officer',
-            assignedOfficerEmail: 'sales@isml.edu',
+            assignedOfficerEmail: 'sales@AiYpan.edu',
             leadScore: 90,
             submittedAt: item.createdAt,
             updatedAt: item.updatedAt,

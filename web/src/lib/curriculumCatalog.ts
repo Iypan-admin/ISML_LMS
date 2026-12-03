@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML OFFICIAL CURRICULUM CATALOG & PEDAGOGICAL TRACKS
+// AiYpan OFFICIAL CURRICULUM CATALOG & PEDAGOGICAL TRACKS
 // Distinct Per-Language & Per-Level Dedicated Course Cards
 // ============================================================================
 

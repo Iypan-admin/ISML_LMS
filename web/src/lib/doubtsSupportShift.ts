@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML ACADEMIC INTELLIGENCE ENGINE — HYBRID SHIFT ROUTING & AUTO RESOLVER
+// AiYpan ACADEMIC INTELLIGENCE ENGINE — HYBRID SHIFT ROUTING & AUTO RESOLVER
 // 09:00 AM - 05:00 PM: Faculty Tutor Working Shift
 // 05:00 PM - 09:00 AM: AI Academic Assistant Support (Instant CEFR Resolution)
 // ============================================================================
@@ -42,7 +42,7 @@ export function getCurrentSupportShift(): SupportShiftInfo {
     title: 'AI Academic Assistant Active',
     badgeLabel: 'Instant AI Support (05:00 PM - 09:00 AM)',
     description: 'Instant AI resolution active. Answers flagged for tutor morning review.',
-    activeHandler: 'ISML AI Academic Assistant',
+    activeHandler: 'AiYpan AI Academic Assistant',
     workingHoursText: '05:00 PM - 09:00 AM (Instant AI Academic Assistant)',
   };
 }
@@ -66,7 +66,7 @@ export function generateSmartAIResolution(question: string, category: string, co
    • *Partitive Context:* "Je bois **du** café chaque matin." (Unspecified quantity of coffee)
 
 3. **Faculty Audit Note**:
-   📌 *This explanation has been generated instantly by ISML AI Tutor. It has been recorded in your batch ticket log and queued for Dr. Joy JK's faculty sign-off during morning hours (09:00 AM).*`;
+   📌 *This explanation has been generated instantly by AiYpan AI Tutor. It has been recorded in your batch ticket log and queued for Dr. Joy JK's faculty sign-off during morning hours (09:00 AM).*`;
   }
 
   if (category === 'Pronunciation' || qLower.includes('accent') || qLower.includes('sound') || qLower.includes('pronounce')) {
@@ -81,7 +81,7 @@ export function generateSmartAIResolution(question: string, category: string, co
    • Record a 10-second practice clip and test during your 1-on-1 viva session!
 
 3. **Faculty Audit Note**:
-   📌 *Instant phonetics guidance provided by ISML AI. Queued for Dr. Joy JK to review at 09:00 AM.*`;
+   📌 *Instant phonetics guidance provided by AiYpan AI. Queued for Dr. Joy JK to review at 09:00 AM.*`;
   }
 
   if (category === 'Homework' || qLower.includes('assignment') || qLower.includes('homework') || qLower.includes('task')) {
@@ -101,7 +101,7 @@ export function generateSmartAIResolution(question: string, category: string, co
   // Default intelligent educational reply
   return `Hello ${studentName || 'Student'}!
 
-• **Academic Assessment**: Your question regarding "${question.slice(0, 50)}..." has been analyzed by the ISML Academic Knowledge Base.
+• **Academic Assessment**: Your question regarding "${question.slice(0, 50)}..." has been analyzed by the AiYpan Academic Knowledge Base.
 • **Instant Recommendation**: Review the lecture summary in your Curriculum tab and practice the corresponding workbook drill.
 • **Faculty Handoff**: Your assigned faculty tutor **Dr. Joy JK** will review this conversation at **09:00 AM** and provide supplementary notes if necessary.
 

@@ -57,7 +57,7 @@ export default function SubmitPaymentForApprovalModal({
       entityName: `${transaction.receiptNo} — ${transaction.studentName} (₹${transaction.amount.toLocaleString('en-IN')})`,
       submittedBy: {
         name: 'Finance Controller',
-        email: 'finance@isml.edu',
+        email: 'finance@AiYpan.edu',
         role: 'Finance Manager',
       },
       impactAnalysis: `Counter payment of ₹${transaction.amount.toLocaleString('en-IN')} received via ${transaction.paymentMethod} (${transaction.channelType?.replace('_', ' ')}). Reference: ${transaction.gatewayRef || transaction.challanNumber || 'N/A'}.`,

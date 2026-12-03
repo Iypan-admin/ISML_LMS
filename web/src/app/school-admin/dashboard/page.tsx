@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML SCHOOL LMS — SCHOOL ADMIN: PRINCIPAL DESK & ACADEMIC OVERSIGHT
+// AiYpan SCHOOL LMS — SCHOOL ADMIN: PRINCIPAL DESK & ACADEMIC OVERSIGHT
 // (/school-admin/dashboard)
 // Executive Super-Admin Styled School Overview: Dark Navy `#0B2447` Header,
 // Production StatCards, Live Pupils Count & Quick Clearance Desk

@@ -85,7 +85,7 @@ export default function AcademicManagerFacultyUnifiedPage({
                         (u.roleCode === 'ASSISTANT_ACADEMIC_MANAGER' ||
                           u.role === 'ASSISTANT_ACADEMIC_MANAGER' ||
                           /assistant.*academic/i.test(u.roleName || '') ||
-                          (!u.roleCode && !u.role && !/(finance|sales|college|school|tutor|academics@isml)/i.test(u.email || '')))
+                          (!u.roleCode && !u.role && !/(finance|sales|college|school|tutor|academics@AiYpan)/i.test(u.email || '')))
                     )
                     .map((u: any) => ({
                       id: u.id,

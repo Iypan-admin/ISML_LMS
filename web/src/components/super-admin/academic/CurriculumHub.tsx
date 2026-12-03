@@ -1,7 +1,7 @@
 // ============================================================================
 // AiYpan — UNIFIED CURRICULUM & SYLLABUS MONITORING HUB
 // Strictly Read-Only / Real-time Monitoring for Schools & Colleges
-// Exact Master Architecture based on Official ISML Curriculum Matrix
+// Exact Master Architecture based on Official AiYpan Curriculum Matrix
 // ============================================================================
 
 "use client";

@@ -43,7 +43,7 @@ export default function CreateTeamMemberDrawer({
       setError('First name and official email are required.');
       return;
     }
-    const generatedPassword = `Isml@${Math.random().toString(36).slice(-6).toUpperCase()}`;
+    const generatedPassword = `AiYpan@${Math.random().toString(36).slice(-6).toUpperCase()}`;
     setSubmitting(true);
     try {
       const res = await fetch('/api/portals/users', {
@@ -141,7 +141,7 @@ export default function CreateTeamMemberDrawer({
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="e.g. assistant@isml.edu"
+              placeholder="e.g. assistant@AiYpan.edu"
               className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium focus:outline-none focus:border-[#0052CC]"
               required
             />

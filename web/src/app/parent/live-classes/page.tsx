@@ -1,157 +1,168 @@
-// ============================================================================
-// AiYpan LMS — PARENT: LIVE CLASSES & TIMETABLE (/parent/live-classes)
-// Scheduled webinars, LiveKit virtual classrooms, faculty details & recordings
-// ============================================================================
+'use client';
 
-"use client";
+import React, { useState, useEffect } from 'react';
+import { Video, Calendar, Clock, AlertCircle } from 'lucide-react';
 
-import React from 'react';
-import Link from 'next/link';
-import Image from 'next/image';
-import {
-  Video,
-  Clock,
-  Calendar,
-  User,
-  CheckCircle2,
-  AlertCircle,
-  FileVideo,
-  Play,
-  Sparkles,
-} from 'lucide-react';
-import Breadcrumbs from '@/components/common/Breadcrumbs';
-import { useParent } from '@/context/ParentContext';
+interface WardBatch {
+  studentId: string;
+  studentName: string;
+  rollNo: string;
+  courseName: string;
+  batchId: string;
+  batchName: string;
+}
 
 export default function ParentLiveClassesPage() {
-  const { selectedChild, selectChild, allChildren } = useParent();
-  const upcomingClasses = selectedChild?.upcomingLiveClasses || [];
+  const [wards, setWards] = useState<WardBatch[]>([]);
+  const [selectedId, setSelectedId] = useState<string>('');
+  const [sessions, setSessions] = useState<any[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    let pId = '';
+    let pEmail = '';
+    try {
+      const stored = localStorage.getItem('isml_user');
+      if (stored) {
+        const u = JSON.parse(stored);
+        pId = u.id || u.userId || '';
+        pEmail = u.email || '';
+      }
+    } catch {}
+
+    const loadData = async () => {
+      try {
+        const [parentsRes, studentsRes, ttRes] = await Promise.all([
+          fetch('/api/portals/parents', { cache: 'no-store' }),
+          fetch('/api/portals/students', { cache: 'no-store' }),
+          fetch('/api/portals/timetable', { cache: 'no-store' }),
+        ]);
+
+        const parentsJson = parentsRes.ok ? await parentsRes.json() : { data: [] };
+        const studentsJson = studentsRes.ok ? await studentsRes.json() : { data: [] };
+        const ttJson = ttRes.ok ? await ttRes.json() : { data: [] };
+
+        const myLinks = (parentsJson.data || []).filter((l: any) => {
+          if (pId && l.parent?.id === pId) return true;
+          if (pEmail && l.parent?.email?.toLowerCase() === pEmail.toLowerCase()) return true;
+          return false;
+        });
+
+        const allStudents: any[] = studentsJson.data || [];
+        const mapped: WardBatch[] = myLinks.map((l: any) => {
+          const st = allStudents.find((s: any) => s.id === l.student?.id) || {};
+          return {
+            studentId: l.student?.id || st.id || '',
+            studentName: st.name || l.student?.fullName || 'Student',
+            rollNo: st.studentId || l.student?.rollNo || '—',
+            courseName: st.courseName || st.programName || 'Unassigned',
+            batchId: st.batchId || '',
+            batchName: st.batchName || 'Unassigned',
+          };
+        });
+
+        setWards(mapped);
+        if (mapped.length > 0) setSelectedId(mapped[0].studentId);
+        setSessions(ttJson.data || []);
+      } catch (e) {
+        console.error('Error loading parent live classes:', e);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    loadData();
+  }, []);
+
+  const active = wards.find((w) => w.studentId === selectedId) || wards[0];
+
+  const wardSessions = React.useMemo(() => {
+    if (!active || (!active.batchId && (!active.batchName || active.batchName === 'Unassigned'))) {
+      return [];
+    }
+    return sessions.filter((s: any) => {
+      if (active.batchId && s.batchId === active.batchId) return true;
+      if (active.batchName && active.batchName !== 'Unassigned' && s.batchName === active.batchName) return true;
+      return false;
+    });
+  }, [active, sessions]);
+
+  if (isLoading) {
+    return (
+      <div className="max-w-5xl mx-auto py-10 px-4 animate-pulse space-y-4">
+        <div className="h-24 bg-slate-200/70 rounded-2xl" />
+        <div className="h-44 bg-slate-200/70 rounded-2xl" />
+      </div>
+    );
+  }
 
   return (
-    <div className="space-y-6 pb-12 font-sans">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <Breadcrumbs
-          items={[
-            { label: 'Parent Portal', href: '/parent/dashboard' },
-            { label: 'Live Classes & Timetable' },
-          ]}
-        />
-        <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-2xl border border-slate-200">
-          {allChildren.map((c) => (
-            <button
-              key={c.id}
-              onClick={() => selectChild(c.id)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                c.id === selectedChild.id
-                  ? 'bg-[#0052CC] text-white shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <span>{c.name.split(' ')[0]}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div className="max-w-5xl mx-auto pb-12 space-y-6 font-sans text-slate-900">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-600 border border-rose-200 text-xs font-bold mb-1">
-            <Video className="w-3.5 h-3.5" />
-            <span>Live Interactive Lectures & Web Conferences</span>
-          </div>
-          <h1 className="text-xl sm:text-2xl font-black text-[#0B2447] tracking-tight">
-            Live Schedule: {selectedChild?.name || 'Muthu Pandian'}
+          <h1 className="text-xl sm:text-2xl font-black text-[#0B2447] tracking-tight flex items-center gap-2">
+            <Video className="w-6 h-6 text-blue-600" />
+            <span>Live Classes & Timetable</span>
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            {selectedChild?.primaryCourse?.courseCode || 'ET-GER'} • {selectedChild?.primaryCourse?.batchName || 'MRNG BATCH'} ({selectedChild?.primaryCourse?.sectionCode || 'SEC-A'})
+            {active ? `${active.studentName} (${active.rollNo}) • ${active.batchName}` : 'Scheduled live sessions'}
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <span className="px-3 py-1.5 rounded-xl bg-blue-50 text-[#0052CC] border border-blue-200 text-xs font-bold">
-            LiveKit High-Definition Virtual Studio
-          </span>
-        </div>
-      </div>
-
-      {/* SCHEDULED SESSIONS LIST */}
-      <div className="space-y-4">
-        <h3 className="text-sm font-black text-[#0B2447]">Upcoming & This Week's Live Classes</h3>
-
-        {upcomingClasses.length === 0 ? (
-          <div className="bg-white rounded-2xl p-8 border border-slate-200 text-center space-y-2">
-            <Video className="w-8 h-8 text-slate-300 mx-auto" />
-            <p className="text-xs font-bold text-slate-700">No Live Classes Scheduled</p>
-            <p className="text-[11px] text-slate-400 max-w-sm mx-auto">
-              LiveKit interactive classroom sessions and workshops will appear here once scheduled by the conducting tutor.
-            </p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {upcomingClasses.map((live) => (
-              <div
-                key={live.id}
-                className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs space-y-4 flex flex-col justify-between"
+        {wards.length > 1 && (
+          <div className="flex flex-wrap gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200">
+            {wards.map((w) => (
+              <button
+                key={w.studentId}
+                onClick={() => setSelectedId(w.studentId)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  w.studentId === active?.studentId
+                    ? 'bg-white text-[#0B2447] shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
               >
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="px-2.5 py-0.5 rounded text-[10px] font-black bg-blue-100 text-[#0052CC]">
-                      {live.courseCode}
-                    </span>
-                    <span
-                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-black ${
-                        live.status === 'LIVE NOW'
-                          ? 'bg-rose-100 text-rose-700 animate-pulse'
-                          : live.status === 'COMPLETED'
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : 'bg-amber-100 text-amber-800'
-                      }`}
-                    >
-                      {live.status}
-                    </span>
-                  </div>
-
-                  <h4 className="text-sm font-black text-[#0B2447]">{live.topic}</h4>
-
-                  <div className="flex items-center gap-2 text-xs text-slate-600 font-semibold pt-1">
-                    <Clock className="w-4 h-4 text-slate-400" />
-                    <span>{live.scheduledTime} ({live.duration})</span>
-                  </div>
-                </div>
-
-                <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
-                  <div>
-                    <p className="text-[10px] text-slate-400 font-bold uppercase">Conducting Tutor</p>
-                    <p className="text-xs font-black text-slate-800">{live.tutorName}</p>
-                  </div>
-
-                  <span
-                    className={`text-[11px] font-bold px-2.5 py-1 rounded-lg ${
-                      live.status === 'COMPLETED'
-                        ? 'text-emerald-700 bg-emerald-50 border border-emerald-200'
-                        : 'text-slate-500 bg-slate-100'
-                    }`}
-                  >
-                    {live.status === 'COMPLETED' ? 'Session Completed & Archived' : 'Ward Access Link Active'}
-                  </span>
-                </div>
-              </div>
+                {w.studentName}
+              </button>
             ))}
           </div>
         )}
       </div>
 
-      {/* RECORDED SESSIONS ARCHIVE NOTICE */}
-      <div className="p-4 rounded-2xl bg-blue-50/70 border border-blue-200 flex items-start gap-3">
-        <div className="p-2 rounded-xl bg-[#0052CC] text-white shrink-0 mt-0.5">
-          <FileVideo className="w-4 h-4" />
+      {!active ? (
+        <div className="bg-white border border-slate-200 rounded-3xl p-10 text-center space-y-2 shadow-xs">
+          <AlertCircle className="w-9 h-9 text-slate-400 mx-auto" />
+          <p className="text-sm font-bold text-slate-800">No Linked Student Found</p>
+          <p className="text-xs text-slate-500">No live class timetable available for this guardian account.</p>
         </div>
-        <div>
-          <h4 className="text-xs font-black text-[#0B2447]">Automatic Cloud Webinar Playbacks</h4>
-          <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
-            All live webinar sessions are automatically recorded by the ISML LiveKit server and made available in the student portal within 30 minutes of class completion for asynchronous revision.
+      ) : wardSessions.length === 0 ? (
+        <div className="bg-white border border-slate-200 rounded-3xl p-10 text-center space-y-3 shadow-xs">
+          <Calendar className="w-10 h-10 text-slate-300 mx-auto" />
+          <h2 className="text-base font-bold text-slate-800">No Live Classes Scheduled</h2>
+          <p className="text-xs text-slate-500 max-w-md mx-auto">
+            {active.batchName === 'Unassigned'
+              ? `${active.studentName} is not yet assigned to a batch.`
+              : `No live sessions are currently scheduled for ${active.batchName}.`}
           </p>
         </div>
-      </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {wardSessions.map((s: any, idx: number) => (
+            <div key={s.id || idx} className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-black text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-200">
+                  {s.batchName || active.batchName}
+                </span>
+                <span className="text-[11px] font-bold text-slate-500">{s.status || 'SCHEDULED'}</span>
+              </div>
+              <h3 className="text-sm font-black text-slate-900">{s.title || s.topic || 'Live Session'}</h3>
+              <div className="flex items-center gap-2 text-xs text-slate-500">
+                <Clock className="w-3.5 h-3.5 text-slate-400" />
+                <span>{s.time || s.scheduledTime || 'Scheduled'}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

@@ -70,7 +70,7 @@ export const DEFAULT_FACULTY_FALLBACK: FacultyMember = {
   id: 'fac-joy-jk',
   name: 'Joy Jk',
   designation: 'Master Foreign Language Faculty & Lead Polyglot Trainer',
-  email: 'joy.jk@isml.edu',
+  email: 'joy.jk@AiYpan.edu',
   mobile: '+91 98400 11223',
   avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150',
   primaryLanguage: 'FRENCH',

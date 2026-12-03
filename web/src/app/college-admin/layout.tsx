@@ -10,7 +10,7 @@ import { CollegeProvider } from '@/context/CollegeContext';
 import { AuthRbacProvider } from '@/context/AuthRbacContext';
 
 export const metadata: Metadata = {
-  title: 'College Admin Portal — ISML Campus Management',
+  title: 'College Admin Portal — AiYpan Campus Management',
   description: 'Campus Student Enrollment, Bulk Fees Pay & Access Unlock, Batch Timetables and Attendance Management',
   icons: {
     icon: '/logo.png',

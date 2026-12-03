@@ -45,7 +45,7 @@ export default function CareerPage() {
               </div>
 
               <button className="w-full py-2.5 bg-[#0052CC] hover:bg-blue-700 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 cursor-pointer">
-                <span>Apply with ISML Certificate</span>
+                <span>Apply with AiYpan Certificate</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>

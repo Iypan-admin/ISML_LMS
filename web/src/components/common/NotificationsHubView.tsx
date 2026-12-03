@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML ENTERPRISE NOTIFICATIONS HUB VIEW (REUSABLE ACROSS ALL 10 PORTALS)
+// AiYpan ENTERPRISE NOTIFICATIONS HUB VIEW (REUSABLE ACROSS ALL 10 PORTALS)
 // Clean, dynamic, responsive notification center tailored per portal
 // ============================================================================
 

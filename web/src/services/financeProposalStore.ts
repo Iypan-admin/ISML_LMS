@@ -18,7 +18,7 @@ const initialDbProposals: ApprovalRequest[] = (realDbFeeStructures as any[])
     entityName: `${s.structureName} (${s.code})`,
     submittedBy: {
       name: 'Campus Finance Controller',
-      email: 'finance@isml.edu',
+      email: 'finance@AiYpan.edu',
       role: 'Finance Manager',
     },
     submittedDate: s.createdAt,

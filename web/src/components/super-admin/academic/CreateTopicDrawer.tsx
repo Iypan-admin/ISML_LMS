@@ -110,7 +110,7 @@ export default function CreateTopicDrawer({
       topicId: editTopic?.id || 'temp',
       title: newResTitle.trim(),
       type: resFormType === 'LINK' ? 'LINK' : newResType,
-      url: resFormType === 'LINK' ? newResUrl.trim() : newResUrl.trim() || `https://isml.edu/uploads/${encodeURIComponent(uploadedFileName || 'document.pdf')}`,
+      url: resFormType === 'LINK' ? newResUrl.trim() : newResUrl.trim() || `https://AiYpan.edu/uploads/${encodeURIComponent(uploadedFileName || 'document.pdf')}`,
       fileSize: resFormType === 'FILE' ? uploadedFileSize || '2.0 MB' : undefined,
       uploadedAt: new Date().toISOString().split('T')[0],
       isExternalLink: resFormType === 'LINK',

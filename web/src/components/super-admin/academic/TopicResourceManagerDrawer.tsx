@@ -104,7 +104,7 @@ export default function TopicResourceManagerDrawer({
         url:
           activeFormType === 'LINK'
             ? resourceLinkUrl.trim()
-            : resourceLinkUrl.trim() || `https://isml.edu/uploads/${encodeURIComponent(simulatedFileName || 'document.pdf')}`,
+            : resourceLinkUrl.trim() || `https://AiYpan.edu/uploads/${encodeURIComponent(simulatedFileName || 'document.pdf')}`,
         fileSize: activeFormType === 'FILE' ? simulatedFileSize || '1.8 MB' : undefined,
         description: description.trim() || undefined,
         uploadedAt: new Date().toISOString().split('T')[0],
@@ -317,7 +317,7 @@ export default function TopicResourceManagerDrawer({
                         </label>
                         <input
                           type="text"
-                          placeholder="https://isml.edu/uploads/..."
+                          placeholder="https://AiYpan.edu/uploads/..."
                           value={resourceLinkUrl}
                           onChange={(e) => setResourceLinkUrl(e.target.value)}
                           className="w-full px-2 py-1 bg-white border border-slate-200 rounded text-xs"

@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML ENTERPRISE ZERO-LATENCY IN-MEMORY DATA CACHE (0ms SWR ENGINE)
+// AiYpan ENTERPRISE ZERO-LATENCY IN-MEMORY DATA CACHE (0ms SWR ENGINE)
 // Instantly serves cached responses (0ms) on page navigation or refresh,
 // and background revalidates or updates via SSE Webhook push.
 // ============================================================================

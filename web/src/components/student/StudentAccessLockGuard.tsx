@@ -124,7 +124,7 @@ export default function StudentAccessLockGuard({ children }: { children: React.R
       amount,
       studentId: student?.rollNo || student?.id || 'std-current',
       studentName: student?.name || 'Student',
-      studentEmail: student?.email || 'student@isml.edu',
+      studentEmail: student?.email || 'student@AiYpan.edu',
       paymentFor: 'Instant Course Access Unlock • 10 Hours Pass Expired',
       onSuccess: async (receipt) => {
         setIsProcessing(false);

@@ -215,7 +215,7 @@ export default function CollegeRegistrationPage() {
         stage: amountToChargeNow >= netPayable ? 'ENROLLED' : 'SEAT_OFFERED',
         source: enrollmentMode === 'INSTITUTION_PARTNER' ? 'COLLEGE_PARTNER' : 'WEBSITE_FORM',
         assignedSalesOfficer: 'Priya Dharshini',
-        assignedOfficerEmail: 'priya.sales@isml.edu',
+        assignedOfficerEmail: 'priya.sales@AiYpan.edu',
         leadScore: 95,
         notes: [
           `Admission registered via Full-Screen Wizard (${enrollmentMode}).`,
@@ -287,11 +287,11 @@ export default function CollegeRegistrationPage() {
       <header className="h-16 border-b border-white/10 px-4 sm:px-8 flex items-center justify-between bg-slate-900/60 backdrop-blur-md sticky top-0 z-40">
         <div className="flex items-center gap-3">
           <div className="relative w-9 h-9 rounded-xl bg-gradient-to-tr from-[#0052CC] to-blue-400 p-1 flex items-center justify-center shadow-lg">
-            <Image src="/logo.png" alt="ISML Logo" width={28} height={28} className="object-contain" priority />
+            <Image src="/logo.png" alt="AiYpan Logo" width={28} height={28} className="object-contain" priority />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-sm font-black tracking-tight text-white uppercase">ISML ADMISSIONS</h1>
+              <h1 className="text-sm font-black tracking-tight text-white uppercase">AiYpan ADMISSIONS</h1>
               <span className="text-[10px] bg-blue-500/20 text-blue-300 font-bold px-2 py-0.5 rounded-full border border-blue-400/30">
                 College Enrolment
               </span>
@@ -1001,7 +1001,7 @@ export default function CollegeRegistrationPage() {
 
       {/* ─── Footer ─── */}
       <footer className="text-center text-xs text-slate-500 py-4 border-t border-white/10">
-        ISML Foreign Language Learning Management System • Autonomous College Admissions Desk 2026–2027
+        AiYpan Foreign Language Learning Management System • Autonomous College Admissions Desk 2026–2027
       </footer>
     </div>
   );

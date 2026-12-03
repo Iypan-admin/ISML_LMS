@@ -323,7 +323,7 @@ export interface SuperAdminUser {
 
 export interface StudentUser {
   id: string;
-  studentId: string; // e.g. "ISML20260042"
+  studentId: string; // e.g. "AiYpan20260042"
   name: string;
   firstName: string;
   lastName: string;

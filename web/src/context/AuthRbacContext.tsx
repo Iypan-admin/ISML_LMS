@@ -56,7 +56,7 @@ const DEFAULT_SUPER_ADMIN_ROLE: RoleDefinition = {
 const DEFAULT_SUPER_ADMIN_USER: SuperAdminUser = {
   id: 'usr-super-admin',
   name: 'Super Admin',
-  email: 'superadmin@isml.edu',
+  email: 'superadmin@AiYpan.edu',
   avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80',
   roleId: 'role-super-admin',
   roleName: 'Super Administrator',

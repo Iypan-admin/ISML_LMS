@@ -49,7 +49,7 @@ export default function FinanceReportsPage() {
     },
     {
       program: 'B.A. French Language & Intercultural Studies',
-      department: 'Department of Foreign Languages (ISML)',
+      department: 'Department of Foreign Languages (AiYpan)',
       studentsCount: 80,
       totalExpected: 3360000,
       totalCollected: 2856000,

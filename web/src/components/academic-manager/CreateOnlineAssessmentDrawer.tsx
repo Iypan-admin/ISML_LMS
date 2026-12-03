@@ -619,7 +619,7 @@ export default function CreateOnlineAssessmentDrawer({
                                           handleUpdateQuestion(q.id, 'referenceFileName', 'sncf_gare_de_lyon_track01.mp3');
                                         }
                                       }}
-                                      placeholder="https://assets.isml.edu.in/audio/french/sncf_announcement_a1.mp3"
+                                      placeholder="https://assets.AiYpan.edu.in/audio/french/sncf_announcement_a1.mp3"
                                       className="w-full px-2.5 py-1.5 bg-white border border-amber-300 rounded-lg text-xs font-mono text-slate-900"
                                     />
                                   </div>
@@ -639,7 +639,7 @@ export default function CreateOnlineAssessmentDrawer({
                                             handleUpdateQuestion(
                                               q.id,
                                               'audioPromptUrl',
-                                              `https://assets.isml.edu.in/audio/french/${file.name}`
+                                              `https://assets.AiYpan.edu.in/audio/french/${file.name}`
                                             );
                                           }
                                         }}
@@ -714,7 +714,7 @@ export default function CreateOnlineAssessmentDrawer({
                                           handleUpdateQuestion(
                                             q.id,
                                             'questionAttachmentUrl',
-                                            `https://assets.isml.edu.in/questions/audio/${file.name}`
+                                            `https://assets.AiYpan.edu.in/questions/audio/${file.name}`
                                           );
                                         }
                                       }}
@@ -741,7 +741,7 @@ export default function CreateOnlineAssessmentDrawer({
                                           handleUpdateQuestion(
                                             q.id,
                                             'questionAttachmentUrl',
-                                            `https://assets.isml.edu.in/questions/docs/${file.name}`
+                                            `https://assets.AiYpan.edu.in/questions/docs/${file.name}`
                                           );
                                         }
                                       }}
@@ -1303,7 +1303,7 @@ export default function CreateOnlineAssessmentDrawer({
                       Executive Super Admin Authorization Workflow
                     </p>
                     <p className="text-amber-800">
-                      As per ISML College Governance, assessments containing 50 questions require formal Super Admin approval. Upon submission, an entry is automatically created in the Super Admin Approval Center (`/super-admin/approvals`).
+                      As per AiYpan College Governance, assessments containing 50 questions require formal Super Admin approval. Upon submission, an entry is automatically created in the Super Admin Approval Center (`/super-admin/approvals`).
                     </p>
                   </div>
                 </div>

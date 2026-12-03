@@ -64,7 +64,7 @@ import Breadcrumbs from '@/components/common/Breadcrumbs';
 import StatusBadge from '@/components/common/StatusBadge';
 import { useToast } from '@/context/ToastContext';
 
-// Block types matching NEET_platform & ISML language pedagogy
+// Block types matching NEET_platform & AiYpan language pedagogy
 export type ContentBlockType =
   | 'KEY_CONCEPT'
   | 'IMPORTANT_NOTE'
@@ -278,7 +278,7 @@ function NeetCourseBuilderContent() {
       id: 'blk-04',
       topicId: 'top-fr-01',
       type: 'WORKED_EXAMPLE',
-      title: 'Dialogue Example: Morning Briefing at ISML Campus',
+      title: 'Dialogue Example: Morning Briefing at AiYpan Campus',
       data: {
         question: 'How do you greet your French professor at 9:00 AM and ask about today\'s lecture?',
         solution: 'Student: "Bonjour Monsieur le Professeur, comment allez-vous aujourd\'hui ?"\nProfessor: "Bonjour Marc, je vais très bien. Êtes-vous prêt pour le cours de phonétique ?"\nStudent: "Oui professeur, tout à fait."',
@@ -311,7 +311,7 @@ function NeetCourseBuilderContent() {
         fileSize: '4.2 MB',
         fileType: 'audio/mpeg',
         lsrwSkill: 'L',
-        url: 'https://isml.edu/resources/audio/french_nasal_vowels_drill_01.mp3',
+        url: 'https://AiYpan.edu/resources/audio/french_nasal_vowels_drill_01.mp3',
         description: 'Native Parisian accent phonetic listening exercise for vowel nasalization distinction (an, on, in).',
       },
     },
@@ -325,7 +325,7 @@ function NeetCourseBuilderContent() {
         fileSize: '2.4 MB',
         fileType: 'application/pdf',
         lsrwSkill: 'R',
-        url: 'https://isml.edu/resources/french-alphabet-guide.pdf',
+        url: 'https://AiYpan.edu/resources/french-alphabet-guide.pdf',
         description: 'Complete phonetic pronunciation chart, IPA transcriptions and character handwriting practice.',
       },
     },
@@ -339,7 +339,7 @@ function NeetCourseBuilderContent() {
         fileSize: '38.5 MB',
         fileType: 'video/mp4',
         lsrwSkill: 'S',
-        url: 'https://isml.edu/resources/videos/french_speaking_mouth_position.mp4',
+        url: 'https://AiYpan.edu/resources/videos/french_speaking_mouth_position.mp4',
         description: 'High-definition video showing native speaker mouth shape and tongue position for difficult French phonemes.',
       },
     },
@@ -389,7 +389,7 @@ function NeetCourseBuilderContent() {
         question: type === 'PRACTICE_QUESTION' ? 'Sample verification question...' : undefined,
         options: type === 'PRACTICE_QUESTION' ? ['Option A', 'Option B', 'Option C', 'Option D'] : undefined,
         correctAnswer: type === 'PRACTICE_QUESTION' ? 'Option A' : undefined,
-        url: type === 'LINK' ? 'https://isml.edu/portal' : undefined,
+        url: type === 'LINK' ? 'https://AiYpan.edu/portal' : undefined,
         lsrwSkill: defaultLsrw,
       },
     };
@@ -1408,7 +1408,7 @@ function NeetCourseBuilderContent() {
               <div className="bg-slate-900 text-white px-5 py-3 border-b border-slate-800 flex items-center justify-between shrink-0">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div className="w-7 h-7 rounded-lg bg-[#0052CC] text-white flex items-center justify-center text-xs font-black">
-                    ISML
+                    AiYpan
                   </div>
                   <div className="min-w-0">
                     <p className="text-[10px] font-bold text-blue-300 uppercase tracking-wider truncate">

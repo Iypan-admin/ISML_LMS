@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML SCHOOL LMS — PUPIL ROSTER DIRECTORY (/school-admin/students)
+// AiYpan SCHOOL LMS — PUPIL ROSTER DIRECTORY (/school-admin/students)
 // Scoped to selected School campus with real database items
 // ============================================================================
 

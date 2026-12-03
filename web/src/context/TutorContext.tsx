@@ -126,7 +126,7 @@ export function TutorProvider({ children }: { children: React.ReactNode }) {
           id: u.id || 'fac-user',
           name: u.name || 'Tutor Faculty',
           designation: 'Native Language Faculty',
-          email: u.email || 'tutor@isml.edu',
+          email: u.email || 'tutor@AiYpan.edu',
           mobile: '+91 98401 00000',
           avatarUrl: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150',
           primaryLanguage: 'FRENCH',

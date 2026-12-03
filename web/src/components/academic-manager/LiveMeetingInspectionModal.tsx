@@ -461,10 +461,10 @@ export default function LiveMeetingInspectionModal({
           <div className="h-16 bg-[#1E1E1E] border border-white/10 rounded-2xl mt-2 px-3 sm:px-6 flex items-center justify-between shrink-0 shadow-2xl">
             {/* Left: Meeting Info / Code */}
             <div className="hidden sm:flex items-center gap-2">
-              <span className="font-mono text-xs text-slate-400">meet.isml.edu/{session.batchCode || 'fr-a1-live'}</span>
+              <span className="font-mono text-xs text-slate-400">meet.AiYpan.edu/{session.batchCode || 'fr-a1-live'}</span>
               <button
                 onClick={() => {
-                  navigator.clipboard?.writeText?.(`https://meet.isml.edu/${session.batchCode || 'fr-a1-live'}`);
+                  navigator.clipboard?.writeText?.(`https://meet.AiYpan.edu/${session.batchCode || 'fr-a1-live'}`);
                   showSuccess('Live room link copied!');
                 }}
                 className="p-1 rounded text-slate-400 hover:text-white"

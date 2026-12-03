@@ -407,7 +407,7 @@ export default function StudentDetailPage() {
           <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Guardian Email</span>
             <p className="text-xs font-bold text-[#0B2447] mt-1 truncate">
-              {(student as any).parentEmail || `parent.${student.email.replace('@', '.')}@isml.edu`}
+              {(student as any).parentEmail || `parent.${student.email.replace('@', '.')}@AiYpan.edu`}
             </p>
           </div>
           <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100">

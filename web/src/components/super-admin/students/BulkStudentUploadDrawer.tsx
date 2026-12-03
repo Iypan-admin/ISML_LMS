@@ -549,7 +549,7 @@ export default function BulkStudentUploadDrawer({
 
       records.push({
         id: `row-${i}-${Date.now().toString().slice(-4)}`,
-        tempId: `ISML2026${(40 + i).toString().padStart(4, '0')}`,
+        tempId: `AiYpan2026${(40 + i).toString().padStart(4, '0')}`,
         firstName,
         lastName,
         fullName: `${firstName} ${lastName}`.trim(),
@@ -1001,7 +1001,7 @@ export default function BulkStudentUploadDrawer({
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 bg-slate-50 rounded-xl border border-slate-200">
                 <div>
                   <h3 className="font-bold text-[#0B2447] text-sm">
-                    ISML Standard Bulk CSV Format Specification
+                    AiYpan Standard Bulk CSV Format Specification
                   </h3>
                   <p className="text-xs text-slate-500 mt-0.5">
                     Required and optional columns for automated student enrollment and parent linking.

@@ -256,7 +256,7 @@ export default function ScheduleClassModal({
     }
 
     const newId = `slot-${Date.now()}`;
-    const generatedUrl = `https://live.isml.edu/live-class/isml-${newId}`;
+    const generatedUrl = `https://live.AiYpan.edu/live-class/isml-${newId}`;
     const isOneOnOne = sessionFormat === 'ONE_ON_ONE_HUMAN_TUTOR';
     const selectedBatch = liveBatchesList.find((b) => b.name === formBatchName);
     const selectedCourse = liveCoursesList.find((c) => c.id === selectedCourseId);

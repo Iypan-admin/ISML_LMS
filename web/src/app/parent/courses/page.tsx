@@ -1,140 +1,154 @@
-// ============================================================================
-// AiYpan LMS — PARENT: ENROLLED COURSES & SYLLABUS (/parent/courses)
-// Curriculum hierarchy, CEFR language levels, module progress & teaching materials
-// ============================================================================
+'use client';
 
-"use client";
+import React, { useState, useEffect } from 'react';
+import { BookOpen, Layers, AlertCircle, CheckCircle2 } from 'lucide-react';
 
-import React from 'react';
-import Link from 'next/link';
-import {
-  BookOpen,
-  CheckCircle2,
-  Clock,
-  Layers,
-  Sparkles,
-  ChevronRight,
-  User,
-  GraduationCap,
-} from 'lucide-react';
-import Breadcrumbs from '@/components/common/Breadcrumbs';
-import { useParent } from '@/context/ParentContext';
+interface WardCourse {
+  studentId: string;
+  studentName: string;
+  rollNo: string;
+  courseName: string;
+  batchName: string;
+  status: string;
+}
 
 export default function ParentCoursesPage() {
-  const { selectedChild, selectChild, allChildren } = useParent();
-  const course = selectedChild.primaryCourse;
+  const [wards, setWards] = useState<WardCourse[]>([]);
+  const [selectedId, setSelectedId] = useState<string>('');
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    let pId = '';
+    let pEmail = '';
+    try {
+      const stored = localStorage.getItem('isml_user');
+      if (stored) {
+        const u = JSON.parse(stored);
+        pId = u.id || u.userId || '';
+        pEmail = u.email || '';
+      }
+    } catch {}
+
+    const loadCourses = async () => {
+      try {
+        const [parentsRes, studentsRes] = await Promise.all([
+          fetch('/api/portals/parents', { cache: 'no-store' }),
+          fetch('/api/portals/students', { cache: 'no-store' }),
+        ]);
+        const parentsJson = parentsRes.ok ? await parentsRes.json() : { data: [] };
+        const studentsJson = studentsRes.ok ? await studentsRes.json() : { data: [] };
+
+        const myLinks = (parentsJson.data || []).filter((l: any) => {
+          if (pId && l.parent?.id === pId) return true;
+          if (pEmail && l.parent?.email?.toLowerCase() === pEmail.toLowerCase()) return true;
+          return false;
+        });
+
+        const allStudents: any[] = studentsJson.data || [];
+        const mapped: WardCourse[] = myLinks.map((l: any) => {
+          const st = allStudents.find((s: any) => s.id === l.student?.id) || {};
+          return {
+            studentId: l.student?.id || st.id || '',
+            studentName: st.name || l.student?.fullName || 'Student',
+            rollNo: st.studentId || l.student?.rollNo || '—',
+            courseName: st.courseName || st.programName || 'Unassigned',
+            batchName: st.batchName || 'Unassigned',
+            status: st.status || l.student?.status || 'ACTIVE',
+          };
+        });
+
+        setWards(mapped);
+        if (mapped.length > 0) setSelectedId(mapped[0].studentId);
+      } catch (e) {
+        console.error('Error loading parent courses:', e);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    loadCourses();
+  }, []);
+
+  const active = wards.find((w) => w.studentId === selectedId) || wards[0];
+
+  if (isLoading) {
+    return (
+      <div className="max-w-5xl mx-auto py-10 px-4 animate-pulse space-y-4">
+        <div className="h-24 bg-slate-200/70 rounded-2xl" />
+        <div className="h-44 bg-slate-200/70 rounded-2xl" />
+      </div>
+    );
+  }
 
   return (
-    <div className="space-y-6 pb-12 font-sans">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <Breadcrumbs
-          items={[
-            { label: 'Parent Portal', href: '/parent/dashboard' },
-            { label: 'Enrolled Courses & Syllabus' },
-          ]}
-        />
-        <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-2xl border border-slate-200">
-          {allChildren.map((c) => (
-            <button
-              key={c.id}
-              onClick={() => selectChild(c.id)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                c.id === selectedChild.id
-                  ? 'bg-[#0052CC] text-white shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <span>{c.name.split(' ')[0]}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div className="max-w-5xl mx-auto pb-12 space-y-6 font-sans text-slate-900">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-50 text-[#0052CC] border border-blue-200 text-xs font-bold mb-1">
-            <BookOpen className="w-3.5 h-3.5" />
-            <span>Course & Pedagogical Tracking</span>
-          </div>
           <h1 className="text-xl sm:text-2xl font-black text-[#0B2447] tracking-tight">
-            Curriculum: {selectedChild.name}
+            Enrolled Courses & Curriculum
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            {course.collegeName} • {course.batchName} ({course.sectionCode})
+            Active course and batch allocation for your ward
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <span className="px-3 py-1.5 rounded-xl bg-blue-50 text-[#0052CC] border border-blue-200 text-xs font-black">
-            {course.levelBadge}
-          </span>
-          <span className="px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-bold">
-            {course.progressPercent}% Completed
-          </span>
-        </div>
-      </div>
-
-      {/* PRIMARY COURSE OVERVIEW CARD */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs p-5 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
-          <div>
-            <span className="text-[10px] font-black text-[#0052CC] uppercase tracking-wider block">
-              Official Course Syllabus
-            </span>
-            <h2 className="text-base font-black text-[#0B2447] mt-0.5">{course.courseName}</h2>
-          </div>
-          <div className="text-right">
-            <p className="text-[10px] text-slate-400 font-bold uppercase">Lead Faculty</p>
-            <p className="text-xs font-black text-[#0B2447]">{course.leadTutorName}</p>
-          </div>
-        </div>
-
-        {/* Units / Modules Progression List */}
-        <div className="space-y-3">
-          {([] as Array<{ num: string; title: string; status: string; desc: string }>).length === 0 ? (
-            <div className="p-8 rounded-xl border border-slate-200 bg-slate-50/50 text-center space-y-2">
-              <BookOpen className="w-8 h-8 text-slate-300 mx-auto" />
-              <p className="text-xs font-bold text-slate-700">No Curriculum Units Released Yet</p>
-              <p className="text-[11px] text-slate-500 max-w-sm mx-auto">
-                Course units and syllabus milestones will be updated once the lead faculty publishes the academic schedule for this batch.
-              </p>
-            </div>
-          ) : (
-            ([] as Array<{ num: string; title: string; status: string; desc: string }>).map((mod) => (
-              <div
-                key={mod.num}
-                className={`p-3.5 rounded-xl border flex items-center justify-between gap-3 transition-colors ${
-                  mod.status === 'COMPLETED'
-                    ? 'bg-emerald-50/40 border-emerald-200/70'
-                    : mod.status === 'IN_PROGRESS'
-                    ? 'bg-blue-50/60 border-[#0052CC]/50 ring-1 ring-blue-500/20'
-                    : 'bg-slate-50/60 border-slate-200'
+        {wards.length > 1 && (
+          <div className="flex flex-wrap gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200">
+            {wards.map((w) => (
+              <button
+                key={w.studentId}
+                onClick={() => setSelectedId(w.studentId)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  w.studentId === active?.studentId
+                    ? 'bg-white text-[#0B2447] shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                <div className="space-y-0.5 truncate">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-[10px] font-black text-slate-500">{mod.num}</span>
-                    <h4 className="text-xs font-black text-[#0B2447] truncate">{mod.title}</h4>
-                  </div>
-                  <p className="text-[11px] text-slate-500 truncate">{mod.desc}</p>
-                </div>
-
-                <span
-                  className={`px-2.5 py-0.5 rounded-full text-[10px] font-black shrink-0 ${
-                    mod.status === 'COMPLETED'
-                      ? 'bg-emerald-100 text-emerald-800'
-                      : mod.status === 'IN_PROGRESS'
-                      ? 'bg-blue-100 text-[#0052CC] animate-pulse'
-                      : 'bg-slate-200 text-slate-600'
-                  }`}
-                >
-                  {mod.status.replace('_', ' ')}
-                </span>
-              </div>
-            ))
-          )}
-        </div>
+                {w.studentName}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
+
+      {!active ? (
+        <div className="bg-white border border-slate-200 rounded-3xl p-10 text-center space-y-2 shadow-xs">
+          <AlertCircle className="w-9 h-9 text-slate-400 mx-auto" />
+          <p className="text-sm font-bold text-slate-800">No Linked Student Found</p>
+          <p className="text-xs text-slate-500">No course records available for this guardian account.</p>
+        </div>
+      ) : (
+        <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-xs space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+            <div>
+              <h2 className="text-lg font-black text-slate-900">{active.studentName}</h2>
+              <p className="text-xs text-slate-500 font-mono">{active.rollNo}</p>
+            </div>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 self-start sm:self-auto">
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              {active.status}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1.5">
+              <div className="flex items-center gap-2 text-xs font-bold text-slate-500">
+                <BookOpen className="w-4 h-4 text-blue-600" />
+                <span>Enrolled Course</span>
+              </div>
+              <p className="text-base font-black text-slate-900">{active.courseName}</p>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1.5">
+              <div className="flex items-center gap-2 text-xs font-bold text-slate-500">
+                <Layers className="w-4 h-4 text-purple-600" />
+                <span>Assigned Batch</span>
+              </div>
+              <p className="text-base font-black text-slate-900">{active.batchName}</p>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

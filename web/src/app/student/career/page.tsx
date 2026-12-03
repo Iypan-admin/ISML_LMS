@@ -173,7 +173,7 @@ export default function StudentCareerPortalPage() {
           <div>
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 text-xs font-bold mb-2">
               <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-              <span>ISML Career & Placement Hub (100% Free)</span>
+              <span>AiYpan Career & Placement Hub (100% Free)</span>
             </div>
             <h1 className="text-2xl font-black tracking-tight">Career Portal & Job Explorer</h1>
             <p className="text-sm text-blue-100 mt-1">

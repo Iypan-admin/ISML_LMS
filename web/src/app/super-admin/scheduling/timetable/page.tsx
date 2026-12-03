@@ -186,7 +186,7 @@ export default function SuperAdminTimetablePage() {
       batchName: formBatchName,
       room: 'Live Online Studio',
       deliveryMode: 'ONLINE',
-      meetingUrl: `https://live.isml.edu/livekit-room/isml-${newId}`,
+      meetingUrl: `https://live.AiYpan.edu/livekit-room/isml-${newId}`,
       department: 'Foreign Languages & Linguistics',
       program: 'Language Certification Program',
       semester: 1,

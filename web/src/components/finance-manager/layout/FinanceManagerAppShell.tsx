@@ -62,7 +62,7 @@ export function FinanceManagerSidebar() {
       <div className="px-4 py-3 bg-[#071730] border-b border-[#1E3A8A] flex items-center justify-between shrink-0">
         <Link href="/finance-manager/dashboard" className="flex items-center gap-2.5">
           <div className="relative w-7 h-7 shrink-0">
-            <Image src="/brand/aiypan-icon.png" unoptimized alt="ISML Logo" fill sizes="28px" className="object-contain" priority />
+            <Image src="/brand/aiypan-icon.png" unoptimized alt="AiYpan Logo" fill sizes="28px" className="object-contain" priority />
           </div>
           <div className="flex items-center gap-1.5">
             <span className="font-extrabold text-sm text-white tracking-tight">AiYpan</span>
@@ -152,7 +152,7 @@ export function FinanceManagerSidebar() {
           </div>
           <div className="truncate">
             <p className="text-xs font-bold text-slate-200 truncate">Finance Controller</p>
-            <p className="text-[10px] text-slate-400 truncate">finance@isml.edu</p>
+            <p className="text-[10px] text-slate-400 truncate">finance@AiYpan.edu</p>
           </div>
         </div>
         <Link
@@ -191,7 +191,7 @@ export function FinanceManagerHeader() {
               className="flex items-center gap-2 shrink-0 group focus:outline-none"
             >
               <div className="relative w-7 h-7 sm:w-8 sm:h-8 shrink-0 transition-transform group-hover:scale-105">
-                <Image src="/brand/aiypan-icon.png" unoptimized alt="ISML Logo" fill className="object-contain" priority />
+                <Image src="/brand/aiypan-icon.png" unoptimized alt="AiYpan Logo" fill className="object-contain" priority />
               </div>
               <div className="hidden sm:flex items-center shrink-0">
                 <span className="font-extrabold text-xs sm:text-sm text-[#0B2447] tracking-tight whitespace-nowrap">
@@ -277,7 +277,7 @@ export function FinanceManagerHeader() {
                   <div className="absolute right-0 top-full mt-2 w-56 bg-white rounded-2xl border border-slate-200 shadow-2xl p-2 z-50 text-xs animate-in fade-in zoom-in-95 duration-100">
                     <div className="p-2.5 bg-blue-50 rounded-xl mb-1 border border-blue-100">
                       <p className="font-bold text-slate-950 text-xs">Finance Controller</p>
-                      <p className="text-[11px] text-slate-600">finance@isml.edu</p>
+                      <p className="text-[11px] text-slate-600">finance@AiYpan.edu</p>
                       <div className="mt-1 flex items-center gap-1 text-[10px] font-bold text-[#0052CC]">
                         <ShieldCheck className="w-3 h-3 text-[#0052CC]" />
                         <span>Campus Treasury Officer</span>

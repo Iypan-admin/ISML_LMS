@@ -650,7 +650,7 @@ export default function CreateBatchDrawer({
         institutionName: newBatch.institutionName,
         studentsCount: newBatch.studentsCount,
         batchTiming: newBatch.batchTiming,
-        submittedBy: { name: 'Academic Manager', email: 'academics@isml.edu', role: 'Batch Coordinator' },
+        submittedBy: { name: 'Academic Manager', email: 'academics@AiYpan.edu', role: 'Batch Coordinator' },
       },
     };
 

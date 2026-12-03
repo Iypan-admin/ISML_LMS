@@ -69,7 +69,7 @@ export default function AcademicManagerCareerPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           title: title.trim(),
-          speaker: speaker.trim() || 'ISML Faculty',
+          speaker: speaker.trim() || 'AiYpan Faculty',
           courseName,
           date: date ? new Date(date).toISOString() : new Date().toISOString(),
           duration,

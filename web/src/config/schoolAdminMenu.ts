@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML SCHOOL LMS — SCHOOL ADMIN (PRINCIPAL DESK) NAVIGATION MENU REGISTRY
+// AiYpan SCHOOL LMS — SCHOOL ADMIN (PRINCIPAL DESK) NAVIGATION MENU REGISTRY
 // ============================================================================
 
 export interface SchoolAdminMenuItem {

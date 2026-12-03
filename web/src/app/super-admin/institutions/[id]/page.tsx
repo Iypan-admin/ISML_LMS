@@ -343,7 +343,7 @@ export default function InstitutionDetailPage() {
       ...newStudent,
       collegeId: college.id,
       collegeName: college.name,
-      studentId: newStudent.studentId || `ISML${Date.now().toString().slice(-4)}`,
+      studentId: newStudent.studentId || `AiYpan${Date.now().toString().slice(-4)}`,
       enrolledCoursesCount: 1,
       attendancePercentage: 100,
       completedAssessmentsCount: 0,

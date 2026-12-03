@@ -78,7 +78,7 @@ export default function SubmitAcademicRequestDrawer({
         submittedBy: {
           name: 'Academic Coordinator',
           role: 'Academic Manager',
-          email: 'academics@isml.edu',
+          email: 'academics@AiYpan.edu',
         },
         details: {
           evidenceOrRemarks: proposedDetails,

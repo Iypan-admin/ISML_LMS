@@ -133,7 +133,7 @@ export interface ParentProfile {
 export const mockParentUser: ParentProfile = {
   id: 'par-live-user',
   name: 'Authorized Guardian',
-  email: 'parent@isml.edu',
+  email: 'parent@AiYpan.edu',
   mobile: '+91 94440 00000',
   address: 'Campus Residential Quarter',
   city: 'Tamil Nadu, India',

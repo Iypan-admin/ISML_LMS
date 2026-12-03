@@ -76,7 +76,7 @@ export async function POST(request: Request) {
       oneOnOnePurpose: payload.oneOnOnePurpose,
       room: payload.room || 'Live Online Studio',
       deliveryMode: payload.deliveryMode || 'ONLINE',
-      meetingUrl: payload.meetingUrl || `https://live.isml.edu/livekit-room/isml-${Date.now()}`,
+      meetingUrl: payload.meetingUrl || `https://live.AiYpan.edu/livekit-room/isml-${Date.now()}`,
       department: payload.department || 'Foreign Languages & Linguistics',
       program: payload.program || 'Language Certification Program',
       semester: payload.semester || 1,

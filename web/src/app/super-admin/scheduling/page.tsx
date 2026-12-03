@@ -136,7 +136,7 @@ export default function ScheduleManagementPage() {
           <ul className="text-xs space-y-1.5 text-slate-600 pl-2">
             <li className="flex items-center gap-2">
               <span className="w-1.5 h-1.5 rounded-full bg-[#0052CC]" />
-              <span>ISML Live Studio A, B & C (HD Google Meet / LiveKit Broadcasts)</span>
+              <span>AiYpan Live Studio A, B & C (HD Google Meet / LiveKit Broadcasts)</span>
             </li>
             <li className="flex items-center gap-2">
               <span className="w-1.5 h-1.5 rounded-full bg-[#0052CC]" />

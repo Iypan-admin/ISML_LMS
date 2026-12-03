@@ -197,7 +197,7 @@ export default function SchoolRegistrationPage() {
         stage: amountToChargeNow >= netPayable ? 'ENROLLED' : 'SEAT_OFFERED',
         source: enrollmentMode === 'INSTITUTION_PARTNER' ? 'SCHOOL_MOU' : 'WEBSITE_FORM',
         assignedSalesOfficer: 'Arun Kumar V.',
-        assignedOfficerEmail: 'arun.schools@isml.edu',
+        assignedOfficerEmail: 'arun.schools@AiYpan.edu',
         leadScore: 96,
         notes: [
           `Pupil enrolled via Full-Screen School Wizard (${enrollmentMode}).`,
@@ -279,11 +279,11 @@ export default function SchoolRegistrationPage() {
       <header className="h-16 border-b border-white/10 px-4 sm:px-8 flex items-center justify-between bg-slate-900/60 backdrop-blur-md sticky top-0 z-40">
         <div className="flex items-center gap-3">
           <div className="relative w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-400 p-1 flex items-center justify-center shadow-lg">
-            <Image src="/logo.png" alt="ISML Logo" width={28} height={28} className="object-contain" priority />
+            <Image src="/logo.png" alt="AiYpan Logo" width={28} height={28} className="object-contain" priority />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-sm font-black tracking-tight text-white uppercase">ISML ADMISSIONS</h1>
+              <h1 className="text-sm font-black tracking-tight text-white uppercase">AiYpan ADMISSIONS</h1>
               <span className="text-[10px] bg-emerald-500/20 text-emerald-300 font-bold px-2 py-0.5 rounded-full border border-emerald-400/30">
                 School Enrolment
               </span>
@@ -1012,7 +1012,7 @@ export default function SchoolRegistrationPage() {
 
       {/* ─── Footer ─── */}
       <footer className="text-center text-xs text-slate-500 py-4 border-t border-white/10">
-        ISML Foreign Language Learning Management System • K-12 School Admissions Desk 2026–2027
+        AiYpan Foreign Language Learning Management System • K-12 School Admissions Desk 2026–2027
       </footer>
     </div>
   );

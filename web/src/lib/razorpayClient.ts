@@ -50,7 +50,7 @@ export async function initiateRazorpayPayment(options: RazorpayPaymentOptions): 
     }
 
     // 1. Create Server-Side Order ID
-    const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || 'https://ismllms-production.up.railway.app';
+    const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || 'https://AiYpanlms-production.up.railway.app';
     const orderRes = await fetch(`${backendUrl}/api/portals/finance/razorpay/create-order`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -83,7 +83,7 @@ export async function initiateRazorpayPayment(options: RazorpayPaymentOptions): 
       key: keyId || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || 'rzp_test_T5DcdVTGyG5UPE',
       amount: amountInPaise,
       currency: 'INR',
-      name: 'ISML Foreign Languages Academy',
+      name: 'AiYpan Foreign Languages Academy',
       description: options.paymentFor,
       image: 'https://images.unsplash.com/photo-1546410531-bb4caa6b424d?w=150',
       order_id: orderId,

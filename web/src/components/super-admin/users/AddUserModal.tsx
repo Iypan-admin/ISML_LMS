@@ -92,7 +92,7 @@ export default function AddUserModal({
   };
 
   const handleCreate = () => {
-    const generatedId = `ISML2026${Math.floor(1000 + Math.random() * 9000)}`;
+    const generatedId = `AiYpan2026${Math.floor(1000 + Math.random() * 9000)}`;
     const college: any = null;
     const dept: any = null;
     const prog: any = null;

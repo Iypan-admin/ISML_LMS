@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML SCHOOL LMS — SCHOOL ADMIN (PRINCIPAL DESK) APP SHELL
+// AiYpan SCHOOL LMS — SCHOOL ADMIN (PRINCIPAL DESK) APP SHELL
 // Emerald / Slate executive palette optimized for K-12 school administration
 // Zero mock data — dynamic live institution switching & backend integration
 // ============================================================================
@@ -131,7 +131,7 @@ export default function SchoolAdminAppShell({ children }: { children: React.Reac
         <div className="h-16 px-5 border-b border-slate-800 flex items-center justify-between">
           <Link href="/school-admin/dashboard" className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white font-black text-xs shadow-md">
-              ISML
+              AiYpan
             </div>
             <div>
               <div className="flex items-center gap-1.5">

@@ -383,7 +383,7 @@ export default function AcademicManagerCertificatesPage() {
             <div className="p-8 sm:p-12 text-center space-y-6 relative">
               <div className="space-y-1">
                 <p className="text-xs font-sans tracking-widest text-amber-800 uppercase font-bold">
-                  INDIAN SCHOOL FOR MODERN LANGUAGES (ISML)
+                  INDIAN SCHOOL FOR MODERN LANGUAGES (AiYpan)
                 </p>
                 <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0B2447] tracking-tight">
                   Certificate of Language Competence

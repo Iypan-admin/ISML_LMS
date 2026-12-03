@@ -67,7 +67,7 @@ const platformRoles: TestingCredential[] = [
     name: 'College Administrator',
     roleBadge: 'The American College',
     desc: 'Campus batches, student seat quotas & fee reconciliation',
-    email: 'collegeadmin@loyola.isml.edu',
+    email: 'collegeadmin@loyola.AiYpan.edu',
     defaultPwd: 'College@2026!',
     portal: '/college-admin/dashboard',
     icon: Building2,
@@ -81,7 +81,7 @@ const platformRoles: TestingCredential[] = [
     name: 'School Principal / Admin',
     roleBadge: 'K-12 Partner School',
     desc: 'School timetables, curriculum period limits & batch tracking',
-    email: 'principal@dps.isml.edu',
+    email: 'principal@dps.AiYpan.edu',
     defaultPwd: 'School@2026!',
     portal: '/school-admin/dashboard',
     icon: School,
@@ -516,103 +516,84 @@ function LoginPageContent() {
       <header className="relative z-10 pt-2 shrink-0">
         <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/90 backdrop-blur-md border border-slate-200/80 text-xs font-semibold text-blue-700 shadow-xs">
           <ShieldCheck className="w-4 h-4 text-blue-600" />
-          <span>ISML College & School Multi-Portal SSO</span>
+          <span>AiYpan College & School Multi-Portal SSO</span>
         </div>
       </header>
 
       {/* Main Two-Column Layout (Form on Left / Top, Testing Credentials Matrix on Right / Below) */}
-      <main className="relative z-10 w-full max-w-6xl my-auto py-6">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <main className="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-6 my-auto py-6 sm:py-10">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-start">
           
           {/* Left Column: Traditional Auth Form (5 Cols) */}
-          <div className="lg:col-span-5 bg-white/95 backdrop-blur-xl border border-slate-200/90 rounded-3xl p-6 sm:p-8 shadow-xl space-y-5">
+          <div className="lg:col-span-5 bg-white/95 backdrop-blur-xl border border-slate-200/80 rounded-3xl p-6 sm:p-8 shadow-[0_20px_50px_-12px_rgba(15,23,42,0.12)] ring-1 ring-slate-900/5 space-y-6">
             {/* Brand Header */}
-            <div className="text-center space-y-1.5">
-              <div className="relative w-14 h-14 mx-auto mb-2 drop-shadow-xs">
-                <Image src="/logo.png" alt="ISML Logo" fill className="object-contain" priority />
+            <div className="text-center space-y-2">
+              <div className="relative w-14 h-14 mx-auto mb-2 rounded-2xl bg-slate-50 border border-slate-100 p-2 shadow-xs">
+                <Image src="/logo.png" alt="AiYpan Logo" fill className="object-contain p-1.5" priority />
               </div>
-              <h2 className="text-2xl font-black text-slate-900 tracking-tight">Sign In to Your Account</h2>
-              <p className="text-xs text-slate-500 font-medium">
-                Enter your credentials or choose a test account on the right
+              <h2 className="text-2xl sm:text-[26px] font-black text-slate-900 tracking-tight">
+                Sign In to Your Account
+              </h2>
+              <p className="text-xs sm:text-[13px] text-slate-500 font-medium max-w-xs mx-auto">
+                Enter your email and password to continue
               </p>
             </div>
 
             {/* Error Banner */}
             {errorMessage && (
-              <div className="p-3 bg-rose-50 border border-rose-200 rounded-2xl flex items-start gap-2.5 text-xs text-rose-700 animate-in fade-in">
+              <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-2xl flex items-start gap-2.5 text-xs text-rose-700 animate-in fade-in">
                 <AlertCircle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
-                <div className="flex-1 font-medium">{errorMessage}</div>
+                <div className="flex-1 font-medium leading-relaxed">{errorMessage}</div>
               </div>
             )}
 
             {/* Success Banner */}
             {successMessage && (
-              <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-start gap-2.5 text-xs text-emerald-800 animate-in fade-in">
+              <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-start gap-2.5 text-xs text-emerald-800 animate-in fade-in">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                <div className="flex-1 font-medium">{successMessage}</div>
+                <div className="flex-1 font-medium leading-relaxed">{successMessage}</div>
               </div>
             )}
-
-            {/* Active Selected Role Card Pill */}
-            <div className="p-3 bg-gradient-to-r from-blue-50/80 to-indigo-50/80 border border-blue-200/80 rounded-2xl flex items-center justify-between">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-9 h-9 rounded-xl bg-white border border-blue-200 text-blue-700 flex items-center justify-center text-sm font-black shadow-xs shrink-0">
-                  {React.createElement(currentRoleObj ? currentRoleObj.icon : ShieldCheck, { className: 'w-4 h-4 text-blue-600' })}
-                </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-xs font-black text-slate-900">{currentRoleObj ? currentRoleObj.name : 'Common Portal Sign In'}</span>
-                    <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-md ${currentRoleObj ? currentRoleObj.badgeBg : 'bg-blue-100 text-blue-800'}`}>
-                      {currentRoleObj ? currentRoleObj.roleBadge : 'Auto-Detect Role'}
-                    </span>
-                  </div>
-                  <p className="text-[10px] text-slate-500 font-mono truncate">{currentRoleObj ? currentRoleObj.portal : 'Redirects to your assigned portal'}</p>
-                </div>
-              </div>
-              <span className="text-[10px] font-bold text-blue-700 bg-white px-2 py-1 rounded-lg border border-blue-200 shadow-2xs shrink-0">
-                {currentRoleObj ? 'Active Role' : 'Auto'}
-              </span>
-            </div>
 
             {/* Form */}
             <form onSubmit={handleSubmit} className="space-y-4">
               {/* Email / Login ID Input */}
               <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-slate-700">
+                <label className="block text-xs font-bold text-slate-700">
                   Email / Login ID
                 </label>
-                <div className="relative flex items-center">
-                  <User className="w-4 h-4 text-slate-400 absolute left-3.5 pointer-events-none" />
+                <div className="relative flex items-center group">
+                  <User className="w-4 h-4 text-slate-400 group-focus-within:text-blue-600 transition-colors absolute left-3.5 pointer-events-none" />
                   <input
                     type="text"
                     value={studentId}
                     onChange={(e) => setStudentId(e.target.value)}
                     required
                     placeholder="name@isml.edu"
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-10 pr-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none focus:bg-white focus:border-blue-600 focus:ring-1 focus:ring-blue-600 transition-all font-medium"
+                    className="w-full bg-slate-50/80 border border-slate-200 rounded-xl pl-10 pr-4 py-3 text-sm text-slate-900 placeholder-slate-400 outline-none focus:bg-white focus:border-blue-600 focus:ring-4 focus:ring-blue-500/10 transition-all font-medium"
                   />
                 </div>
               </div>
 
               {/* Password Input */}
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <label className="block text-xs font-semibold text-slate-700">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="block text-xs font-bold text-slate-700">
                     Password
                   </label>
-                  <span className="text-[10px] text-blue-600 font-mono font-medium">
+                  <span className="text-[10px] text-blue-600 font-mono font-semibold truncate">
                     {currentRoleObj ? `Default: ${currentRoleObj.defaultPwd}` : 'Enter your password'}
                   </span>
                 </div>
-                <div className="relative flex items-center">
-                  <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 pointer-events-none" />
+                <div className="relative flex items-center group">
+                  <Lock className="w-4 h-4 text-slate-400 group-focus-within:text-blue-600 transition-colors absolute left-3.5 pointer-events-none" />
                   <input
                     type={showPwd ? 'text' : 'password'}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     required
                     placeholder="••••••••"
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-10 pr-10 py-2.5 text-sm text-slate-900 placeholder-slate-400 outline-none focus:bg-white focus:border-blue-600 focus:ring-1 focus:ring-blue-600 transition-all font-mono"
+                    className="w-full bg-slate-50/80 border border-slate-200 rounded-xl pl-10 pr-11 py-3 text-sm text-slate-900 placeholder-slate-400 outline-none focus:bg-white focus:border-blue-600 focus:ring-4 focus:ring-blue-500/10 transition-all font-mono"
                   />
                   <button
                     type="button"
@@ -857,7 +838,7 @@ function LoginPageContent() {
 
       {/* Footer */}
       <footer className="relative z-10 text-center text-[11px] text-slate-500 pt-4">
-        © 2026 ISML Education Systems. All rights reserved.
+        © 2026 AiYpan Education Systems. All rights reserved.
       </footer>
     </div>
   );

@@ -88,7 +88,7 @@ export function ParentSidebar({ onCloseMobile }: { onCloseMobile?: () => void })
       <div className="px-4 py-3.5 bg-[#071730] border-b border-[#1E3A8A] flex items-center justify-between shrink-0">
         <Link href="/parent/dashboard" onClick={onCloseMobile} className="flex items-center gap-2.5 group">
           <div className="relative w-7 h-7 shrink-0 transition-transform group-hover:scale-105">
-            <Image src="/brand/aiypan-icon.png" unoptimized alt="ISML Logo" fill sizes="28px" className="object-contain" priority />
+            <Image src="/brand/aiypan-icon.png" unoptimized alt="AiYpan Logo" fill sizes="28px" className="object-contain" priority />
           </div>
           <div className="flex items-center gap-2">
             <span className="font-extrabold text-sm text-white tracking-tight">AiYpan</span>
@@ -107,42 +107,29 @@ export function ParentSidebar({ onCloseMobile }: { onCloseMobile?: () => void })
         )}
       </div>
 
-      {/* ─── ACTIVE MONITORED WARD CARD WITH CLEAN SWITCHER ─── */}
-      <div className="p-3 bg-[#0a203f]/90 border-b border-[#1E3A8A] shrink-0 relative">
-        <div className="flex items-center justify-between mb-1.5 px-1">
-          <span className="text-[10px] text-cyan-400 uppercase tracking-wider font-extrabold flex items-center gap-1.5">
-            <GraduationCap className="w-3.5 h-3.5 text-cyan-300" />
-            <span>Monitored Ward</span>
-          </span>
-          {allChildren.length > 1 && (
-            <button
-              onClick={() => setShowChildPicker(!showChildPicker)}
-              className="text-[10px] text-slate-300 hover:text-white font-bold flex items-center gap-1 px-1.5 py-0.5 rounded bg-white/10 hover:bg-white/20 transition-colors cursor-pointer"
-            >
-              <span>Switch</span>
-              <ChevronDown className="w-3 h-3 text-cyan-400" />
-            </button>
-          )}
+      {/* ─── MONITORED WARD HEADER (MATCHES STUDENT SIDEBAR) ─── */}
+      <div className="px-4 py-3 border-b border-[#1E3A8A]/70 flex items-center gap-3 shrink-0">
+        <div className="w-8 h-8 rounded-lg bg-[#133366] border border-[#1E3A8A] flex items-center justify-center shrink-0">
+          <ShieldCheck className="w-4 h-4 text-cyan-400" />
         </div>
-
-        {/* Selected Child Showcase Card */}
-        <div className="p-2.5 rounded-xl bg-gradient-to-r from-[#0052CC]/40 to-[#0052CC]/10 border border-[#0052CC] text-white shadow-md flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500 to-blue-700 text-white font-black text-sm flex items-center justify-center shrink-0 shadow-xs border border-cyan-400">
-            {selectedChild?.name ? selectedChild.name.charAt(0).toUpperCase() : 'M'}
-          </div>
-          <div className="truncate flex-1">
-            <div className="flex items-center gap-1.5">
-              <p className="text-xs font-black text-white truncate">{selectedChild.name}</p>
-              <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0 ring-2 ring-emerald-300/40" />
-            </div>
-            <p className="text-[10px] text-cyan-200 font-semibold truncate">
-              {selectedChild.primaryCourse.courseCode} • {selectedChild.primaryCourse.batchName || 'MRNG BATCH'}
-            </p>
-            <p className="text-[10px] text-slate-300 truncate">
-              {selectedChild.collegeName.split(',')[0]}
-            </p>
-          </div>
+        <div className="min-w-0 flex-1">
+          <p className="text-[10px] font-black tracking-wider uppercase text-cyan-400">
+            Monitored Ward
+          </p>
+          <p className="text-xs font-bold text-white truncate">
+            {selectedChild?.name || 'Ward Oversight'}
+          </p>
         </div>
+        {(allChildren?.length ?? 0) > 1 && (
+          <button
+            onClick={() => setShowChildPicker(!showChildPicker)}
+            className="text-[10px] text-slate-300 hover:text-white font-bold flex items-center gap-1 px-1.5 py-0.5 rounded bg-white/10 hover:bg-white/20 transition-colors cursor-pointer shrink-0"
+          >
+            <span>Switch</span>
+            <ChevronDown className="w-3 h-3 text-cyan-400" />
+          </button>
+        )}
+      </div>
 
         {/* Dropdown Popover to pick other children only if multiple wards linked */}
         {showChildPicker && allChildren.length > 1 && (
@@ -150,8 +137,8 @@ export function ParentSidebar({ onCloseMobile }: { onCloseMobile?: () => void })
             <p className="text-[9px] uppercase tracking-wider text-slate-400 font-bold px-1.5 py-0.5">
               Select Ward to Monitor:
             </p>
-            {allChildren.map((c) => {
-              const isSelected = c.id === selectedChild.id;
+            {(allChildren || []).map((c) => {
+              const isSelected = c.id === selectedChild?.id;
               return (
                 <div
                   key={c.id}
@@ -180,7 +167,6 @@ export function ParentSidebar({ onCloseMobile }: { onCloseMobile?: () => void })
             })}
           </div>
         )}
-      </div>
 
       {/* ─── Parent Profile Summary Strip ─── */}
       <div className="px-3.5 py-2.5 bg-[#071730]/60 border-b border-[#1E3A8A] flex items-center justify-between shrink-0">
@@ -265,7 +251,7 @@ export function ParentSidebar({ onCloseMobile }: { onCloseMobile?: () => void })
       {/* ─── Bottom Support & Sign Out ─── */}
       <div className="p-3 border-t border-[#1E3A8A] bg-[#071730] flex items-center justify-between gap-2 shrink-0">
         <div className="truncate">
-          <p className="text-[10px] text-slate-400">ISML Parent Helpline:</p>
+          <p className="text-[10px] text-slate-400">AiYpan Parent Helpline:</p>
           <p className="text-xs font-bold text-white tracking-wide">+91 44 2235 7000</p>
         </div>
         <button
@@ -319,8 +305,8 @@ export function ParentHeader({ onOpenMobile }: { onOpenMobile?: () => void }) {
         <div className="flex items-center gap-2.5 shrink-0">
           {/* Quick Ward Tabs */}
           <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200">
-            {allChildren.map((c) => {
-              const isSelected = c.id === selectedChild.id;
+            {(allChildren || []).map((c) => {
+              const isSelected = c.id === selectedChild?.id;
               return (
                 <button
                   key={c.id}

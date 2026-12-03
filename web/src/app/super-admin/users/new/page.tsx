@@ -83,7 +83,7 @@ export default function NewUserPage() {
       const selectedProg: any = null;
       const selectedBatch: any = null;
 
-      const generatedId = `ISML${new Date().getFullYear()}${Math.floor(1000 + Math.random() * 9000)}`;
+      const generatedId = `AiYpan${new Date().getFullYear()}${Math.floor(1000 + Math.random() * 9000)}`;
 
       const newUser: SuperAdminUser = {
         id: generatedId,
@@ -97,7 +97,7 @@ export default function NewUserPage() {
         roleName: selectedRole.name,
         roleCode: selectedRole.code,
         collegeId: collegeId,
-        collegeName: selectedCollege ? selectedCollege.name : 'ISML Campus',
+        collegeName: selectedCollege ? selectedCollege.name : 'AiYpan Campus',
         departmentId: isSuperAdmin ? undefined : departmentId,
         departmentName: isSuperAdmin ? undefined : selectedDept?.name,
         programId: isStudent || isTeacher ? programId : undefined,
@@ -317,7 +317,7 @@ export default function NewUserPage() {
                   <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
                     <span className="text-slate-500 font-semibold">User Identification (User ID):</span>
                     <p className="font-bold text-slate-800 mt-0.5">
-                      User ID will be generated automatically by the backend system (e.g., ISML2026xxxx).
+                      User ID will be generated automatically by the backend system (e.g., AiYpan2026xxxx).
                     </p>
                   </div>
 

@@ -69,7 +69,7 @@ export default function SuperAdminHeader() {
               className="flex items-center gap-2 shrink-0 group focus:outline-none"
             >
               <div className="relative w-7 h-7 sm:w-8 sm:h-8 shrink-0 transition-transform group-hover:scale-105">
-                <Image src="/brand/aiypan-icon.png" unoptimized alt="ISML Logo" fill sizes="(max-width: 640px) 28px, 32px" className="object-contain" priority />
+                <Image src="/brand/aiypan-icon.png" unoptimized alt="AiYpan Logo" fill sizes="(max-width: 640px) 28px, 32px" className="object-contain" priority />
               </div>
               <div className="hidden sm:flex items-center shrink-0">
                 <span className="font-extrabold text-xs sm:text-sm text-[#0B2447] tracking-tight whitespace-nowrap">

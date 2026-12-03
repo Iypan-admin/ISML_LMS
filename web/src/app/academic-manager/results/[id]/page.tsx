@@ -219,7 +219,7 @@ export default function StudentReportCardPage() {
                 {cefrStanding.level}
               </p>
               <span className="text-[10px] text-slate-300 block mt-0.5">
-                ISML Academic Standard
+                AiYpan Academic Standard
               </span>
             </div>
           </div>
@@ -425,7 +425,7 @@ export default function StudentReportCardPage() {
           <div className="space-y-1">
             <p className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
               <ShieldCheck className="w-4 h-4 text-emerald-600" />
-              <span>Certified by ISML Foreign Language Academic Assessment Directorate</span>
+              <span>Certified by AiYpan Foreign Language Academic Assessment Directorate</span>
             </p>
             <p className="text-[10px] text-slate-500">
               This academic report reflects authentic LMS internal continuous assessment (CIA) and homework marks.

@@ -73,7 +73,7 @@ export default function Header() {
         <div className="flex items-center gap-3">
           <Link href="/dashboard" className="flex items-center gap-2 lg:hidden">
             <div className="relative w-8 h-8 shrink-0">
-              <Image src="/brand/aiypan-icon.png" unoptimized alt="ISML Logo" fill sizes="32px" className="object-contain" priority />
+              <Image src="/brand/aiypan-icon.png" unoptimized alt="AiYpan Logo" fill sizes="32px" className="object-contain" priority />
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
               <span className="font-extrabold text-sm text-[#0B2447] tracking-tight">AiYpan</span>
@@ -150,7 +150,7 @@ export default function Header() {
             <div className="p-4 border-b border-[#1E3A8A] flex items-center justify-between bg-[#071730]">
               <div className="flex items-center gap-3">
                 <div className="relative w-9 h-9 rounded-xl overflow-hidden bg-white p-1 border border-slate-300 shrink-0">
-                  <Image src="/brand/aiypan-icon.png" unoptimized alt="ISML Logo" fill className="object-contain" />
+                  <Image src="/brand/aiypan-icon.png" unoptimized alt="AiYpan Logo" fill className="object-contain" />
                 </div>
                 <div>
                   <h2 className="font-extrabold text-sm text-white">AiYpan Portal</h2>

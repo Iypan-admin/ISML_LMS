@@ -423,7 +423,7 @@ export default function AddUserDrawer({
           : null;
 
       const generatedId = isStudentRole
-        ? `ISML${new Date().getFullYear()}${Math.floor(1000 + Math.random() * 9000)}`
+        ? `AiYpan${new Date().getFullYear()}${Math.floor(1000 + Math.random() * 9000)}`
         : isParentRole
           ? `PAR${new Date().getFullYear()}${Math.floor(1000 + Math.random() * 9000)}`
           : `USR${new Date().getFullYear()}${Math.floor(1000 + Math.random() * 9000)}`;
@@ -436,7 +436,7 @@ export default function AddUserDrawer({
       const spec = specials.charAt(Math.floor(Math.random() * specials.length));
       const year = new Date().getFullYear();
       const codeUpper = (selectedRole.code || selectedRole.name).toUpperCase();
-      let autoPwd = `Isml@${year}${rand.slice(0, 2)}${spec}`;
+      let autoPwd = `AiYpan@${year}${rand.slice(0, 2)}${spec}`;
       if (codeUpper.includes('ACADEMIC')) autoPwd = `Acad@${year}${rand.slice(0, 2)}${spec}`;
       else if (codeUpper.includes('FINANCE')) autoPwd = `Fin@${year}${rand.slice(0, 2)}${spec}`;
       else if (codeUpper.includes('SALES')) autoPwd = `Sales@${year}${rand.slice(0, 2)}${spec}`;
@@ -464,7 +464,7 @@ export default function AddUserDrawer({
               ? specificCollegeId
               : (availableInstitutions[0]?.id || 'inst-01'),
         collegeName: isStudentRole
-          ? ([] as any[]).find((c) => c.id === studentCollegeId)?.name || 'ISML Campus'
+          ? ([] as any[]).find((c) => c.id === studentCollegeId)?.name || 'AiYpan Campus'
           : scopeMode === 'SPECIFIC_COLLEGE'
             ? collegeObj?.name || 'Assigned College'
             : 'All Institutions (Global Access)',
@@ -874,7 +874,7 @@ export default function AddUserDrawer({
                               type="text"
                               value={studentSearchQuery}
                               onChange={(e) => setStudentSearchQuery(e.target.value)}
-                              placeholder="Search student by name, student ID (e.g. ISML20260001)..."
+                              placeholder="Search student by name, student ID (e.g. AiYpan20260001)..."
                               className="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-teal-200 rounded-lg text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500"
                             />
                           </div>

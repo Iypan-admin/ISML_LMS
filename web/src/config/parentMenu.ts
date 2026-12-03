@@ -67,25 +67,6 @@ export const PARENT_NAV_SECTIONS: ParentMenuSection[] = [
     ],
   },
   {
-    title: 'Communication & Fees',
-    items: [
-      {
-        id: 'PARENT_TUTOR_CONNECT',
-        label: 'Tutor Direct Connect',
-        route: '/parent/tutor-connect',
-        iconName: 'MessageSquare',
-        description: 'Direct communication desk with Lead Tutors, parent-teacher remarks & PTM',
-      },
-      {
-        id: 'PARENT_FEES',
-        label: 'College Fees & Receipts',
-        route: '/parent/fees',
-        iconName: 'Receipt',
-        description: 'Semester tuition fees, online payment status, receipts & scholarship concessions',
-      },
-    ],
-  },
-  {
     title: 'Security & Profile',
     items: [
       {

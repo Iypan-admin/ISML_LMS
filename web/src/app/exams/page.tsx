@@ -177,7 +177,7 @@ export default function ExamsPage() {
   }, [scheduledLiveExam]);
 
   const assignedTutor = scheduledLiveExam?.tutorName || currentCourseAssessments[0]?.assignedTutorName || 'Assigned Faculty Tutor';
-  const assignedTutorEmail = currentCourseAssessments[0]?.assignedTutorEmail || `${assignedTutor.toLowerCase().replace(/[^a-z]/g, '.')}@isml.edu`;
+  const assignedTutorEmail = currentCourseAssessments[0]?.assignedTutorEmail || `${assignedTutor.toLowerCase().replace(/[^a-z]/g, '.')}@AiYpan.edu`;
 
   // Reset answer states on assessment entry
   useEffect(() => {

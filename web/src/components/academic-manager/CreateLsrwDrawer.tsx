@@ -209,7 +209,7 @@ export default function CreateLsrwDrawer({
   const [isDragging, setIsDragging] = useState(false);
 
   // Listening Fields
-  const [audioFileUrl, setAudioFileUrl] = useState('https://storage.isml.edu/audio/bistro-french-a1.mp3');
+  const [audioFileUrl, setAudioFileUrl] = useState('https://storage.AiYpan.edu/audio/bistro-french-a1.mp3');
   const [speakerAccent, setSpeakerAccent] = useState('Native Speaker (Standard)');
   const [transcript, setTranscript] = useState('Bonjour! Un café et un croissant s\'il vous plaît.');
 
@@ -278,14 +278,14 @@ export default function CreateLsrwDrawer({
         size: '3.8 MB',
         type: 'audio/mpeg',
       });
-      setAudioFileUrl(`https://storage.isml.edu/audio/${languageFamily.toLowerCase()}-drill-native.mp3`);
+      setAudioFileUrl(`https://storage.AiYpan.edu/audio/${languageFamily.toLowerCase()}-drill-native.mp3`);
     } else if (skillType === 'SPEAKING') {
       setUploadedFile({
         name: `${languageFamily.toLowerCase()}_reference_speech_audio.wav`,
         size: '2.1 MB',
         type: 'audio/wav',
       });
-      setAudioFileUrl(`https://storage.isml.edu/audio/${languageFamily.toLowerCase()}-speech-ref.wav`);
+      setAudioFileUrl(`https://storage.AiYpan.edu/audio/${languageFamily.toLowerCase()}-speech-ref.wav`);
     } else if (skillType === 'READING') {
       setUploadedFile({
         name: `${languageFamily.toLowerCase()}_reading_passage_doc.pdf`,
@@ -588,7 +588,7 @@ export default function CreateLsrwDrawer({
                             size: `${(file.size / (1024 * 1024)).toFixed(1)} MB`,
                             type: file.type || 'audio/mpeg',
                           });
-                          setAudioFileUrl(`https://storage.isml.edu/uploads/audio/${file.name}`);
+                          setAudioFileUrl(`https://storage.AiYpan.edu/uploads/audio/${file.name}`);
                         }
                       }}
                       className={`relative border-2 border-dashed rounded-xl p-4 text-center transition-all ${
@@ -608,7 +608,7 @@ export default function CreateLsrwDrawer({
                               size: `${(file.size / (1024 * 1024)).toFixed(1)} MB`,
                               type: file.type || 'audio/mpeg',
                             });
-                            setAudioFileUrl(`https://storage.isml.edu/uploads/audio/${file.name}`);
+                            setAudioFileUrl(`https://storage.AiYpan.edu/uploads/audio/${file.name}`);
                           }
                         }}
                       />
@@ -650,7 +650,7 @@ export default function CreateLsrwDrawer({
                       value={audioFileUrl}
                       onChange={(e) => setAudioFileUrl(e.target.value)}
                       className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
-                      placeholder="https://storage.isml.edu/audio/example.mp3"
+                      placeholder="https://storage.AiYpan.edu/audio/example.mp3"
                       required
                     />
                   </div>
@@ -748,7 +748,7 @@ export default function CreateLsrwDrawer({
                       value={audioFileUrl}
                       onChange={(e) => setAudioFileUrl(e.target.value)}
                       className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-mono text-slate-900"
-                      placeholder="https://storage.isml.edu/audio/ref-sample.mp3"
+                      placeholder="https://storage.AiYpan.edu/audio/ref-sample.mp3"
                     />
                   </div>
                 )}

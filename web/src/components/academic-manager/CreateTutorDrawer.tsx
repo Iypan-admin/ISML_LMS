@@ -123,7 +123,7 @@ export default function CreateTutorDrawer({
     if (!cleanEmail) {
       errors.email = 'Login Email is required';
     } else if (!emailRegex.test(cleanEmail)) {
-      errors.email = 'Please enter a valid email address (e.g. tutor@isml.edu)';
+      errors.email = 'Please enter a valid email address (e.g. tutor@AiYpan.edu)';
     }
 
     // 3. Mobile Number Validation (Strict 10+ digits)
@@ -338,7 +338,7 @@ export default function CreateTutorDrawer({
                       <input
                         type="email"
                         required
-                        placeholder="tutor@isml.edu"
+                        placeholder="tutor@AiYpan.edu"
                         value={email}
                         onChange={(e) => handleEmailChange(e.target.value)}
                         className={`w-full pl-9 pr-3 py-2 text-xs border rounded-xl focus:outline-none focus:ring-2 ${

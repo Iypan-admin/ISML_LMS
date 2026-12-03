@@ -1,5 +1,5 @@
 // ============================================================================
-// ISML CURRICULUM STANDARDS: SCHOOLS (PERIOD CATEGORIES) & COLLEGES (PACING TRACKS)
+// AiYpan CURRICULUM STANDARDS: SCHOOLS (PERIOD CATEGORIES) & COLLEGES (PACING TRACKS)
 // ============================================================================
 
 export interface SchoolCurriculumLevel {

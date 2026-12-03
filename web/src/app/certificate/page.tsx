@@ -25,7 +25,7 @@ export default function CertificatePage() {
         </div>
         <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#0B2447]">Digital Certificate & Verification</h1>
         <p className="text-xs text-slate-600">
-          Official CEFR Language Certificates issued under joint authority of ISML & Partner Institutions.
+          Official CEFR Language Certificates issued under joint authority of AiYpan & Partner Institutions.
         </p>
       </div>
 
@@ -47,7 +47,7 @@ export default function CertificatePage() {
         {/* 🏛️ Faded Background Watermark Layer (Logo + Clear "INDIAN SCHOOL FOR MODERN LANGUAGES" Text) */}
         <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none select-none overflow-hidden z-0">
           <div className="relative w-72 h-72 sm:w-96 sm:h-96 opacity-[0.07] shrink-0">
-            <Image src="/logo.png" alt="ISML Crest Watermark" fill className="object-contain" />
+            <Image src="/logo.png" alt="AiYpan Crest Watermark" fill className="object-contain" />
           </div>
           <div className="absolute inset-0 flex items-center justify-center">
             <span className="text-2xl sm:text-4xl md:text-5xl font-serif font-black tracking-[0.25em] text-[#0B2447]/[0.06] uppercase text-center rotate-[-15deg] leading-relaxed whitespace-nowrap">
@@ -60,7 +60,7 @@ export default function CertificatePage() {
         <div className="relative z-10 text-center space-y-2">
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
             <div className="relative w-16 h-16 sm:w-20 sm:h-20 shrink-0">
-              <Image src="/logo.png" alt="ISML Crest" fill className="object-contain" />
+              <Image src="/logo.png" alt="AiYpan Crest" fill className="object-contain" />
             </div>
             <div className="text-center sm:text-left">
               <h2 className="text-base sm:text-xl font-serif font-extrabold text-[#0B2447] tracking-tight">
@@ -108,12 +108,12 @@ export default function CertificatePage() {
 
         {/* 3. Signatures & QR Code Audit Footer */}
         <div className="relative z-10 pt-6 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-3 items-end gap-4 text-center">
-          {/* Left Signature: Pradeep Kumar M for ISML */}
+          {/* Left Signature: Pradeep Kumar M for AiYpan */}
           <div className="space-y-1">
             <p className="font-serif italic text-lg font-bold text-[#0B2447] tracking-wide">Pradeep Kumar M</p>
             <div className="w-36 h-0.5 bg-slate-400 mx-auto my-1" />
             <p className="text-xs font-extrabold text-slate-900">Pradeep Kumar M</p>
-            <p className="text-[10px] font-semibold text-slate-600">Academic Director & Founder, ISML</p>
+            <p className="text-[10px] font-semibold text-slate-600">Academic Director & Founder, AiYpan</p>
           </div>
 
           {/* Center QR Verification Code */}
@@ -172,7 +172,7 @@ export default function CertificatePage() {
             <div className="p-4 bg-slate-100 rounded-xl inline-block border border-slate-200">
               <div className="w-40 h-40 bg-slate-900 text-white flex flex-col items-center justify-center rounded-lg font-mono text-xs font-bold border-2 border-[#0052CC] p-2 space-y-1">
                 <QrCode className="w-16 h-16 text-cyan-400" />
-                <span className="text-[10px] text-cyan-300">ISML VERIFIED SEAL</span>
+                <span className="text-[10px] text-cyan-300">AiYpan VERIFIED SEAL</span>
               </div>
             </div>
 

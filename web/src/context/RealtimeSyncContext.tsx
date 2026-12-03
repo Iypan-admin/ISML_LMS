@@ -14,7 +14,7 @@ interface RealtimeSyncContextType {
 
 const RealtimeSyncContext = createContext<RealtimeSyncContextType | null>(null);
 
-const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || 'https://ismllms-production.up.railway.app';
+const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || 'https://AiYpanlms-production.up.railway.app';
 
 export function RealtimeSyncProvider({ children }: { children: React.ReactNode }) {
   const listenersRef = useRef<Map<string, Set<RealtimeCallback>>>(new Map());
@@ -44,7 +44,7 @@ export function RealtimeSyncProvider({ children }: { children: React.ReactNode }
         eventSource = new EventSource(`${BACKEND_URL}/api/portals/stream`);
 
         eventSource.onopen = () => {
-          console.log('⚡ [ISML Realtime SSE] Connected to backend live stream');
+          console.log('⚡ [AiYpan Realtime SSE] Connected to backend live stream');
         };
 
         eventSource.onmessage = (event) => {
@@ -53,7 +53,7 @@ export function RealtimeSyncProvider({ children }: { children: React.ReactNode }
             const { type, payload } = parsed || {};
 
             if (type && type !== 'PING' && type !== 'CONNECTED') {
-              console.log(`📡 [ISML Live Event] Received: ${type}`, payload);
+              console.log(`📡 [AiYpan Live Event] Received: ${type}`, payload);
 
               // 🔊 Beep Sound Alert ONLY for Super Admin users on relevant events
               if (
@@ -166,7 +166,7 @@ export function RealtimeSyncProvider({ children }: { children: React.ReactNode }
         };
 
         eventSource.onerror = () => {
-          console.warn('⚠️ [ISML Realtime SSE] Stream connection interrupted. Reconnecting in 3s...');
+          console.warn('⚠️ [AiYpan Realtime SSE] Stream connection interrupted. Reconnecting in 3s...');
           if (eventSource) {
             eventSource.close();
             eventSource = null;
