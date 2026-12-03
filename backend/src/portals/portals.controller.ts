@@ -3728,12 +3728,16 @@ export class PortalsDataController {
         };
       }
 
-      const allBatches = await this.prisma.batches.findMany({ include: { course: true } }).catch(() => []);
+      const [allBatches, allCourses] = await Promise.all([
+        this.prisma.batches.findMany().catch(() => []),
+        this.prisma.courses.findMany().catch(() => []),
+      ]);
 
       const mapped = users.map((u: any, idx: number) => {
-        const matchedBatch = allBatches.find((b: any) => b.tenantId === u.tenantId);
+        const matchedBatch: any = allBatches.find((b: any) => b.tenantId === u.tenantId);
+        const matchedCourse: any = matchedBatch ? allCourses.find((c: any) => c.id === matchedBatch.courseId) : null;
         const attendance = u.studentProfile?.attendancePercentage ?? 0;
-        const courseName = matchedBatch?.course?.name || u.studentProfile?.courseName || 'Unassigned';
+        const courseName = matchedCourse?.name || u.studentProfile?.courseName || 'Unassigned';
         const batchName = matchedBatch?.name || u.studentProfile?.batchName || 'Unassigned';
         const studentCode = u.studentProfile?.studentCode || (u.email ? u.email.split('@')[0].toUpperCase() : `STU-${u.id.slice(-6).toUpperCase()}`);
         return {
