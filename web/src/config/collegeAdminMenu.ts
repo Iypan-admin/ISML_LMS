@@ -54,6 +54,11 @@ export const COLLEGE_ADMIN_NAV_SECTIONS: CollegeAdminNavSection[] = [
         route: '/college-admin/batches',
         iconName: 'Layers',
       },
+      {
+        label: 'Assigned Faculty',
+        route: '/college-admin/faculty',
+        iconName: 'UserCheck',
+      },
     ],
   },
   {

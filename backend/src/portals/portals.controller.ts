@@ -3083,14 +3083,24 @@ export class PortalsDataController {
   // FACULTY & TUTORS CONTROLLERS (Academic Manager Master Hub)
   // ==========================================================================
   @Get('faculty')
-  async getFaculty() {
-    const key = 'faculty_master_list';
+  async getFaculty(@Query('collegeId') collegeId?: string) {
+    const key = `faculty_master_list_${collegeId || 'ALL'}`;
     const fallback = PortalsDataController.inMemoryFaculty;
+
+    let resolvedTenantId = collegeId;
+    if (collegeId) {
+      try {
+        const rows: any[] = await this.prisma.$queryRaw`SELECT id FROM tenants WHERE id = ${collegeId} OR code = ${collegeId} LIMIT 1`;
+        if (rows && rows.length > 0) {
+          resolvedTenantId = rows[0].id;
+        }
+      } catch {}
+    }
 
     const faculty = await BackendCacheService.getOrFetch(
       key,
       async () => {
-        let result = [...PortalsDataController.inMemoryFaculty];
+        let result = collegeId ? [] : [...PortalsDataController.inMemoryFaculty];
         try {
           // Query genuine tutors from database
           const dbUsers = await this.prisma.users.findMany({
@@ -3105,6 +3115,9 @@ export class PortalsDataController {
           });
 
           dbUsers.forEach((u: any) => {
+            if (collegeId && u.tenantId !== collegeId && u.tenantId !== resolvedTenantId) {
+              return;
+            }
             if (!result.find((f) => f.id === u.id || f.email.toLowerCase() === u.email.toLowerCase())) {
               result.push({
                 id: u.id,

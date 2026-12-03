@@ -33,17 +33,23 @@ export default function CollegeAdminFacultyPage() {
       const stored = localStorage.getItem('isml_admin_user') || localStorage.getItem('isml_user');
       if (stored) {
         const u = JSON.parse(stored);
-        if (u.campusName) setCollegeName(u.campusName);
-        if (u.institutionCode) code = u.institutionCode;
+        if (u.campusName && u.tenantType !== 'SCHOOL') setCollegeName(u.campusName);
+        const c = u.institutionCode || u.tenantId;
+        if (c && c !== 'SIVA-LIONS' && u.tenantType !== 'SCHOOL') {
+          code = c;
+        }
       }
     } catch {}
 
-    fastFetch(`/api/portals/faculty?collegeId=${encodeURIComponent(code)}`, (json) => {
-      if (json && json.data) {
-        setFacultyList(json.data);
-        if (json.allocations) setAllocations(json.allocations);
-      }
-    });
+    fetch(`/api/portals/faculty?collegeId=${encodeURIComponent(code)}`, { cache: 'no-store' })
+      .then((res) => res.json())
+      .then((json) => {
+        if (json && json.data) {
+          setFacultyList(json.data);
+          if (json.allocations) setAllocations(json.allocations);
+        }
+      })
+      .catch(() => {});
   }, []);
 
   const filteredFaculty = facultyList.filter(
