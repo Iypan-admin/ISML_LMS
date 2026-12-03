@@ -3737,7 +3737,7 @@ export class PortalsDataController {
         const matchedBatch: any = allBatches.find((b: any) => b.tenantId === u.tenantId);
         const matchedCourse: any = matchedBatch ? allCourses.find((c: any) => c.id === matchedBatch.courseId) : null;
         const attendance = u.studentProfile?.attendancePercentage ?? 0;
-        const courseName = matchedCourse?.name || matchedBatch?.courseName || (matchedBatch && allCourses.length === 1 ? allCourses[0]?.name : null) || u.studentProfile?.courseName || 'Unassigned';
+        const courseName = matchedCourse?.name || matchedBatch?.courseName || (matchedBatch ? allCourses[0]?.name : null) || u.studentProfile?.courseName || 'Unassigned';
         const batchName = matchedBatch?.name || u.studentProfile?.batchName || 'Unassigned';
         const studentCode = u.studentProfile?.studentCode || (u.email ? u.email.split('@')[0].toUpperCase() : `STU-${u.id.slice(-6).toUpperCase()}`);
         return {
