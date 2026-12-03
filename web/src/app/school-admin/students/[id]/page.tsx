@@ -171,26 +171,52 @@ export default function SchoolAdminPupilProfilePage() {
 
       {/* ─── TAB 1: ACADEMIC HIERARCHY ─── */}
       {activeTab === 'ACADEMIC' && (
-        <div className="bg-white rounded-3xl border border-emerald-100 p-10 text-center shadow-xs">
-          <Layers className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-          <h4 className="font-bold text-slate-800 text-sm">Academic Hierarchy (0)</h4>
-          <p className="text-xs text-slate-400 mt-1">
-            0 academic divisions assigned.
-          </p>
+        <div className="bg-white rounded-3xl border border-emerald-100 p-6 shadow-xs space-y-3">
+          <h4 className="font-bold text-slate-800 text-sm flex items-center gap-2">
+            <Layers className="w-4 h-4 text-emerald-600" />
+            Academic Hierarchy
+          </h4>
+          {pupil.batchName && pupil.batchName !== 'Unassigned' ? (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+                <span className="text-slate-400 font-semibold block">Campus</span>
+                <span className="font-bold text-slate-800 mt-0.5 block">{pupil.collegeName || 'School Campus'}</span>
+              </div>
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+                <span className="text-slate-400 font-semibold block">Batch / Section</span>
+                <span className="font-bold text-slate-800 mt-0.5 block">{pupil.batchName}</span>
+              </div>
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+                <span className="text-slate-400 font-semibold block">Course Track</span>
+                <span className="font-bold text-slate-800 mt-0.5 block">{pupil.courseName || 'Unassigned'}</span>
+              </div>
+            </div>
+          ) : (
+            <p className="text-xs text-slate-400">No academic divisions assigned yet.</p>
+          )}
         </div>
       )}
 
       {/* ─── TAB 2: ENROLLED COURSES ─── */}
       {activeTab === 'COURSES' && (
-        <div className="bg-white rounded-3xl border border-emerald-100 p-10 text-center shadow-xs">
-          <BookOpen className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-          <h4 className="font-bold text-slate-800 text-sm">Courses (0)</h4>
-          <p className="text-xs text-slate-400 mt-1">
-            0 language courses enrolled for this pupil.
-          </p>
+        <div className="bg-white rounded-3xl border border-emerald-100 p-6 shadow-xs space-y-3">
+          <h4 className="font-bold text-slate-800 text-sm flex items-center gap-2">
+            <BookOpen className="w-4 h-4 text-emerald-600" />
+            Enrolled Courses
+          </h4>
+          {pupil.courseName && pupil.courseName !== 'Unassigned' ? (
+            <div className="p-4 rounded-xl bg-emerald-50/50 border border-emerald-100 flex items-center justify-between">
+              <div>
+                <p className="text-sm font-bold text-slate-900">{pupil.courseName}</p>
+                <p className="text-xs text-slate-500 mt-0.5">Batch: {pupil.batchName || 'Unassigned'}</p>
+              </div>
+              <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800">ACTIVE</span>
+            </div>
+          ) : (
+            <p className="text-xs text-slate-400">No courses assigned yet.</p>
+          )}
         </div>
       )}
-
       {/* ─── TAB 3: ATTENDANCE BREAKDOWN ─── */}
       {activeTab === 'ATTENDANCE' && (
         <div className="bg-white rounded-3xl border border-emerald-100 p-10 text-center shadow-xs">
