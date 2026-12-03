@@ -42,6 +42,7 @@ export default function IndividualStudentEnrollmentPage() {
   const { showSuccess, showError, showInfo } = useToast();
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [admissionOpen, setAdmissionOpen] = useState(false);
   const [submittedApp, setSubmittedApp] = useState<any | null>(null);
 
   // ─── APPLICANT TYPE ───
@@ -256,9 +257,18 @@ export default function IndividualStudentEnrollmentPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 text-[#0052CC] text-xs font-bold border border-blue-100 self-start sm:self-auto">
-            <ShieldCheck className="w-4 h-4" />
-            <span>Super Admin Approval Gated</span>
+          <div className="flex items-center gap-2 self-start sm:self-auto">
+            <button
+              type="button"
+              onClick={() => setAdmissionOpen(true)}
+              className="px-4 py-2 bg-[#0052CC] hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition shadow-md"
+            >
+              + Register / Bulk Upload
+            </button>
+            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 text-[#0052CC] text-xs font-bold border border-blue-100">
+              <ShieldCheck className="w-4 h-4" />
+              <span>Super Admin Approval Gated</span>
+            </div>
           </div>
         </div>
       </div>
@@ -963,6 +973,10 @@ export default function IndividualStudentEnrollmentPage() {
           </div>
         </form>
       )}
+      <StudentAdmissionModal
+        isOpen={admissionOpen}
+        onClose={() => setAdmissionOpen(false)}
+      />
     </div>
   );
 }

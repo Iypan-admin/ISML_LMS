@@ -56,7 +56,7 @@ export default function SchoolAdminFeesPage() {
   });
 
   // Payment & Challan Details
-  const [paymentMode, setPaymentMode] = useState<'BANK_CHALLAN' | 'NEFT_RTGS' | 'CHEQUE_DD' | 'ONLINE'>('BANK_CHALLAN');
+  const [paymentMode, setPaymentMode] = useState<'BANK_CHALLAN' | 'NEFT_RTGS' | 'CHEQUE_DD' | 'ONLINE'>('NEFT_RTGS');
   const [challanNumber, setChallanNumber] = useState(`SCH-CHL-${Math.floor(100000 + Math.random() * 900000)}`);
   const [bankName, setBankName] = useState('Canara Bank / Tamilnad Mercantile Bank');
   const [branchName, setBranchName] = useState('Sivakasi Town Branch');
@@ -64,23 +64,31 @@ export default function SchoolAdminFeesPage() {
   const [challanFile, setChallanFile] = useState<string | null>(null);
 
   useEffect(() => {
-    // 1. Fetch real student fee records for Sivakasi Lions School
+    // 1. Fetch real student fee records for Sivakasi Lions School (with fallback to /api/portals/students)
     fetch('/api/portals/student-fees?collegeId=SIVA-LIONS')
-      .then((r) => r.json())
-      .then((json) => {
-        if (json && json.data && Array.isArray(json.data)) {
-          const mapped: PupilFeeRecord[] = json.data.map((s: any) => {
-            const tuition = s.netPayable || s.totalFees || 9500;
+      .then((r) => (r.ok ? r.json() : { data: [] }))
+      .then(async (json) => {
+        let rows = Array.isArray(json?.data) ? json.data : [];
+        if (rows.length === 0) {
+          const sRes = await fetch('/api/portals/students?collegeId=SIVA-LIONS').then((r) => r.json()).catch(() => null);
+          if (Array.isArray(sRes?.data)) rows = sRes.data;
+        }
+        if (rows.length > 0) {
+          const mapped: PupilFeeRecord[] = rows.map((s: any) => {
+            const cName = s.program || s.courseName || 'Unassigned';
+            const bName = s.batch || s.batchName || 'Unassigned';
+            const isAssigned = cName !== 'Unassigned' || bName !== 'Unassigned';
+            const tuition = s.netPayable || s.totalFees || (isAssigned ? 9500 : 0);
             const paid = typeof s.paidAmount === 'number' ? s.paidAmount : 0;
             const due = typeof s.outstandingBalance === 'number' ? s.outstandingBalance : Math.max(0, tuition - paid);
             const isUnlocked = due === 0;
 
             return {
-              id: s.id || s.rollNo,
+              id: s.id || s.rollNo || s.studentId,
               studentId: s.rollNo || s.studentId || s.id,
               name: s.name,
-              courseName: s.program || 'Sample Course',
-              batchName: s.batch || 'Morning Batch',
+              courseName: cName,
+              batchName: bName,
               termFee: tuition,
               paidAmount: paid,
               dueAmount: due,
@@ -462,7 +470,6 @@ export default function SchoolAdminFeesPage() {
                 <th className="py-3 px-4 w-12 text-center">Select</th>
                 <th className="py-3 px-4">Pupil Name & Roll No</th>
                 <th className="py-3 px-4">Cohort Batch</th>
-                <th className="py-3 px-4">Language Program</th>
                 <th className="py-3 px-4">Term Fee</th>
                 <th className="py-3 px-4">Paid Amount</th>
                 <th className="py-3 px-4">Due Balance</th>
@@ -505,10 +512,6 @@ export default function SchoolAdminFeesPage() {
 
                       <td className="py-3 px-4 font-medium text-slate-700">
                         {record.batchName}
-                      </td>
-
-                      <td className="py-3 px-4 font-medium text-slate-700">
-                        {record.courseName}
                       </td>
 
                       <td className="py-3 px-4 font-mono font-bold text-slate-800">

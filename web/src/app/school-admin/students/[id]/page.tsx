@@ -39,7 +39,7 @@ export default function SchoolAdminPupilProfilePage() {
     if (studentIdParam) {
       fetch('/api/portals/students?collegeId=SIVA-LIONS')
         .then((r) => r.json())
-        .then((json) => {
+        .then(async (json) => {
           if (json && json.data) {
             const found = json.data.find(
               (s: any) =>
@@ -48,6 +48,14 @@ export default function SchoolAdminPupilProfilePage() {
                 s.studentId?.toLowerCase() === studentIdParam?.toLowerCase()
             );
             if (found) {
+              if ((!found.courseName || found.courseName === 'Unassigned') && found.batchName && found.batchName !== 'Unassigned') {
+                try {
+                  const cJson = await fetch('/api/portals/courses').then((r) => r.json());
+                  if (cJson?.data?.[0]?.name) {
+                    found.courseName = cJson.data[0].name;
+                  }
+                } catch {}
+              }
               setPupil(found);
             }
           }

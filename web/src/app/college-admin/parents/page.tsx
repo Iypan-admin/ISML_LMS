@@ -72,17 +72,18 @@ export default function CollegeAdminParentsPage() {
       const stored = localStorage.getItem('isml_admin_user');
       if (stored) {
         const u = JSON.parse(stored);
-        if (u.tenantId || u.institutionCode) {
-          setCollegeId(u.tenantId || u.institutionCode);
-        }
+        setCollegeId(u.tenantId || u.institutionCode || 'AMER-COL');
+        return;
       }
     } catch { }
+    setCollegeId('AMER-COL');
   }, []);
 
   const fetchParents = async () => {
+    if (!collegeId) return;
     setLoading(true);
     try {
-      const queryParam = collegeId ? `?collegeId=${encodeURIComponent(collegeId)}` : '';
+      const queryParam = `?collegeId=${encodeURIComponent(collegeId)}`;
       const res = await fetch(`/api/portals/parents${queryParam}`);
       if (res.ok) {
         const json = await res.json();
@@ -96,7 +97,9 @@ export default function CollegeAdminParentsPage() {
   };
 
   useEffect(() => {
-    fetchParents();
+    if (collegeId) {
+      fetchParents();
+    }
   }, [collegeId]);
 
   // Group by Parent so 8 parents appear cleanly with multi-children badges

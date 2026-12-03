@@ -69,7 +69,7 @@ export default function CollegeAdminBulkFeesPage() {
 
   // Selected students for bulk payment
   const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([]);
-  const [paymentMode, setPaymentMode] = useState<'ONLINE' | 'BANK_CHALLAN' | 'NEFT_RTGS' | 'CHEQUE_DD'>('BANK_CHALLAN');
+  const [paymentMode, setPaymentMode] = useState<'ONLINE' | 'BANK_CHALLAN' | 'NEFT_RTGS' | 'CHEQUE_DD'>('NEFT_RTGS');
 
   // Bank Challan Specific Form Fields
   const [challanNumber, setChallanNumber] = useState(`CHL-${Math.floor(100000 + Math.random() * 900000)}`);
@@ -102,25 +102,33 @@ export default function CollegeAdminBulkFeesPage() {
           }
         }
       }
-    } catch {}
+    } catch { }
 
-    // 2. Fetch live American College fee records from real DB
+    // 2. Fetch live American College fee records from real DB (with fallback to /api/portals/students)
     fetch('/api/portals/student-fees?collegeId=AMER-COL')
-      .then((r) => r.json())
-      .then((json) => {
-        if (json && json.data && Array.isArray(json.data)) {
-          const mapped: StudentFeeRecord[] = json.data.map((s: any) => {
-            const tuition = s.netPayable || s.totalFees || 18500;
+      .then((r) => (r.ok ? r.json() : { data: [] }))
+      .then(async (json) => {
+        let rows = Array.isArray(json?.data) ? json.data : [];
+        if (rows.length === 0) {
+          const sRes = await fetch('/api/portals/students?collegeId=AMER-COL').then((r) => r.json()).catch(() => null);
+          if (Array.isArray(sRes?.data)) rows = sRes.data;
+        }
+        if (rows.length > 0) {
+          const mapped: StudentFeeRecord[] = rows.map((s: any) => {
+            const cName = s.program || s.courseName || 'Unassigned';
+            const bName = s.batch || s.batchName || 'Unassigned';
+            const isAssigned = cName !== 'Unassigned' || bName !== 'Unassigned';
+            const tuition = s.netPayable || s.totalFees || (isAssigned ? 11000 : 0);
             const paid = typeof s.paidAmount === 'number' ? s.paidAmount : 0;
             const due = typeof s.outstandingBalance === 'number' ? s.outstandingBalance : Math.max(0, tuition - paid);
             const isUnlocked = due === 0;
 
             return {
-              id: s.id || s.rollNo,
+              id: s.id || s.rollNo || s.studentId,
               studentId: s.rollNo || s.studentId || s.id,
               name: s.name,
-              courseName: s.program || 'Sample Course',
-              batchName: s.batch || 'Morning Batch',
+              courseName: s.program || s.courseName || 'Unassigned',
+              batchName: s.batch || s.batchName || 'Unassigned',
               tuitionFee: tuition,
               paidAmount: paid,
               dueAmount: due,
@@ -131,7 +139,7 @@ export default function CollegeAdminBulkFeesPage() {
           setFeeRecords(mapped);
         }
       })
-      .catch(() => {});
+      .catch(() => { });
 
     // 3. Batches strictly for American College
     fetch('/api/portals/batches')
@@ -147,7 +155,7 @@ export default function CollegeAdminBulkFeesPage() {
           setCollegeBatches(amerBatches);
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   };
 
   useEffect(() => {
@@ -233,7 +241,7 @@ export default function CollegeAdminBulkFeesPage() {
               isBulkChallanBatch: true,
               remarks: `Razorpay Online Payment for ${selectedRecords.length} students`,
             }),
-          }).catch(() => {});
+          }).catch(() => { });
 
           setFeeRecords((prev) =>
             prev.map((r) =>
@@ -407,44 +415,40 @@ export default function CollegeAdminBulkFeesPage() {
               <button
                 type="button"
                 onClick={() => setPaymentMode('BANK_CHALLAN')}
-                className={`py-2 px-1 rounded-lg border transition text-center ${
-                  paymentMode === 'BANK_CHALLAN'
+                className={`py-2 px-1 rounded-lg border transition text-center ${paymentMode === 'BANK_CHALLAN'
                     ? 'bg-teal-600 text-white border-teal-500 shadow-sm'
                     : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-750'
-                }`}
+                  }`}
               >
                 Bank Challan
               </button>
               <button
                 type="button"
                 onClick={() => setPaymentMode('NEFT_RTGS')}
-                className={`py-2 px-1 rounded-lg border transition text-center ${
-                  paymentMode === 'NEFT_RTGS'
+                className={`py-2 px-1 rounded-lg border transition text-center ${paymentMode === 'NEFT_RTGS'
                     ? 'bg-teal-600 text-white border-teal-500 shadow-sm'
                     : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-750'
-                }`}
+                  }`}
               >
                 RTGS / NEFT
               </button>
               <button
                 type="button"
                 onClick={() => setPaymentMode('CHEQUE_DD')}
-                className={`py-2 px-1 rounded-lg border transition text-center ${
-                  paymentMode === 'CHEQUE_DD'
+                className={`py-2 px-1 rounded-lg border transition text-center ${paymentMode === 'CHEQUE_DD'
                     ? 'bg-teal-600 text-white border-teal-500 shadow-sm'
                     : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-750'
-                }`}
+                  }`}
               >
                 Cheque / DD
               </button>
               <button
                 type="button"
                 onClick={() => setPaymentMode('ONLINE')}
-                className={`py-2 px-1 rounded-lg border transition text-center ${
-                  paymentMode === 'ONLINE'
+                className={`py-2 px-1 rounded-lg border transition text-center ${paymentMode === 'ONLINE'
                     ? 'bg-teal-600 text-white border-teal-500 shadow-sm'
                     : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-750'
-                }`}
+                  }`}
               >
                 Online Card
               </button>
@@ -532,11 +536,10 @@ export default function CollegeAdminBulkFeesPage() {
             type="button"
             disabled={selectedStudentIds.length === 0 || isProcessing}
             onClick={handleProcessBulkPayment}
-            className={`w-full py-3 rounded-xl font-black text-xs sm:text-sm flex items-center justify-center gap-2 transition shadow-md cursor-pointer ${
-              selectedStudentIds.length === 0 || isProcessing
+            className={`w-full py-3 rounded-xl font-black text-xs sm:text-sm flex items-center justify-center gap-2 transition shadow-md cursor-pointer ${selectedStudentIds.length === 0 || isProcessing
                 ? 'bg-slate-700 text-slate-400 cursor-not-allowed'
                 : 'bg-gradient-to-r from-teal-500 to-emerald-500 hover:from-teal-600 hover:to-emerald-600 text-white shadow-teal-500/20'
-            }`}
+              }`}
           >
             {isProcessing ? (
               <span>Syncing with Finance Portal...</span>
@@ -627,7 +630,6 @@ export default function CollegeAdminBulkFeesPage() {
                 <th className="py-3 px-4 w-12 text-center">Select</th>
                 <th className="py-3 px-4">Student Name & Roll No</th>
                 <th className="py-3 px-4">Enrolled Batch</th>
-                <th className="py-3 px-4">Course Program</th>
                 <th className="py-3 px-4">Tuition Fee</th>
                 <th className="py-3 px-4">Paid Amount</th>
                 <th className="py-3 px-4">Due Balance</th>
@@ -650,9 +652,8 @@ export default function CollegeAdminBulkFeesPage() {
                     <tr
                       key={record.id}
                       onClick={() => handleToggleSelect(record.id)}
-                      className={`hover:bg-slate-50/80 transition cursor-pointer ${
-                        isSelected ? 'bg-teal-50/40' : ''
-                      }`}
+                      className={`hover:bg-slate-50/80 transition cursor-pointer ${isSelected ? 'bg-teal-50/40' : ''
+                        }`}
                     >
                       <td className="py-3 px-4 text-center" onClick={(e) => e.stopPropagation()}>
                         <input
@@ -670,10 +671,6 @@ export default function CollegeAdminBulkFeesPage() {
 
                       <td className="py-3 px-4 font-medium text-slate-700">
                         {record.batchName}
-                      </td>
-
-                      <td className="py-3 px-4 font-medium text-slate-700">
-                        {record.courseName}
                       </td>
 
                       <td className="py-3 px-4 font-mono font-bold text-slate-800">

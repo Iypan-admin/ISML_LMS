@@ -376,17 +376,6 @@ export default function CollegeAdminDashboardPage() {
               </div>
               <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
             </Link>
-
-            <Link
-              href="/college-admin/attendance"
-              className="w-full p-2.5 bg-white hover:bg-slate-100 rounded-xl border border-slate-200 flex items-center justify-between text-xs font-bold text-slate-800 transition"
-            >
-              <div className="flex items-center gap-2">
-                <Clock className="w-4 h-4 text-purple-600" />
-                <span>Monitor Daily Class Attendance</span>
-              </div>
-              <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
-            </Link>
           </div>
         </div>
       </div>

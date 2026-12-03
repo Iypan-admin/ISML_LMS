@@ -72,17 +72,18 @@ export default function SchoolAdminParentsPage() {
       const stored = localStorage.getItem('isml_admin_user');
       if (stored) {
         const u = JSON.parse(stored);
-        if (u.tenantId || u.institutionCode) {
-          setSchoolId(u.tenantId || u.institutionCode);
-        }
+        setSchoolId(u.tenantId || u.institutionCode || 'SIVA-LIONS');
+        return;
       }
     } catch {}
+    setSchoolId('SIVA-LIONS');
   }, []);
 
   const fetchParents = async () => {
+    if (!schoolId) return;
     setLoading(true);
     try {
-      const queryParam = schoolId ? `?collegeId=${encodeURIComponent(schoolId)}` : '';
+      const queryParam = `?collegeId=${encodeURIComponent(schoolId)}`;
       const res = await fetch(`/api/portals/parents${queryParam}`);
       if (res.ok) {
         const json = await res.json();
@@ -96,7 +97,9 @@ export default function SchoolAdminParentsPage() {
   };
 
   useEffect(() => {
-    fetchParents();
+    if (schoolId) {
+      fetchParents();
+    }
   }, [schoolId]);
 
   // Group by Parent so 8 parents appear cleanly with multi-children badges

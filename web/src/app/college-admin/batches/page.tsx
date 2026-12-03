@@ -42,27 +42,32 @@ export default function CollegeAdminBatchesPage() {
   const [isLoading, setIsLoading] = useState(true);
 
   React.useEffect(() => {
-    let collegeIdParam = '';
+    let collegeIdParam = 'AMER-COL';
     try {
       if (typeof window !== 'undefined') {
-        const stored = localStorage.getItem('isml_user');
-        if (stored) {
-          const u = JSON.parse(stored);
-          if (u.campusId) collegeIdParam = u.campusId;
+        const storedAdmin = localStorage.getItem('isml_admin_user');
+        const storedUser = localStorage.getItem('isml_user');
+        const parsed = storedAdmin ? JSON.parse(storedAdmin) : storedUser ? JSON.parse(storedUser) : null;
+        if (parsed) {
+          const code = parsed.institutionCode || parsed.tenantId || parsed.campusId;
+          if (code && code !== 'SIVA-LIONS' && parsed.tenantType !== 'SCHOOL') {
+            collegeIdParam = code;
+          }
         }
       }
     } catch {}
 
-    fastFetch('/api/portals/batches', (json) => {
-      if (json && json.data) {
-        // Filter out school cohorts if any, keep college cohorts
-        const collegeBatches = json.data.filter((b: any) =>
-          !b.institutionName || !b.institutionName.includes('School')
-        );
-        setBatches(collegeBatches.length > 0 ? collegeBatches : json.data);
-      }
-      setIsLoading(false);
-    });
+    fetch(`/api/portals/batches?collegeId=${encodeURIComponent(collegeIdParam)}`, { cache: 'no-store' })
+      .then((res) => res.json())
+      .then((json) => {
+        if (json && Array.isArray(json.data)) {
+          setBatches(json.data);
+        } else {
+          setBatches([]);
+        }
+      })
+      .catch(() => setBatches([]))
+      .finally(() => setIsLoading(false));
   }, []);
 
   const filteredBatches = batches.filter((b) =>

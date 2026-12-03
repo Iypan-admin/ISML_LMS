@@ -100,13 +100,9 @@ export default function CollegeAdminStudentsPage() {
     });
 
     // 3. Fetch live batches scoped
-    fastFetch('/api/portals/batches', (json) => {
+    fastFetch(`/api/portals/batches?collegeId=${encodeURIComponent(collegeIdParam || 'AMER-COL')}`, (json) => {
       if (json && json.data) {
-        // Only college batches (exclude school cohorts)
-        const collegeOnlyBatches = json.data.filter((b: any) =>
-          !b.name?.toLowerCase().includes('school') && !b.institutionName?.toLowerCase().includes('school')
-        );
-        setCollegeBatches(collegeOnlyBatches);
+        setCollegeBatches(json.data);
       }
     });
   }, []);
@@ -132,12 +128,24 @@ export default function CollegeAdminStudentsPage() {
 
   // Filtered dataset
   const filteredStudents = useMemo(() => {
-    return students.filter((s) => {
-      if (selectedCourseFilter !== 'ALL' && s.enrolledCourseId !== selectedCourseFilter && s.programId !== selectedCourseFilter) {
-        return false;
+    return students.filter((s: any) => {
+      if (selectedCourseFilter !== 'ALL') {
+        const courseMatch =
+          s.enrolledCourseId === selectedCourseFilter ||
+          s.programId === selectedCourseFilter ||
+          s.courseId === selectedCourseFilter ||
+          (Array.isArray(s.courseIds) && s.courseIds.includes(selectedCourseFilter)) ||
+          (Array.isArray(s.enrolledCourses) &&
+            s.enrolledCourses.some((c: any) => c.id === selectedCourseFilter || c.courseId === selectedCourseFilter));
+        if (!courseMatch) return false;
       }
-      if (selectedBatchFilter !== 'ALL' && s.batchId !== selectedBatchFilter) {
-        return false;
+      if (selectedBatchFilter !== 'ALL') {
+        const selectedBatchObj = collegeBatches.find((b) => b.id === selectedBatchFilter);
+        const batchMatch =
+          s.batchId === selectedBatchFilter ||
+          (selectedBatchObj && s.batchName === selectedBatchObj.name) ||
+          (Array.isArray(s.batchIds) && s.batchIds.includes(selectedBatchFilter));
+        if (!batchMatch) return false;
       }
       if (selectedStatusFilter !== 'ALL' && s.status !== selectedStatusFilter) {
         return false;
@@ -181,13 +189,6 @@ export default function CollegeAdminStudentsPage() {
           >
             + Register / Bulk Upload
           </button>
-          <Link
-            href="/college-admin/students/enroll"
-            className="px-4 py-2 bg-[#0052CC] hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-md cursor-pointer"
-          >
-            <UserPlus className="w-4 h-4" />
-            <span>+ Enroll Student</span>
-          </Link>
           <Link
             href="/college-admin/fees"
             className="px-3.5 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-2xs"
@@ -252,17 +253,6 @@ export default function CollegeAdminStudentsPage() {
           />
         </div>
 
-        <div className="flex items-center gap-2">
-          <select
-            value={selectedStatusFilter}
-            onChange={(e) => setSelectedStatusFilter(e.target.value)}
-            className="bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold rounded-xl px-3 py-2 outline-none cursor-pointer"
-          >
-            <option value="ALL">All Account Status</option>
-            <option value="ACTIVE">Active Only</option>
-            <option value="SUSPENDED">Suspended Only</option>
-          </select>
-        </div>
       </div>
 
       {/* ─── Student Table ─── */}
@@ -320,25 +310,18 @@ export default function CollegeAdminStudentsPage() {
                     </td>
                     <td className="p-3 text-center">
                       <span
-                        className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
-                          student.attendancePercentage >= 85
-                            ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                            : student.attendancePercentage >= 75
+                        className={`text-[10px] font-black px-2 py-0.5 rounded-full ${student.attendancePercentage >= 85
+                          ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                          : student.attendancePercentage >= 75
                             ? 'bg-amber-50 text-amber-800 border border-amber-200'
                             : 'bg-rose-50 text-rose-800 border border-rose-200'
-                        }`}
+                          }`}
                       >
                         {student.attendancePercentage}%
                       </span>
                     </td>
                     <td className="p-3 text-center">
-                      <div className="flex items-center justify-center gap-2">
-                        <StatusToggleSwitch
-                          checked={student.status === 'ACTIVE'}
-                          onChange={() => handleToggleStudent(student)}
-                        />
-                        <StatusBadge status={student.status} />
-                      </div>
+                      <StatusBadge status={student.status} />
                     </td>
                     <td className="p-3 text-right">
                       <Link

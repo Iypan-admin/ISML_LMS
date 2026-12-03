@@ -2578,8 +2578,12 @@ export class PortalsDataController {
   // 12. Academic Manager: Batches CRUD (Supabase Batches & BatchInstitutions)
   // ==========================================================================
   @Get('batches')
-  async getBatches(@Query('tutor') tutor?: string, @Query('courseId') courseId?: string) {
-    const key = `batches_master_${tutor || 'ALL'}_${courseId || 'ALL'}`;
+  async getBatches(
+    @Query('tutor') tutor?: string,
+    @Query('courseId') courseId?: string,
+    @Query('collegeId') collegeId?: string,
+  ) {
+    const key = `batches_master_${tutor || 'ALL'}_${courseId || 'ALL'}_${collegeId || 'ALL'}`;
     const fallback = PortalsDataController.inMemoryBatches;
 
     const data = await BackendCacheService.getOrFetch(
@@ -2587,6 +2591,16 @@ export class PortalsDataController {
       async () => {
         let result: any[] = [];
         try {
+          let resolvedTenantId = collegeId;
+          if (collegeId) {
+            try {
+              const rows: any[] = await this.prisma.$queryRaw`SELECT id FROM tenants WHERE id = ${collegeId} OR code = ${collegeId} LIMIT 1`;
+              if (rows && rows.length > 0) {
+                resolvedTenantId = rows[0].id;
+              }
+            } catch {}
+          }
+
           const dbBatches = await this.prisma.batches.findMany({
             include: {
               batchInstitutions: true,
@@ -2598,6 +2612,14 @@ export class PortalsDataController {
           });
           if (dbBatches && dbBatches.length > 0) {
             dbBatches.forEach((db: any) => {
+              if (collegeId) {
+                const matchesInstitution = (db.batchInstitutions || []).some(
+                  (bi: any) => bi.institutionId === collegeId || bi.institutionId === resolvedTenantId,
+                );
+                if (!matchesInstitution) {
+                  return;
+                }
+              }
               if (!result.find((r) => r.id === db.id || r.code === db.code)) {
                 result.push({
                   id: db.id,
@@ -2620,8 +2642,8 @@ export class PortalsDataController {
                     ? `${new Date(db.liveClasses[0].scheduledStartTime).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })} – ${new Date(db.liveClasses[0].scheduledEndTime).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })}`
                     : '09:00 AM – 10:30 AM',
                   scheduleDays: ['mon', 'wed', 'fri'],
-                  assignedFacultyName: 'Dr. Anandhakumar V.',
-                  assignedStaffNames: ['Joy JK'],
+                  assignedFacultyName: db.tutorName || 'Unassigned',
+                  assignedStaffNames: db.staffNames || [],
                   status: db.status === 'ONGOING' ? 'ACTIVE' : db.status || 'ACTIVE',
                 });
               }
@@ -2631,6 +2653,9 @@ export class PortalsDataController {
 
         // Merge in-memory batches if created during session
         PortalsDataController.inMemoryBatches.forEach((mem) => {
+          if (collegeId && mem.institutionId !== collegeId && mem.tenantId !== collegeId) {
+            return;
+          }
           if (!result.find((r) => r.id === mem.id || r.name === mem.name)) {
             result.unshift(mem);
           }

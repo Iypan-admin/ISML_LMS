@@ -54,11 +54,6 @@ export const COLLEGE_ADMIN_NAV_SECTIONS: CollegeAdminNavSection[] = [
         route: '/college-admin/batches',
         iconName: 'Layers',
       },
-      {
-        label: 'Attendance & Marks',
-        route: '/college-admin/attendance',
-        iconName: 'UserCheck',
-      },
     ],
   },
   {

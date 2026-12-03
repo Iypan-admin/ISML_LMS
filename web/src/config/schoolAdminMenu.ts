@@ -54,11 +54,6 @@ export const SCHOOL_ADMIN_NAV_SECTIONS: SchoolAdminNavSection[] = [
         route: '/school-admin/faculty',
         iconName: 'Users',
       },
-      {
-        label: 'Attendance & Marks',
-        route: '/school-admin/attendance',
-        iconName: 'UserCheck',
-      },
     ],
   },
   {
