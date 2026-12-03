@@ -1080,7 +1080,7 @@ export class PortalsDataController {
             html: job.html,
           }),
         });
-      } catch {}
+      } catch { }
       // 600ms delay between emails to respect Resend rate limits for 500+ bulk batches
       await new Promise((r) => setTimeout(r, 600));
     }
@@ -3728,11 +3728,13 @@ export class PortalsDataController {
         };
       }
 
+      const allBatches = await this.prisma.batches.findMany({ include: { course: true } }).catch(() => []);
+
       const mapped = users.map((u: any, idx: number) => {
-        const enrolledBatch = u.studentProfile?.batchEnrollments?.[0]?.batch;
+        const matchedBatch = allBatches.find((b: any) => b.tenantId === u.tenantId);
         const attendance = u.studentProfile?.attendancePercentage ?? 0;
-        const courseName = enrolledBatch?.course?.name || u.studentProfile?.courseName || 'Unassigned';
-        const batchName = enrolledBatch?.name || u.studentProfile?.batchName || 'Unassigned';
+        const courseName = matchedBatch?.course?.name || u.studentProfile?.courseName || 'Unassigned';
+        const batchName = matchedBatch?.name || u.studentProfile?.batchName || 'Unassigned';
         const studentCode = u.studentProfile?.studentCode || (u.email ? u.email.split('@')[0].toUpperCase() : `STU-${u.id.slice(-6).toUpperCase()}`);
         return {
           id: u.id,
@@ -3895,7 +3897,7 @@ export class PortalsDataController {
         );
       `);
       PortalsDataController.careerTablesReady = true;
-    } catch {}
+    } catch { }
   }
 
   @Get('career/jobs')
@@ -4146,12 +4148,12 @@ export class PortalsDataController {
     try {
       const rows: any[] = studentId
         ? await this.prisma.$queryRawUnsafe(
-            `SELECT id, student_id AS "studentId", job_id AS "jobId", title, company, source, url, status, applied_at AS "appliedAt" FROM career_applications WHERE student_id = $1 ORDER BY applied_at DESC`,
-            studentId,
-          )
+          `SELECT id, student_id AS "studentId", job_id AS "jobId", title, company, source, url, status, applied_at AS "appliedAt" FROM career_applications WHERE student_id = $1 ORDER BY applied_at DESC`,
+          studentId,
+        )
         : await this.prisma.$queryRawUnsafe(
-            `SELECT id, student_id AS "studentId", job_id AS "jobId", title, company, source, url, status, applied_at AS "appliedAt" FROM career_applications ORDER BY applied_at DESC`,
-          );
+          `SELECT id, student_id AS "studentId", job_id AS "jobId", title, company, source, url, status, applied_at AS "appliedAt" FROM career_applications ORDER BY applied_at DESC`,
+        );
       return { status: 'success', total: rows.length, data: rows };
     } catch {
       return { status: 'success', total: 0, data: [] };
