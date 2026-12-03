@@ -37,9 +37,11 @@ import { notificationStore, LiveNotification } from '@/services/notificationStor
 export interface NotificationDrawerProps {
   isOpen: boolean;
   onClose: () => void;
+  institutionId?: string;
+  institutionName?: string;
 }
 
-export default function NotificationDrawer({ isOpen, onClose }: NotificationDrawerProps) {
+export default function NotificationDrawer({ isOpen, onClose, institutionId, institutionName }: NotificationDrawerProps) {
   const pathname = usePathname();
 
   // Detect current portal key from pathname
@@ -112,7 +114,17 @@ export default function NotificationDrawer({ isOpen, onClose }: NotificationDraw
     setItems((prev) => prev.filter((item) => item.id !== id));
   };
 
-  const filteredItems = items.filter((item) => {
+  const filteredItems = items.filter((item: any) => {
+    const allText = `${item.title || ''} ${item.message || ''} ${item.institutionName || ''} ${item.campusName || ''} ${item.subtitle || ''}`.toLowerCase();
+    if (currentPortalKey === 'COLLEGE_ADMIN' || institutionId) {
+      const targetInst = institutionId || 'AMER-COL';
+      const itemInst = item.institutionId || item.collegeId || item.tenantId;
+      if (itemInst && itemInst !== targetInst) return false;
+      if (allText.includes('sivakasi') || allText.includes('slmhss') || allText.includes('school')) return false;
+      if (institutionName && item.institutionName && item.institutionName !== institutionName) return false;
+    } else if (currentPortalKey === 'SCHOOL_ADMIN') {
+      if (allText.includes('american college') || allText.includes('amer-col')) return false;
+    }
     if (filter === 'UNREAD') return !item.isRead;
     if (filter === 'APPROVALS') return item.type === 'APPROVAL_REQUEST' || item.type === 'APPROVAL_REVIEWED';
     if (filter === 'SYSTEM') return item.type === 'SYSTEM' || item.type === 'ANNOUNCEMENT';
