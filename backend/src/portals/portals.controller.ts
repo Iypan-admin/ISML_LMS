@@ -3516,17 +3516,7 @@ export class PortalsDataController {
         where,
         include: {
           tenant: true,
-          studentProfile: {
-            include: {
-              batchEnrollments: {
-                include: {
-                  batch: {
-                    include: { course: true },
-                  },
-                },
-              },
-            },
-          },
+          studentProfile: true,
         },
       });
 
@@ -3725,17 +3715,7 @@ export class PortalsDataController {
         where,
         include: {
           tenant: true,
-          studentProfile: {
-            include: {
-              batchEnrollments: {
-                include: {
-                  batch: {
-                    include: { course: true },
-                  },
-                },
-              },
-            },
-          },
+          studentProfile: true,
         },
         orderBy: { firstName: 'asc' },
       });
