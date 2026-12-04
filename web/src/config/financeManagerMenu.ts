@@ -28,13 +28,6 @@ export const FINANCE_MANAGER_NAV_SECTIONS: FinanceMenuSection[] = [
         iconName: 'LayoutDashboard',
         description: 'Revenue summary, collection trends & operational alerts',
       },
-      {
-        id: 'FM_FEE_STRUCTURES',
-        label: 'Fee Structures',
-        route: '/finance-manager/fee-structures',
-        iconName: 'Receipt',
-        description: 'Manage fee components, course fees & duration schedules (3/6/12 months)',
-      },
     ],
   },
   {
