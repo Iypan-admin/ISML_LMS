@@ -264,10 +264,10 @@ export default function ViewEnrolledStudentsDrawer({
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
                   <UserCheck className="w-4 h-4 text-blue-600" />
-                  <span>Lead Moderator</span>
+                  <span>Lead Tutor</span>
                 </span>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
-                  Primary Moderator
+                  Primary Tutor
                 </span>
               </div>
               <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 flex items-center gap-3">
@@ -279,7 +279,35 @@ export default function ViewEnrolledStudentsDrawer({
                     {staffInfo?.facultyName || 'Joy Jk'}
                   </h4>
                   <p className="text-[11px] text-slate-500">
-                    Assigned Moderator • Responsible for Course Lectures &amp; Syllabus
+                    Assigned Lead Tutor • Responsible for Course Lectures &amp; Syllabus
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Moderator Card */}
+            <div className="p-4 bg-white rounded-2xl border border-slate-200 shadow-2xs space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                  <UserCheck className="w-4 h-4 text-emerald-600" />
+                  <span>Moderator</span>
+                </span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  Batch Moderator
+                </span>
+              </div>
+              <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-emerald-100 text-emerald-700 font-bold flex items-center justify-center shrink-0">
+                  🛡️
+                </div>
+                <div>
+                  <h4 className="font-bold text-xs text-slate-900">
+                    {staffInfo?.substituteTutors && staffInfo.substituteTutors.length > 0
+                      ? staffInfo.substituteTutors.join(', ')
+                      : 'Unassigned'}
+                  </h4>
+                  <p className="text-[11px] text-slate-500">
+                    Assigned Moderator • Session Oversight &amp; Attendance
                   </p>
                 </div>
               </div>

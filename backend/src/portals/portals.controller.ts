@@ -2607,16 +2607,24 @@ export class PortalsDataController {
               batchInstitutions: true,
               batchSchedules: true,
               enrollments: true,
-              liveClasses: {
-                take: 1,
-                include: {
-                  mainTutor: { select: { firstName: true, lastName: true } },
-                },
-              },
+              liveClasses: { take: 1 },
             },
             orderBy: { createdAt: 'desc' },
           });
           if (dbBatches && dbBatches.length > 0) {
+            const tutorIds = Array.from(
+              new Set(dbBatches.map((b: any) => b.liveClasses?.[0]?.mainTutorUserId).filter(Boolean)),
+            );
+            const tutorMap = new Map<string, string>();
+            if (tutorIds.length > 0) {
+              const tutors = await this.prisma.users.findMany({
+                where: { id: { in: tutorIds as string[] } },
+                select: { id: true, firstName: true, lastName: true },
+              });
+              tutors.forEach((t: any) => {
+                tutorMap.set(t.id, `${t.firstName || ''} ${t.lastName || ''}`.trim());
+              });
+            }
             dbBatches.forEach((db: any) => {
               if (collegeId) {
                 const matchesInstitution = (db.batchInstitutions || []).some(
@@ -2649,9 +2657,7 @@ export class PortalsDataController {
                     : '09:00 AM – 10:30 AM',
                   scheduleDays: ['mon', 'wed', 'fri'],
                   assignedFacultyName:
-                    db.liveClasses?.[0]?.mainTutor
-                      ? `${db.liveClasses[0].mainTutor.firstName || ''} ${db.liveClasses[0].mainTutor.lastName || ''}`.trim()
-                      : db.tutorName || 'Unassigned',
+                    tutorMap.get(db.liveClasses?.[0]?.mainTutorUserId) || db.tutorName || 'Unassigned',
                   assignedStaffNames: db.staffNames || [],
                   status: db.status === 'ONGOING' ? 'ACTIVE' : db.status || 'ACTIVE',
                 });
