@@ -28,7 +28,7 @@ export default function CreateTeamMemberDrawer({
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
-  const [role, setRole] = useState(allowedRoles[0]?.id || '');
+  const [role, setRole] = useState(allowedRoles?.[0]?.id || '');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');

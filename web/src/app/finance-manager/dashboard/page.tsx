@@ -80,7 +80,7 @@ export default function FinanceManagerDashboardPage() {
   const colleges = institutions.filter((i: any) => !(i.type === 'SCHOOL' || i.name?.toLowerCase().includes('school')));
 
   return (
-    <div className="space-y-6 pb-12 font-sans text-slate-900">
+    <div className="max-w-7xl mx-auto px-2 sm:px-0 space-y-6 pb-12 font-sans text-slate-900">
       {/* 1. Executive Hero Banner */}
       <div className="bg-gradient-to-br from-[#0B2447] via-[#133366] to-[#1E3A8A] p-6 sm:p-7 rounded-3xl text-white shadow-lg flex flex-col lg:flex-row lg:items-center justify-between gap-5">
         <div>
@@ -117,37 +117,45 @@ export default function FinanceManagerDashboardPage() {
 
       {/* 2. 4 KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-5 bg-white rounded-2xl border border-slate-200/90 shadow-xs">
+        <div className="p-5 bg-white rounded-2xl border border-slate-200/90 shadow-xs hover:shadow-md hover:border-blue-200 transition-all">
           <div className="flex items-center justify-between mb-3">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Expected Fees</span>
-            <BadgeDollarSign className="w-4 h-4 text-blue-600" />
+            <div className="w-8 h-8 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center">
+              <BadgeDollarSign className="w-4 h-4 text-blue-600" />
+            </div>
           </div>
           <p className="text-2xl font-black text-[#0B2447]">₹{totalExpected.toLocaleString('en-IN')}</p>
           <p className="text-[11px] text-slate-500 mt-1">Net term demand</p>
         </div>
 
-        <div className="p-5 bg-white rounded-2xl border border-slate-200/90 shadow-xs">
+        <div className="p-5 bg-white rounded-2xl border border-slate-200/90 shadow-xs hover:shadow-md hover:border-emerald-200 transition-all">
           <div className="flex items-center justify-between mb-3">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Realized Revenue</span>
-            <TrendingUp className="w-4 h-4 text-emerald-600" />
+            <div className="w-8 h-8 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center">
+              <TrendingUp className="w-4 h-4 text-emerald-600" />
+            </div>
           </div>
           <p className="text-2xl font-black text-emerald-600">₹{totalCollected.toLocaleString('en-IN')}</p>
           <p className="text-[11px] text-emerald-600 font-bold mt-1">{collectionPct}% collected</p>
         </div>
 
-        <div className="p-5 bg-white rounded-2xl border border-slate-200/90 shadow-xs">
+        <div className="p-5 bg-white rounded-2xl border border-slate-200/90 shadow-xs hover:shadow-md hover:border-amber-200 transition-all">
           <div className="flex items-center justify-between mb-3">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Outstanding Dues</span>
-            <AlertCircle className="w-4 h-4 text-amber-500" />
+            <div className="w-8 h-8 rounded-xl bg-amber-50 border border-amber-100 flex items-center justify-center">
+              <AlertCircle className="w-4 h-4 text-amber-500" />
+            </div>
           </div>
           <p className="text-2xl font-black text-amber-600">₹{totalOutstanding.toLocaleString('en-IN')}</p>
           <p className="text-[11px] text-slate-500 mt-1">Pending student balances</p>
         </div>
 
-        <div className="p-5 bg-white rounded-2xl border border-slate-200/90 shadow-xs">
+        <div className="p-5 bg-white rounded-2xl border border-slate-200/90 shadow-xs hover:shadow-md hover:border-indigo-200 transition-all">
           <div className="flex items-center justify-between mb-3">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Enrolled Students</span>
-            <Users className="w-4 h-4 text-indigo-600" />
+            <div className="w-8 h-8 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center">
+              <Users className="w-4 h-4 text-indigo-600" />
+            </div>
           </div>
           <p className="text-2xl font-black text-[#0B2447]">{filteredFees.length}</p>
           <p className="text-[11px] text-slate-500 mt-1">Active fee accounts</p>
@@ -178,17 +186,23 @@ export default function FinanceManagerDashboardPage() {
             <p className="text-xs text-slate-400 py-4 text-center">No colleges found.</p>
           ) : (
             <div className="space-y-2">
-              {colleges.map((c: any, idx: number) => (
-                <div key={c.id || idx} className="p-3 rounded-xl bg-slate-50/80 border border-slate-200/70 flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-xs font-bold text-slate-900 truncate">{c.name}</p>
-                    <p className="text-[10px] font-mono text-slate-500">{c.code || c.id}</p>
+              {colleges.map((c: any, idx: number) => {
+                const instFees = allFees.filter((f) => f.collegeId === c.id || f.institutionId === c.id || f.collegeId === c.code || (c.name && f.collegeName?.toLowerCase().includes(c.name.toLowerCase())));
+                const paid = instFees.reduce((acc, f) => acc + (f.paidAmount || 0), 0);
+                const pending = instFees.reduce((acc, f) => acc + (f.outstandingBalance || 0), 0);
+                return (
+                  <div key={c.id || idx} className="p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-slate-900 truncate">{c.name}</p>
+                      <p className="text-[10px] font-mono text-slate-500">{c.code || c.id} • {instFees.length} students</p>
+                    </div>
+                    <div className="flex items-center gap-3 shrink-0 text-[11px]">
+                      <span className="font-bold text-emerald-700">Paid: ₹{paid.toLocaleString('en-IN')}</span>
+                      <span className="font-bold text-amber-600">Due: ₹{pending.toLocaleString('en-IN')}</span>
+                    </div>
                   </div>
-                  <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
-                    ACTIVE
-                  </span>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
@@ -215,17 +229,23 @@ export default function FinanceManagerDashboardPage() {
             <p className="text-xs text-slate-400 py-4 text-center">No schools found.</p>
           ) : (
             <div className="space-y-2">
-              {schools.map((s: any, idx: number) => (
-                <div key={s.id || idx} className="p-3 rounded-xl bg-slate-50/80 border border-slate-200/70 flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-xs font-bold text-slate-900 truncate">{s.name}</p>
-                    <p className="text-[10px] font-mono text-slate-500">{s.code || s.id}</p>
+              {schools.map((s: any, idx: number) => {
+                const instFees = allFees.filter((f) => f.collegeId === s.id || f.institutionId === s.id || f.collegeId === s.code || (s.name && f.collegeName?.toLowerCase().includes(s.name.toLowerCase())));
+                const paid = instFees.reduce((acc, f) => acc + (f.paidAmount || 0), 0);
+                const pending = instFees.reduce((acc, f) => acc + (f.outstandingBalance || 0), 0);
+                return (
+                  <div key={s.id || idx} className="p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-slate-900 truncate">{s.name}</p>
+                      <p className="text-[10px] font-mono text-slate-500">{s.code || s.id} • {instFees.length} students</p>
+                    </div>
+                    <div className="flex items-center gap-3 shrink-0 text-[11px]">
+                      <span className="font-bold text-emerald-700">Paid: ₹{paid.toLocaleString('en-IN')}</span>
+                      <span className="font-bold text-amber-600">Due: ₹{pending.toLocaleString('en-IN')}</span>
+                    </div>
                   </div>
-                  <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
-                    ACTIVE
-                  </span>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>

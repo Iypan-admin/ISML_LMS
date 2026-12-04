@@ -168,11 +168,7 @@ export default function OnboardCollegeDrawer({
         setName('');
         setCode('');
         setType(isSchool ? 'SCHOOL' : 'COLLEGE');
-        setAffiliation(
-          isSchool
-            ? 'CBSE Affiliated • Senior Secondary Wing • K-12'
-            : 'Autonomous • Affiliated to State University • NAAC A++'
-        );
+        setAffiliation('');
         setAddress('');
         setContactEmail('');
         setContactPhone('');
@@ -180,7 +176,8 @@ export default function OnboardCollegeDrawer({
         setAdminEmail('');
         setAdminMobile('');
         setDepartmentsCount(isSchool ? 6 : 4);
-        setStudentsTarget(isSchool ? 300 : 450);
+        setStudentsTarget('');
+        setPerStudentRate(0);
       }
       setIsSubmitting(false);
       setCreatedInst(null);
@@ -402,6 +399,32 @@ export default function OnboardCollegeDrawer({
           <div className="flex-1 overflow-y-auto p-5 sm:p-6 text-xs text-slate-700 space-y-6">
             {currentScreen === 'FORM' && (
               <form onSubmit={handleSubmit} className="space-y-6">
+                {/* College / School Segmented Toggle */}
+                <div className="flex items-center justify-between gap-3 p-1.5 bg-slate-100 rounded-xl border border-slate-200">
+                  <button
+                    type="button"
+                    onClick={() => setType('COLLEGE')}
+                    className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                      type !== 'SCHOOL'
+                        ? 'bg-[#0052CC] text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    College
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setType('SCHOOL')}
+                    className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                      type === 'SCHOOL'
+                        ? 'bg-[#0052CC] text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    School
+                  </button>
+                </div>
+
                 {/* Section 1: College Identity & Accreditation */}
                 <div className="space-y-3">
                   <h3 className="font-bold text-[#0B2447] text-xs uppercase tracking-wider flex items-center gap-1.5">
@@ -411,7 +434,7 @@ export default function OnboardCollegeDrawer({
 
                   <div>
                     <label className="block text-slate-600 font-semibold mb-1 text-xs">
-                      College Legal Name <span className="text-rose-500">*</span>
+                      {type === 'SCHOOL' ? 'School Legal Name' : 'College Legal Name'} <span className="text-rose-500">*</span>
                     </label>
                     <input
                       type="text"
@@ -432,7 +455,7 @@ export default function OnboardCollegeDrawer({
                         type="text"
                         value={code}
                         onChange={(e) => setCode(e.target.value.toUpperCase())}
-                        placeholder="e.g. LIET-CHE"
+                        placeholder={type === 'SCHOOL' ? 'e.g. SLMHSS-SVK' : 'e.g. LIET-CHE'}
                         className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-mono focus:bg-white focus:ring-2 focus:ring-[#0052CC] outline-none text-xs text-slate-900 uppercase"
                         required
                       />
@@ -463,7 +486,7 @@ export default function OnboardCollegeDrawer({
                       type="text"
                       value={affiliation}
                       onChange={(e) => setAffiliation(e.target.value)}
-                      placeholder="e.g. Autonomous • Anna University • NAAC A++ Accredited"
+                      placeholder={type === 'SCHOOL' ? 'e.g. CBSE / Matriculation • Senior Secondary Wing' : 'e.g. Autonomous • Anna University • NAAC A++ Accredited'}
                       className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-[#0052CC] outline-none text-xs text-slate-900"
                     />
                   </div>
@@ -498,7 +521,7 @@ export default function OnboardCollegeDrawer({
                         type="email"
                         value={contactEmail}
                         onChange={(e) => setContactEmail(e.target.value)}
-                        placeholder="principal@college.edu.in"
+                        placeholder={type === 'SCHOOL' ? 'principal@school.edu.in' : 'principal@college.edu.in'}
                         className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-[#0052CC] outline-none text-xs text-slate-900"
                         required
                       />

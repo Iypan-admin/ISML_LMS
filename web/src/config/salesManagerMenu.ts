@@ -23,12 +23,6 @@ export const SALES_MANAGER_NAV_SECTIONS: SalesNavSection[] = [
         path: '/sales-manager/dashboard',
         iconName: 'LayoutDashboard',
       },
-      {
-        title: 'Admissions List',
-        path: '/sales-manager/admissions',
-        iconName: 'Users',
-        badge: 'List',
-      },
     ],
   },
   {
@@ -39,18 +33,6 @@ export const SALES_MANAGER_NAV_SECTIONS: SalesNavSection[] = [
         path: '/sales-manager/enroll-student',
         iconName: 'UserPlus',
       },
-      {
-        title: 'College Admissions',
-        path: '/sales-manager/register-college',
-        iconName: 'GraduationCap',
-        badge: 'College',
-      },
-      {
-        title: 'School Admissions',
-        path: '/sales-manager/register-school',
-        iconName: 'School',
-        badge: 'School',
-      },
     ],
   },
   {
@@ -60,12 +42,6 @@ export const SALES_MANAGER_NAV_SECTIONS: SalesNavSection[] = [
         title: 'Add College / School',
         path: '/sales-manager/onboard-institution',
         iconName: 'Building2',
-      },
-      {
-        title: 'Add Tutor',
-        path: '/sales-manager/onboard-tutor',
-        iconName: 'UserCheck',
-        badge: 'Faculty',
       },
     ],
   },
