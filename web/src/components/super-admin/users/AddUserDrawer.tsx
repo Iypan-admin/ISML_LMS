@@ -375,6 +375,7 @@ export default function AddUserDrawer({
   const filteredRoles = useMemo(() => {
     const baseRoles = [
       { id: 'role-super-admin', name: 'Super Admin', code: 'SUPER_ADMIN', description: 'Full platform governance across all campuses', permissions: ['*'] },
+      { id: 'role-admin-head', name: 'Admin Head', code: 'ADMIN_HEAD', description: 'Full platform governance & approvals without Delete access', permissions: ['ALL_EXCEPT_DELETE'] },
       { id: 'role-college-admin', name: 'College Admin', code: 'COLLEGE_ADMIN', description: 'College campus administration & operations', permissions: [] },
       { id: 'role-school-admin', name: 'School Admin', code: 'SCHOOL_ADMIN', description: 'School campus administration & principal controls', permissions: [] },
       { id: 'role-academic-manager', name: 'Academic Manager', code: 'ACADEMIC_MANAGER', description: 'Courses, batches, curriculum, faculty & timetable', permissions: [] },
@@ -1393,16 +1394,7 @@ export default function AddUserDrawer({
                   </div>
 
                 {/* Footer Action Buttons */}
-                <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
-                  <button
-                    type="button"
-                    onClick={() => setCurrentStep('ROLE_SELECT')}
-                    className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold transition-colors flex items-center gap-1 cursor-pointer text-xs"
-                  >
-                    <ArrowLeft className="w-4 h-4" />
-                    <span>Back to Roles</span>
-                  </button>
-
+                <div className="pt-4 border-t border-slate-100 flex items-center justify-end">
                   <div className="flex items-center gap-2">
                     <button
                       type="button"

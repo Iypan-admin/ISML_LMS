@@ -33,6 +33,7 @@ import {
   ChevronDown,
   Bell,
 } from 'lucide-react';
+import NotificationDrawer from '@/components/super-admin/layout/NotificationDrawer';
 import { SALES_MANAGER_NAV_SECTIONS, SalesMenuItem } from '@/config/salesManagerMenu';
 import { useCollege, OVERALL_COLLEGE_ID } from '@/context/CollegeContext';
 import { ToastProvider, useToast } from '@/context/ToastContext';
@@ -58,6 +59,8 @@ const iconMap: Record<string, React.ElementType> = {
 export function SalesManagerSidebar({ onClose, isMobile = false }: { onClose?: () => void; isMobile?: boolean }) {
   const pathname = usePathname();
   const { selectedCollege, isOverall, isSchoolMode, labels } = useCollege();
+
+  const [isNotificationOpen, setIsNotificationOpen] = useState(false);
 
   return (
     <aside
@@ -121,7 +124,9 @@ export function SalesManagerSidebar({ onClose, isMobile = false }: { onClose?: (
                 const Icon = iconMap[item.iconName] || LayoutDashboard;
                 const isActive = pathname === item.path || (item.path !== '/sales-manager/dashboard' && pathname.startsWith(item.path));
 
-                return (
+                const [isNotificationOpen, setIsNotificationOpen] = useState(false);
+
+  return (
                   <Link
                     key={item.path}
                     href={item.path}
@@ -197,6 +202,8 @@ export function SalesManagerHeader({ onOpenMobile }: { onOpenMobile: () => void 
     isSchoolMode,
   } = useCollege();
 
+  const [isNotificationOpen, setIsNotificationOpen] = useState(false);
+
   return (
     <header className="h-16 bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-3 sticky top-0 z-30 shadow-2xs">
       {/* Mobile Drawer Trigger */}
@@ -212,7 +219,12 @@ export function SalesManagerHeader({ onOpenMobile }: { onOpenMobile: () => void 
       </div>
 
       {/* Compact Segment & Campus Dropdowns */}
-      <div className="flex items-center gap-1 sm:gap-1.5 bg-slate-100/90 p-1 rounded-xl border border-slate-200/80">
+      <div className="flex items-center gap-2">
+        <Link href="/sales-manager/dashboard" className="hidden lg:flex items-center gap-2 pr-2 border-r border-slate-200">
+          <img src="/logo.png" alt="AiYpan" className="w-7 h-7 rounded-lg object-cover shrink-0" />
+          <span className="font-black text-sm text-[#0B2447] tracking-tight">AiYpan</span>
+        </Link>
+        <div className="flex items-center gap-1 sm:gap-1.5 bg-slate-100/90 p-1 rounded-xl border border-slate-200/80">
         <select
           id="sm-header-segment-select"
           value={institutionCategory}
@@ -250,10 +262,19 @@ export function SalesManagerHeader({ onOpenMobile }: { onOpenMobile: () => void 
             ))}
           </select>
         )}
+        </div>
       </div>
 
-      {/* Right Actions: Clean Admissions Lead Badge */}
+      {/* Right Actions: Notifications & Admissions Lead Badge */}
       <div className="flex items-center gap-2 sm:gap-3">
+        <button
+          onClick={() => setIsNotificationOpen(true)}
+          className="relative p-2 rounded-xl text-slate-600 hover:bg-slate-100 hover:text-[#0052CC] transition-colors cursor-pointer"
+          title="Notifications"
+        >
+          <Bell className="w-4 h-4" />
+        </button>
+
         <div className="flex items-center gap-2 pl-1">
           <div className="w-8 h-8 rounded-full bg-blue-100 text-[#0052CC] font-bold text-xs flex items-center justify-center">
             CRM
@@ -264,6 +285,7 @@ export function SalesManagerHeader({ onOpenMobile }: { onOpenMobile: () => void 
           </div>
         </div>
       </div>
+      <NotificationDrawer isOpen={isNotificationOpen} onClose={() => setIsNotificationOpen(false)} />
     </header>
   );
 }
@@ -274,6 +296,8 @@ export default function SalesManagerAppShell({
   children: React.ReactNode;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  const [isNotificationOpen, setIsNotificationOpen] = useState(false);
 
   return (
     <CollegeProvider>

@@ -283,7 +283,10 @@ export default function FinanceManagerDashboardPage() {
       <CreateTeamMemberDrawer
         isOpen={isAddFinanceOpen}
         onClose={() => setIsAddFinanceOpen(false)}
-        defaultRole="FINANCE_MANAGER"
+        allowedRoles={[
+          { id: 'FINANCE_MANAGER', label: 'Finance Assistant' },
+          { id: 'FINANCE_CONTROLLER', label: 'Finance Controller' },
+        ]}
         onSuccess={() => setIsAddFinanceOpen(false)}
       />
     </div>

@@ -151,7 +151,15 @@ export default function InstitutionDetailPage() {
       const cCode = (c.code || '').toLowerCase();
       const cCollegeName = (c.collegeName || '').toLowerCase();
       if (isSchool) {
-        return (
+        if (!college) {
+    return (
+      <div className="p-12 text-center text-sm font-semibold text-slate-500">
+        Loading institution details...
+      </div>
+    );
+  }
+
+  return (
           cCode.startsWith('SCH') ||
           cName.includes('School') ||
           cCollegeName.includes('School') ||
@@ -161,7 +169,15 @@ export default function InstitutionDetailPage() {
           c.collegeId === 'c37b62d5-6ca4-47cb-bed7-899ad75a3144'
         );
       } else {
-        return (
+        if (!college) {
+    return (
+      <div className="p-12 text-center text-sm font-semibold text-slate-500">
+        Loading institution details...
+      </div>
+    );
+  }
+
+  return (
           !cCode.startsWith('SCH') ||
           cCollegeName.includes('American') ||
           c.collegeId === college?.id ||
@@ -215,7 +231,15 @@ export default function InstitutionDetailPage() {
       const sColCode = ((s as any).tenantCode || (s as any).collegeCode || '').toUpperCase();
 
       if (isSchool) {
-        return (
+        if (!college) {
+    return (
+      <div className="p-12 text-center text-sm font-semibold text-slate-500">
+        Loading institution details...
+      </div>
+    );
+  }
+
+  return (
           sid.startsWith('SLS') ||
           sColId === 'c37b62d5-6ca4-47cb-bed7-899ad75a3144' ||
           sColCode === 'SIVA-LIONS' ||
@@ -223,7 +247,15 @@ export default function InstitutionDetailPage() {
           sColName.includes('school')
         );
       } else {
-        return (
+        if (!college) {
+    return (
+      <div className="p-12 text-center text-sm font-semibold text-slate-500">
+        Loading institution details...
+      </div>
+    );
+  }
+
+  return (
           sid.startsWith('AMER') ||
           sColId === '521323cd-00da-49a6-98ed-6b7918d181b4' ||
           sColCode === 'AMER-COL' ||
@@ -515,13 +547,21 @@ export default function InstitutionDetailPage() {
     },
   ];
 
+  if (!college) {
+    return (
+      <div className="p-12 text-center text-sm font-semibold text-slate-500">
+        Loading institution details...
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4 sm:space-y-5 pb-8 font-sans">
       <Breadcrumbs
         items={[
           { label: 'Administration', href: '/super-admin/institutions' },
           { label: 'Institutions', href: '/super-admin/institutions' },
-          { label: college.name },
+          { label: college?.name || 'Institution' },
         ]}
       />
 

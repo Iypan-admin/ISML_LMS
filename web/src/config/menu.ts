@@ -36,20 +36,20 @@ export const SUPER_ADMIN_MENU_GROUPS: MenuGroup[] = [
     order: 2,
     items: [
       {
-        id: 'ADMIN_INSTITUTIONS',
-        label: 'Schools & Colleges',
-        route: '/super-admin/institutions',
-        iconName: 'Building2',
-        order: 1,
-        requiredPermissions: ['INSTITUTION_VIEW'],
-      },
-      {
         id: 'ADMIN_USERS',
         label: 'Administrators & Staff',
         route: '/super-admin/users',
         iconName: 'Users',
-        order: 2,
+        order: 1,
         requiredPermissions: ['USER_VIEW'],
+      },
+      {
+        id: 'ADMIN_INSTITUTIONS',
+        label: 'Schools & Colleges',
+        route: '/super-admin/institutions',
+        iconName: 'Building2',
+        order: 2,
+        requiredPermissions: ['INSTITUTION_VIEW'],
       },
       {
         id: 'ADMIN_STUDENTS',

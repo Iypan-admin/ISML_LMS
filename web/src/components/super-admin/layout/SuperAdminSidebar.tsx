@@ -316,13 +316,31 @@ export default function SuperAdminSidebar() {
       {/* Bottom Profile & Sign Out Bar */}
       <div className="p-3 border-t border-[#1E3A8A] bg-[#071730] flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2.5 truncate">
-          <div className="relative w-8 h-8 rounded-full overflow-hidden border border-cyan-400/40 bg-blue-900 flex items-center justify-center font-bold text-xs text-white shrink-0">
-            {currentUser.name.charAt(0)}
-          </div>
-          <div className="truncate">
-            <p className="text-xs font-bold text-slate-200 truncate">{currentUser.name}</p>
-            <p className="text-[10px] text-slate-400 truncate">{currentUser.email}</p>
-          </div>
+          {(() => {
+            let displayName = currentUser.name;
+            let displayEmail = currentUser.email;
+            if (typeof window !== 'undefined') {
+              try {
+                const raw = localStorage.getItem('isml_user');
+                if (raw) {
+                  const u = JSON.parse(raw);
+                  if (u.name || u.fullName) displayName = u.name || u.fullName;
+                  if (u.email) displayEmail = u.email;
+                }
+              } catch {}
+            }
+            return (
+              <>
+                <div className="relative w-8 h-8 rounded-full overflow-hidden border border-cyan-400/40 bg-blue-900 flex items-center justify-center font-bold text-xs text-white shrink-0">
+                  {displayName.charAt(0).toUpperCase()}
+                </div>
+                <div className="truncate">
+                  <p className="text-xs font-bold text-slate-200 truncate">{displayName}</p>
+                  <p className="text-[10px] text-slate-400 truncate">{displayEmail}</p>
+                </div>
+              </>
+            );
+          })()}
         </div>
 
         <div className="relative">

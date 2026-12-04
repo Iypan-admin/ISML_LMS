@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import AdminHeadGuard from '@/components/super-admin/layout/AdminHeadGuard';
 
 export const metadata: Metadata = {
   title: 'Super Admin Portal — AiYpan LMS',
@@ -10,5 +11,5 @@ export default function SuperAdminLayout({
 }: {
   children: React.ReactNode;
 }) {
-  return <>{children}</>;
+  return <AdminHeadGuard>{children}</AdminHeadGuard>;
 }

@@ -35,7 +35,7 @@ export const FINANCE_MANAGER_NAV_SECTIONS: FinanceMenuSection[] = [
     items: [
       {
         id: 'FM_STUDENT_FEES',
-        label: 'Student Fee Ledgers',
+        label: 'Campus Challan Ledger',
         route: '/finance-manager/student-fees',
         iconName: 'Users',
         description: 'Student-wise billing profiles, term installments & balance dues',

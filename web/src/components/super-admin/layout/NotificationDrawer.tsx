@@ -142,6 +142,18 @@ export default function NotificationDrawer({ isOpen, onClose, institutionId, ins
       if (mod ? !salesMods.includes(mod) : !(allText.includes('admission') || allText.includes('enrol') || allText.includes('lead'))) {
         return false;
       }
+    } else if (currentPortalKey === 'STUDENT') {
+      const mod = (item.targetModule || '').toUpperCase();
+      const studentMods = ['LIVE_CLASS', 'ASSIGNMENT', 'EXAM', 'ASSESSMENT', 'DOUBT', 'CERTIFICATE', 'COURSE', 'STUDENT'];
+      if (mod && !studentMods.includes(mod)) return false;
+    } else if (currentPortalKey === 'PARENT') {
+      const mod = (item.targetModule || '').toUpperCase();
+      const parentMods = ['ATTENDANCE', 'GRADE', 'EXAM', 'ASSESSMENT', 'FEE', 'PARENT', 'LIVE_CLASS'];
+      if (mod && !parentMods.includes(mod)) return false;
+    } else if (currentPortalKey === 'TUTOR') {
+      const mod = (item.targetModule || '').toUpperCase();
+      const tutorMods = ['LIVE_CLASS', 'BATCH', 'DOUBT', 'ASSIGNMENT', 'ASSESSMENT', 'TUTOR'];
+      if (mod && !tutorMods.includes(mod)) return false;
     }
     if (filter === 'UNREAD') return !item.isRead;
     if (filter === 'APPROVALS') return item.type === 'APPROVAL_REQUEST' || item.type === 'APPROVAL_REVIEWED';

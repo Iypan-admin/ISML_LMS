@@ -46,19 +46,8 @@ export default function InstitutionsPage() {
 
   // Fetch institutions: prioritize The American College and Sivakasi Lions School
   React.useEffect(() => {
-    // Real student counts computed directly from real database
-    const amerCount = realDbStudents.filter((s: any) => 
-      s.studentId?.startsWith('AMER') || 
-      s.tenantCode === 'AMER-COL' || 
-      s.collegeName?.includes('American')
-    ).length;
-
-    const sivaCount = realDbStudents.filter((s: any) => 
-      s.studentId?.startsWith('SLS') || 
-      s.tenantCode === 'SIVA-LIONS' || 
-      s.collegeName?.includes('Sivakasi') || 
-      s.collegeName?.toLowerCase().includes('school')
-    ).length;
+    const amerCount = 0;
+    const sivaCount = 0;
 
     fetch('/api/portals/institutions')
       .then((r) => r.json())
@@ -104,6 +93,27 @@ export default function InstitutionsPage() {
             i.name.toLowerCase().includes('sivakasi')
           );
           setInstitutions(filtered.length > 0 ? filtered : mapped);
+
+          fetch('/api/portals/students')
+            .then((r) => (r.ok ? r.json() : { data: [] }))
+            .then((stuJson) => {
+              const stuList: any[] = Array.isArray(stuJson?.data) ? stuJson.data : [];
+              if (stuList.length === 0) return;
+              setInstitutions((prev) =>
+                prev.map((inst) => {
+                  const count = stuList.filter((s: any) => {
+                    if (s.tenantId === inst.id || s.institutionId === inst.id || s.collegeId === inst.id || s.collegeId === inst.code) return true;
+                    const roll = (s.studentId || s.rollNo || '').toUpperCase();
+                    const email = (s.email || '').toLowerCase();
+                    if (inst.code === 'AMER-COL' && (roll.startsWith('AMER-') || email.includes('americancollege'))) return true;
+                    if (inst.code === 'SIVA-LIONS' && (roll.startsWith('SLS-') || email.includes('sivakasilions'))) return true;
+                    return false;
+                  }).length;
+                  return { ...inst, studentsCount: count };
+                })
+              );
+            })
+            .catch(() => {});
         }
       })
       .catch(() => {});
@@ -199,14 +209,6 @@ export default function InstitutionsPage() {
         <span className="font-mono text-xs font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200">
           {row.code}
         </span>
-      ),
-    },
-    {
-      key: 'departmentsCount',
-      header: 'Departments',
-      sortable: true,
-      render: (row) => (
-        <span className="font-semibold text-slate-700">{row.departmentsCount} Depts</span>
       ),
     },
     {
@@ -318,7 +320,7 @@ export default function InstitutionsPage() {
 
       <DataTable
         data={institutions.filter((inst) => {
-          if (institutionCategory === 'ALL') return false;
+          if (institutionCategory === 'ALL') return true;
           if (!isOverall && selectedCollegeId) return inst.id === selectedCollegeId;
           return inst.type === institutionCategory;
         })}

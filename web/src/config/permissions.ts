@@ -1244,6 +1244,10 @@ export const ALL_PERMISSION_IDS: PermissionId[] = ALL_PERMISSIONS.map((p) => p.i
 // ─── ROLE PERMISSION ENTITLEMENTS ───
 export const SUPER_ADMIN_PERMISSIONS: PermissionId[] = [...ALL_PERMISSION_IDS];
 
+export const ADMIN_HEAD_PERMISSIONS: PermissionId[] = ALL_PERMISSION_IDS.filter(
+  (p) => !p.includes('_DELETE') && !p.includes('DELETE_')
+);
+
 export const ACADEMIC_COORDINATOR_PERMISSIONS: PermissionId[] = [
   'DASHBOARD_VIEW',
   'REQUEST_VIEW',

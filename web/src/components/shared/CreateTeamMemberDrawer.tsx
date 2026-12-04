@@ -157,7 +157,7 @@ export default function CreateTeamMemberDrawer({
               onChange={(e) => setRole(e.target.value)}
               className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-xs font-bold text-[#0B2447] focus:outline-none focus:border-[#0052CC]"
             >
-              {allowedRoles.map((r) => (
+              {(allowedRoles || []).map((r) => (
                 <option key={r.id} value={r.id}>
                   {r.label}
                 </option>

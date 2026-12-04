@@ -1114,7 +1114,8 @@ export class PortalsDataController {
   @Post('admissions/register')
   async registerAdmission(@Body() payload: any) {
     try {
-      const appNumber = payload.applicationNumber || `ISML-ADM-${Date.now().toString().slice(-6)}`;
+      const prefix = (payload.institutionCode || payload.collegeCode || payload.tenantCode || 'AIYPAN').toUpperCase().replace(/[^A-Z0-9-]/g, '');
+      const appNumber = payload.applicationNumber || `${prefix}-ADM-${Date.now().toString().slice(-6)}`;
       const fullName = payload.fullName || `${payload.firstName || ''} ${payload.lastName || ''}`.trim() || 'Student Applicant';
       const nameParts = fullName.split(' ');
       const firstName = payload.firstName || nameParts[0] || 'Applicant';
@@ -2606,7 +2607,12 @@ export class PortalsDataController {
               batchInstitutions: true,
               batchSchedules: true,
               enrollments: true,
-              liveClasses: { take: 1 },
+              liveClasses: {
+                take: 1,
+                include: {
+                  mainTutor: { select: { firstName: true, lastName: true } },
+                },
+              },
             },
             orderBy: { createdAt: 'desc' },
           });
@@ -2642,7 +2648,10 @@ export class PortalsDataController {
                     ? `${new Date(db.liveClasses[0].scheduledStartTime).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })} – ${new Date(db.liveClasses[0].scheduledEndTime).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })}`
                     : '09:00 AM – 10:30 AM',
                   scheduleDays: ['mon', 'wed', 'fri'],
-                  assignedFacultyName: db.tutorName || 'Unassigned',
+                  assignedFacultyName:
+                    db.liveClasses?.[0]?.mainTutor
+                      ? `${db.liveClasses[0].mainTutor.firstName || ''} ${db.liveClasses[0].mainTutor.lastName || ''}`.trim()
+                      : db.tutorName || 'Unassigned',
                   assignedStaffNames: db.staffNames || [],
                   status: db.status === 'ONGOING' ? 'ACTIVE' : db.status || 'ACTIVE',
                 });

@@ -185,66 +185,42 @@ export default function ViewEnrolledStudentsDrawer({
 
             {/* Student List */}
             <div className="flex-1 overflow-y-auto p-4 sm:p-5">
-              <div
-                className={`gap-3.5 ${
-                  isFullscreen
-                    ? 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3'
-                    : 'grid grid-cols-1 md:grid-cols-2'
-                }`}
-              >
+              <div className="space-y-2">
                 {filtered.map((s) => (
                   <div
                     key={s.id}
-                    className="p-3.5 bg-white rounded-2xl border border-slate-200/90 shadow-2xs hover:border-blue-400 hover:shadow-md transition-all flex flex-col justify-between space-y-2.5"
+                    className="p-3.5 bg-white rounded-2xl border border-slate-200/90 hover:border-blue-300 hover:shadow-xs transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                   >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-full bg-blue-50 text-[#0052CC] font-bold text-xs flex items-center justify-center shrink-0 border border-blue-200">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-9 h-9 rounded-xl bg-blue-50 text-[#0052CC] font-black text-xs flex items-center justify-center shrink-0 border border-blue-200">
                         {s.name.charAt(0)}
                       </div>
-                      <div>
-                        <h4 className="font-extrabold text-xs text-[#0B2447]">{s.name}</h4>
-                        <span className="font-mono text-[10px] text-slate-500 font-bold bg-slate-100 px-1.5 py-0.2 rounded border border-slate-200">
-                          {s.studentId}
-                        </span>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <h4 className="font-bold text-xs text-[#0B2447] truncate">{s.name}</h4>
+                          <span className="font-mono text-[10px] text-slate-500 font-bold bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200 shrink-0">
+                            {s.studentId}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-500 truncate mt-0.5">{s.email}</p>
                       </div>
                     </div>
-                    <StatusBadge status={s.status} />
-                  </div>
 
-                  <div className="grid grid-cols-2 gap-2 text-[11px] bg-slate-50 p-2 rounded-lg border border-slate-100">
-                    <div>
-                      <span className="text-[10px] text-slate-400 uppercase font-semibold block">Campus</span>
-                      <span className="font-bold text-slate-800 truncate block">{s.collegeName}</span>
-                    </div>
-                    <div>
-                      <span className="text-[10px] text-slate-400 uppercase font-semibold block">Cohort Batch</span>
-                      <span className="font-bold text-slate-800 truncate block">{s.batchName}</span>
-                    </div>
-                    <div>
-                      <span className="text-[10px] text-slate-400 uppercase font-semibold block">Parent / Guardian</span>
-                      <span className="font-semibold text-slate-700">
-                        {s.parentName || '—'} {s.parentRelationship ? `(${s.parentRelationship})` : ''}
+                    <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
+                      <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
+                        {s.attendancePercentage ?? 0}% Att.
                       </span>
-                    </div>
-                    <div>
-                      <span className="text-[10px] text-slate-400 uppercase font-semibold block">Attendance</span>
-                      <span className="font-bold text-emerald-700">{s.attendancePercentage}%</span>
+                      <StatusBadge status={s.status} />
+                      <Link
+                        href={`/super-admin/students/${s.id}`}
+                        onClick={onClose}
+                        className="px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-[11px] font-bold text-[#0052CC] flex items-center gap-1 transition-colors"
+                      >
+                        <span>Profile</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </Link>
                     </div>
                   </div>
-
-                  <div className="pt-1 flex items-center justify-between text-xs">
-                    <span className="text-[11px] text-slate-500">{s.email}</span>
-                    <Link
-                      href={`/super-admin/students/${s.id}`}
-                      onClick={onClose}
-                      className="text-[11px] font-bold text-[#0052CC] hover:underline flex items-center gap-1"
-                    >
-                      <span>Full Profile</span>
-                      <ExternalLink className="w-3 h-3" />
-                    </Link>
-                  </div>
-                </div>
                 ))}
               </div>
 
@@ -288,10 +264,10 @@ export default function ViewEnrolledStudentsDrawer({
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
                   <UserCheck className="w-4 h-4 text-blue-600" />
-                  <span>Lead Faculty Incharge</span>
+                  <span>Lead Moderator</span>
                 </span>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
-                  Primary Lead
+                  Primary Moderator
                 </span>
               </div>
               <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 flex items-center gap-3">
@@ -303,51 +279,9 @@ export default function ViewEnrolledStudentsDrawer({
                     {staffInfo?.facultyName || 'Joy Jk'}
                   </h4>
                   <p className="text-[11px] text-slate-500">
-                    Assigned Professor • Responsible for Course Lectures & Syllabus
+                    Assigned Moderator • Responsible for Course Lectures &amp; Syllabus
                   </p>
                 </div>
-              </div>
-            </div>
-
-            {/* Doubt Resolution / TA Card */}
-            <div className="p-4 bg-white rounded-2xl border border-slate-200 shadow-2xs space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                  <Users className="w-4 h-4 text-purple-600" />
-                  <span>Doubt Resolution Tutor / Teaching Assistant</span>
-                </span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200">
-                  Student Support
-                </span>
-              </div>
-              <div className="p-3 bg-slate-50 rounded-xl border border-slate-100 flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-purple-100 text-purple-700 font-bold flex items-center justify-center shrink-0">
-                  🙋‍♂️
-                </div>
-                <div>
-                  <h4 className="font-bold text-xs text-slate-900">
-                    {staffInfo?.doubtTutor || 'Mr. Karthik Sundaram (TA)'}
-                  </h4>
-                  <p className="text-[11px] text-slate-500">
-                    Available during lab sessions & student doubt resolution hours
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* Substitute Tutors */}
-            <div className="p-4 bg-white rounded-2xl border border-slate-200 shadow-2xs space-y-2">
-              <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                <UserCheck className="w-4 h-4 text-emerald-600" />
-                <span>Substitute Tutors on Call</span>
-              </span>
-              <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
-                <p className="text-xs font-semibold text-slate-800">
-                  Ms. Ananya Sharma (TA), Prof. Rajesh Raman
-                </p>
-                <p className="text-[11px] text-slate-500 mt-0.5">
-                  Empowered to conduct lectures if the lead faculty is unavailable.
-                </p>
               </div>
             </div>
 

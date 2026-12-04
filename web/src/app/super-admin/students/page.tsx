@@ -79,6 +79,7 @@ export default function StudentsPage() {
   const [selectedProgramId, setSelectedProgramId] = useState<string>('ALL');
   const [selectedBatchId, setSelectedBatchId] = useState<string>('ALL');
   const [selectedSemester, setSelectedSemester] = useState<number>(0); // 0 = ALL
+  const [selectedInstitutionFilter, setSelectedInstitutionFilter] = useState<string>('ALL');
   const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -161,6 +162,13 @@ export default function StudentsPage() {
       if (selectedProgramId !== 'ALL' && s.programId !== selectedProgramId) return false;
       if (selectedBatchId !== 'ALL' && s.batchId !== selectedBatchId) return false;
       if (selectedSemester !== 0 && s.semesterNumber !== selectedSemester) return false;
+      if (selectedInstitutionFilter !== 'ALL') {
+        const instMatch =
+          s.collegeName?.toLowerCase().includes(selectedInstitutionFilter.toLowerCase()) ||
+          (selectedInstitutionFilter === 'AMER-COL' && (s.studentId?.startsWith('AMER') || s.email?.includes('americancollege'))) ||
+          (selectedInstitutionFilter === 'SIVA-LIONS' && (s.studentId?.startsWith('SLS') || s.email?.includes('sivakasilions')));
+        if (!instMatch) return false;
+      }
       if (selectedStatus !== 'ALL' && s.status !== selectedStatus) return false;
 
       if (searchQuery.trim()) {
@@ -524,25 +532,19 @@ export default function StudentsPage() {
             </select>
           </div>
 
-          {/* 4. Semester */}
+          {/* 4. Institution */}
           <div>
             <label className="block text-[10px] font-bold text-slate-500 mb-1 uppercase tracking-wider">
-              Semester
+              Institution
             </label>
             <select
-              value={selectedSemester}
-              onChange={(e) => setSelectedSemester(Number(e.target.value))}
+              value={selectedInstitutionFilter}
+              onChange={(e) => setSelectedInstitutionFilter(e.target.value)}
               className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#0052CC] cursor-pointer"
             >
-              <option value={0}>All Semesters</option>
-              <option value={1}>Semester 1</option>
-              <option value={2}>Semester 2</option>
-              <option value={3}>Semester 3</option>
-              <option value={4}>Semester 4</option>
-              <option value={5}>Semester 5</option>
-              <option value={6}>Semester 6</option>
-              <option value={7}>Semester 7</option>
-              <option value={8}>Semester 8</option>
+              <option value="ALL">All Institutions</option>
+              <option value="AMER-COL">The American College</option>
+              <option value="SIVA-LIONS">Sivakasi Lions School</option>
             </select>
           </div>
 

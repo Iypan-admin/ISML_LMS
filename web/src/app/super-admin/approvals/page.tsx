@@ -22,7 +22,7 @@ export default function SuperAdminApprovalsPage() {
       try {
         const cached = sessionStorage.getItem('isml_sa_approvals_cache');
         if (cached) return JSON.parse(cached);
-      } catch {}
+      } catch { }
     }
     return [];
   });
@@ -46,7 +46,7 @@ export default function SuperAdminApprovalsPage() {
       setItems(list);
       try {
         sessionStorage.setItem('isml_sa_approvals_cache', JSON.stringify(list));
-      } catch {}
+      } catch { }
       setLoading(false);
     });
   };
@@ -71,10 +71,10 @@ export default function SuperAdminApprovalsPage() {
         );
         try {
           sessionStorage.setItem('isml_sa_approvals_cache', JSON.stringify(next));
-        } catch {}
+        } catch { }
         return next;
       });
-    } catch {}
+    } catch { }
     setActionBusyId(null);
   };
 
@@ -123,16 +123,15 @@ export default function SuperAdminApprovalsPage() {
                 key={st}
                 type="button"
                 onClick={() => setStatusFilter(st)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer border transition ${
-                  statusFilter === st
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer border transition ${statusFilter === st
                     ? 'bg-[#0052CC] text-white border-[#0052CC]'
                     : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
-                }`}
+                  }`}
               >
                 {st === 'ALL' ? 'All' : st.charAt(0) + st.slice(1).toLowerCase()}
               </button>
             ))}
-            {approvals.some((a) => (a.currentStatus || a.status || 'PENDING').toUpperCase().includes('PENDING')) && (
+            {items.some((a) => (a.currentStatus || a.status || 'PENDING').toUpperCase().includes('PENDING')) && (
               <button
                 type="button"
                 onClick={async () => {
@@ -215,13 +214,12 @@ export default function SuperAdminApprovalsPage() {
                       </td>
                       <td className="px-4 py-3">
                         <span
-                          className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase border ${
-                            isPending
+                          className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase border ${isPending
                               ? 'bg-amber-50 text-amber-700 border-amber-200'
                               : st === 'APPROVED'
-                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                              : 'bg-rose-50 text-rose-700 border-rose-200'
-                          }`}
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : 'bg-rose-50 text-rose-700 border-rose-200'
+                            }`}
                         >
                           {isPending ? 'PENDING' : st}
                         </span>
@@ -246,19 +244,19 @@ export default function SuperAdminApprovalsPage() {
                                 <CheckCircle2 className="w-3 h-3" />
                                 Approve
                               </button>
-                            <button
-                              type="button"
-                              disabled={actionBusyId === item.id}
-                              onClick={() => handleAction(item.id, 'REJECT')}
-                              className="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-bold cursor-pointer inline-flex items-center gap-1"
-                            >
-                              <XCircle className="w-3 h-3" />
-                              Reject
-                            </button>
+                              <button
+                                type="button"
+                                disabled={actionBusyId === item.id}
+                                onClick={() => handleAction(item.id, 'REJECT')}
+                                className="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-bold cursor-pointer inline-flex items-center gap-1"
+                              >
+                                <XCircle className="w-3 h-3" />
+                                Reject
+                              </button>
                             </>
-                        ) : (
-                          <span className="text-[11px] font-semibold text-slate-400">Processed</span>
-                        )}
+                          ) : (
+                            <span className="text-[11px] font-semibold text-slate-400">Processed</span>
+                          )}
                         </div>
                       </td>
                     </tr>

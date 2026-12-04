@@ -349,9 +349,34 @@ export default function SuperAdminParentsDirectoryPage() {
   React.useEffect(() => {
     fastFetch('/api/portals/parents', (json) => {
       if (Array.isArray(json?.data)) {
-        setParents(json.data);
+        const mapped = json.data.map((item: any) => {
+          if (item.parent) {
+            return {
+              id: item.parent.id || item.id,
+              name: item.parent.fullName || item.parent.email || 'Parent',
+              email: item.parent.email || '',
+              mobile: (item.parent.phone && item.parent.phone !== 'N/A' ? item.parent.phone : null) || (item.emergencyContactNum && item.emergencyContactNum !== 'N/A' ? item.emergencyContactNum : null) || item.student?.phone || '—',
+              status: item.parent.status || 'ACTIVE',
+              relationship: item.relationship || 'GUARDIAN',
+              linkedStudents: item.student
+                ? [
+                    {
+                      id: item.student.id,
+                      name: item.student.fullName || 'Student',
+                      studentId: item.student.rollNo || '—',
+                      email: item.student.email || '',
+                      attendancePercentage: 0,
+                      feePendingAmount: 0,
+                    },
+                  ]
+                : [],
+            };
+          }
+          return item;
+        });
+        setParents(mapped);
         try {
-          sessionStorage.setItem('isml_sa_parents_cache', JSON.stringify(json.data));
+          sessionStorage.setItem('isml_sa_parents_cache', JSON.stringify(mapped));
         } catch {}
       }
     });

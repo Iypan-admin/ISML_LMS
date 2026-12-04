@@ -26,6 +26,13 @@ export default function BatchesPage() {
   const [batches, setBatches] = useState<Batch[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [studentsDrawerBatch, setStudentsDrawerBatch] = useState<Batch | null>(null);
+  const [allStudents, setAllStudents] = useState<any[]>([]);
+
+  React.useEffect(() => {
+    fastFetch('/api/portals/students', (json) => {
+      if (Array.isArray(json?.data)) setAllStudents(json.data);
+    });
+  }, []);
 
   // Fetch live batches from backend API with local route fallback
   const fetchLiveBatches = useCallback(async () => {
@@ -332,7 +339,13 @@ export default function BatchesPage() {
         onClose={() => setStudentsDrawerBatch(null)}
         title={studentsDrawerBatch ? `${studentsDrawerBatch.name}` : 'Cohort Learners'}
         subtitle={`Campus: ${studentsDrawerBatch?.institutionName || 'All Campuses'} • Timing: ${studentsDrawerBatch?.batchTiming || 'Flexible Timetable'}`}
-        students={[]}
+        students={
+          studentsDrawerBatch
+            ? allStudents.filter(
+                (s) => s.batchId === studentsDrawerBatch.id || s.batchName === studentsDrawerBatch.name
+              )
+            : []
+        }
         staffInfo={
           studentsDrawerBatch
             ? {
