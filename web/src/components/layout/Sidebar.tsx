@@ -10,6 +10,7 @@ import {
   Video,
   PlaySquare,
   Film,
+  Calendar,
   Headphones,
   FileCheck2,
   GraduationCap,
@@ -47,6 +48,7 @@ const studentNavGroups = [
       { name: 'My Curriculum', href: '/learning', icon: BookOpen },
       { name: 'Live Classes', href: '/live-classes', icon: Video, badge: 'LIVE' },
       { name: 'Class Recordings', href: '/recordings', icon: Film },
+      { name: 'Academic Calendar', href: '/student/calendar', icon: Calendar },
     ],
   },
   {

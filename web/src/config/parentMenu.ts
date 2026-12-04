@@ -36,6 +36,13 @@ export const PARENT_NAV_SECTIONS: ParentMenuSection[] = [
         badge: 'Curriculum',
         description: 'Syllabus breakdown, CEFR language levels, batches & pedagogical milestones',
       },
+      {
+        id: 'PARENT_CALENDAR',
+        label: 'Academic Calendar',
+        route: '/parent/calendar',
+        iconName: 'Calendar',
+        description: 'View term dates, exams, batch schedules, and campus holidays',
+      },
     ],
   },
   {

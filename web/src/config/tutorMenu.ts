@@ -29,6 +29,13 @@ export const TUTOR_NAV_SECTIONS: TutorMenuSection[] = [
         description: 'Multi-role duty switchboard, today’s live sessions & quick action alerts',
       },
       {
+        id: 'TUTOR_CALENDAR',
+        label: 'Academic Calendar',
+        route: '/tutor/calendar',
+        iconName: 'Calendar',
+        description: 'View term dates, exams, batch schedules, and campus holidays',
+      },
+      {
         id: 'TUTOR_LIVE_CLASSES',
         label: 'Live Webinar Studio',
         route: '/tutor/live-classes',

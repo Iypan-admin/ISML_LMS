@@ -28,6 +28,13 @@ export const ACADEMIC_MANAGER_NAV_SECTIONS: AcademicMenuSection[] = [
         iconName: 'LayoutDashboard',
         description: 'Academic metrics, live class schedules & operational alerts',
       },
+      {
+        id: 'AM_CALENDAR',
+        label: 'Academic Calendar',
+        route: '/academic-manager/calendar',
+        iconName: 'Calendar',
+        description: 'Schedule term dates, exams, batch launches, and campus holidays',
+      },
     ],
   },
   {
