@@ -70,9 +70,7 @@ export function SalesManagerSidebar({ onClose, isMobile = false }: { onClose?: (
       {/* 1. Header & Logo */}
       <div className="px-4 py-3 bg-[#071730] border-b border-[#1E3A8A] flex items-center justify-between shrink-0">
         <Link href="/sales-manager/dashboard" className="flex items-center gap-2.5">
-          <div className="relative w-7 h-7 shrink-0">
-            <Image src="/brand/aiypan-icon.png" unoptimized alt="AiYpan Logo" fill sizes="28px" className="object-contain" priority />
-          </div>
+          <img src="/logo.png" alt="AiYpan" className="w-8 h-8 rounded-lg object-cover shrink-0" />
           <div>
             <div className="flex items-center gap-1.5">
               <span className="font-extrabold text-sm text-white tracking-tight">AiYpan</span>
@@ -111,31 +109,7 @@ export function SalesManagerSidebar({ onClose, isMobile = false }: { onClose?: (
         </div>
       </div>
 
-      {/* 3. Quick Action CTA Pills */}
-      <div className="p-3 bg-[#071730]/40 mx-3 mt-3 rounded-2xl border border-[#1E3A8A] space-y-2 shrink-0">
-        <div className="flex items-center justify-between">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-300">Quick Forms</span>
-          <span className="text-[9px] bg-blue-500/20 text-cyan-300 px-1.5 py-0.5 rounded-full font-bold border border-cyan-400/20">Active</span>
-        </div>
-        <div className="grid grid-cols-2 gap-1.5">
-          <Link
-            href="/sales-manager/register-college"
-            className="px-2 py-1.5 rounded-xl bg-blue-600/30 hover:bg-blue-600/60 border border-blue-400/30 text-white text-[11px] font-bold flex items-center justify-center gap-1.5 transition-all text-center"
-          >
-            <GraduationCap className="w-3.5 h-3.5 text-blue-300 shrink-0" />
-            <span>+ College</span>
-          </Link>
-          <Link
-            href="/sales-manager/register-school"
-            className="px-2 py-1.5 rounded-xl bg-indigo-600/30 hover:bg-indigo-600/60 border border-indigo-400/30 text-white text-[11px] font-bold flex items-center justify-center gap-1.5 transition-all text-center"
-          >
-            <School className="w-3.5 h-3.5 text-indigo-300 shrink-0" />
-            <span>+ School</span>
-          </Link>
-        </div>
-      </div>
-
-      {/* 4. Navigation Sections */}
+      {/* 3. Navigation Sections */}
       <div className="flex-1 overflow-y-auto px-3 py-3 space-y-4 custom-scrollbar">
         {SALES_MANAGER_NAV_SECTIONS.map((section, sIdx) => (
           <div key={sIdx} className="space-y-1">

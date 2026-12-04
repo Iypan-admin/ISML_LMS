@@ -136,9 +136,7 @@ export default function CollegeAdminAppShell({ children }: { children: React.Rea
         {/* Brand Header */}
         <div className="h-16 px-5 border-b border-slate-800 flex items-center justify-between">
           <Link href="/college-admin/dashboard" className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white font-black text-xs shadow-md">
-              AiYpan
-            </div>
+            <img src="/logo.png" alt="AiYpan" className="w-8 h-8 rounded-lg object-cover shrink-0" />
             <div>
               <div className="flex items-center gap-1.5">
                 <span className="font-black text-sm text-white tracking-tight">AiYpan</span>

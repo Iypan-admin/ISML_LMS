@@ -245,7 +245,7 @@ export default function SalesManagerOnboardInstitutionPage() {
           </h1>
 
           <p className="text-xs text-blue-100/90 max-w-2xl leading-relaxed">
-            Provision new College or K-12 School tenant workspaces in Supabase DB. College Admin or School Admin accounts are automatically generated and login credentials are auto-emailed instantly.
+            Provision new College or K-12 School workspaces. Admin accounts are automatically generated and login credentials are sent via email.
           </p>
         </div>
 
