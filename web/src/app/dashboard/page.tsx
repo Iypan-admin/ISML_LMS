@@ -386,6 +386,7 @@ export default function DashboardPage() {
             {/* TWO CLEAN LISTS: BATCHES & LEARNING QUESTS */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               {/* Courses & Batches */}
+              {batchesList.length > 0 && (
               <div className="rounded-3xl bg-white p-5 shadow-2xs space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-extrabold text-slate-800">Batches</h3>
@@ -393,27 +394,6 @@ export default function DashboardPage() {
                     View all
                   </Link>
                 </div>
-                {batchesList.length === 0 ? (
-                  <Link
-                    href="/learning"
-                    className="flex items-center justify-between p-3 rounded-2xl bg-indigo-50/70 hover:bg-indigo-50 transition"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
-                        <BookOpen className="w-4 h-4" />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-xs font-extrabold text-slate-900 truncate">
-                          {studentInfo.courseName || 'Language Program'}
-                        </p>
-                        <p className="text-[11px] text-slate-500 truncate">
-                          {studentInfo.batchName || `${studentInfo.currentLevel || 'A1'} Active Batch`}
-                        </p>
-                      </div>
-                    </div>
-                    <ArrowRight className="w-4 h-4 text-indigo-600 shrink-0" />
-                  </Link>
-                ) : (
                   <div className="space-y-2.5">
                     {batchesList.slice(0, 4).map((b: any, idx: number) => (
                       <Link
@@ -445,8 +425,8 @@ export default function DashboardPage() {
                       </Link>
                     ))}
                   </div>
-                )}
               </div>
+              )}
 
               {/* Learning Quests / Courses */}
               <div className="rounded-3xl bg-white p-5 shadow-2xs space-y-4">

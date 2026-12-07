@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { BookOpen, Layers, FileText, ChevronRight } from 'lucide-react';
+import { fastFetch } from '@/lib/fastCache';
+import ProtectedPdfViewer from '@/components/ProtectedPdfViewer';
+import { BookOpen, Layers, FileText, ChevronRight, Eye, ShieldCheck, X, ZoomIn, ZoomOut, Maximize2, Minimize2 } from 'lucide-react';
 
 interface MaterialItem {
   id: string;
@@ -10,6 +12,7 @@ interface MaterialItem {
   topicTitle: string;
   materialType: 'PDF' | 'VIDEO' | 'SLIDES' | 'AUDIO';
   fileName?: string;
+  fileUrl?: string;
   notes?: string;
   createdAt: string;
 }
@@ -28,6 +31,9 @@ export default function TutorResourcesPage() {
   const [selectedCourseId, setSelectedCourseId] = useState<string>('');
   const [materials, setMaterials] = useState<MaterialItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [viewingMat, setViewingMat] = useState<MaterialItem | null>(null);
+  const [zoom, setZoom] = useState<number>(100);
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
 
   useEffect(() => {
     try {
@@ -35,17 +41,14 @@ export default function TutorResourcesPage() {
       if (raw) setMaterials(JSON.parse(raw));
     } catch {}
 
-    fetch('/api/portals/courses', { cache: 'no-store' })
-      .then((r) => r.json())
-      .then((json) => {
-        if (json?.status === 'success' && Array.isArray(json.data)) {
-          const published = json.data.filter((c: any) => !c.status || c.status === 'PUBLISHED');
-          setCourses(published);
-          if (published.length > 0) setSelectedCourseId(published[0].id);
-        }
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false));
+    fastFetch('/api/portals/courses', (json) => {
+      if (json?.status === 'success' && Array.isArray(json.data)) {
+        const published = json.data.filter((c: any) => !c.status || c.status === 'PUBLISHED');
+        setCourses(published);
+        if (published.length > 0 && !selectedCourseId) setSelectedCourseId(published[0].id);
+      }
+      setLoading(false);
+    }).catch(() => setLoading(false));
   }, []);
 
   const activeCourse = useMemo(
@@ -169,11 +172,24 @@ export default function TutorResourcesPage() {
                               key={mat.id}
                               className="p-3 rounded-xl border border-slate-200 bg-white space-y-1"
                             >
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <span className="px-2 py-0.5 rounded-md bg-blue-50 text-[#0052CC] text-[10px] font-bold">
-                                  {mat.materialType}
-                                </span>
-                                <p className="text-xs font-bold text-slate-900">{mat.topicTitle}</p>
+                              <div className="flex items-center justify-between gap-2 flex-wrap">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <span className="px-2 py-0.5 rounded-md bg-blue-50 text-[#0052CC] text-[10px] font-bold">
+                                    {mat.materialType}
+                                  </span>
+                                  <p className="text-xs font-bold text-slate-900">{mat.topicTitle}</p>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setViewingMat(mat);
+                                    setIsFullscreen(true);
+                                  }}
+                                  className="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#0052CC] text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                                >
+                                  <Eye className="w-3.5 h-3.5" />
+                                  <span>View</span>
+                                </button>
                               </div>
                               {mat.fileName && (
                                 <p className="text-[11px] text-slate-600 flex items-center gap-1">
@@ -190,6 +206,103 @@ export default function TutorResourcesPage() {
                   </div>
                 )}
               </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {viewingMat && (
+        <div
+          onContextMenu={(e) => e.preventDefault()}
+          className={`bg-white shadow-sm border border-slate-200 overflow-hidden flex flex-col select-none ${
+            isFullscreen ? 'fixed inset-0 z-50 rounded-none' : 'rounded-3xl'
+          }`}
+        >
+          <style>{`@media print { body { display: none !important; } }`}</style>
+          <div className="px-4 sm:px-5 py-3.5 bg-[#0B2447] text-white flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2 min-w-0">
+              <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+              <span className="text-xs sm:text-sm font-bold truncate">{viewingMat.topicTitle} (Protected View-Only)</span>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {viewingMat.materialType !== 'AUDIO' && viewingMat.materialType !== 'VIDEO' && viewingMat.fileUrl && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setZoom((z) => Math.max(50, z - 15))}
+                    className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+                    title="Zoom Out"
+                  >
+                    <ZoomOut className="w-4 h-4" />
+                  </button>
+                  <span className="text-[11px] font-bold px-2 min-w-[44px] text-center">{zoom}%</span>
+                  <button
+                    type="button"
+                    onClick={() => setZoom((z) => Math.min(200, z + 15))}
+                    className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+                    title="Zoom In"
+                  >
+                    <ZoomIn className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsFullscreen((f) => !f)}
+                    className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white cursor-pointer ml-1"
+                    title={isFullscreen ? 'Exit Full View' : 'Full View'}
+                  >
+                    {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+                  </button>
+                </>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setViewingMat(null);
+                  setIsFullscreen(false);
+                  setZoom(100);
+                }}
+                className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-rose-500/80 text-white text-xs font-bold flex items-center gap-1 cursor-pointer ml-1"
+              >
+                <X className="w-3.5 h-3.5" />
+                <span>Close</span>
+              </button>
+            </div>
+          </div>
+          <div className="p-0 relative">
+            {viewingMat.fileUrl ? (
+              viewingMat.materialType === 'AUDIO' ? (
+                <div className="p-6 sm:p-10 space-y-4">
+                  {viewingMat.notes && <p className="text-xs text-slate-600">{viewingMat.notes}</p>}
+                  <audio controls controlsList="nodownload noplaybackrate" onContextMenu={(e) => e.preventDefault()} className="w-full">
+                    <source src={viewingMat.fileUrl} />
+                  </audio>
+                </div>
+              ) : viewingMat.materialType === 'VIDEO' ? (
+                <div className="p-4 sm:p-8 bg-slate-950 flex flex-col items-center justify-center gap-3">
+                  <video
+                    controls
+                    controlsList="nodownload"
+                    onContextMenu={(e) => e.preventDefault()}
+                    className="w-full max-w-5xl max-h-[75vh] rounded-xl bg-black shadow-lg"
+                  >
+                    <source src={viewingMat.fileUrl} />
+                  </video>
+                  {viewingMat.notes && <p className="text-xs text-slate-300">{viewingMat.notes}</p>}
+                </div>
+              ) : (
+                <div className={`relative w-full overflow-auto bg-slate-100 ${isFullscreen ? 'h-[calc(100vh-56px)]' : 'h-[82vh]'}`}>
+                  <ProtectedPdfViewer fileUrl={viewingMat.fileUrl} zoom={zoom} />
+                  <div className="pointer-events-none fixed inset-0 flex items-center justify-center opacity-10 select-none">
+                    <p className="text-slate-900 font-black text-xl sm:text-3xl -rotate-12 tracking-widest">
+                      AiYpan PROTECTED VIEW
+                    </p>
+                  </div>
+                </div>
+              )
+            ) : (
+              <div className="p-10 text-center text-xs text-slate-500">
+                File: <strong className="text-slate-800">{viewingMat.fileName || 'Attached Material'}</strong>
+              </div>
             )}
           </div>
         </div>

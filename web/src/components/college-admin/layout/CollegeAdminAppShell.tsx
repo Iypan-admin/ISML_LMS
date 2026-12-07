@@ -436,7 +436,7 @@ export default function CollegeAdminAppShell({ children }: { children: React.Rea
                 type="button"
                 onClick={() => {
                   setShowSignOutModal(false);
-                  router.push('/auth/login');
+                  router.push('/login');
                 }}
                 className="flex-1 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl transition shadow-xs"
               >

@@ -174,11 +174,11 @@ export default function PublicRegistrationPage() {
   const [selectedLang, setSelectedLang] = useState('French');
 
   // Institutional Admin Batch State (No dummy students in public page)
-  const [mouRefNumber, setMouRefNumber] = useState('MOU-2026-LOY-004');
-  const [signatoryName, setSignatoryName] = useState('Dr. K. Sivakumar (Dean of Academics)');
+  const [mouRefNumber, setMouRefNumber] = useState(() => `MOU-2026-${Math.floor(1000 + Math.random() * 9000)}`);
+  const [signatoryName, setSignatoryName] = useState('');
   const [adminOfficialEmail, setAdminOfficialEmail] = useState('');
   const [adminPhone, setAdminPhone] = useState('');
-  const [batchCount, setBatchCount] = useState<number>(60);
+  const [batchCount, setBatchCount] = useState<number>(0);
   const [batchDepartment, setBatchDepartment] = useState('Computer Science & IT');
   const [batchProgramTrack, setBatchProgramTrack] = useState('French Language (CEFR A1)');
   const [uploadedRosterName, setUploadedRosterName] = useState<string | null>(null);
@@ -462,35 +462,33 @@ export default function PublicRegistrationPage() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/40 to-indigo-50/30 text-slate-900 flex flex-col justify-between font-sans selection:bg-[#0052CC] selection:text-white">
       {/* ─── Top Public Navigation (Clean White Bar) ─── */}
-      <header className="h-16 border-b border-slate-200/90 px-4 sm:px-8 flex items-center justify-between bg-white/95 backdrop-blur-md sticky top-0 z-40 shadow-2xs">
+      <header className="h-16 border-b border-slate-200/80 px-4 sm:px-8 lg:px-12 flex items-center justify-between bg-white/95 backdrop-blur-md sticky top-0 z-40 shadow-2xs">
         <div className="flex items-center gap-3">
-          <div className="relative w-9 h-9 rounded-xl bg-gradient-to-tr from-[#0052CC] to-blue-500 p-1 flex items-center justify-center shadow-xs">
-            <Image src="/logo.png" alt="AiYpan Logo" width={28} height={28} className="object-contain" priority />
-          </div>
+          <img src="/logo.png" alt="AiYpan" className="w-9 h-9 rounded-xl object-cover shrink-0 shadow-xs" />
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-sm font-extrabold tracking-tight text-[#0B2447] uppercase">AiYpan ADMISSIONS</h1>
-              <span className="text-[10px] bg-blue-50 text-[#0052CC] font-bold px-2 py-0.5 rounded-full border border-blue-200">
-                Official Registration
+              <h1 className="text-sm sm:text-base font-black tracking-tight text-[#0B2447]">AiYpan</h1>
+              <span className="text-[10px] bg-blue-50 text-[#0052CC] font-bold px-2.5 py-0.5 rounded-full border border-blue-200">
+                Partner Onboarding
               </span>
             </div>
-            <p className="text-[10px] text-slate-500 hidden sm:block">Indian School for Modern Languages • Public Enrolment Hub 2026–2027</p>
+            <p className="text-[11px] text-slate-500 hidden sm:block font-medium">College &amp; School Enrolment Portal • AY 2026–2027</p>
           </div>
         </div>
 
         <div className="flex items-center gap-3">
           <Link
             href="/login"
-            className="text-xs text-slate-700 hover:text-[#0052CC] flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 font-bold transition-all"
+            className="text-xs text-white bg-[#0B2447] hover:bg-[#133366] flex items-center gap-1.5 px-4 py-2 rounded-xl font-bold transition-all shadow-xs"
           >
-            <span>Staff / Student Login</span>
+            <span>Portal Login</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </Link>
         </div>
       </header>
 
       {/* ─── Main Public Form Hub (Full-Screen Fluid Layout) ─── */}
-      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-6 sm:py-8 flex flex-col justify-start">
+      <main className="flex-1 w-full px-4 sm:px-8 lg:px-12 py-6 sm:py-8 flex flex-col justify-start">
         {submittedData ? (
           <div className="bg-white border border-slate-200 rounded-3xl p-8 sm:p-10 text-center space-y-5 shadow-xl animate-in zoom-in-95 duration-200">
             <div className="w-16 h-16 rounded-2xl bg-emerald-100 text-emerald-700 border border-emerald-200 flex items-center justify-center mx-auto shadow-xs">
@@ -564,46 +562,50 @@ export default function PublicRegistrationPage() {
         ) : (
           <div className="space-y-6">
             {/* ─── 1. TOP SWITCHER: COLLEGE vs SCHOOL (Bright Clean Pill) ─── */}
+            {false && (
             <div className="flex items-center justify-center">
               <div className="bg-white p-1 rounded-2xl border border-slate-200 flex items-center gap-1 shadow-2xs">
                 <button
                   type="button"
-                  onClick={() => {
-                    setCategory('COLLEGE');
-                    setMouRefNumber(activeCollege.mouRef);
-                    setSignatoryName(activeCollege.coordinator);
-                  }}
-                  className={`px-6 py-2.5 rounded-xl text-xs font-extrabold transition-all flex items-center gap-2 cursor-pointer ${
+                  onClick={() => setCategory('COLLEGE')}
+                  className={`px-4 sm:px-6 py-2.5 rounded-xl text-xs font-extrabold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap ${
                     category === 'COLLEGE'
                       ? 'bg-[#0052CC] text-white shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  <GraduationCap className="w-4 h-4" />
+                  <GraduationCap className="w-4 h-4 shrink-0" />
                   <span>College Admission</span>
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => {
-                    setCategory('SCHOOL');
-                    setMouRefNumber(activeSchool.mouRef);
-                    setSignatoryName(activeSchool.principalContact);
-                  }}
-                  className={`px-6 py-2.5 rounded-xl text-xs font-extrabold transition-all flex items-center gap-2 cursor-pointer ${
+                  onClick={() => setCategory('SCHOOL')}
+                  className={`px-4 sm:px-6 py-2.5 rounded-xl text-xs font-extrabold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap ${
                     category === 'SCHOOL'
                       ? 'bg-emerald-600 text-white shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  <School className="w-4 h-4" />
+                  <School className="w-4 h-4 shrink-0" />
                   <span>School Admission</span>
                 </button>
               </div>
             </div>
+            )}
 
-            {/* ─── 2. TWO-WAY SELECTOR: INSTITUTIONAL SIGNED BATCH vs INDIVIDUAL STUDENT ─── */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {/* ─── 2. CLEAN SECTION HEADER (CENTERED) ─── */}
+            <div className="text-center space-y-1 pb-1">
+              <h2 className="text-xl sm:text-2xl font-black text-[#0B2447] tracking-tight">
+                {category === 'COLLEGE' ? 'Partner College Registration' : 'Partner School Registration'}
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-500">
+                Submit institutional details and MoU authorization for campus onboarding.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4">
+              {false && (
               <div
                 onClick={() => setEntryType('INSTITUTION_BATCH')}
                 className={`p-5 rounded-3xl border cursor-pointer transition-all ${
@@ -640,7 +642,9 @@ export default function PublicRegistrationPage() {
                   College Dean / School Principal signs batch authorization with bulk student Excel upload and institutional invoice.
                 </p>
               </div>
+              )}
 
+              {false && (
               <div
                 onClick={() => setEntryType('INDIVIDUAL_STUDENT')}
                 className={`p-5 rounded-3xl border cursor-pointer transition-all ${
@@ -675,11 +679,13 @@ export default function PublicRegistrationPage() {
                   Single applicant self-enrollment for live webinar classes, printed workbook kits, and instant gateway fee settlement.
                 </p>
               </div>
+              )}
             </div>
 
             {/* ─── 3. FORM CONTAINER (Crisp White Card with Clean Inputs) ─── */}
             <div className="bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-sm space-y-6">
               {/* Institution Select */}
+              {false && (
               <div className="space-y-4">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                   <h2 className="text-sm font-bold text-[#0B2447] flex items-center gap-2">
@@ -693,7 +699,7 @@ export default function PublicRegistrationPage() {
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 gap-4">
                   <div>
                     <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
                       {category === 'COLLEGE' ? 'Affiliated College *' : 'Affiliated School *'}
@@ -748,11 +754,26 @@ export default function PublicRegistrationPage() {
                   </div>
                 </div>
               </div>
+              )}
 
               {/* ══════════ OPTION A: INSTITUTIONAL MoU BATCH UPLOAD (No dummy records exposed) ══════════ */}
               {entryType === 'INSTITUTION_BATCH' && (
                 <form onSubmit={handleSubmit} className="space-y-6">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                      Institution Category *
+                    </label>
+                    <select
+                      value={category}
+                      onChange={(e) => setCategory(e.target.value as 'COLLEGE' | 'SCHOOL')}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0052CC] cursor-pointer"
+                    >
+                      <option value="COLLEGE">College Admission</option>
+                      <option value="SCHOOL">School Admission</option>
+                    </select>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
                         MoU Reference Code *
@@ -760,10 +781,10 @@ export default function PublicRegistrationPage() {
                       <input
                         type="text"
                         required
+                        disabled
                         value={mouRefNumber}
-                        onChange={(e) => setMouRefNumber(e.target.value)}
-                        placeholder="MOU-2026-LOY-004"
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-mono font-bold text-blue-700 focus:outline-none focus:ring-2 focus:ring-[#0052CC]"
+                        placeholder="Auto-generated MoU Reference"
+                        className="w-full bg-slate-100 border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-mono font-bold text-slate-500 cursor-not-allowed"
                       />
                     </div>
 
@@ -810,34 +831,40 @@ export default function PublicRegistrationPage() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                        {category === 'COLLEGE' ? 'Department / Faculty' : 'Target Grades / Classes'}
+                        {category === 'COLLEGE' ? 'College Legal Name *' : 'School Legal Name *'}
                       </label>
                       <input
                         type="text"
-                        value={batchDepartment}
-                        onChange={(e) => setBatchDepartment(e.target.value)}
-                        placeholder={category === 'COLLEGE' ? 'e.g. B.Sc CS, BCA & B.Com' : 'Classes 6 to 9'}
+                        required
+                        placeholder={category === 'COLLEGE' ? 'e.g. The American College' : 'e.g. Sivakasi Lions School'}
                         className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0052CC]"
                       />
                     </div>
 
                     <div>
                       <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                        Foreign Language Track *
+                        City / Campus Location *
                       </label>
-                      <select
-                        value={batchProgramTrack}
-                        onChange={(e) => setBatchProgramTrack(e.target.value)}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0052CC]"
-                      >
-                        <option value="French Language (CEFR A1)">French Language (CEFR A1)</option>
-                        <option value="German (Goethe A1)">German (Goethe A1)</option>
-                        <option value="Japanese (JLPT N5)">Japanese (JLPT N5)</option>
-                        <option value="Spanish (DELE A1)">Spanish (DELE A1)</option>
-                      </select>
+                      <input
+                        type="text"
+                        required
+                        placeholder="e.g. Madurai, Tamil Nadu"
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0052CC]"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                        {category === 'COLLEGE' ? 'University Affiliation' : 'School Board'}
+                      </label>
+                      <input
+                        type="text"
+                        placeholder={category === 'COLLEGE' ? 'e.g. Autonomous • NAAC A+' : 'e.g. CBSE / Matriculation'}
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0052CC]"
+                      />
                     </div>
 
                     <div>
@@ -849,47 +876,16 @@ export default function PublicRegistrationPage() {
                         min={5}
                         max={1000}
                         required
-                        value={batchCount}
+                        placeholder="e.g. 50"
+                        value={batchCount || ''}
                         onChange={(e) => setBatchCount(Number(e.target.value))}
                         className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0052CC]"
                       />
                     </div>
                   </div>
 
-                  {/* Clean File Upload Box (Supports Excel/CSV without exposing mock data to public) */}
-                  <label className="block p-6 rounded-2xl border-2 border-dashed border-slate-300 hover:border-[#0052CC] bg-slate-50/70 text-center cursor-pointer space-y-2 transition-all">
-                    <input
-                      type="file"
-                      accept=".xlsx,.xls,.csv,.pdf"
-                      onChange={handleUploadRoster}
-                      className="hidden"
-                    />
-                    <div className="w-10 h-10 rounded-xl bg-blue-50 text-[#0052CC] border border-blue-100 flex items-center justify-center mx-auto">
-                      <Upload className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <p className="text-xs font-bold text-slate-800">
-                        {uploadedRosterName ? (
-                          <span className="text-emerald-700 font-mono">✓ {uploadedRosterName} (Attached)</span>
-                        ) : (
-                          'Click to Attach Institutional Student Roster (Excel / CSV / PDF)'
-                        )}
-                      </p>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
-                        Student credentials and roll rosters will be processed securely inside the College Admin & Sales CRM portal.
-                      </p>
-                    </div>
-                  </label>
-
-                  {/* Summary Bar */}
-                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
-                    <div>
-                      <span className="text-slate-500 block">Total MoU Institutional Billing ({batchCount} Enrollees):</span>
-                      <span className="font-black text-emerald-700 text-sm">
-                        ₹{((category === 'COLLEGE' ? activeCollege.agreedRate : activeSchool.agreedRate) * batchCount).toLocaleString()}
-                      </span>
-                    </div>
-
+                  {/* Submit Bar */}
+                  <div className="pt-2 flex justify-end">
                     <button
                       type="submit"
                       disabled={isSubmitting}
@@ -898,7 +894,7 @@ export default function PublicRegistrationPage() {
                       }`}
                     >
                       <CheckCircle2 className="w-4 h-4" />
-                      <span>{isSubmitting ? 'Registering...' : `Submit Institutional MoU Batch (${batchCount} Students)`}</span>
+                      <span>{isSubmitting ? 'Submitting...' : 'Submit Institutional MoU'}</span>
                     </button>
                   </div>
                 </form>
@@ -1018,25 +1014,13 @@ export default function PublicRegistrationPage() {
               )}
             </div>
 
-            {/* ─── 4. PROMINENT BOTTOM LOGIN REDIRECT CARD ─── */}
-            <div className="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-4">
-              <div className="flex items-center gap-3.5 text-left">
-                <div className="w-10 h-10 rounded-xl bg-blue-50 text-[#0052CC] border border-blue-100 flex items-center justify-center shrink-0">
-                  <ArrowRight className="w-5 h-5" />
-                </div>
-                <div>
-                  <h4 className="text-sm font-bold text-slate-900">Already registered or have an account?</h4>
-                  <p className="text-xs text-slate-500">Sign in to your Student, College Admin, Teacher, or Staff portal</p>
-                </div>
-              </div>
-              <Link
-                href="/login"
-                className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-[#0052CC] text-white font-bold text-xs transition-all shadow-sm flex items-center justify-center gap-2 shrink-0 cursor-pointer"
-              >
-                <span>Go to Login Screen</span>
-                <ArrowRight className="w-4 h-4" />
+            {/* ─── 4. SIMPLE LOGIN LINK ─── */}
+            <p className="text-center text-xs text-slate-500 pt-1">
+              Already have an account?{' '}
+              <Link href="/login" className="font-bold text-[#0052CC] hover:underline">
+                Sign in here →
               </Link>
-            </div>
+            </p>
           </div>
         )}
       </main>

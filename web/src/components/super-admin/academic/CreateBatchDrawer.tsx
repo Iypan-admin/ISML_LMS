@@ -37,6 +37,7 @@ import {
 import { Batch, CourseSummary } from '@/types/rbac';
 import { useToast } from '@/context/ToastContext';
 import { useCollege } from '@/context/CollegeContext';
+import BatchScheduleCalendar from './BatchScheduleCalendar';
 import { notificationStore } from '@/services/notificationStore';
 
 interface CreateBatchDrawerProps {
@@ -117,6 +118,18 @@ export default function CreateBatchDrawer({
   const [instCategory, setInstCategory] = useState<'ALL' | 'COLLEGE' | 'SCHOOL' | 'INDIVIDUAL'>('ALL');
   const [targetInstitutionId, setTargetInstitutionId] = useState<string>('ALL');
 
+  // Strictly bind batch institute to the selected course's assigned institute
+  useEffect(() => {
+    if (!selectedCourseId || !coursesList.length) return;
+    const course = coursesList.find((c: any) => c.id === selectedCourseId);
+    if (course) {
+      const courseInstId = (course as any).collegeId || (course as any).institutionId || (course as any).tenantId || 'ALL';
+      setTargetInstitutionId(courseInstId);
+      if ((course as any).startDate) setScheduleStartDate((course as any).startDate.split('T')[0]);
+      if ((course as any).endDate) setScheduleEndDate((course as any).endDate.split('T')[0]);
+    }
+  }, [selectedCourseId, coursesList]);
+
   // Real Database Students
   const [availableStudents, setAvailableStudents] = useState<any[]>([]);
   const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([]);
@@ -144,7 +157,7 @@ export default function CreateBatchDrawer({
     if (!isOpen) return;
     setLoadingStudents(true);
     const instParam = targetInstitutionId !== 'ALL' ? `?collegeId=${encodeURIComponent(targetInstitutionId)}` : '';
-    
+
     // Resilient student fetching
     const fetchStudents = async () => {
       try {
@@ -229,7 +242,7 @@ export default function CreateBatchDrawer({
     if (!isOpen) return;
     setLoadingFaculty(true);
     const instParam = targetInstitutionId !== 'ALL' ? `?collegeId=${encodeURIComponent(targetInstitutionId)}` : '';
-    
+
     const fetchFaculty = async () => {
       try {
         let res;
@@ -257,7 +270,7 @@ export default function CreateBatchDrawer({
             if (!substituteFacultyId && fallback.length > 1) setSubstituteFacultyId(fallback[1].id);
             if (!doubtFacultyId && fallback.length > 2) setDoubtFacultyId(fallback[2].id);
           }
-        } catch {}
+        } catch { }
       } finally {
         setLoadingFaculty(false);
       }
@@ -299,6 +312,15 @@ export default function CreateBatchDrawer({
   const [startTime, setStartTime] = useState(isSchoolMode ? '08:30' : '09:00');
   const [endTime, setEndTime] = useState(isSchoolMode ? '09:10' : '10:30');
   const [selectedDays, setSelectedDays] = useState<string[]>(['MON', 'WED', 'FRI']);
+  const [excludedDates, setExcludedDates] = useState<string[]>([]);
+  const [extraDates, setExtraDates] = useState<string[]>([]);
+  const [recurrence, setRecurrence] = useState<'WEEKLY' | 'BIWEEKLY'>('WEEKLY');
+  const [scheduleStartDate, setScheduleStartDate] = useState<string>(() => new Date().toISOString().split('T')[0]);
+  const [scheduleEndDate, setScheduleEndDate] = useState<string>(() => {
+    const d = new Date();
+    d.setMonth(d.getMonth() + 3);
+    return d.toISOString().split('T')[0];
+  });
   const [assignedFaculty, setAssignedFaculty] = useState(PRESET_STAFFS[0]);
   const [assignedStaffTutor, setAssignedStaffTutor] = useState(PRESET_STAFFS[5]);
 
@@ -737,106 +759,11 @@ export default function CreateBatchDrawer({
           </div>
 
           {/* Form */}
-          <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4">
-            {/* ─── 1. INSTITUTION TYPE & TARGET CAMPUS (School vs College First) ─── */}
-            <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5 uppercase tracking-wider">
-                  <Building2 className="w-3.5 h-3.5 text-[#0052CC]" />
-                  <span>Target Institution Type <span className="text-rose-500">*</span></span>
-                </label>
-
-                {/* College vs School vs Individual Segmented Control */}
-                <div className="flex items-center p-0.5 bg-slate-200/80 rounded-xl text-[11px] font-bold">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setInstCategory('COLLEGE');
-                      const col = institutions.find((i) => i.type !== 'SCHOOL' && !i.name.toLowerCase().includes('school')) || institutions[0];
-                      if (col) setTargetInstitutionId(col.id);
-                    }}
-                    className={`px-2.5 py-1 rounded-lg transition-all flex items-center gap-1 cursor-pointer ${
-                      instCategory === 'COLLEGE'
-                        ? 'bg-white text-[#0052CC] shadow-2xs font-extrabold'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    <GraduationCap className="w-3 h-3" />
-                    <span>Colleges</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setInstCategory('SCHOOL');
-                      const sch = institutions.find((i) => i.type === 'SCHOOL' || i.name.toLowerCase().includes('school')) || institutions[0];
-                      if (sch) setTargetInstitutionId(sch.id);
-                    }}
-                    className={`px-2.5 py-1 rounded-lg transition-all flex items-center gap-1 cursor-pointer ${
-                      instCategory === 'SCHOOL'
-                        ? 'bg-white text-emerald-600 shadow-2xs font-extrabold'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    <School className="w-3 h-3" />
-                    <span>Schools</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setInstCategory('INDIVIDUAL');
-                      setTargetInstitutionId('ALL');
-                    }}
-                    className={`px-2.5 py-1 rounded-lg transition-all flex items-center gap-1 cursor-pointer ${
-                      instCategory === 'INDIVIDUAL'
-                        ? 'bg-white text-purple-700 shadow-2xs font-extrabold'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    <User className="w-3 h-3 text-purple-600" />
-                    <span>Individuals</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setInstCategory('ALL');
-                      setTargetInstitutionId('ALL');
-                    }}
-                    className={`px-2 py-1 rounded-lg transition-all cursor-pointer ${
-                      instCategory === 'ALL'
-                        ? 'bg-white text-slate-900 shadow-2xs font-extrabold'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    All
-                  </button>
-                </div>
-              </div>
-
-              {/* Specific Campus / Scope Selector */}
-              <div>
-                <select
-                  value={targetInstitutionId}
-                  onChange={(e) => setTargetInstitutionId(e.target.value)}
-                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0052CC] shadow-2xs"
-                >
-                  {instCategory === 'INDIVIDUAL' ? (
-                    <option value="ALL">👤 Direct Enrolled Individuals (Non-Institutional)</option>
-                  ) : (
-                    <option value="ALL">🏛️ Overall ({instCategory === 'ALL' ? 'All Institutions' : instCategory === 'COLLEGE' ? 'All Colleges' : 'All Schools'})</option>
-                  )}
-                  {filteredInstitutionsList.map((inst) => (
-                    <option key={inst.id} value={inst.id}>
-                      {inst.type === 'SCHOOL' ? '🏫' : '🎓'} {inst.name} ({inst.code})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
+          <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 sm:p-8 space-y-6">
             {/* ─── 2. SELECT COURSE CURRICULUM ─── */}
-            <div className="p-3.5 bg-blue-50/60 border border-blue-200 rounded-2xl space-y-2">
-              <label className="block text-xs font-extrabold text-blue-950 uppercase tracking-wider flex items-center gap-1.5">
-                <BookOpen className="w-4 h-4 text-blue-600" />
+            <div className="pb-4 border-b border-slate-100 space-y-2">
+              <label className="block text-xs font-extrabold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
+                <BookOpen className="w-4 h-4 text-[#0052CC]" />
                 <span>Select Course Curriculum *</span>
               </label>
 
@@ -893,13 +820,13 @@ export default function CreateBatchDrawer({
             </div>
 
             {/* ─── 3. CLASS TIMINGS & SCHEDULE DAYS ─── */}
-            <div className="p-3.5 bg-gradient-to-br from-indigo-50/70 to-blue-50/40 border border-indigo-200/80 rounded-2xl space-y-3">
+            <div className="pb-4 border-b border-slate-100 space-y-3">
               <div className="flex items-center justify-between">
-                <label className="text-xs font-extrabold text-indigo-900 flex items-center gap-1.5 uppercase tracking-wider">
-                  <Clock className="w-3.5 h-3.5 text-indigo-600" />
+                <label className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5 uppercase tracking-wider">
+                  <Clock className="w-3.5 h-3.5 text-[#0052CC]" />
                   <span>Class Timings & Schedule *</span>
                 </label>
-                <span className="text-[10px] font-bold text-indigo-700 bg-white px-2 py-0.5 rounded-full border border-indigo-200">
+                <span className="text-[10px] font-bold text-[#0052CC] bg-blue-50 px-2.5 py-0.5 rounded-full">
                   {selectedDays.length} Days/Wk
                 </span>
               </div>
@@ -914,18 +841,16 @@ export default function CreateBatchDrawer({
                     <button
                       type="button"
                       onClick={() => setIsCustomTiming(false)}
-                      className={`px-2 py-0.5 rounded-md transition-all cursor-pointer ${
-                        !isCustomTiming ? 'bg-white text-indigo-900 shadow-2xs font-extrabold' : 'text-slate-600'
-                      }`}
+                      className={`px-2 py-0.5 rounded-md transition-all cursor-pointer ${!isCustomTiming ? 'bg-white text-indigo-900 shadow-2xs font-extrabold' : 'text-slate-600'
+                        }`}
                     >
                       Presets
                     </button>
                     <button
                       type="button"
                       onClick={() => setIsCustomTiming(true)}
-                      className={`px-2 py-0.5 rounded-md transition-all cursor-pointer ${
-                        isCustomTiming ? 'bg-indigo-600 text-white shadow-2xs font-extrabold' : 'text-slate-600'
-                      }`}
+                      className={`px-2 py-0.5 rounded-md transition-all cursor-pointer ${isCustomTiming ? 'bg-indigo-600 text-white shadow-2xs font-extrabold' : 'text-slate-600'
+                        }`}
                     >
                       Custom Time
                     </button>
@@ -970,9 +895,28 @@ export default function CreateBatchDrawer({
 
               {/* Day of Week Selector */}
               <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1.5">
-                  Schedule Days
-                </label>
+                <div className="flex items-center justify-between mb-1.5 flex-wrap gap-1">
+                  <label className="block text-[11px] font-bold text-slate-700">
+                    Schedule Days
+                  </label>
+                  <div className="flex items-center gap-1">
+                    {[
+                      { label: 'MWF', days: ['MON', 'WED', 'FRI'] },
+                      { label: 'TTS', days: ['TUE', 'THU', 'SAT'] },
+                      { label: 'Weekdays', days: ['MON', 'TUE', 'WED', 'THU', 'FRI'] },
+                      { label: 'Weekend', days: ['SAT', 'SUN'] },
+                    ].map((preset) => (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        onClick={() => setSelectedDays(preset.days)}
+                        className="px-1.5 py-0.5 rounded bg-white border border-indigo-200 text-[9px] font-bold text-indigo-700 hover:bg-indigo-50 cursor-pointer"
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 <div className="grid grid-cols-7 gap-1">
                   {WEEK_DAYS.map((d) => {
                     const isSelected = selectedDays.includes(d.id);
@@ -981,11 +925,10 @@ export default function CreateBatchDrawer({
                         key={d.id}
                         type="button"
                         onClick={() => toggleDay(d.id)}
-                        className={`py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer text-center ${
-                          isSelected
+                        className={`py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer text-center ${isSelected
                             ? 'bg-indigo-600 text-white shadow-2xs'
                             : 'bg-white text-slate-600 border border-slate-200 hover:border-indigo-300'
-                        }`}
+                          }`}
                       >
                         {d.label}
                       </button>
@@ -993,11 +936,53 @@ export default function CreateBatchDrawer({
                   })}
                 </div>
               </div>
+
+              {/* Course Date Range (Read-Only) */}
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                <div>
+                  <span className="text-[10px] font-bold text-slate-600 block mb-1">Start Date (From Course)</span>
+                  <input
+                    type="date"
+                    value={scheduleStartDate}
+                    disabled
+                    className="w-full px-2.5 py-1.5 bg-slate-100 border border-slate-200 rounded-xl text-xs font-bold text-slate-500 cursor-not-allowed outline-none"
+                  />
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold text-slate-600 block mb-1">End Date (From Course)</span>
+                  <input
+                    type="date"
+                    value={scheduleEndDate}
+                    disabled
+                    className="w-full px-2.5 py-1.5 bg-slate-100 border border-slate-200 rounded-xl text-xs font-bold text-slate-500 cursor-not-allowed outline-none"
+                  />
+                </div>
+              </div>
+
+              {/* Interactive Monthly Calendar with Academic Holidays */}
+              <BatchScheduleCalendar
+                selectedDays={selectedDays}
+                startDate={scheduleStartDate}
+                endDate={scheduleEndDate}
+                excludedDates={excludedDates}
+                extraDates={extraDates}
+                onToggleDate={(dateStr, isAuto) => {
+                  if (isAuto) {
+                    setExcludedDates((prev) =>
+                      prev.includes(dateStr) ? prev.filter((d) => d !== dateStr) : [...prev, dateStr]
+                    );
+                  } else {
+                    setExtraDates((prev) =>
+                      prev.includes(dateStr) ? prev.filter((d) => d !== dateStr) : [...prev, dateStr]
+                    );
+                  }
+                }}
+              />
             </div>
 
             {/* ─── 4. TUTOR & FACULTY ASSIGNMENT (Lead, Substitute, Doubt Solver) ─── */}
-            <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-xs space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+            <div className="pb-5 border-b border-slate-100 space-y-4">
+              <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <div className="w-7 h-7 rounded-lg bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600">
                     <UserCheck className="w-4 h-4" />
@@ -1053,23 +1038,23 @@ export default function CreateBatchDrawer({
                   {selectedCollegeId === 'ALL' && filteredInstitutions.length > 0 ? (
                     <div className="space-y-2 max-h-40 overflow-y-auto pr-1">
                       {filteredInstitutions.map((inst) => (
-                          <div key={inst.id} className="space-y-1">
-                            <span className="text-[10px] font-bold text-slate-600 block truncate">
-                              {inst.name}
-                            </span>
-                            <select
-                              onChange={(e) => setDoubtFacultyId(e.target.value)}
-                              className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-900 focus:outline-none focus:border-[#0052CC] cursor-pointer"
-                            >
-                              <option value="">-- Select Moderator ({inst.code}) --</option>
-                              {availableFaculty.map((fac) => (
-                                <option key={fac.id} value={fac.id}>
-                                  {fac.name} ({fac.primaryLanguage || 'Moderator'})
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-                        ))}
+                        <div key={inst.id} className="space-y-1">
+                          <span className="text-[10px] font-bold text-slate-600 block truncate">
+                            {inst.name}
+                          </span>
+                          <select
+                            onChange={(e) => setDoubtFacultyId(e.target.value)}
+                            className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-900 focus:outline-none focus:border-[#0052CC] cursor-pointer"
+                          >
+                            <option value="">-- Select Moderator ({inst.code}) --</option>
+                            {availableFaculty.map((fac) => (
+                              <option key={fac.id} value={fac.id}>
+                                {fac.name} ({fac.primaryLanguage || 'Moderator'})
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      ))}
                     </div>
                   ) : (
                     <select
@@ -1091,8 +1076,8 @@ export default function CreateBatchDrawer({
             </div>
 
             {/* ─── 5. ENROLLED STUDENTS SELECTION (Directly from Chosen Campus) ─── */}
-            <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-xs space-y-3.5">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100 flex-wrap gap-2">
+            <div className="pb-4 space-y-4">
+              <div className="flex items-center justify-between flex-wrap gap-2">
                 <div className="flex items-center gap-2">
                   <div className="w-7 h-7 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600">
                     <Users className="w-4 h-4" />
@@ -1137,9 +1122,25 @@ export default function CreateBatchDrawer({
                     onChange={(e) => setTargetInstitutionId(e.target.value)}
                     className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500 shadow-2xs"
                   >
-                    <option value="ALL">🏛️ All Scope Students</option>
-                    <option value="521323cd-00da-49a6-98ed-6b7918d181b4">🎓 The American College (AMER-COL)</option>
-                    <option value="c37b62d5-6ca4-47cb-bed7-899ad75a3144">🏫 Sivakasi Lions Matriculation Higher Secondary School (SIVA-LIONS)</option>
+                    {(() => {
+                      const selCourse: any = coursesList.find((c: any) => c.id === selectedCourseId);
+                      const allowedIds: string[] = selCourse
+                        ? Array.isArray(selCourse.collegeIds) && selCourse.collegeIds.length > 0
+                          ? selCourse.collegeIds
+                          : [selCourse.collegeId || selCourse.institutionId || selCourse.tenantId].filter(Boolean)
+                        : [];
+                      const scopedInsts = institutions.filter((i) => allowedIds.includes(i.id));
+                      return (
+                        <>
+                          {scopedInsts.length > 1 && <option value="ALL">🏛️ All Course Institutes</option>}
+                          {scopedInsts.map((inst) => (
+                            <option key={inst.id} value={inst.id}>
+                              {inst.type === 'SCHOOL' ? '🏫' : '🎓'} {inst.name} ({inst.code})
+                            </option>
+                          ))}
+                        </>
+                      );
+                    })()}
                   </select>
                 </div>
 
@@ -1178,20 +1179,18 @@ export default function CreateBatchDrawer({
                       <div
                         key={stu.id}
                         onClick={() => toggleStudent(stu.id)}
-                        className={`p-2.5 rounded-xl border transition-all flex items-center justify-between gap-3 cursor-pointer ${
-                          isSelected
+                        className={`p-2.5 rounded-xl border transition-all flex items-center justify-between gap-3 cursor-pointer ${isSelected
                             ? 'bg-blue-50/60 border-blue-200 shadow-2xs'
                             : 'bg-white border-transparent hover:border-slate-200 hover:bg-white'
-                        }`}
+                          }`}
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           {/* Checkbox Icon */}
                           <div
-                            className={`w-4 h-4 rounded-md flex items-center justify-center border transition-colors shrink-0 ${
-                              isSelected
+                            className={`w-4 h-4 rounded-md flex items-center justify-center border transition-colors shrink-0 ${isSelected
                                 ? 'bg-blue-600 border-blue-600 text-white'
                                 : 'border-slate-300 bg-white'
-                            }`}
+                              }`}
                           >
                             {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
                           </div>
@@ -1222,11 +1221,10 @@ export default function CreateBatchDrawer({
                         {/* Status Badge */}
                         <div className="shrink-0 flex items-center gap-2">
                           <span
-                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                              isSelected
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${isSelected
                                 ? 'bg-blue-100/80 text-blue-800 border-blue-200'
                                 : 'bg-slate-100 text-slate-600 border-slate-200'
-                            }`}
+                              }`}
                           >
                             {isSelected ? 'Enrolled' : 'Available'}
                           </span>

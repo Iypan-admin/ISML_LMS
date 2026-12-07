@@ -22,23 +22,21 @@ export default function AcademicManagerBatchesPage() {
   const { showSuccess } = useToast();
   const { selectedCollegeId, isOverall } = useCollege();
   const [batches, setBatches] = useState<Batch[]>([]);
+  const [courses, setCourses] = useState<any[]>([]);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [editBatch, setEditBatch] = useState<Batch | null>(null);
   const [viewBatchDetail, setViewBatchDetail] = useState<Batch | null>(null);
 
   // Fetch live batches from backend API with local route fallback
-  const fetchLiveBatches = useCallback(async () => {
-    try {
-      const res = await fetch('/api/portals/batches', { cache: 'no-store' });
-      if (!res.ok) return;
-      const json = await res.json();
+  const fetchLiveBatches = useCallback(() => {
+    fastFetch('/api/portals/batches', (json) => {
       if (json && json.status === 'success' && Array.isArray(json.data)) {
         const liveBatches: Batch[] = json.data.map((b: any) => ({
           id: b.id,
           name: b.name,
           code: b.code || `BAT-${b.id?.slice(-4)}`,
-          institutionId: b.institutionId || '521323cd-00da-49a6-98ed-6b7918d181b4',
-          institutionName: b.institutionName || 'The American College',
+          institutionId: b.institutionId || '',
+          institutionName: b.institutionName || 'Unassigned',
           programId: b.programId || b.courseId || 'course-track',
           programName: b.programName || b.courseNames?.[0] || 'Language Certification',
           departmentName: b.departmentName || 'Foreign Languages & Linguistics',
@@ -59,9 +57,7 @@ export default function AcademicManagerBatchesPage() {
         }));
         setBatches(liveBatches);
       }
-    } catch (e) {
-      console.warn('Failed to fetch batches:', e);
-    }
+    });
   }, []);
 
   React.useEffect(() => {
@@ -83,18 +79,31 @@ export default function AcademicManagerBatchesPage() {
 
     window.addEventListener('isml-realtime-event', handleRealtime);
 
+    fastFetch('/api/portals/courses', (json) => {
+      if (json?.status === 'success' && Array.isArray(json.data)) {
+        setCourses(json.data);
+      }
+    });
+
     return () => {
       window.removeEventListener('isml-realtime-event', handleRealtime);
     };
   }, [fetchLiveBatches]);
 
   const displayBatches = useMemo(() => {
-    return batches.filter((b) => {
+    return batches.filter((b: any) => {
       if (isOverall) return true;
-      if (b.institutionId) return b.institutionId === selectedCollegeId || b.institutionId === 'inst-01';
-      return true;
+      if (b.institutionId && (b.institutionId === selectedCollegeId || b.institutionId === 'inst-01')) return true;
+      const linkedCourse = courses.find(
+        (c: any) => c.id === b.programId || (Array.isArray(b.courseIds) && b.courseIds.includes(c.id))
+      );
+      if (linkedCourse) {
+        if (linkedCourse.collegeId === selectedCollegeId) return true;
+        if (Array.isArray(linkedCourse.collegeIds) && linkedCourse.collegeIds.includes(selectedCollegeId)) return true;
+      }
+      return false;
     });
-  }, [batches, isOverall, selectedCollegeId]);
+  }, [batches, courses, isOverall, selectedCollegeId]);
 
   const handleBatchCreated = (newBatch: Batch) => {
     setBatches((prev) => [newBatch, ...prev]);

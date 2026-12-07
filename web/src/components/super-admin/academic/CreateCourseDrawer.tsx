@@ -130,6 +130,7 @@ export default function CreateCourseDrawer({
   const [code, setCode] = useState('');
   const [collegeId, setCollegeId] = useState(defaultInst?.id || 'inst-01');
   const [collegeName, setCollegeName] = useState(defaultInst?.name || 'Loyola College');
+  const [selectedCollegeIds, setSelectedCollegeIds] = useState<string[]>(defaultInst?.id ? [defaultInst.id] : []);
   const [department, setDepartment] = useState('Foreign Languages');
   const [academicYear, setAcademicYear] = useState('2026–2027');
 
@@ -249,6 +250,13 @@ export default function CreateCourseDrawer({
         setCode(editCourse.code);
         setCollegeId(editCourse.collegeId || defaultInst?.id || 'inst-01');
         setCollegeName(editCourse.collegeName || defaultInst?.name || 'Loyola College');
+        setSelectedCollegeIds(
+          Array.isArray((editCourse as any).collegeIds) && (editCourse as any).collegeIds.length > 0
+            ? (editCourse as any).collegeIds
+            : editCourse.collegeId
+              ? [editCourse.collegeId]
+              : []
+        );
         setDepartment(editCourse.department);
         setAcademicYear(editCourse.academicYear || '2026–2027');
         setPrimaryFaculty(editCourse.facultyName || 'Joy Jk');
@@ -272,6 +280,7 @@ export default function CreateCourseDrawer({
         setCode(`CRS-${Math.random().toString(36).substring(2, 6).toUpperCase()}-${Date.now().toString().slice(-3)}`);
         setCollegeId(defaultInst?.id || 'inst-01');
         setCollegeName(defaultInst?.name || 'Loyola College');
+        setSelectedCollegeIds(defaultInst?.id ? [defaultInst.id] : []);
         setDepartment('Foreign Languages');
         setAcademicYear('2026–2027');
         setPrimaryFaculty('');
@@ -523,7 +532,51 @@ export default function CreateCourseDrawer({
                 </div>
               </div>
 
-              <div>
+              <div className="space-y-2">
+                <div className="max-h-40 overflow-y-auto border border-slate-200 rounded-xl p-2 bg-slate-50/50 space-y-1">
+                  {availableInstitutions.map((inst) => {
+                    const checked = selectedCollegeIds.includes(inst.id);
+                    return (
+                      <label
+                        key={inst.id}
+                        className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition ${
+                          checked ? 'bg-blue-50 text-[#0052CC]' : 'hover:bg-white text-slate-700'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => {
+                            const next = checked
+                              ? selectedCollegeIds.filter((id) => id !== inst.id)
+                              : [...selectedCollegeIds, inst.id];
+                            setSelectedCollegeIds(next);
+                            if (next.length > 0) {
+                              setCollegeId(next[0]);
+                              const names = next
+                                .map((id) => institutions.find((i) => i.id === id)?.name)
+                                .filter(Boolean)
+                                .join(', ');
+                              setCollegeName(names);
+                            } else {
+                              setCollegeId('');
+                              setCollegeName('');
+                            }
+                          }}
+                          className="rounded border-slate-300 text-[#0052CC] focus:ring-[#0052CC]"
+                        />
+                        <span className="truncate">{inst.name}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+                {selectedCollegeIds.length > 0 && (
+                  <p className="text-[11px] font-bold text-[#0052CC]">
+                    Selected ({selectedCollegeIds.length}): {collegeName}
+                  </p>
+                )}
+              </div>
+              <div className="hidden">
                 <select
                   value={collegeId}
                   onChange={(e) => {

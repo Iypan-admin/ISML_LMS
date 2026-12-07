@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { fastFetch } from '@/lib/fastCache';
 import {
   Building2,
   BookOpen,
@@ -31,21 +32,20 @@ export default function SuperAdminDashboardPage() {
   });
 
   useEffect(() => {
-    Promise.all([
-      fetch('/api/portals/courses?includeDrafts=true', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : { data: [] })).catch(() => ({ data: [] })),
-      fetch('/api/portals/batches', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : { data: [] })).catch(() => ({ data: [] })),
-      fetch('/api/portals/students', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : { data: [] })).catch(() => ({ data: [] })),
-      fetch('/api/portals/approvals', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : { data: [] })).catch(() => ({ data: [] })),
-    ]).then(([c, b, s, a]) => {
-      const pendingApprovals = Array.isArray(a?.data)
-        ? a.data.filter((item: any) => item.status === 'PENDING' || item.status === 'PENDING_APPROVAL').length
-        : 0;
-      setRawData({
-        courses: Array.isArray(c?.data) ? c.data : [],
-        batches: Array.isArray(b?.data) ? b.data : [],
-        students: Array.isArray(s?.data) ? s.data : [],
-        approvals: pendingApprovals,
-      });
+    fastFetch('/api/portals/courses?includeDrafts=true', (c) => {
+      if (Array.isArray(c?.data)) setRawData((prev) => ({ ...prev, courses: c.data }));
+    });
+    fastFetch('/api/portals/batches', (b) => {
+      if (Array.isArray(b?.data)) setRawData((prev) => ({ ...prev, batches: b.data }));
+    });
+    fastFetch('/api/portals/students', (s) => {
+      if (Array.isArray(s?.data)) setRawData((prev) => ({ ...prev, students: s.data }));
+    });
+    fastFetch('/api/portals/approvals', (a) => {
+      if (Array.isArray(a?.data)) {
+        const pendingApprovals = a.data.filter((item: any) => item.status === 'PENDING' || item.status === 'PENDING_APPROVAL').length;
+        setRawData((prev) => ({ ...prev, approvals: pendingApprovals }));
+      }
     });
   }, []);
 
@@ -257,23 +257,8 @@ export default function SuperAdminDashboardPage() {
           </div>
         </div>
 
-        {/* Right: Retail Learners + Quick Controls */}
+        {/* Right: Quick Controls */}
         <div className="space-y-4">
-          <Link
-            href="/super-admin/students"
-            className="block bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 hover:border-[#0052CC]/40 transition space-y-2"
-          >
-            <div className="flex items-center justify-between">
-              <span className="px-2.5 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-100 text-[10px] font-extrabold uppercase">
-                Retail / Individual
-              </span>
-              <ChevronRight className="w-4 h-4 text-slate-400" />
-            </div>
-            <h3 className="text-sm font-black text-[#0B2447]">Retail &amp; Direct Learners</h3>
-            <p className="text-xs text-slate-500">
-              Direct B2C &amp; individual language enrollments outside college/school campuses.
-            </p>
-          </Link>
 
           <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 space-y-3">
           <h3 className="text-xs font-extrabold text-[#0B2447] uppercase tracking-wider border-b border-slate-100 pb-3">

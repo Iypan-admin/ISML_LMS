@@ -70,9 +70,22 @@ export class AuthService {
         let role = 'COLLEGE_ADMIN';
         let portalRoute = '/college-admin/dashboard';
 
+        const lowerEmail = (dbUser.email || '').toLowerCase();
         if (dbUser.isSuperAdmin) {
           role = 'SUPER_ADMIN';
           portalRoute = '/super-admin/dashboard';
+        } else if (lowerEmail.startsWith('academics@')) {
+          role = 'ACADEMIC_MANAGER';
+          portalRoute = '/academic-manager/dashboard';
+        } else if (lowerEmail.startsWith('finance@')) {
+          role = 'FINANCE';
+          portalRoute = '/finance/dashboard';
+        } else if (lowerEmail.startsWith('sales@')) {
+          role = 'SALES';
+          portalRoute = '/sales/dashboard';
+        } else if (lowerEmail.startsWith('adminhead@')) {
+          role = 'ADMIN_HEAD';
+          portalRoute = '/admin-head/dashboard';
         } else if (dbUser.userType === 'STUDENT') {
           role = 'STUDENT';
           portalRoute = '/dashboard';
@@ -82,7 +95,7 @@ export class AuthService {
         } else if (isTutor) {
           role = 'TUTOR';
           portalRoute = '/tutor/dashboard';
-        } else if (isSchool) {
+        } else if (isSchool || lowerEmail.startsWith('principal@')) {
           role = 'SCHOOL_ADMIN';
           portalRoute = '/school-admin/dashboard';
         }
