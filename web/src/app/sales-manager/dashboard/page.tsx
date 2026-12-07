@@ -92,8 +92,18 @@ export default function SalesManagerDashboardPage() {
 
   // Real Counts
   const totalAdmissions = filteredAdmissions.length;
-  const collegeCount = admissions.filter((a) => a.admissionType !== 'SCHOOL_STUDENT').length;
-  const schoolCount = admissions.filter((a) => a.admissionType === 'SCHOOL_STUDENT').length;
+  const collegeCount = new Set(
+    admissions
+      .filter((a) => a.admissionType !== 'SCHOOL_STUDENT' && !a.institutionName?.toLowerCase().includes('school'))
+      .map((a) => a.institutionId || a.institutionName)
+      .filter(Boolean)
+  ).size;
+  const schoolCount = new Set(
+    admissions
+      .filter((a) => a.admissionType === 'SCHOOL_STUDENT' || a.institutionName?.toLowerCase().includes('school'))
+      .map((a) => a.institutionId || a.institutionName)
+      .filter(Boolean)
+  ).size;
   const paidCount = filteredAdmissions.filter((a) => a.paymentStatus === 'PAID').length;
   const paidRate = totalAdmissions > 0 ? Math.round((paidCount / totalAdmissions) * 100) : 100;
 
