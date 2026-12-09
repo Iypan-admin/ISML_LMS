@@ -4,7 +4,21 @@
 // Features: Batch Chunks, Rate Limiting / Delays, Retry Logic, Progress Tracking
 // ============================================================================
 
+import { PrismaClient } from '@prisma/client';
 import { EmailNotificationService } from './email-notification.service';
+
+let queuePrisma: PrismaClient | null = null;
+function getQueuePrisma(): PrismaClient | null {
+  if (process.env.VITEST || process.env.NODE_ENV === 'test') return null;
+  if (!queuePrisma) {
+    try {
+      queuePrisma = new PrismaClient();
+    } catch {
+      return null;
+    }
+  }
+  return queuePrisma;
+}
 
 export interface DispatchRecipient {
   recipientType: 'STUDENT' | 'PARENT' | 'TUTOR';
@@ -65,6 +79,7 @@ export class BulkNotificationQueueService {
     };
 
     BulkNotificationQueueService.tasks.set(taskId, task);
+    BulkNotificationQueueService.persistTask(task);
     console.log(`[BULK QUEUE] Task ${taskId} enqueued (${recipients.length} recipients)`);
 
     // Kick off worker loop asynchronously
@@ -83,6 +98,38 @@ export class BulkNotificationQueueService {
   public static getAllTasks(tenantId?: string): DispatchTask[] {
     const all = Array.from(BulkNotificationQueueService.tasks.values());
     return tenantId ? all.filter((t) => t.tenantId === tenantId) : all;
+  }
+
+  private static persistTask(task: DispatchTask): void {
+    const prisma = getQueuePrisma();
+    if (!prisma) return;
+    prisma
+      .$executeRawUnsafe(
+        `INSERT INTO "BulkDispatchTasks" ("id", "tenantId", "batchRef", "totalRecipients", "processedCount", "successCount", "failedCount", "status", "startedAt", "completedAt", "recipients", "logs", "updatedAt")
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12::jsonb, CURRENT_TIMESTAMP)
+         ON CONFLICT ("id") DO UPDATE SET
+           "processedCount" = EXCLUDED."processedCount",
+           "successCount" = EXCLUDED."successCount",
+           "failedCount" = EXCLUDED."failedCount",
+           "status" = EXCLUDED."status",
+           "startedAt" = EXCLUDED."startedAt",
+           "completedAt" = EXCLUDED."completedAt",
+           "logs" = EXCLUDED."logs",
+           "updatedAt" = CURRENT_TIMESTAMP`,
+        task.id,
+        task.tenantId || null,
+        task.batchRef,
+        task.totalRecipients,
+        task.processedCount,
+        task.successCount,
+        task.failedCount,
+        task.status,
+        task.startedAt || null,
+        task.completedAt || null,
+        JSON.stringify(task.recipients || []),
+        JSON.stringify(task.logs || []),
+      )
+      .catch(() => {});
   }
 
   /**

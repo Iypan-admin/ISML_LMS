@@ -453,6 +453,9 @@ export class LiveClassesController {
 
     // Clear Waiting Room for this class so students must knock fresh next time
     LiveClassesController.waitingRoomSessions.delete(String(id));
+    this.prisma
+      .$executeRawUnsafe('DELETE FROM "LiveClassWaitingRoom" WHERE "classId" = $1', String(id))
+      .catch(() => {});
 
     // Save Live Class session with recorded material, whiteboards, and chats into Supabase & VOD Archive
     try {

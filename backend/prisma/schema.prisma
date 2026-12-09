@@ -4057,3 +4057,39 @@ model CampusStudentAccessControls {
   @@unique([institutionId, studentUserId])
   @@index([institutionId, isLmsLocked])
 }
+
+
+model BulkDispatchTasks {
+  id              String   @id
+  tenantId        String?
+  batchRef        String
+  totalRecipients Int      @default(0)
+  processedCount  Int      @default(0)
+  successCount    Int      @default(0)
+  failedCount     Int      @default(0)
+  status          String   @default("QUEUED")
+  startedAt       String?
+  completedAt     String?
+  recipients      Json     @default("[]")
+  logs            Json     @default("[]")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([tenantId])
+  @@index([status])
+}
+
+model LiveClassWaitingRoom {
+  id           String   @id @default(uuid())
+  classId      String
+  studentId    String
+  studentName  String
+  rollNo       String?
+  collegeName  String?
+  status       String   @default("WAITING")
+  requestedAt  DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([classId, studentId])
+  @@index([classId, status])
+}
