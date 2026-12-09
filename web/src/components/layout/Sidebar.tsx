@@ -110,12 +110,11 @@ export default function Sidebar() {
             batchName: u.batchName || prev.batchName,
           }));
         } else if (u.role && u.role !== 'STUDENT') {
-          // If another staff/admin logged in earlier, default to enrolled student
           setStudent((prev) => ({
             ...prev,
-            name: 'Muthu Pandian',
-            rollNo: 'AMER-COL-STD-23',
-            collegeName: 'The American College',
+            name: u.name || u.fullName || 'Student',
+            rollNo: '',
+            collegeName: u.campusName || u.tenantName || '',
             isSchool: false,
           }));
           hasLocalUser = true;
@@ -123,9 +122,9 @@ export default function Sidebar() {
       } else {
         setStudent((prev) => ({
           ...prev,
-          name: 'Muthu Pandian',
-          rollNo: 'AMER-COL-STD-23',
-          collegeName: 'The American College',
+          name: 'Student',
+          rollNo: '',
+          collegeName: '',
           isSchool: false,
         }));
       }
@@ -139,10 +138,10 @@ export default function Sidebar() {
           const isSchoolStudent = /school|siva|lion|matric/i.test(json.data.collegeName || '');
           setStudent((prev) => ({
             ...prev,
-            name: json.data.name || 'Muthu Pandian',
-            rollNo: json.data.rollNo || 'AMER-COL-STD-23',
+            name: json.data.name || 'Student',
+            rollNo: json.data.rollNo || '',
             avatarUrl: json.data.avatarUrl || prev.avatarUrl,
-            collegeName: json.data.collegeName || 'The American College',
+            collegeName: json.data.collegeName || '',
             isSchool: isSchoolStudent,
             courseName: json.data.courseName || prev.courseName,
             batchName: json.data.batchName || prev.batchName,

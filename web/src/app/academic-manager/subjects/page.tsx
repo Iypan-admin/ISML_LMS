@@ -61,7 +61,7 @@ export default function AcademicManagerSubjectsPage() {
       render: (row) => (
         <div>
           <p className="text-xs font-bold text-blue-900 leading-snug">
-            {row.courseName || 'French A1 Intensive Certification Program'}
+            {row.courseName || '—'}
           </p>
           <p className="text-[11px] text-slate-500 mt-0.5">
             {row.programName} • Term {row.semesterNumber} • {row.type}

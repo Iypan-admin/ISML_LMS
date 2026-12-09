@@ -221,7 +221,7 @@ export default function AcademicManagerLiveClassesPage() {
   const handleLaunchInspect = (row: EnhancedLiveClass) => {
     if (!row.isBroadcastingNow) {
       showWarning(
-        `Class is scheduled for ${row.dayName} at ${row.timeSlot}. Joy JK has not started the broadcast yet.`,
+        `Class is scheduled for ${row.dayName} at ${row.timeSlot}. ${row.tutorName || 'The assigned tutor'} has not started the broadcast yet.`,
         'Session Not Live'
       );
       return;

@@ -239,7 +239,7 @@ export default function AcademicManagerDashboardPage() {
         batchName: c.batchName || 'Interactive Batch',
         batchCode: c.batchCode || (c.batchName?.substring(0, 8) ?? 'BAT-LIVE'),
         moduleName: c.courseName || 'Curriculum Module',
-        tutorName: c.tutorName || 'Joy JK',
+        tutorName: c.tutorName || 'Unassigned',
         tutorTitle: 'CEFR Certified Language Specialist',
         tutorAvatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
         date: c.scheduledStartTime ? c.scheduledStartTime.split('T')[0] : '2026-11-13',

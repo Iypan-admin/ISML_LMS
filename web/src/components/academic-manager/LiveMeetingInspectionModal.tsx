@@ -190,16 +190,7 @@ export default function LiveMeetingInspectionModal({
           if (approved.length > 0) {
             setConnectedStudents(approved);
           } else {
-            // Check fallback from active attendance
-            setConnectedStudents([
-              {
-                id: 'AMER-COL-STD-23',
-                name: 'Muthu Pandian',
-                rollNo: 'AMER-COL-STD-23',
-                college: 'The American College',
-                joinedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-              },
-            ]);
+            setConnectedStudents([]);
           }
         }
       } catch (e) {
@@ -220,8 +211,8 @@ export default function LiveMeetingInspectionModal({
           const mapped: StudentAttendee[] = json.data.map((stu: any) => ({
             id: stu.id,
             name: stu.name,
-            rollNo: stu.studentId || stu.rollNo || 'AMER-COL-STD-23',
-            college: stu.tenantName || stu.collegeName || 'The American College',
+            rollNo: stu.studentId || stu.rollNo || '',
+            college: stu.tenantName || stu.collegeName || '',
             avatar: stu.avatarUrl || 'https://images.unsplash.com/photo-1534528741775?w=150',
             joinedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
             durationMins: 15,

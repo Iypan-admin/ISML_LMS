@@ -50,7 +50,7 @@ export default function AcademicManagerBatchesPage() {
           courseNames: b.courseNames || [],
           batchTiming: b.batchTiming || '10:00 AM – 11:30 AM',
           scheduleDays: b.scheduleDays || ['mon', 'wed', 'fri'],
-          assignedFacultyName: b.assignedFacultyName || 'Joy Jk',
+          assignedFacultyName: b.assignedFacultyName || 'Unassigned',
           assignedStaffNames: b.assignedStaffNames || [],
           status: b.status === 'ACTIVE' || b.status === 'ONGOING' ? 'ACTIVE' : (b.status || 'DRAFT'),
           createdAt: b.createdAt || new Date().toISOString(),

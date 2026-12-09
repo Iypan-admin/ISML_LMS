@@ -98,7 +98,7 @@ export default function AcademicManagerRecordedSessionsPage() {
             courseName: 'Sample Course',
             batchName: batchName,
             batchCode: isSchool ? 'BAT-SIVA-FR' : batchName.includes('Evening') ? 'BAT-SAMPLE-EVNG' : 'BAT-SAMPLE-MRNG',
-            instructorName: rec.instructorName || rec.tutorName || 'Joy JK',
+            instructorName: rec.instructorName || rec.tutorName || 'Unassigned',
             recordedDate: dateStr,
             recordedDay: dayStr,
             durationMins: rec.durationMins || 90,
@@ -381,7 +381,7 @@ export default function AcademicManagerRecordedSessionsPage() {
                 </h4>
 
                 <p className="text-[11px] text-slate-500 mt-1">
-                  Batch: <strong className="text-slate-700">{item.batchName}</strong> • Tutor: Joy JK
+                  Batch: <strong className="text-slate-700">{item.batchName}</strong> • Tutor: {item.instructorName || 'Unassigned'}
                 </p>
               </div>
 
@@ -396,7 +396,7 @@ export default function AcademicManagerRecordedSessionsPage() {
                       size: item.size,
                       courseName: 'Sample Course',
                       batchName: item.batchName,
-                      instructorName: 'Joy JK',
+                      instructorName: item.instructorName || 'Unassigned',
                       date: '13 Nov 2026',
                     });
                   }}
