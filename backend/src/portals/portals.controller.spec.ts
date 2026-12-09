@@ -1,0 +1,1220 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { ForbiddenException, BadRequestException, NotFoundException } from '@nestjs/common';
+import { PortalsDataController } from './portals.controller';
+import { PortalsRealtimeController } from './realtime/portals-realtime.controller';
+import { RealtimeEventBusService } from '../common/realtime-event-bus.service';
+
+describe('PortalsDataController - Batch A.1 RBAC & Tenant Isolation', () => {
+  let controller: PortalsDataController;
+  let mockPrisma: any;
+
+  beforeEach(() => {
+    mockPrisma = {
+      institutions: {
+        findUnique: vi.fn().mockResolvedValue({ id: 'inst-amer', name: 'The American College' }),
+      },
+      roles: {
+        create: vi.fn().mockResolvedValue({ id: 'role-1', tenantId: 'inst-amer', name: 'Test Role' }),
+      },
+      users: {
+        upsert: vi.fn().mockResolvedValue({ id: 'user-1', tenantId: 'inst-amer', email: 'fac@test.edu' }),
+      },
+      tutorProfiles: {
+        upsert: vi.fn().mockResolvedValue({ id: 'tp-1' }),
+      },
+      approvalRequests: {
+        create: vi.fn().mockResolvedValue({ id: 'appr-1' }),
+      },
+      $transaction: vi.fn(async (cb: any) => cb(mockPrisma)),
+    };
+    controller = new PortalsDataController(mockPrisma);
+  });
+
+  const deniedRoles = ['STUDENT', 'PARENT', 'TUTOR', 'FINANCE', 'SALES', '', 'UNKNOWN'];
+  const allowedGlobalRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'];
+  const allowedCampusRoles = ['COLLEGE_ADMIN', 'SCHOOL_ADMIN'];
+
+  describe('createRole (POST /roles)', () => {
+    it.each(deniedRoles)('rejects %s with 403 Forbidden and zero Prisma writes', async (role) => {
+      await expect(
+        controller.createRole({ user: { role, campusId: 'inst-amer' } }, { name: 'Custom Role' }),
+      ).rejects.toThrow(ForbiddenException);
+      expect(mockPrisma.roles.create).not.toHaveBeenCalled();
+    });
+
+    it.each(allowedCampusRoles)('locks %s to JWT campusId', async (role) => {
+      await controller.createRole({ user: { role, campusId: 'inst-campus-1' } }, { name: 'Dept Head' });
+      expect(mockPrisma.roles.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ tenantId: 'inst-campus-1' }),
+        }),
+      );
+    });
+
+    it.each(allowedGlobalRoles)('allows %s with validated institutionId', async (role) => {
+      await controller.createRole(
+        { user: { role, campusId: 'inst-default' } },
+        { name: 'Global Role', tenantId: 'inst-amer' },
+      );
+      expect(mockPrisma.institutions.findUnique).toHaveBeenCalledWith({ where: { id: 'inst-amer' } });
+      expect(mockPrisma.roles.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ tenantId: 'inst-amer' }),
+        }),
+      );
+    });
+
+    it('rejects global admin with non-existent institutionId (404)', async () => {
+      mockPrisma.institutions.findUnique.mockResolvedValueOnce(null);
+      await expect(
+        controller.createRole({ user: { role: 'SUPER_ADMIN' } }, { name: 'Bad', tenantId: 'missing-inst' }),
+      ).rejects.toThrow(NotFoundException);
+      expect(mockPrisma.roles.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('createFaculty (POST /faculty)', () => {
+    it.each(deniedRoles)('rejects %s with 403 Forbidden and zero Prisma writes', async (role) => {
+      await expect(
+        controller.createFaculty({ user: { role, campusId: 'inst-amer' } }, { name: 'Prof Test', email: `p-${role}@test.edu`, mobile: '9876543210' }),
+      ).rejects.toThrow(ForbiddenException);
+      expect(mockPrisma.users.upsert).not.toHaveBeenCalled();
+    });
+
+    it.each(allowedCampusRoles)('locks %s to JWT campusId', async (role) => {
+      await controller.createFaculty(
+        { user: { role, campusId: 'inst-campus-2' } },
+        { name: 'Prof Campus', email: `pc-${role}@test.edu`, mobile: '9876543210' },
+      );
+      expect(mockPrisma.users.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { tenantId_email: { tenantId: 'inst-campus-2', email: `pc-${role.toLowerCase()}@test.edu` } },
+        }),
+      );
+    });
+
+    it.each(allowedGlobalRoles)('allows %s with validated institutionId', async (role) => {
+      await controller.createFaculty(
+        { user: { role } },
+        { name: 'Prof Global', email: `pg-${role}@test.edu`, mobile: '9876543210', institutionId: 'inst-amer' },
+      );
+      expect(mockPrisma.users.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { tenantId_email: { tenantId: 'inst-amer', email: `pg-${role.toLowerCase()}@test.edu` } },
+        }),
+      );
+    });
+
+    it('rejects global admin when institutionId is missing (400)', async () => {
+      await expect(
+        controller.createFaculty({ user: { role: 'SUPER_ADMIN' } }, { name: 'Prof', email: 'p@test.edu', mobile: '9876543210' }),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockPrisma.users.upsert).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('getBatches (GET /batches) - Batch B Institution Resolution', () => {
+    it('resolves actual institutionName from DB and returns null when missing', async () => {
+      mockPrisma.$queryRaw = vi.fn().mockResolvedValue([]);
+      mockPrisma.batches = {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            id: 'b-amer',
+            name: 'American Batch',
+            code: 'BAT-1',
+            tenantId: 'inst-amer',
+            courseId: 'c-1',
+            batchInstitutions: [{ institutionId: 'inst-amer' }],
+            batchSchedules: [],
+            enrollments: [],
+            liveClasses: [],
+          },
+          {
+            id: 'b-lions',
+            name: 'Lions Batch',
+            code: 'BAT-2',
+            tenantId: 'inst-lions',
+            courseId: 'c-1',
+            batchInstitutions: [{ institutionId: 'inst-lions' }],
+            batchSchedules: [],
+            enrollments: [],
+            liveClasses: [],
+          },
+          {
+            id: 'b-none',
+            name: 'Orphan Batch',
+            code: 'BAT-3',
+            tenantId: null,
+            courseId: 'c-1',
+            batchInstitutions: [],
+            batchSchedules: [],
+            enrollments: [],
+            liveClasses: [],
+          },
+        ]),
+        count: vi.fn().mockResolvedValue(3),
+      };
+      mockPrisma.courses = { findMany: vi.fn().mockResolvedValue([]) };
+      mockPrisma.institutions.findMany = vi.fn().mockResolvedValue([
+        { id: 'inst-amer', name: 'The American College' },
+        { id: 'inst-lions', name: 'Sivakasi Lions Matriculation Higher Secondary School' },
+      ]);
+
+      const res = await controller.getBatches({ user: { role: 'SUPER_ADMIN' } });
+      expect(res.data).toHaveLength(3);
+      expect(res.data.find((b: any) => b.id === 'b-amer')?.institutionName).toBe('The American College');
+      expect(res.data.find((b: any) => b.id === 'b-lions')?.institutionName).toBe(
+        'Sivakasi Lions Matriculation Higher Secondary School',
+      );
+      expect(res.data.find((b: any) => b.id === 'b-none')?.institutionName).toBeNull();
+      expect(res.data.find((b: any) => b.id === 'b-none')?.institutionId).toBeNull();
+    });
+  });
+
+  describe('Group C1.2 - Tenant-Scoped Write Endpoints', () => {
+    it('submitBulkPaymentUnlock: locks COLLEGE_ADMIN to JWT campusId and allows FINANCE', async () => {
+      mockPrisma.collegeBulkFeePayments = {
+        create: vi.fn().mockResolvedValue({ id: 'pay-1', institutionId: 'inst-campus-1' }),
+      };
+      await controller.submitBulkPaymentUnlock(
+        { user: { role: 'COLLEGE_ADMIN', campusId: 'inst-campus-1' } },
+        { totalStudentsCount: 10 },
+      );
+      expect(mockPrisma.collegeBulkFeePayments.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ institutionId: 'inst-campus-1' }),
+        }),
+      );
+
+      await expect(
+        controller.submitBulkPaymentUnlock(
+          { user: { role: 'COLLEGE_ADMIN', campusId: 'inst-campus-1' } },
+          { institutionId: 'other-inst' },
+        ),
+      ).rejects.toThrow(ForbiddenException);
+
+      await expect(
+        controller.submitBulkPaymentUnlock({ user: { role: 'STUDENT', campusId: 'inst-campus-1' } }, {}),
+      ).rejects.toThrow(ForbiddenException);
+
+      await controller.submitBulkPaymentUnlock(
+        { user: { role: 'FINANCE' } },
+        { institutionId: 'inst-amer', totalStudentsCount: 5 },
+      );
+      expect(mockPrisma.collegeBulkFeePayments.create).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ institutionId: 'inst-amer' }),
+        }),
+      );
+    });
+
+    it('bookSpeakingVivaSlot: allows STUDENT/TUTOR with JWT tenant and rejects FINANCE/cross-tenant', async () => {
+      mockPrisma.oneToOneHumanSessions = {
+        create: vi.fn().mockResolvedValue({ id: 'viva-1', institutionId: 'inst-campus-1' }),
+      };
+      await controller.bookSpeakingVivaSlot(
+        { user: { role: 'STUDENT', sub: 'stu-1', campusId: 'inst-campus-1' } },
+        {},
+      );
+      expect(mockPrisma.oneToOneHumanSessions.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ institutionId: 'inst-campus-1', studentUserId: 'stu-1' }),
+        }),
+      );
+
+      await expect(
+        controller.bookSpeakingVivaSlot(
+          { user: { role: 'STUDENT', sub: 'stu-1', campusId: 'inst-campus-1' } },
+          { institutionId: 'other-inst' },
+        ),
+      ).rejects.toThrow(ForbiddenException);
+
+      await expect(
+        controller.bookSpeakingVivaSlot({ user: { role: 'FINANCE', campusId: 'inst-campus-1' } }, {}),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('createCourse: locks COLLEGE_ADMIN to JWT campusId and rejects FINANCE/STUDENT/invalid institution', async () => {
+      mockPrisma.courses = { create: vi.fn().mockResolvedValue({ id: 'crs-1' }) };
+      const res: any = await controller.createCourse(
+        { user: { role: 'COLLEGE_ADMIN', campusId: 'inst-campus-1' } },
+        { name: 'French A1' },
+      );
+      expect(res.data.collegeId).toBe('inst-campus-1');
+
+      await expect(
+        controller.createCourse({ user: { role: 'FINANCE', campusId: 'inst-campus-1' } }, { name: 'X' }),
+      ).rejects.toThrow(ForbiddenException);
+
+      await expect(
+        controller.createCourse({ user: { role: 'STUDENT', campusId: 'inst-campus-1' } }, { name: 'X' }),
+      ).rejects.toThrow(ForbiddenException);
+
+      mockPrisma.institutions.findUnique.mockResolvedValueOnce(null);
+      await expect(
+        controller.createCourse({ user: { role: 'SUPER_ADMIN' } }, { name: 'X', collegeId: 'missing' }),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('createBatch: locks COLLEGE_ADMIN to JWT campusId and rejects missing tenant/FINANCE/STUDENT', async () => {
+      mockPrisma.courses = { findUnique: vi.fn().mockResolvedValue({ id: 'c-1', tenantId: 'inst-campus-2', name: 'French' }) };
+      mockPrisma.courseDurationPatterns = { findFirst: vi.fn().mockResolvedValue({ id: 'pat-1' }) };
+      mockPrisma.batches = { create: vi.fn().mockResolvedValue({ id: 'bat-1', tenantId: 'inst-campus-2' }) };
+      const res: any = await controller.createBatch(
+        { user: { role: 'COLLEGE_ADMIN', campusId: 'inst-campus-2', sub: 'adm-2' } },
+        { name: 'Morning Batch', courseId: 'c-1' },
+      );
+      expect(res.data.tenantId).toBe('inst-campus-2');
+
+      await expect(
+        controller.createBatch({ user: { role: 'COLLEGE_ADMIN' } }, { name: 'No Tenant' }),
+      ).rejects.toThrow(ForbiddenException);
+
+      await expect(
+        controller.createBatch({ user: { role: 'FINANCE', campusId: 'inst-campus-2' } }, { name: 'X' }),
+      ).rejects.toThrow(ForbiddenException);
+
+      await expect(
+        controller.createBatch({ user: { role: 'STUDENT', campusId: 'inst-campus-2' } }, { name: 'X' }),
+      ).rejects.toThrow(ForbiddenException);
+    });
+  });
+
+  describe('Step 1 - Critical Endpoint Security & Password Hashing', () => {
+    it('assignFaculty: rejects STUDENT/cross-tenant faculty/batch/course and persists via batchTutors.upsert', async () => {
+      await expect(
+        controller.assignFaculty({ user: { role: 'STUDENT', campusId: 'inst-1' } }, { facultyId: 'f1', batchId: 'b1' }),
+      ).rejects.toThrow(ForbiddenException);
+
+      mockPrisma.users.findUnique = vi.fn().mockResolvedValue(null);
+      mockPrisma.batches = { findUnique: vi.fn().mockResolvedValue({ id: 'b1', tenantId: 'inst-campus-1', name: 'B1' }) };
+      await expect(
+        controller.assignFaculty({ user: { role: 'COLLEGE_ADMIN', campusId: 'inst-campus-1' } }, { facultyId: 'missing', batchId: 'b1' }),
+      ).rejects.toThrow(NotFoundException);
+
+      mockPrisma.users.findUnique = vi.fn().mockResolvedValue({ id: 'f1', tenantId: 'other-inst' });
+      await expect(
+        controller.assignFaculty({ user: { role: 'COLLEGE_ADMIN', campusId: 'inst-campus-1' } }, { facultyId: 'f1', batchId: 'b1' }),
+      ).rejects.toThrow(ForbiddenException);
+
+      mockPrisma.users.findUnique = vi.fn().mockResolvedValue({ id: 'f1', tenantId: 'inst-campus-1', firstName: 'Dr', lastName: 'A' });
+      mockPrisma.batchTutors = { upsert: vi.fn().mockResolvedValue({ id: 'bt-1', batchId: 'b1', tutorUserId: 'f1' }) };
+      const res: any = await controller.assignFaculty(
+        { user: { role: 'COLLEGE_ADMIN', campusId: 'inst-campus-1' } },
+        { facultyId: 'f1', batchId: 'b1' },
+      );
+      expect(mockPrisma.batchTutors.upsert).toHaveBeenCalledTimes(1);
+      expect(res.data.tenantId).toBe('inst-campus-1');
+    });
+
+    it('getStudentLearning: uses JWT sub for STUDENT and returns only own enrollments', async () => {
+      mockPrisma.studentBatchEnrollments = {
+        findMany: vi.fn().mockResolvedValue([
+          { batch: { id: 'b-own', course: { id: 'c-own', name: 'French A1' } } },
+        ]),
+      };
+      const res: any = await controller.getStudentLearning({ user: { role: 'STUDENT', sub: 'stu-A' } });
+      expect(mockPrisma.studentBatchEnrollments.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { studentUserId: 'stu-A', status: 'ACTIVE' } }),
+      );
+      expect(res.data.enrolledCourses[0].id).toBe('c-own');
+
+      await expect(
+        controller.getStudentLearning({ user: { role: 'PARENT', sub: 'par-1' } }),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('getStudentProfile: locks STUDENT to JWT sub (ignores query email/id)', async () => {
+      mockPrisma.users.findFirst = vi.fn().mockResolvedValue({
+        id: 'stu-A',
+        email: 'a@test.edu',
+        firstName: 'Student',
+        lastName: 'A',
+        tenant: { name: 'Campus A' },
+      });
+      await controller.getStudentProfile(
+        { user: { role: 'STUDENT', sub: 'stu-A' } },
+        'other@test.edu',
+        'stu-B',
+      );
+      expect(mockPrisma.users.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: 'stu-A' } }),
+      );
+    });
+
+    it('getBatchStudents: rejects STUDENT (403) and blocks cross-tenant batch access', async () => {
+      await expect(
+        controller.getBatchStudents({ user: { role: 'STUDENT', campusId: 'inst-1' } }, 'b-1'),
+      ).rejects.toThrow(ForbiddenException);
+
+      mockPrisma.batches = {
+        findUnique: vi.fn().mockResolvedValue({ tenantId: 'other-tenant' }),
+      };
+      await expect(
+        controller.getBatchStudents({ user: { role: 'COLLEGE_ADMIN', campusId: 'inst-1' } }, 'b-other'),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('saveAttendance: rejects STUDENT (403), cross-tenant student/batch, invalid status, and persists via $transaction', async () => {
+      await expect(
+        controller.saveAttendance({ user: { role: 'STUDENT', campusId: 'inst-1' } }, { studentId: 's1', classId: 'lc-1' }),
+      ).rejects.toThrow(ForbiddenException);
+
+      await expect(
+        controller.saveAttendance({ user: { role: 'TUTOR', campusId: 'inst-campus-1' } }, { studentId: 's1', classId: 'lc-1', status: 'BOGUS' }),
+      ).rejects.toThrow(BadRequestException);
+
+      mockPrisma.users.findUnique = vi.fn().mockResolvedValue({ id: 's1', tenantId: 'other-tenant' });
+      mockPrisma.liveClasses = { findUnique: vi.fn().mockResolvedValue({ id: 'lc-1', batch: { id: 'b1', tenantId: 'inst-campus-1' } }) };
+      await expect(
+        controller.saveAttendance({ user: { role: 'TUTOR', campusId: 'inst-campus-1' } }, { studentId: 's1', classId: 'lc-1', status: 'PRESENT' }),
+      ).rejects.toThrow(ForbiddenException);
+
+      mockPrisma.users.findUnique = vi.fn().mockResolvedValue({ id: 's1', tenantId: 'inst-campus-1' });
+      mockPrisma.attendanceSessions = { upsert: vi.fn().mockResolvedValue({ id: 'att-1' }) };
+      mockPrisma.$transaction = vi.fn().mockResolvedValue([{ id: 'att-1' }]);
+
+      const res: any = await controller.saveAttendance(
+        { user: { role: 'TUTOR', campusId: 'inst-campus-1' } },
+        { studentId: 's1', classId: 'lc-1', status: 'PRESENT' },
+      );
+      expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(res.status).toBe('success');
+      expect(res.total).toBe(1);
+    });
+
+    it('getAttendance: enforces role allowlist, student sub isolation, and campus tenant isolation', async () => {
+      await expect(
+        controller.getAttendance({ user: { role: 'PARENT', campusId: 'inst-1' } }),
+      ).rejects.toThrow(ForbiddenException);
+
+      await expect(
+        controller.getAttendance({ user: { role: 'COLLEGE_ADMIN' } }),
+      ).rejects.toThrow(ForbiddenException);
+
+      mockPrisma.attendanceSessions = {
+        findMany: vi.fn().mockResolvedValue([]),
+      };
+
+      await controller.getAttendance({ user: { role: 'STUDENT', sub: 'stu-A' } });
+      expect(mockPrisma.attendanceSessions.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { studentUserId: 'stu-A' } }),
+      );
+
+      await controller.getAttendance({ user: { role: 'COLLEGE_ADMIN', campusId: 'inst-amer' } });
+      expect(mockPrisma.attendanceSessions.findMany).toHaveBeenLastCalledWith(
+        expect.objectContaining({ where: { liveClass: { batch: { tenantId: 'inst-amer' } } } }),
+      );
+    });
+
+    it('getStudents (P0.1): rejects campus user with missing tenant (403) before any Prisma query', async () => {
+      mockPrisma.users.findMany = vi.fn();
+      await expect(
+        controller.getStudents({ user: { role: 'COLLEGE_ADMIN' } }),
+      ).rejects.toThrow(ForbiddenException);
+      expect(mockPrisma.users.findMany).not.toHaveBeenCalled();
+    });
+
+    it('getStudents (P0.1): enforces DB-only explicit ID lookups, tenant/batch/course filters, no fabricated fields, 503 on DB error, and accurate pagination', async () => {
+      mockPrisma.institutions = { findFirst: vi.fn().mockResolvedValue({ id: 'inst-1' }) };
+      mockPrisma.batches = {
+        findMany: vi.fn()
+          .mockResolvedValueOnce([{ id: 'batch-1' }])
+          .mockResolvedValueOnce([{ id: 'batch-1', name: 'French A1', courseId: 'course-1', tenantId: 'inst-1' }]),
+      };
+      mockPrisma.studentBatchEnrollments = {
+        findMany: vi.fn()
+          .mockResolvedValueOnce([{ studentUserId: 'stu-1' }, { studentUserId: 'stu-2' }])
+          .mockResolvedValueOnce([{ studentUserId: 'stu-1', batchId: 'batch-1', tenantId: 'inst-1' }]),
+      };
+      mockPrisma.courses = {
+        findMany: vi.fn().mockResolvedValue([{ id: 'course-1', name: 'French Foundation', code: 'FR-A1' }]),
+      };
+      mockPrisma.users.findMany = vi.fn().mockResolvedValue([
+        {
+          id: 'stu-1',
+          firstName: 'Kavya',
+          lastName: 'Nair',
+          email: 'kavya@isml.edu',
+          phone: null,
+          tenantId: 'inst-1',
+          status: 'ACTIVE',
+          createdAt: new Date('2026-01-01T00:00:00.000Z'),
+          tenant: { name: 'Campus One' },
+          studentProfile: null,
+        },
+        {
+          id: 'stu-2',
+          firstName: 'Rohan',
+          lastName: 'Das',
+          email: 'rohan@isml.edu',
+          phone: null,
+          tenantId: 'inst-1',
+          status: 'ACTIVE',
+          createdAt: new Date('2026-01-02T00:00:00.000Z'),
+          tenant: { name: 'Campus One' },
+          studentProfile: null,
+        },
+      ]);
+      mockPrisma.users.count = vi.fn().mockResolvedValue(5);
+
+      const res: any = await controller.getStudents(
+        { user: { role: 'COLLEGE_ADMIN', campusId: 'inst-1' } },
+        'course-1',
+        undefined,
+        'other-tenant-ignored',
+        undefined,
+        'batch-1',
+        undefined,
+        '1',
+        '1',
+      );
+
+      expect(mockPrisma.users.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            userType: 'STUDENT',
+            tenantId: 'inst-1',
+            id: { in: ['stu-1', 'stu-2'] },
+          }),
+        }),
+      );
+      expect(res.total).toBe(5);
+      expect(res.hasMore).toBe(true);
+      expect(res.nextCursor).toBe('stu-1');
+      expect(res.data).toHaveLength(1);
+      expect(res.data[0]).toEqual(
+        expect.objectContaining({
+          id: 'stu-1',
+          studentId: null,
+          mobile: null,
+          avatarUrl: null,
+          departmentId: null,
+          programId: 'course-1',
+          programName: 'French Foundation',
+          batchId: 'batch-1',
+          batchName: 'French A1',
+          gender: null,
+          admissionYear: null,
+          academicYear: null,
+          credentialsDelivered: null,
+        }),
+      );
+
+      // Global role remains allowed without campusId
+      mockPrisma.users.findMany = vi.fn().mockResolvedValue([]);
+      mockPrisma.users.count = vi.fn().mockResolvedValue(0);
+      const globalRes: any = await controller.getStudents({ user: { role: 'SUPER_ADMIN' } });
+      expect(globalRes.status).toBe('success');
+      expect(globalRes.total).toBe(0);
+
+      // Institution lookup failure returns controlled 503
+      mockPrisma.institutions = { findFirst: vi.fn().mockRejectedValue(new Error('DB down')) };
+      await expect(
+        controller.getStudents({ user: { role: 'COLLEGE_ADMIN', campusId: 'inst-1' } }),
+      ).rejects.toThrow('Unable to load students.');
+    });
+
+    it('getStudentProfile (P0.1): returns 404 when user not found and 503 on DB error', async () => {
+      mockPrisma.users.findFirst = vi.fn().mockResolvedValue(null);
+      await expect(
+        controller.getStudentProfile({ user: { role: 'STUDENT', sub: 'missing-stu' } }),
+      ).rejects.toThrow('Student profile not found.');
+
+      mockPrisma.users.findFirst = vi.fn().mockRejectedValue(new Error('DB down'));
+      await expect(
+        controller.getStudentProfile({ user: { role: 'STUDENT', sub: 'stu-1' } }),
+      ).rejects.toThrow('Unable to load student profile.');
+    });
+
+    it('getBatchStudents (P0.1): enforces 404, 403 tenant isolation, DB-only enrollments, and 503 on DB error', async () => {
+      await expect(
+        controller.getBatchStudents({ user: { role: 'TUTOR' } }, 'batch-1'),
+      ).rejects.toThrow(ForbiddenException);
+
+      mockPrisma.batches = { findUnique: vi.fn().mockResolvedValue(null) };
+      await expect(
+        controller.getBatchStudents({ user: { role: 'TUTOR', campusId: 'inst-1' } }, 'batch-missing'),
+      ).rejects.toThrow('Batch not found.');
+
+      mockPrisma.batches = { findUnique: vi.fn().mockResolvedValue({ id: 'batch-1', tenantId: 'inst-2' }) };
+      await expect(
+        controller.getBatchStudents({ user: { role: 'TUTOR', campusId: 'inst-1' } }, 'batch-1'),
+      ).rejects.toThrow(ForbiddenException);
+
+      mockPrisma.batches = { findUnique: vi.fn().mockResolvedValue({ id: 'batch-1', tenantId: 'inst-1' }) };
+      mockPrisma.studentBatchEnrollments = {
+        findMany: vi.fn().mockResolvedValue([{ studentUserId: 'stu-1' }]),
+      };
+      mockPrisma.users.findMany = vi.fn().mockResolvedValue([
+        {
+          id: 'stu-1',
+          firstName: 'Ananya',
+          lastName: 'Rao',
+          email: 'ananya@isml.edu',
+          phone: null,
+          studentProfile: { studentCode: 'ISML-001' },
+          tenant: { name: 'Campus One' },
+        },
+      ]);
+
+      const res: any = await controller.getBatchStudents(
+        { user: { role: 'TUTOR', campusId: 'inst-1' } },
+        'batch-1',
+      );
+      expect(mockPrisma.studentBatchEnrollments.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { batchId: 'batch-1', status: 'ACTIVE' } }),
+      );
+      expect(res.total).toBe(1);
+      expect(res.data[0].name).toBe('Ananya Rao');
+      expect(res.data[0].rollNo).toBe('ISML-001');
+
+      mockPrisma.batches.findUnique = vi.fn().mockRejectedValue(new Error('DB down'));
+      await expect(
+        controller.getBatchStudents({ user: { role: 'TUTOR', campusId: 'inst-1' } }, 'batch-1'),
+      ).rejects.toThrow('Unable to load batch students.');
+    });
+
+    it('P0.2 Batch 1A (Users): enforces RBAC, tenant isolation, privilege escalation block, and 404/403 on update/delete', async () => {
+      await expect(controller.getUsers({ user: { role: 'STUDENT', campusId: 'inst-1' } })).rejects.toThrow(ForbiddenException);
+      await expect(controller.getUsers({ user: { role: 'COLLEGE_ADMIN' } })).rejects.toThrow(ForbiddenException);
+
+      mockPrisma.users.findMany = vi.fn().mockResolvedValue([]);
+      await controller.getUsers({ user: { role: 'COLLEGE_ADMIN', campusId: 'inst-1' } }, undefined, 'inst-other');
+      expect(mockPrisma.users.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: expect.objectContaining({ tenantId: 'inst-1' }) }),
+      );
+
+      await expect(
+        controller.createUser(
+          { user: { role: 'COLLEGE_ADMIN', campusId: 'inst-1' } },
+          { email: 'x@isml.edu', roleCode: 'SUPER_ADMIN' },
+        ),
+      ).rejects.toThrow(ForbiddenException);
+
+      mockPrisma.users.findUnique = vi.fn().mockResolvedValue(null);
+      await expect(
+        controller.updateUser({ user: { role: 'COLLEGE_ADMIN', campusId: 'inst-1' } }, 'u-missing', { firstName: 'A' }),
+      ).rejects.toThrow('User not found.');
+
+      mockPrisma.users.findUnique = vi.fn().mockResolvedValue({ id: 'u-2', tenantId: 'inst-2', isSuperAdmin: false });
+      await expect(
+        controller.deleteUser({ user: { role: 'COLLEGE_ADMIN', campusId: 'inst-1' } }, 'u-2'),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('P0.2 Batch 1A (Roles): enforces RBAC, tenant isolation, non-editable/non-deletable guards, and 404', async () => {
+      await expect(controller.getRoles({ user: { role: 'TUTOR', campusId: 'inst-1' } })).rejects.toThrow(ForbiddenException);
+      await expect(controller.getRoles({ user: { role: 'COLLEGE_ADMIN' } })).rejects.toThrow(ForbiddenException);
+
+      mockPrisma.roles = { findMany: vi.fn().mockResolvedValue([]) };
+      await controller.getRoles({ user: { role: 'COLLEGE_ADMIN', campusId: 'inst-1' } });
+      expect(mockPrisma.roles.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { tenantId: 'inst-1' } }),
+      );
+
+      mockPrisma.roles = { findUnique: vi.fn().mockResolvedValue({ id: 'r-1', tenantId: 'inst-2', isEditable: true }) };
+      await expect(
+        controller.updateRolePermissions({ user: { role: 'COLLEGE_ADMIN', campusId: 'inst-1' } }, 'r-1', { permissions: ['READ'] }),
+      ).rejects.toThrow(ForbiddenException);
+
+      mockPrisma.roles = { findUnique: vi.fn().mockResolvedValue({ id: 'r-sys', tenantId: 'inst-1', isDeletable: false }) };
+      await expect(
+        controller.deleteRole({ user: { role: 'SUPER_ADMIN' } }, 'r-sys'),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('P0 Faculty (GET/POST/DELETE): enforces RBAC, tenant isolation, DB-only reads, no pre-auth mutation, and no plaintext password', async () => {
+      await expect(controller.getFaculty({ user: { role: 'STUDENT', campusId: 'inst-1' } })).rejects.toThrow(ForbiddenException);
+      await expect(controller.getFaculty({ user: { role: 'COLLEGE_ADMIN' } })).rejects.toThrow(ForbiddenException);
+
+      mockPrisma.users.findMany = vi.fn().mockResolvedValue([
+        {
+          id: 'tut-1',
+          firstName: 'Claire',
+          lastName: 'Dubois',
+          email: 'claire@isml.edu',
+          phone: null,
+          status: 'ACTIVE',
+          tutorProfile: null,
+          tenant: { name: 'Campus One' },
+        },
+      ]);
+      mockPrisma.liveClasses = { findMany: vi.fn().mockResolvedValue([]) };
+
+      const facRes: any = await controller.getFaculty({ user: { role: 'COLLEGE_ADMIN', campusId: 'inst-1' } }, 'other-inst');
+      expect(mockPrisma.users.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { userType: 'TUTOR', tenantId: 'inst-1' },
+        }),
+      );
+      expect(facRes.data[0].mobile).toBeNull();
+      expect(facRes.data[0].avatarUrl).toBeNull();
+      expect(facRes.data[0].nativeCountry).toBeNull();
+
+      await expect(
+        controller.createFaculty(
+          { user: { role: 'STUDENT', campusId: 'inst-1' } },
+          { email: 'newtut@isml.edu', mobile: '9876543210' },
+        ),
+      ).rejects.toThrow(ForbiddenException);
+
+      mockPrisma.users.findUnique = vi.fn().mockResolvedValue({ id: 'tut-2', userType: 'TUTOR', tenantId: 'inst-2' });
+      await expect(
+        controller.deleteFaculty({ user: { role: 'COLLEGE_ADMIN', campusId: 'inst-1' } }, 'tut-2'),
+      ).rejects.toThrow(ForbiddenException);
+
+      mockPrisma.users.findUnique = vi.fn().mockResolvedValue(null);
+      await expect(
+        controller.deleteFaculty({ user: { role: 'SUPER_ADMIN' } }, 'tut-missing'),
+      ).rejects.toThrow('Tutor not found.');
+
+      mockPrisma.users.findUnique = vi.fn().mockResolvedValue({ id: 'tut-1', userType: 'TUTOR', tenantId: 'inst-1' });
+      mockPrisma.users.update = vi.fn().mockResolvedValue({ id: 'tut-1', status: 'INACTIVE' });
+      const deactRes: any = await controller.deleteFaculty({ user: { role: 'COLLEGE_ADMIN', campusId: 'inst-1' } }, 'tut-1');
+      expect(mockPrisma.users.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'tut-1' },
+          data: expect.objectContaining({ status: 'INACTIVE' }),
+        }),
+      );
+      expect(deactRes.status).toBe('success');
+
+      // Transaction rollback on tutorProfiles.upsert failure -> 503 and no broadcast
+      const broadcastSpy = vi.spyOn(PortalsDataController, 'broadcastEvent');
+      mockPrisma.tutorProfiles.upsert = vi.fn().mockRejectedValue(new Error('Profile write failed'));
+      await expect(
+        controller.createFaculty(
+          { user: { role: 'COLLEGE_ADMIN', campusId: 'inst-1' } },
+          { email: 'failtut@isml.edu', mobile: '9876543210' },
+        ),
+      ).rejects.toThrow('Unable to submit tutor onboarding request.');
+      expect(broadcastSpy).not.toHaveBeenCalled();
+      broadcastSpy.mockRestore();
+    });
+
+    it('Batch A (GET /batches): enforces 403 on missing tenant, tenant-scoped DB query, no fabricated defaults, pagination, and 503 on DB error', async () => {
+      mockPrisma.batches = { findMany: vi.fn(), count: vi.fn() };
+      await expect(
+        controller.getBatches({ user: { role: 'COLLEGE_ADMIN' } }),
+      ).rejects.toThrow(ForbiddenException);
+      expect(mockPrisma.batches.findMany).not.toHaveBeenCalled();
+
+      mockPrisma.batches.findMany = vi.fn().mockResolvedValue([
+        {
+          id: 'b-1',
+          name: 'French A1',
+          code: 'FR-A1',
+          tenantId: 'inst-1',
+          courseId: 'c-1',
+          maxStudents: null,
+          status: 'ONGOING',
+          batchInstitutions: [],
+          liveClasses: [],
+        },
+        {
+          id: 'b-2',
+          name: 'French A2',
+          code: 'FR-A2',
+          tenantId: 'inst-1',
+          courseId: 'c-1',
+          maxStudents: 40,
+          status: 'UPCOMING',
+          batchInstitutions: [],
+          liveClasses: [],
+        },
+      ]);
+      mockPrisma.batches.count = vi.fn().mockResolvedValue(4);
+      mockPrisma.institutions = { findMany: vi.fn().mockResolvedValue([{ id: 'inst-1', name: 'Campus One' }]) };
+      mockPrisma.courses = { findMany: vi.fn().mockResolvedValue([{ id: 'c-1', name: 'French', displayName: 'French Immersion' }]) };
+
+      const res: any = await controller.getBatches(
+        { user: { role: 'COLLEGE_ADMIN', campusId: 'inst-1' } },
+        undefined,
+        undefined,
+        'other-inst-ignored',
+        '1',
+        '1',
+      );
+      expect(mockPrisma.batches.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            OR: [
+              { tenantId: 'inst-1' },
+              { batchInstitutions: { some: { institutionId: 'inst-1' } } },
+            ],
+          }),
+        }),
+      );
+      expect(res.total).toBe(4);
+      expect(res.hasMore).toBe(true);
+      expect(res.nextCursor).toBe('b-1');
+      expect(res.data[0]).toEqual(
+        expect.objectContaining({
+          id: 'b-1',
+          programName: 'French Immersion',
+          departmentName: null,
+          academicYear: null,
+          admissionYear: null,
+          graduationYear: null,
+          studentsCount: null,
+          batchTiming: null,
+          scheduleDays: [],
+          assignedFacultyName: null,
+          status: 'ACTIVE',
+        }),
+      );
+
+      mockPrisma.batches.findMany = vi.fn().mockRejectedValue(new Error('DB down'));
+      await expect(
+        controller.getBatches({ user: { role: 'SUPER_ADMIN' } }),
+      ).rejects.toThrow('Unable to load batches.');
+    });
+
+    it('Batch B (POST /batches): validates course/faculty tenant ownership, uses $transaction, and broadcasts only after commit', async () => {
+      await expect(
+        controller.createBatch({ user: { role: 'COLLEGE_ADMIN', campusId: 'inst-1', sub: 'adm-1' } }, { name: '' }),
+      ).rejects.toThrow(BadRequestException);
+
+      mockPrisma.courses = { findUnique: vi.fn().mockResolvedValue(null) };
+      await expect(
+        controller.createBatch(
+          { user: { role: 'COLLEGE_ADMIN', campusId: 'inst-1', sub: 'adm-1' } },
+          { name: 'French A1', courseId: 'c-missing' },
+        ),
+      ).rejects.toThrow('Course not found.');
+
+      mockPrisma.courses = { findUnique: vi.fn().mockResolvedValue({ id: 'c-1', tenantId: 'inst-2', name: 'French' }) };
+      await expect(
+        controller.createBatch(
+          { user: { role: 'COLLEGE_ADMIN', campusId: 'inst-1', sub: 'adm-1' } },
+          { name: 'French A1', courseId: 'c-1' },
+        ),
+      ).rejects.toThrow(ForbiddenException);
+
+      mockPrisma.courses = { findUnique: vi.fn().mockResolvedValue({ id: 'c-1', tenantId: 'inst-1', name: 'French' }) };
+      mockPrisma.users.findUnique = vi.fn().mockResolvedValue({ id: 'tut-2', userType: 'TUTOR', tenantId: 'inst-2' });
+      await expect(
+        controller.createBatch(
+          { user: { role: 'COLLEGE_ADMIN', campusId: 'inst-1', sub: 'adm-1' } },
+          { name: 'French A1', courseId: 'c-1', assignedFacultyId: 'tut-2' },
+        ),
+      ).rejects.toThrow(ForbiddenException);
+
+      mockPrisma.courseDurationPatterns = { findFirst: vi.fn().mockResolvedValue({ id: 'pat-1' }) };
+      const broadcastSpy = vi.spyOn(PortalsDataController, 'broadcastEvent');
+      mockPrisma.batches = { create: vi.fn().mockRejectedValue(new Error('DB write failed')) };
+      await expect(
+        controller.createBatch(
+          { user: { role: 'COLLEGE_ADMIN', campusId: 'inst-1', sub: 'adm-1' } },
+          { name: 'French A1', courseId: 'c-1' },
+        ),
+      ).rejects.toThrow('Unable to create batch.');
+      expect(broadcastSpy).not.toHaveBeenCalled();
+
+      mockPrisma.batches = { create: vi.fn().mockResolvedValue({ id: 'b-new', name: 'French A1', tenantId: 'inst-1' }) };
+      const okRes: any = await controller.createBatch(
+        { user: { role: 'COLLEGE_ADMIN', campusId: 'inst-1', sub: 'adm-1' } },
+        { name: 'French A1', courseId: 'c-1' },
+      );
+      expect(okRes.status).toBe('success');
+      expect(mockPrisma.approvalRequests.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ requestedByUserId: 'adm-1', institutionId: 'inst-1' }),
+        }),
+      );
+      expect(broadcastSpy).toHaveBeenCalledWith('BATCHES_UPDATED', expect.any(Object));
+      expect(broadcastSpy).toHaveBeenCalledWith('APPROVAL_SUBMITTED', expect.any(Object));
+      broadcastSpy.mockRestore();
+    });
+
+    it('Batch B.1 (POST /batches): enforces mandatory req.user.sub and student enrollment tenant validation', async () => {
+      await expect(
+        controller.createBatch({ user: { role: 'COLLEGE_ADMIN', campusId: 'inst-1' } }, { name: 'B1', courseId: 'c-1' }),
+      ).rejects.toThrow(ForbiddenException);
+
+      mockPrisma.courses = { findUnique: vi.fn().mockResolvedValue({ id: 'c-1', tenantId: 'inst-1', name: 'French' }) };
+      mockPrisma.courseDurationPatterns = { findFirst: vi.fn().mockResolvedValue({ id: 'pat-1' }) };
+
+      // Nonexistent / non-STUDENT ID -> 400
+      mockPrisma.users.findMany = vi.fn().mockResolvedValue([{ id: 's-1', userType: 'STUDENT', tenantId: 'inst-1' }]);
+      await expect(
+        controller.createBatch(
+          { user: { role: 'COLLEGE_ADMIN', campusId: 'inst-1', sub: 'adm-1' } },
+          { name: 'B1', courseId: 'c-1', studentIds: ['s-1', 's-missing'] },
+        ),
+      ).rejects.toThrow(BadRequestException);
+
+      // Cross-tenant student -> 403
+      mockPrisma.users.findMany = vi.fn().mockResolvedValue([{ id: 's-2', userType: 'STUDENT', tenantId: 'inst-2' }]);
+      await expect(
+        controller.createBatch(
+          { user: { role: 'COLLEGE_ADMIN', campusId: 'inst-1', sub: 'adm-1' } },
+          { name: 'B1', courseId: 'c-1', studentIds: ['s-2'] },
+        ),
+      ).rejects.toThrow(ForbiddenException);
+
+      // Duplicate valid same-tenant student IDs -> deduplicated before createMany
+      mockPrisma.users.findMany = vi.fn().mockResolvedValue([{ id: 's-1', userType: 'STUDENT', tenantId: 'inst-1' }]);
+      mockPrisma.batches = { create: vi.fn().mockResolvedValue({ id: 'b-dedup', name: 'B1', tenantId: 'inst-1' }) };
+      mockPrisma.studentBatchEnrollments = { createMany: vi.fn().mockResolvedValue({ count: 1 }) };
+      const okRes: any = await controller.createBatch(
+        { user: { role: 'COLLEGE_ADMIN', campusId: 'inst-1', sub: 'adm-1' } },
+        { name: 'B1', courseId: 'c-1', studentIds: ['s-1', 's-1'] },
+      );
+      expect(okRes.status).toBe('success');
+      expect(mockPrisma.studentBatchEnrollments.createMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: [expect.objectContaining({ studentUserId: 's-1', tenantId: 'inst-1' })],
+        }),
+      );
+    });
+
+    it('Batch C (POST /batches/:id/delete): enforces RBAC, tenant isolation, 404, soft-cancel (CANCELLED), 503 on DB error, and post-commit broadcast', async () => {
+      await expect(
+        controller.deleteBatch({ user: { role: 'STUDENT', campusId: 'inst-1' } }, 'b-1'),
+      ).rejects.toThrow(ForbiddenException);
+
+      await expect(
+        controller.deleteBatch({ user: { role: 'COLLEGE_ADMIN' } }, 'b-1'),
+      ).rejects.toThrow(ForbiddenException);
+
+      mockPrisma.batches = { findUnique: vi.fn().mockResolvedValue(null) };
+      await expect(
+        controller.deleteBatch({ user: { role: 'COLLEGE_ADMIN', campusId: 'inst-1' } }, 'b-missing'),
+      ).rejects.toThrow('Batch not found.');
+
+      mockPrisma.batches = { findUnique: vi.fn().mockResolvedValue({ id: 'b-2', tenantId: 'inst-2' }) };
+      await expect(
+        controller.deleteBatch({ user: { role: 'COLLEGE_ADMIN', campusId: 'inst-1' } }, 'b-2'),
+      ).rejects.toThrow(ForbiddenException);
+
+      const broadcastSpy = vi.spyOn(PortalsDataController, 'broadcastEvent');
+      mockPrisma.batches = {
+        findUnique: vi.fn().mockResolvedValue({ id: 'b-1', tenantId: 'inst-1' }),
+        update: vi.fn().mockRejectedValue(new Error('DB write failed')),
+      };
+      await expect(
+        controller.deleteBatch({ user: { role: 'COLLEGE_ADMIN', campusId: 'inst-1' } }, 'b-1'),
+      ).rejects.toThrow('Unable to delete batch.');
+      expect(broadcastSpy).not.toHaveBeenCalled();
+
+      mockPrisma.batches.update = vi.fn().mockResolvedValue({ id: 'b-1', status: 'CANCELLED' });
+      const okRes: any = await controller.deleteBatch(
+        { user: { role: 'COLLEGE_ADMIN', campusId: 'inst-1' } },
+        'b-1',
+      );
+      expect(okRes.status).toBe('success');
+      expect(mockPrisma.batches.update).toHaveBeenCalledWith({
+        where: { id: 'b-1' },
+        data: { status: 'CANCELLED' },
+      });
+      expect(broadcastSpy).toHaveBeenCalledWith('BATCHES_UPDATED');
+      broadcastSpy.mockRestore();
+    });
+
+    it('P0.2 Batch 1B (Institutions & Executive Metrics): enforces RBAC, tenant isolation, public onboarding validation, and soft-deactivation', async () => {
+      await expect(controller.getExecutiveMetrics({ user: { role: 'STUDENT', campusId: 'inst-1' } })).rejects.toThrow(ForbiddenException);
+      await expect(controller.getExecutiveMetrics({ user: { role: 'COLLEGE_ADMIN' } })).rejects.toThrow(ForbiddenException);
+
+      mockPrisma.institutions.count = vi.fn().mockResolvedValue(1);
+      mockPrisma.courses = { count: vi.fn().mockResolvedValue(2) };
+      mockPrisma.approvalRequests.count = vi.fn().mockResolvedValue(3);
+      mockPrisma.users.count = vi.fn().mockResolvedValue(10);
+      mockPrisma.batches = { count: vi.fn().mockResolvedValue(4) };
+      const metricsRes: any = await controller.getExecutiveMetrics({ user: { role: 'COLLEGE_ADMIN', campusId: 'inst-1' } }, 'other-inst');
+      expect(metricsRes.data.registeredInstitutions).toBe(1);
+      expect(mockPrisma.courses.count).toHaveBeenCalledWith({ where: { tenantId: 'inst-1' } });
+
+      await expect(controller.getInstitutions({ user: { role: 'COLLEGE_ADMIN' } })).rejects.toThrow(ForbiddenException);
+      mockPrisma.institutions.findMany = vi.fn().mockResolvedValue([{ id: 'inst-1', name: 'Campus One' }]);
+      await controller.getInstitutions({ user: { role: 'COLLEGE_ADMIN', campusId: 'inst-1' } });
+      expect(mockPrisma.institutions.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { status: 'ACTIVE', id: 'inst-1' } }),
+      );
+
+      await expect(controller.requestInstitutionOnboarding({ name: '' })).rejects.toThrow(BadRequestException);
+      const reqRes: any = await controller.requestInstitutionOnboarding({ name: 'New College', email: 'dean@new.edu' });
+      expect(reqRes.status).toBe('success');
+
+      await expect(
+        controller.createInstitution({ user: { role: 'COLLEGE_ADMIN', campusId: 'inst-1' } }, { name: 'X' }),
+      ).rejects.toThrow(ForbiddenException);
+
+      await expect(
+        controller.updateInstitution({ user: { role: 'COLLEGE_ADMIN', campusId: 'inst-1' } }, 'inst-2', { name: 'X' }),
+      ).rejects.toThrow(ForbiddenException);
+
+      await expect(
+        controller.deleteInstitution({ user: { role: 'COLLEGE_ADMIN', campusId: 'inst-1' } }, 'inst-1'),
+      ).rejects.toThrow(ForbiddenException);
+
+      mockPrisma.institutions.findUnique = vi.fn().mockResolvedValue({ id: 'inst-1' });
+      mockPrisma.institutions.update = vi.fn().mockResolvedValue({ id: 'inst-1', status: 'INACTIVE' });
+      const delInstRes: any = await controller.deleteInstitution({ user: { role: 'SUPER_ADMIN' } }, 'inst-1');
+      expect(delInstRes.status).toBe('success');
+      expect(mockPrisma.institutions.update).toHaveBeenCalledWith({
+        where: { id: 'inst-1' },
+        data: { status: 'INACTIVE' },
+      });
+    });
+
+    it('P0.2 Batch 2 (Academic Endpoints): enforces RBAC, tenant isolation, soft-archive for courses, and 400/403/404 on timetable/recordings/matrices', async () => {
+      await expect(controller.deleteCourse({ user: { role: 'STUDENT', campusId: 'inst-1' } }, 'c-1')).rejects.toThrow(ForbiddenException);
+      mockPrisma.courses = { findUnique: vi.fn().mockResolvedValue({ id: 'c-2', tenantId: 'inst-2' }) };
+      await expect(controller.deleteCourse({ user: { role: 'COLLEGE_ADMIN', campusId: 'inst-1' } }, 'c-2')).rejects.toThrow(ForbiddenException);
+
+      mockPrisma.courses = {
+        findUnique: vi.fn().mockResolvedValue({ id: 'c-1', tenantId: 'inst-1' }),
+        update: vi.fn().mockResolvedValue({ id: 'c-1', status: 'ARCHIVED' }),
+      };
+      const delCourseRes: any = await controller.deleteCourse({ user: { role: 'COLLEGE_ADMIN', campusId: 'inst-1' } }, 'c-1');
+      expect(delCourseRes.status).toBe('success');
+      expect(mockPrisma.courses.update).toHaveBeenCalledWith({ where: { id: 'c-1' }, data: { status: 'ARCHIVED' } });
+
+      await expect(controller.getTimetable({ user: { role: 'COLLEGE_ADMIN' } })).rejects.toThrow(ForbiddenException);
+      mockPrisma.timetables = { findMany: vi.fn().mockResolvedValue([]) };
+      await controller.getTimetable({ user: { role: 'COLLEGE_ADMIN', campusId: 'inst-1' } });
+      expect(mockPrisma.timetables.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { tenantId: 'inst-1' } }));
+
+      mockPrisma.batches = { findUnique: vi.fn().mockResolvedValue({ id: 'b-2', tenantId: 'inst-2' }) };
+      await expect(
+        controller.createTimetable({ user: { role: 'COLLEGE_ADMIN', campusId: 'inst-1' } }, { batchId: 'b-2' }),
+      ).rejects.toThrow(ForbiddenException);
+
+      await expect(controller.getRecordings({ user: { role: 'TUTOR' } })).rejects.toThrow(ForbiddenException);
+      mockPrisma.recordings = { findMany: vi.fn().mockResolvedValue([]) };
+      await controller.getRecordings({ user: { role: 'TUTOR', campusId: 'inst-1' } });
+      expect(mockPrisma.recordings.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { batch: { tenantId: 'inst-1' } } }),
+      );
+
+      await expect(
+        controller.createRecording({ user: { role: 'TUTOR', campusId: 'inst-1' } }, {}),
+      ).rejects.toThrow(BadRequestException);
+
+      await expect(controller.getSchoolCurriculumMatrix({ user: { role: 'PARENT' } })).rejects.toThrow(ForbiddenException);
+      await expect(controller.getCollegeCurriculumMatrix({ user: { role: 'PARENT' } })).rejects.toThrow(ForbiddenException);
+    });
+
+    it('P0.2 Batch 3 (Approvals, Queue, Admissions): enforces RBAC, tenant isolation, and 503 on DB error', async () => {
+      await expect(controller.getApprovals({ user: { role: 'STUDENT', campusId: 'inst-1' } })).rejects.toThrow(ForbiddenException);
+      await expect(controller.getApprovals({ user: { role: 'COLLEGE_ADMIN' } })).rejects.toThrow(ForbiddenException);
+
+      mockPrisma.approvalRequests.findMany = vi.fn().mockResolvedValue([]);
+      mockPrisma.courses = { findMany: vi.fn().mockResolvedValue([]) };
+      await controller.getApprovals({ user: { role: 'COLLEGE_ADMIN', campusId: 'inst-1' } });
+      expect(mockPrisma.approvalRequests.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: expect.objectContaining({ institutionId: 'inst-1' }) }),
+      );
+
+      await expect(
+        controller.reviewApproval({ user: { role: 'COLLEGE_ADMIN', campusId: 'inst-1' } }, 'appr-1', { action: 'APPROVED' }),
+      ).rejects.toThrow(ForbiddenException);
+
+      await expect(
+        controller.deleteApproval({ user: { role: 'COLLEGE_ADMIN', campusId: 'inst-1' } }, 'appr-1'),
+      ).rejects.toThrow(ForbiddenException);
+
+      expect(() => controller.getQueueTasks({ user: { role: 'STUDENT' } })).toThrow(ForbiddenException);
+      expect(() => controller.getQueueTaskStatus({ user: { role: 'STUDENT' } }, 't-1')).toThrow(ForbiddenException);
+
+      await expect(controller.getAdmissions({ user: { role: 'STUDENT', campusId: 'inst-1' } })).rejects.toThrow(ForbiddenException);
+      await expect(controller.getAdmissions({ user: { role: 'COLLEGE_ADMIN' } })).rejects.toThrow(ForbiddenException);
+
+      mockPrisma.admissionApplications = { findMany: vi.fn().mockResolvedValue([]) };
+      await controller.getAdmissions({ user: { role: 'COLLEGE_ADMIN', campusId: 'inst-1' } });
+      expect(mockPrisma.admissionApplications.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { tenantId: 'inst-1' } }),
+      );
+
+      await expect(
+        controller.registerAdmission({ user: { role: 'STUDENT', campusId: 'inst-1' } }, { email: 's@isml.edu' }),
+      ).rejects.toThrow(ForbiddenException);
+      await expect(
+        controller.registerBulkAdmissions({ user: { role: 'STUDENT', campusId: 'inst-1' } }, { students: [] }),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('P1 Queue Tenant Isolation: enforces missing tenant 403, tenant-scoped task list, and cross-tenant task status 403', async () => {
+      expect(() => controller.getQueueTasks({ user: { role: 'COLLEGE_ADMIN' } })).toThrow(ForbiddenException);
+      expect(() => controller.getQueueTaskStatus({ user: { role: 'COLLEGE_ADMIN' } }, 'q-1')).toThrow(ForbiddenException);
+
+      const { BulkNotificationQueueService } = await import('../notifications/bulk-queue.service');
+      const getAllSpy = vi.spyOn(BulkNotificationQueueService, 'getAllTasks').mockReturnValue([]);
+      controller.getQueueTasks({ user: { role: 'COLLEGE_ADMIN', campusId: 'inst-1' } });
+      expect(getAllSpy).toHaveBeenCalledWith('inst-1');
+      getAllSpy.mockRestore();
+
+      const getOneSpy = vi.spyOn(BulkNotificationQueueService, 'getTaskStatus').mockReturnValue({
+        id: 'q-2',
+        tenantId: 'inst-2',
+        batchRef: 'B2',
+        totalRecipients: 1,
+        processedCount: 1,
+        successCount: 1,
+        failedCount: 0,
+        status: 'COMPLETED',
+        recipients: [],
+        logs: [],
+      });
+      expect(() => controller.getQueueTaskStatus({ user: { role: 'COLLEGE_ADMIN', campusId: 'inst-1' } }, 'q-2')).toThrow(ForbiddenException);
+      getOneSpy.mockRestore();
+    });
+
+    it('P0.2 Batch 4 (Finance, Bulk Payments, Parents): enforces RBAC, tenant isolation, and 503 on DB error', async () => {
+      await expect(controller.getFeeStructures({ user: { role: 'STUDENT', campusId: 'inst-1' } })).rejects.toThrow(ForbiddenException);
+      await expect(controller.getFeeStructures({ user: { role: 'COLLEGE_ADMIN' } })).rejects.toThrow(ForbiddenException);
+      mockPrisma.feeStructures = { findMany: vi.fn().mockResolvedValue([]) };
+      await controller.getFeeStructures({ user: { role: 'COLLEGE_ADMIN', campusId: 'inst-1' } });
+      expect(mockPrisma.feeStructures.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { tenantId: 'inst-1' } }),
+      );
+
+      await expect(controller.getBulkPayments({ user: { role: 'TUTOR', campusId: 'inst-1' } })).rejects.toThrow(ForbiddenException);
+      await expect(controller.getBulkPayments({ user: { role: 'COLLEGE_ADMIN' } })).rejects.toThrow(ForbiddenException);
+      mockPrisma.collegeBulkFeePayments = { findMany: vi.fn().mockResolvedValue([]) };
+      await controller.getBulkPayments({ user: { role: 'COLLEGE_ADMIN', campusId: 'inst-1' } });
+      expect(mockPrisma.collegeBulkFeePayments.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { institutionId: 'inst-1' } }),
+      );
+
+      await expect(controller.getParentsDirectory({ user: { role: 'STUDENT', campusId: 'inst-1' } })).rejects.toThrow(ForbiddenException);
+      await expect(controller.getParentsDirectory({ user: { role: 'COLLEGE_ADMIN' } })).rejects.toThrow(ForbiddenException);
+      mockPrisma.parentStudentLinks = { findMany: vi.fn().mockResolvedValue([]) };
+      mockPrisma.users.findMany = vi.fn().mockResolvedValue([]);
+      mockPrisma.studentProfiles = { findMany: vi.fn().mockResolvedValue([]) };
+      await controller.getParentsDirectory({ user: { role: 'COLLEGE_ADMIN', campusId: 'inst-1' } }, 'other-inst');
+      expect(mockPrisma.parentStudentLinks.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { tenantId: 'inst-1' } }),
+      );
+    });
+
+    it('P0.2 Batch 5 (Career Portal): enforces RBAC, student sub privacy lock, webinar admin guards, and tenant-scoped resumes', async () => {
+      await expect(controller.getCareerJobs({ user: { role: 'PARENT' } })).rejects.toThrow(ForbiddenException);
+      await expect(controller.getCareerWebinars({ user: { role: 'PARENT' } })).rejects.toThrow(ForbiddenException);
+      await expect(controller.createCareerWebinar({ user: { role: 'STUDENT' } }, {})).rejects.toThrow(ForbiddenException);
+      await expect(controller.deleteCareerWebinar({ user: { role: 'STUDENT' } }, 'w-1')).rejects.toThrow(ForbiddenException);
+      await expect(controller.getAllCareerResumes({ user: { role: 'STUDENT' } })).rejects.toThrow(ForbiddenException);
+
+      mockPrisma.$executeRawUnsafe = vi.fn().mockResolvedValue(1);
+      mockPrisma.$queryRawUnsafe = vi.fn().mockResolvedValue([]);
+      await controller.getCareerResume({ user: { role: 'STUDENT', sub: 'stu-A' } }, 'stu-B');
+      expect(mockPrisma.$queryRawUnsafe).toHaveBeenCalledWith(
+        expect.stringContaining('FROM career_resumes WHERE student_id = $1'),
+        'stu-A',
+      );
+
+      await controller.getCareerApplications({ user: { role: 'STUDENT', sub: 'stu-A' } }, 'stu-B');
+      expect(mockPrisma.$queryRawUnsafe).toHaveBeenCalledWith(
+        expect.stringContaining('FROM career_applications WHERE student_id = $1'),
+        'stu-A',
+      );
+
+      const appRes: any = await controller.applyCareerJob(
+        { user: { role: 'STUDENT', sub: 'stu-A' } },
+        { studentId: 'stu-B', jobId: 'j-1', title: 'Dev' },
+      );
+      expect(appRes.data.studentId).toBe('stu-A');
+    });
+
+    it('P1 Queue Fix: enqueueBatch stores tenantId and same-tenant user can list/view while cross-tenant is blocked', async () => {
+      const { BulkNotificationQueueService } = await import('../notifications/bulk-queue.service');
+      const task = BulkNotificationQueueService.enqueueBatch('B-TEST', [], 'inst-1');
+      expect(task.tenantId).toBe('inst-1');
+
+      const listRes: any = controller.getQueueTasks({ user: { role: 'COLLEGE_ADMIN', campusId: 'inst-1' } });
+      expect(listRes.data.some((t: any) => t.id === task.id)).toBe(true);
+
+      const statusRes: any = controller.getQueueTaskStatus({ user: { role: 'COLLEGE_ADMIN', campusId: 'inst-1' } }, task.id);
+      expect(statusRes.data.id).toBe(task.id);
+
+      expect(() => controller.getQueueTaskStatus({ user: { role: 'COLLEGE_ADMIN', campusId: 'inst-2' } }, task.id)).toThrow(ForbiddenException);
+    });
+
+    it('P0 Razorpay: enforces RBAC, missing env 503, timing-safe HMAC, replay protection, and ledger ownership', async () => {
+      await expect(controller.createRazorpayOrder({ user: { role: 'TUTOR' } }, { amount: 100 })).rejects.toThrow(ForbiddenException);
+      await expect(controller.createRazorpayOrder({ user: { role: 'STUDENT', sub: 'stu-1' } }, { amount: -10 })).rejects.toThrow(BadRequestException);
+
+      const prevKey = process.env.RAZORPAY_KEY_ID;
+      const prevSec = process.env.RAZORPAY_KEY_SECRET;
+      delete process.env.RAZORPAY_KEY_ID;
+      delete process.env.RAZORPAY_KEY_SECRET;
+      await expect(
+        controller.createRazorpayOrder({ user: { role: 'STUDENT', sub: 'stu-1' } }, { amount: 500 }),
+      ).rejects.toThrow('Payment gateway is not configured.');
+
+      process.env.RAZORPAY_KEY_ID = 'rzp_test_123';
+      process.env.RAZORPAY_KEY_SECRET = 'test_secret_123';
+      const badSigRes: any = await controller.verifyRazorpayPayment(
+        { user: { role: 'STUDENT', sub: 'stu-1' } },
+        { razorpay_order_id: 'ord_1', razorpay_payment_id: 'pay_1', razorpay_signature: 'tampered', amountPaid: 500 },
+      );
+      expect(badSigRes.code).toBe('INVALID_SIGNATURE');
+
+      const nodeCrypto = require('crypto');
+      const validSig = nodeCrypto.createHmac('sha256', 'test_secret_123').update('ord_1|pay_1').digest('hex');
+
+      // Razorpay API failure -> 503 without settling ledger
+      await expect(
+        controller.verifyRazorpayPayment(
+          { user: { role: 'STUDENT', sub: 'stu-1' } },
+          { razorpay_order_id: 'ord_1', razorpay_payment_id: 'pay_1', razorpay_signature: validSig, studentFeeLedgerId: 'led-1', amountPaid: 500 },
+        ),
+      ).rejects.toThrow('Unable to verify payment with Razorpay.');
+
+      await expect(controller.logRazorpayFailure({ user: { role: 'TUTOR' } }, {})).rejects.toThrow(ForbiddenException);
+
+      if (prevKey !== undefined) process.env.RAZORPAY_KEY_ID = prevKey; else delete process.env.RAZORPAY_KEY_ID;
+      if (prevSec !== undefined) process.env.RAZORPAY_KEY_SECRET = prevSec; else delete process.env.RAZORPAY_KEY_SECRET;
+    });
+
+    it('P0 Speaking Viva (GET /tutor/speaking-viva): enforces RBAC, student/tutor sub isolation, campus tenant isolation, and 503 on DB error', async () => {
+      await expect(controller.getSpeakingVivaSessions({ user: { role: 'PARENT' } })).rejects.toThrow(ForbiddenException);
+      await expect(controller.getSpeakingVivaSessions({ user: { role: 'COLLEGE_ADMIN' } })).rejects.toThrow(ForbiddenException);
+
+      mockPrisma.oneToOneHumanSessions = { findMany: vi.fn().mockResolvedValue([]) };
+      await controller.getSpeakingVivaSessions({ user: { role: 'STUDENT', sub: 'stu-1' } });
+      expect(mockPrisma.oneToOneHumanSessions.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { studentUserId: 'stu-1' } }),
+      );
+
+      await controller.getSpeakingVivaSessions({ user: { role: 'TUTOR', sub: 'tut-1', campusId: 'inst-1' } });
+      expect(mockPrisma.oneToOneHumanSessions.findMany).toHaveBeenLastCalledWith(
+        expect.objectContaining({ where: { tutorUserId: 'tut-1', tenantId: 'inst-1' } }),
+      );
+
+      await controller.getSpeakingVivaSessions({ user: { role: 'COLLEGE_ADMIN', campusId: 'inst-1' } });
+      expect(mockPrisma.oneToOneHumanSessions.findMany).toHaveBeenLastCalledWith(
+        expect.objectContaining({ where: { tenantId: 'inst-1' } }),
+      );
+
+      mockPrisma.oneToOneHumanSessions.findMany = vi.fn().mockRejectedValue(new Error('DB down'));
+      await expect(controller.getSpeakingVivaSessions({ user: { role: 'SUPER_ADMIN' } })).rejects.toThrow(
+        'Unable to load speaking viva sessions.',
+      );
+    });
+
+    it('P0 Webhook (POST /webhook/trigger): enforces RBAC, eventType allowlist, tenant isolation, and broadcasts for authorized caller', async () => {
+      const eventBus = new RealtimeEventBusService();
+      const realtimeController = new PortalsRealtimeController(eventBus);
+
+      await expect(realtimeController.triggerWebhook({ user: { role: 'STUDENT', sub: 'stu-1' } }, { eventType: 'UPDATE' })).rejects.toThrow(ForbiddenException);
+      await expect(realtimeController.triggerWebhook({ user: { role: 'TUTOR', sub: 'tut-1' } }, { eventType: 'UPDATE' })).rejects.toThrow(ForbiddenException);
+      await expect(realtimeController.triggerWebhook({ user: { role: 'COLLEGE_ADMIN' } }, { eventType: 'UPDATE' })).rejects.toThrow(ForbiddenException);
+      await expect(realtimeController.triggerWebhook({ user: { role: 'SUPER_ADMIN' } }, { eventType: 'UNKNOWN_EVENT' })).rejects.toThrow(BadRequestException);
+      await expect(
+        realtimeController.triggerWebhook({ user: { role: 'COLLEGE_ADMIN', campusId: 'inst-1' } }, { eventType: 'BATCHES_UPDATED', data: { tenantId: 'inst-2' } }),
+      ).rejects.toThrow(ForbiddenException);
+
+      const broadcastSpy = vi.spyOn(eventBus, 'publish');
+      const res: any = await realtimeController.triggerWebhook(
+        { user: { role: 'COLLEGE_ADMIN', campusId: 'inst-1' } },
+        { eventType: 'BATCHES_UPDATED', data: { id: 'b-1' } },
+      );
+      expect(res.status).toBe('success');
+      expect(broadcastSpy).toHaveBeenCalledWith('BATCHES_UPDATED', { id: 'b-1', tenantId: 'inst-1' });
+      broadcastSpy.mockRestore();
+    });
+  });
+});

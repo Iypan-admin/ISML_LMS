@@ -22,6 +22,7 @@ export interface DispatchRecipient {
 
 export interface DispatchTask {
   id: string;
+  tenantId?: string;
   batchRef: string;
   totalRecipients: number;
   processedCount: number;
@@ -46,10 +47,11 @@ export class BulkNotificationQueueService {
   /**
    * Enqueue a high-volume batch for background credential notification dispatch
    */
-  public static enqueueBatch(batchRef: string, recipients: DispatchRecipient[]): DispatchTask {
+  public static enqueueBatch(batchRef: string, recipients: DispatchRecipient[], tenantId?: string): DispatchTask {
     const taskId = `QUEUE-${batchRef}-${Date.now()}`;
     const task: DispatchTask = {
       id: taskId,
+      tenantId,
       batchRef,
       totalRecipients: recipients.length,
       processedCount: 0,
@@ -78,8 +80,9 @@ export class BulkNotificationQueueService {
     return BulkNotificationQueueService.tasks.get(taskId);
   }
 
-  public static getAllTasks(): DispatchTask[] {
-    return Array.from(BulkNotificationQueueService.tasks.values());
+  public static getAllTasks(tenantId?: string): DispatchTask[] {
+    const all = Array.from(BulkNotificationQueueService.tasks.values());
+    return tenantId ? all.filter((t) => t.tenantId === tenantId) : all;
   }
 
   /**

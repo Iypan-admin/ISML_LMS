@@ -1,4 +1,7 @@
-import { Controller, Get, Post, Body, Param, Query, Sse, MessageEvent, Res, BadRequestException } from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, Query, Sse, MessageEvent, Res, BadRequestException, ForbiddenException, NotFoundException, ServiceUnavailableException, UseGuards, Req } from '@nestjs/common';
+import { randomUUID, randomBytes } from 'crypto';
+import * as bcrypt from 'bcrypt';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PrismaService } from '../prisma/prisma.service';
 import { LiveClassesController } from '../live-classes/live-classes.controller';
 import { BackendCacheService } from '../cache/backend-cache.service';
@@ -7,9 +10,12 @@ import { EmailNotificationService } from '../notifications/email-notification.se
 import { Subject, Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { Response } from 'express';
+import { RealtimeEventBusService } from '../common/realtime-event-bus.service';
 
 @Controller('api/portals')
 export class PortalsDataController {
+  private static eventBus = new RealtimeEventBusService();
+
   constructor(private prisma: PrismaService) { }
 
   public static inMemoryApprovals: any[] = [];
@@ -19,87 +25,44 @@ export class PortalsDataController {
   public static inMemoryAllocations: any[] = [];
   public static inMemoryBatchStudents: Record<string, any[]> = {};
 
-  // Realtime Live Stream Subject for Webhook/SSE Instant Sync
-  private static events$ = new Subject<{ type: string; payload?: any; timestamp: string }>();
-
   public static broadcastEvent(type: string, payload?: any) {
-    PortalsDataController.events$.next({
-      type,
-      payload,
-      timestamp: new Date().toISOString(),
-    });
-  }
-
-  // Realtime SSE endpoint for instant UI updates (courses, batches, live-classes, approvals)
-  @Sse('stream')
-  streamEvents(): Observable<MessageEvent> {
-    const initial$ = new Observable<any>((subscriber) => {
-      subscriber.next({
-        type: 'CONNECTED',
-        payload: { message: 'Realtime stream established' },
-        timestamp: new Date().toISOString(),
-      });
-    });
-
-    const ping$ = new Observable<any>((subscriber) => {
-      const interval = setInterval(() => {
-        subscriber.next({
-          type: 'PING',
-          timestamp: new Date().toISOString(),
-        });
-      }, 15000);
-      return () => clearInterval(interval);
-    });
-
-    return new Observable<MessageEvent>((subscriber) => {
-      const subInitial = initial$.subscribe((evt) => {
-        subscriber.next({ data: evt } as MessageEvent);
-      });
-
-      const subPing = ping$.subscribe((evt) => {
-        subscriber.next({ data: evt } as MessageEvent);
-      });
-
-      const subEvents = PortalsDataController.events$.subscribe((evt) => {
-        subscriber.next({ data: evt } as MessageEvent);
-      });
-
-      return () => {
-        subInitial.unsubscribe();
-        subPing.unsubscribe();
-        subEvents.unsubscribe();
-      };
-    });
-  }
-
-  // Webhook trigger endpoint (allows external triggers or client-side webhook dispatch)
-  @Post('webhook/trigger')
-  async triggerWebhook(@Body() body: { eventType: string; data?: any }) {
-    PortalsDataController.broadcastEvent(body.eventType || 'UPDATE', body.data);
-    return { status: 'success', message: 'Webhook event dispatched and broadcasted to all connected clients' };
+    PortalsDataController.eventBus.publish(type, payload);
   }
 
   // 1. Super Admin & Academic Approvals
+  @UseGuards(JwtAuthGuard)
   @Get('approvals')
-  async getApprovals(@Query('status') status?: string) {
+  async getApprovals(@Req() req: any, @Query('status') status?: string) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to view approvals.');
+    }
+    const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
+    const jwtTenantId = req.user?.campusId || req.user?.tenantId;
+    if (!isGlobalRole && !jwtTenantId) {
+      throw new ForbiddenException('Missing tenant context.');
+    }
+
     try {
       const where: any = {};
       if (status && status !== 'ALL') where.currentStatus = status;
+      if (!isGlobalRole) where.institutionId = jwtTenantId;
 
       // 1. Get explicitly logged approvalRequests from DB
       const dbApprovals = await this.prisma.approvalRequests.findMany({
         where,
         orderBy: { createdAt: 'desc' },
-      }).catch(() => []);
+      });
 
       const result: any[] = [...dbApprovals];
 
       // 2. Aggregate Published / Pending Courses from DB
-      try {
-        const courses = await this.prisma.courses.findMany({
-          orderBy: { createdAt: 'desc' },
-        });
-        courses.forEach((c: any) => {
+      const courses = await this.prisma.courses.findMany({
+        where: !isGlobalRole ? { tenantId: jwtTenantId } : undefined,
+        orderBy: { createdAt: 'desc' },
+      });
+      courses.forEach((c: any) => {
           const reqId = `REQ-CRS-${c.id.slice(0, 8)}`;
           if (!result.find((r) => r.id === reqId || r.entityId === c.id)) {
             const courseStatus = c.status === 'PUBLISHED' ? 'APPROVED' : c.status === 'ARCHIVED' ? 'REJECTED' : 'PENDING';
@@ -128,7 +91,6 @@ export class PortalsDataController {
             }
           }
         });
-      } catch { }
 
       // 3. Aggregate Batches from DB
       try {
@@ -214,30 +176,35 @@ export class PortalsDataController {
       });
 
       return { status: 'success', total: result.length, data: result };
-    } catch (e: any) {
-      console.error('Error in getApprovals master hub:', e?.message);
-      return { status: 'success', total: PortalsDataController.inMemoryApprovals.length, data: PortalsDataController.inMemoryApprovals };
+    } catch {
+      throw new ServiceUnavailableException('Unable to load approvals.');
     }
   }
 
+  @UseGuards(JwtAuthGuard)
   @Post('approvals/submit')
-  async submitApproval(@Body() payload: any) {
+  async submitApproval(@Req() req: any, @Body() payload: any) {
+    const tenantId = await this.resolveTenantForWrite(
+      req,
+      payload?.institutionId,
+      ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'],
+    );
+    const requesterId = req.user?.sub || 'UNKNOWN';
+    const nodeCrypto = require('crypto');
     const newApproval = {
-      id: payload.id || `appr-${Date.now().toString().slice(-6)}`,
-      requestType: payload.requestType || 'COURSE_CREATION',
-      title: payload.title || payload.entityName || 'Master Approval Request',
-      description: payload.description || 'Submitted from Academic Management Desk',
-      entityType: payload.entityType || 'COURSE',
-      entityId: payload.entityId || `ent-${Date.now().toString().slice(-4)}`,
-      requestedByUserId: payload.requestedByUserId || payload.submittedBy?.name || 'Academic Manager',
-      priority: payload.priority || payload.urgency || 'NORMAL',
-      institutionId: payload.institutionId || 'inst-01',
+      id: payload?.id || `appr-${nodeCrypto.randomUUID().slice(0, 8)}`,
+      requestType: payload?.requestType || 'COURSE_CREATION',
+      title: payload?.title || payload?.entityName || 'Master Approval Request',
+      description: payload?.description || 'Submitted from Academic Management Desk',
+      entityType: payload?.entityType || 'COURSE',
+      entityId: payload?.entityId || `ent-${nodeCrypto.randomUUID().slice(0, 6)}`,
+      requestedByUserId: requesterId,
+      priority: payload?.priority || payload?.urgency || 'NORMAL',
+      institutionId: tenantId,
       currentStatus: 'PENDING',
       createdAt: new Date().toISOString(),
       submittedPayload: payload,
     };
-
-    PortalsDataController.inMemoryApprovals.unshift(newApproval);
 
     try {
       await this.prisma.approvalRequests.create({
@@ -254,16 +221,23 @@ export class PortalsDataController {
           currentStatus: 'PENDING',
           submittedPayload: payload,
         },
-      }).catch(() => null);
-    } catch { }
+      });
+    } catch {
+      throw new ServiceUnavailableException('Unable to submit approval request.');
+    }
 
     PortalsDataController.broadcastEvent('APPROVAL_SUBMITTED', newApproval);
 
     return { status: 'success', message: 'Approval request recorded and broadcasted to Super Admin Dashboard', data: newApproval };
   }
 
+  @UseGuards(JwtAuthGuard)
   @Post('approvals/:id/action')
-  async reviewApproval(@Param('id') id: string, @Body() body: { action: any; remarks?: string }) {
+  async reviewApproval(@Req() req: any, @Param('id') id: string, @Body() body: { action: any; remarks?: string }) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    if (!['SUPER_ADMIN', 'ADMIN_HEAD'].includes(userRole)) {
+      throw new ForbiddenException('Only super administrators can review approval requests.');
+    }
     let item = PortalsDataController.inMemoryApprovals.find((a) => a.id === id);
     if (!item) {
       try {
@@ -339,7 +313,7 @@ export class PortalsDataController {
                     userType: 'STAFF',
                     status: 'ACTIVE',
                     isSuperAdmin: false,
-                    passwordHash: defaultPassword,
+                    passwordHash: await bcrypt.hash(defaultPassword, 10),
                   },
                 }).catch(() => null);
               }
@@ -553,7 +527,8 @@ export class PortalsDataController {
                 });
 
                 // Enqueue via BulkNotificationQueueService (rate-limited in chunks with ms delay)
-                const queueTask = BulkNotificationQueueService.enqueueBatch(batchRef, recipientsList);
+                const queueTenantId = item?.institutionId || req.user?.campusId || req.user?.tenantId || undefined;
+                const queueTask = BulkNotificationQueueService.enqueueBatch(batchRef, recipientsList, queueTenantId);
 
                 const batchDelivery = {
                   type: 'BATCH_CREDENTIALS_DISPATCHED',
@@ -643,7 +618,7 @@ export class PortalsDataController {
         const tutorEmail = payload.email || item.title?.match(/<([^>]+)>/)?.[1];
         const rawDigits = (payload.mobile || '').replace(/\D/g, '');
         const last4 = rawDigits.slice(-4) || '2026';
-        const rawPass = payload.temporaryPassword || payload.password || `Tut@${last4}`;
+        const rawPass = payload.temporaryPassword || payload.password || randomBytes(24).toString('hex');
 
         // Update in-memory faculty status
         const fac = PortalsDataController.inMemoryFaculty.find(
@@ -751,23 +726,53 @@ export class PortalsDataController {
   }
 
   // Queue Progress Tracking Endpoint for Bulk Dispatches (10k to 100k+ students)
+  @UseGuards(JwtAuthGuard)
   @Get('queue/tasks')
-  getQueueTasks() {
+  getQueueTasks(@Req() req: any) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'SALES', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to view queue tasks.');
+    }
+    const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'SALES'].includes(userRole);
+    const jwtTenantId = req.user?.campusId || req.user?.tenantId;
+    if (!isGlobalRole && !jwtTenantId) {
+      throw new ForbiddenException('Missing tenant context.');
+    }
     return {
       status: 'success',
-      data: BulkNotificationQueueService.getAllTasks(),
+      data: BulkNotificationQueueService.getAllTasks(isGlobalRole ? undefined : jwtTenantId),
     };
   }
 
+  @UseGuards(JwtAuthGuard)
   @Get('queue/tasks/:id')
-  getQueueTaskStatus(@Param('id') id: string) {
+  getQueueTaskStatus(@Req() req: any, @Param('id') id: string) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'SALES', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to view queue task status.');
+    }
+    const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'SALES'].includes(userRole);
+    const jwtTenantId = req.user?.campusId || req.user?.tenantId;
+    if (!isGlobalRole && !jwtTenantId) {
+      throw new ForbiddenException('Missing tenant context.');
+    }
     const task = BulkNotificationQueueService.getTaskStatus(id);
-    if (!task) return { status: 'error', message: 'Task not found' };
+    if (!task) throw new NotFoundException('Task not found.');
+    if (!isGlobalRole && task.tenantId !== jwtTenantId) {
+      throw new ForbiddenException('Cannot access queue task for another tenant.');
+    }
     return { status: 'success', data: task };
   }
 
+  @UseGuards(JwtAuthGuard)
   @Post('approvals/:id/delete')
-  async deleteApproval(@Param('id') id: string) {
+  async deleteApproval(@Req() req: any, @Param('id') id: string) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    if (!['SUPER_ADMIN', 'ADMIN_HEAD'].includes(userRole)) {
+      throw new ForbiddenException('Only super administrators can delete approval requests.');
+    }
     const item = PortalsDataController.inMemoryApprovals.find((a) => a.id === id);
     const targetCourseId = item?.entityId || item?.submittedPayload?.courseId;
     const targetCode = item?.submittedPayload?.courseCode || (item?.title?.match(/:\s*([A-Za-z0-9_-]+)/)?.[1]);
@@ -863,110 +868,162 @@ export class PortalsDataController {
   }
 
   // 2. Executive Dashboard Metrics (Direct from Supabase PostgreSQL)
+  @UseGuards(JwtAuthGuard)
   @Get('executive-metrics')
-  async getExecutiveMetrics(@Query('institutionId') institutionId?: string) {
-    const key = `exec_metrics_${institutionId || 'ALL'}`;
-    const memPendingCount = PortalsDataController.inMemoryApprovals.filter(a => a.currentStatus === 'PENDING').length;
-    const fallback = {
-      totalStudents: 35,
-      totalFaculty: PortalsDataController.inMemoryFaculty.length,
-      activeCourses: PortalsDataController.inMemoryCourses.length,
-      activeBatches: PortalsDataController.inMemoryBatches.length,
-      pendingApprovals: memPendingCount,
-      registeredInstitutions: 2,
-    };
+  async getExecutiveMetrics(@Req() req: any, @Query('institutionId') institutionId?: string) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'FINANCE', 'SALES', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to view executive metrics.');
+    }
+    const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'FINANCE', 'SALES'].includes(userRole);
+    const jwtTenantId = req.user?.campusId || req.user?.tenantId;
+    if (!isGlobalRole && !jwtTenantId) {
+      throw new ForbiddenException('Missing tenant context.');
+    }
 
-    const metrics = await BackendCacheService.getOrFetch(
-      key,
-      async () => {
-        try {
-          const instCount = await this.prisma.institutions.count();
-          const courseCount = await this.prisma.courses.count();
-          const pendingApprovalsCount = await this.prisma.approvalRequests.count({
-            where: { currentStatus: 'PENDING' },
-          }).catch(() => 0);
-          const totalPending = pendingApprovalsCount > 0 ? pendingApprovalsCount : memPendingCount;
+    const effectiveTenantId = isGlobalRole
+      ? (institutionId && institutionId !== 'ALL' ? institutionId : undefined)
+      : jwtTenantId;
 
-          // Count genuine registered Students and Tutors from Users table in Supabase
-          const realStudentsCount = await this.prisma.users.count({
-            where: {
-              OR: [
-                { userType: 'STUDENT' },
-                { userType: 'LEARNER' as any }
-              ]
-            }
-          }).catch(() => 0);
+    try {
+      const tenantFilter = effectiveTenantId ? { tenantId: effectiveTenantId } : {};
+      const [
+        instCount,
+        courseCount,
+        pendingApprovalsCount,
+        realStudentsCount,
+        realTutorsCount,
+        batchesCount,
+      ] = await Promise.all([
+        this.prisma.institutions.count(effectiveTenantId ? { where: { id: effectiveTenantId } } : undefined),
+        this.prisma.courses.count({ where: tenantFilter }),
+        this.prisma.approvalRequests.count({
+          where: {
+            currentStatus: 'PENDING',
+            ...(effectiveTenantId ? { institutionId: effectiveTenantId } : {}),
+          },
+        }),
+        this.prisma.users.count({
+          where: {
+            ...tenantFilter,
+            OR: [
+              { userType: 'STUDENT' },
+              { userType: 'LEARNER' as any },
+            ],
+          },
+        }),
+        this.prisma.users.count({
+          where: {
+            ...tenantFilter,
+            OR: [
+              { userType: 'TUTOR' },
+              { userType: 'FACULTY' as any },
+            ],
+          },
+        }),
+        this.prisma.batches.count({ where: tenantFilter }),
+      ]);
 
-          const realTutorsCount = await this.prisma.users.count({
-            where: {
-              OR: [
-                { userType: 'TUTOR' },
-                { userType: 'FACULTY' as any }
-              ]
-            }
-          }).catch(() => 0);
-
-          const batchesCount = await this.prisma.batches.count().catch(() => 0);
-
-          return {
-            totalStudents: realStudentsCount,
-            totalFaculty: realTutorsCount,
-            activeCourses: courseCount,
-            activeBatches: batchesCount,
-            pendingApprovals: totalPending,
-            registeredInstitutions: instCount,
-          };
-        } catch {
-          return fallback;
-        }
-      },
-      fallback,
-      20000
-    );
-
-    return {
-      status: 'success',
-      data: metrics || fallback,
-    };
+      return {
+        status: 'success',
+        data: {
+          totalStudents: realStudentsCount,
+          totalFaculty: realTutorsCount,
+          activeCourses: courseCount,
+          activeBatches: batchesCount,
+          pendingApprovals: pendingApprovalsCount,
+          registeredInstitutions: instCount,
+        },
+      };
+    } catch {
+      throw new ServiceUnavailableException('Unable to load executive metrics.');
+    }
   }
 
-  // 3. Campuses / Institutions (Multi-Tenant) - Direct Supabase Database with Fast SWR Cache
+  // 3. Campuses / Institutions (Multi-Tenant) - Direct Supabase Database
+  @UseGuards(JwtAuthGuard)
   @Get('institutions')
-  async getInstitutions() {
-    const key = 'institutions_master_list';
-    const data = await BackendCacheService.getOrFetch(
-      key,
-      async () => {
-        try {
-          const dbInstitutions = await this.prisma.institutions.findMany({
-            where: { status: 'ACTIVE' },
-            orderBy: { name: 'asc' },
-          });
-          return dbInstitutions;
-        } catch {
-          return [];
-        }
-      },
-      undefined,
-      60000 // 60s cache
-    );
-    return { status: 'success', total: data.length, data };
+  async getInstitutions(@Req() req: any) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'FINANCE', 'SALES', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN', 'TUTOR', 'STUDENT'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to view institutions.');
+    }
+    const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'FINANCE', 'SALES'].includes(userRole);
+    const jwtTenantId = req.user?.campusId || req.user?.tenantId;
+    if (!isGlobalRole && !jwtTenantId) {
+      throw new ForbiddenException('Missing tenant context.');
+    }
+
+    try {
+      const dbInstitutions = await this.prisma.institutions.findMany({
+        where: {
+          status: 'ACTIVE',
+          ...(!isGlobalRole ? { id: jwtTenantId } : {}),
+        },
+        orderBy: { name: 'asc' },
+      });
+      return { status: 'success', total: dbInstitutions.length, data: dbInstitutions };
+    } catch {
+      throw new ServiceUnavailableException('Unable to load institutions.');
+    }
+  }
+
+  private parsePagination(page?: string, limit?: string, cursor?: string) {
+    const parsedLimit = limit !== undefined ? Number(limit) : 20;
+    if (!Number.isFinite(parsedLimit) || parsedLimit < 1 || !Number.isInteger(parsedLimit)) {
+      throw new BadRequestException('Invalid limit parameter. Must be a positive integer.');
+    }
+    const safeLimit = Math.min(parsedLimit, 100);
+
+    const parsedPage = page !== undefined ? Number(page) : 1;
+    if (!Number.isFinite(parsedPage) || parsedPage < 1 || !Number.isInteger(parsedPage)) {
+      throw new BadRequestException('Invalid page parameter. Must be a positive integer.');
+    }
+
+    const safeCursor = cursor && cursor.trim().length > 0 ? cursor.trim() : undefined;
+    if (safeCursor && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(safeCursor)) {
+      throw new BadRequestException('Invalid cursor parameter. Must be a valid UUID.');
+    }
+    return {
+      limit: safeLimit,
+      page: parsedPage,
+      cursor: safeCursor,
+      skip: safeCursor ? 1 : (parsedPage - 1) * safeLimit,
+    };
   }
 
   // 3. Courses Master (Curriculum Engine - Direct Supabase PostgreSQL with Fast SWR Cache)
+  @UseGuards(JwtAuthGuard)
   @Get('courses')
-  async getCourses() {
-    const key = 'courses_master_list';
-    const courses = await BackendCacheService.getOrFetch(
+  async getCourses(
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Query('cursor') cursor?: string,
+  ) {
+    const pg = this.parsePagination(page, limit, cursor);
+    const key = `courses_master_p${pg.page}_l${pg.limit}_c${pg.cursor || 'none'}`;
+    const result = await BackendCacheService.getOrFetch(
       key,
       async () => {
         try {
-          const dbData = await this.prisma.courses.findMany({
-            include: { language: true },
-            orderBy: { createdAt: 'desc' },
-          });
+          const [dbData, total] = await Promise.all([
+            this.prisma.courses.findMany({
+              include: { language: true },
+              orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+              take: pg.limit + 1,
+              skip: pg.skip,
+              ...(pg.cursor ? { cursor: { id: pg.cursor } } : {}),
+            }),
+            this.prisma.courses.count(),
+          ]);
 
-          return (dbData || []).map((c: any) => ({
+          const hasMore = dbData.length > pg.limit;
+          const sliced = hasMore ? dbData.slice(0, pg.limit) : dbData;
+          const nextCursor = hasMore && sliced.length > 0 ? sliced[sliced.length - 1].id : null;
+
+          const mapped = sliced.map((c: any) => ({
             id: c.id,
             code: c.code,
             name: c.name,
@@ -987,40 +1044,9 @@ export class PortalsDataController {
             status: c.status || 'PUBLISHED',
             createdAt: c.createdAt,
           }));
+          return { items: mapped, total, hasMore, nextCursor };
         } catch {
-          // Fallback to real DB dumped courses when direct connection pool is unreachable
-          try {
-            const fs = require('fs');
-            const path = require('path');
-            const dumpPath = path.join(process.cwd(), 'real_db_dump.json');
-            if (fs.existsSync(dumpPath)) {
-              const dump = JSON.parse(fs.readFileSync(dumpPath, 'utf8'));
-              if (Array.isArray(dump.courses)) {
-                return dump.courses.map((c: any) => ({
-                  id: c.id,
-                  code: c.code,
-                  name: c.name,
-                  collegeId: c.tenantId || '',
-                  collegeName: 'Overall (All Campuses)',
-                  department: 'Languages & Humanities',
-                  program: `${c.teachingHours || 80}h Track`,
-                  duration: '90 Days',
-                  durationDays: 90,
-                  durationType: '3_MONTHS',
-                  academicYear: '2026–2027',
-                  facultyName: 'Lead Academic Faculty',
-                  substituteTutors: [],
-                  doubtSupportTutor: undefined,
-                  enrolledStudents: 0,
-                  completionRate: 0,
-                  courseFee: 0,
-                  status: c.status || 'PUBLISHED',
-                  createdAt: c.createdAt,
-                }));
-              }
-            }
-          } catch { }
-          return [];
+          return { items: [], total: 0, hasMore: false, nextCursor: null };
         }
       },
       undefined,
@@ -1029,21 +1055,38 @@ export class PortalsDataController {
 
     return {
       status: 'success',
-      total: courses.length,
-      data: courses,
+      total: result.total,
+      page: pg.page,
+      limit: pg.limit,
+      hasMore: result.hasMore,
+      nextCursor: result.nextCursor,
+      data: result.items,
     };
   }
 
   // 4. Sales Manager Admissions (Direct Live Fetch from Database)
+  @UseGuards(JwtAuthGuard)
   @Get('admissions')
-  async getAdmissions() {
+  async getAdmissions(@Req() req: any) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'SALES', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to view admissions.');
+    }
+    const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'SALES'].includes(userRole);
+    const jwtTenantId = req.user?.campusId || req.user?.tenantId;
+    if (!isGlobalRole && !jwtTenantId) {
+      throw new ForbiddenException('Missing tenant context.');
+    }
+
     try {
       const rows = await this.prisma.admissionApplications.findMany({
+        where: isGlobalRole ? undefined : { tenantId: jwtTenantId },
         orderBy: { createdAt: 'desc' },
       });
       return { status: 'success', total: rows.length, data: rows };
     } catch {
-      return { status: 'success', total: 0, data: [] };
+      throw new ServiceUnavailableException('Unable to load admissions.');
     }
   }
 
@@ -1111,8 +1154,14 @@ export class PortalsDataController {
     }
   }
 
+  @UseGuards(JwtAuthGuard)
   @Post('admissions/register')
-  async registerAdmission(@Body() payload: any) {
+  async registerAdmission(@Req() req: any, @Body() payload: any) {
+    await this.resolveTenantForWrite(
+      req,
+      payload?.institutionId || payload?.tenantId,
+      ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'SALES', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'],
+    );
     try {
       const prefix = (payload.institutionCode || payload.collegeCode || payload.tenantCode || 'AIYPAN').toUpperCase().replace(/[^A-Z0-9-]/g, '');
       const appNumber = payload.applicationNumber || `${prefix}-ADM-${Date.now().toString().slice(-6)}`;
@@ -1169,7 +1218,7 @@ export class PortalsDataController {
             lastName,
             phone: payload.mobileNumber || payload.phone || '+91 98840 00000',
             userType: 'STUDENT',
-            passwordHash: studentPassword, // pre-provisioned, activated upon approval
+            passwordHash: await bcrypt.hash(studentPassword, 10), // pre-provisioned, activated upon approval
           },
           create: {
             email: studentEmail,
@@ -1178,7 +1227,7 @@ export class PortalsDataController {
             phone: payload.mobileNumber || payload.phone || '+91 98840 00000',
             userType: 'STUDENT',
             status: 'PENDING',
-            passwordHash: studentPassword,
+            passwordHash: await bcrypt.hash(studentPassword, 10),
             tenantId,
           },
         });
@@ -1366,8 +1415,14 @@ export class PortalsDataController {
   }
 
   // Bulk Admissions Registration (Excel / CSV Roster Upload)
+  @UseGuards(JwtAuthGuard)
   @Post('admissions/bulk-register')
-  async registerBulkAdmissions(@Body() payload: any) {
+  async registerBulkAdmissions(@Req() req: any, @Body() payload: any) {
+    await this.resolveTenantForWrite(
+      req,
+      payload?.institutionId || payload?.tenantId,
+      ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'SALES', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'],
+    );
     try {
       const roster: any[] = Array.isArray(payload.roster) ? payload.roster : [];
       const institutionId = payload.institutionId;
@@ -1596,112 +1651,142 @@ export class PortalsDataController {
     }
   }
 
-  // Institution / College Self-Registration & MoU Request endpoint
+  // Institution / College Self-Registration & MoU Request endpoint (Public by design)
   @Post('institutions/request')
   async requestInstitutionOnboarding(@Body() payload: any) {
-    try {
-      const code = (payload.code || `INST-${Date.now().toString().slice(-4)}`).toUpperCase();
-      const name = payload.name || payload.institutionName || 'New Institutional Partner';
-      const isSchool = payload.type === 'SCHOOL' || payload.category === 'SCHOOL' || code.includes('DPS') || code.includes('SCH');
-      const instType = isSchool ? 'SCHOOL' : 'COLLEGE';
-      const adminName = payload.adminName || payload.contactPerson || payload.signatoryName || `${name} Dean/Principal`;
-      const adminEmail = (payload.adminEmail || payload.email || payload.contactEmail || `admin@${code.toLowerCase()}.edu`).toLowerCase();
-
-      const approvalId = `REQ-INST-${Date.now().toString().slice(-6)}`;
-      const instApprovalRequest = {
-        id: approvalId,
-        requestType: 'INSTITUTION_CREATION',
-        module: 'Institutions',
-        title: `${isSchool ? 'School' : 'College'} Onboarding Authorization: ${name} (${code})`,
-        description: `Institutional affiliation request submitted for ${name} (${code}) by ${adminName} (${adminEmail}). Expected intake: ${payload.studentsTarget || payload.studentsCount || 250} seats.`,
-        entityType: 'INSTITUTION',
-        entityId: code,
-        requestedByUserId: adminName,
-        priority: 'HIGH',
-        institutionId: 'ALL',
-        currentStatus: 'PENDING',
-        createdAt: new Date().toISOString(),
-        submittedPayload: {
-          ...payload,
-          code,
-          name,
-          type: instType,
-          category: instType,
-          adminName,
-          adminEmail,
-          submittedBy: {
-            name: adminName,
-            email: adminEmail,
-            role: `${isSchool ? 'School' : 'College'} Representative`,
-          },
-        },
-      };
-
-      PortalsDataController.inMemoryApprovals.unshift(instApprovalRequest);
-
-      try {
-        await this.prisma.approvalRequests.create({
-          data: {
-            id: approvalId,
-            requestType: 'ROLE_PERMISSION_CHANGE', // mapped to enum
-            title: instApprovalRequest.title,
-            description: instApprovalRequest.description,
-            entityType: 'INSTITUTION',
-            entityId: code,
-            requestedByUserId: adminName,
-            priority: 'HIGH',
-            institutionId: 'inst-01',
-            currentStatus: 'PENDING',
-            submittedPayload: instApprovalRequest.submittedPayload,
-          },
-        }).catch(() => null);
-      } catch { }
-
-      PortalsDataController.broadcastEvent('APPROVAL_SUBMITTED', instApprovalRequest);
-
-      return {
-        status: 'success',
-        message: 'Institution onboarding request submitted to Super Admin Approval Center',
-        data: instApprovalRequest,
-        approvalId,
-      };
-    } catch (e: any) {
-      return { status: 'error', message: e.message };
+    const rawName = String(payload?.name || payload?.institutionName || '').trim();
+    const rawEmail = String(payload?.adminEmail || payload?.email || payload?.contactEmail || '').trim().toLowerCase();
+    if (!rawName || !rawEmail || !rawEmail.includes('@')) {
+      throw new BadRequestException('Valid institution name and contact email are required.');
     }
+
+    const nodeCrypto = require('crypto');
+    const code = (payload?.code || `INST-${nodeCrypto.randomUUID().slice(0, 6)}`).toUpperCase();
+    const isSchool = payload?.type === 'SCHOOL' || payload?.category === 'SCHOOL' || code.includes('DPS') || code.includes('SCH');
+    const instType = isSchool ? 'SCHOOL' : 'COLLEGE';
+    const adminName = String(payload?.adminName || payload?.contactPerson || payload?.signatoryName || rawName).trim();
+    const approvalId = `REQ-INST-${nodeCrypto.randomUUID().slice(0, 8)}`;
+
+    const instApprovalRequest = {
+      id: approvalId,
+      requestType: 'INSTITUTION_CREATION',
+      module: 'Institutions',
+      title: `${isSchool ? 'School' : 'College'} Onboarding Authorization: ${rawName} (${code})`,
+      description: `Institutional affiliation request submitted for ${rawName} (${code}) by ${adminName} (${rawEmail}).`,
+      entityType: 'INSTITUTION',
+      entityId: code,
+      requestedByUserId: adminName,
+      priority: 'HIGH',
+      institutionId: null,
+      currentStatus: 'PENDING',
+      createdAt: new Date().toISOString(),
+      submittedPayload: {
+        code,
+        name: rawName,
+        type: instType,
+        category: instType,
+        adminName,
+        adminEmail: rawEmail,
+        phone: payload?.phone || payload?.contactPhone || null,
+        website: payload?.website || null,
+      },
+    };
+
+    try {
+      await this.prisma.approvalRequests.create({
+        data: {
+          id: approvalId,
+          requestType: 'ROLE_PERMISSION_CHANGE',
+          title: instApprovalRequest.title,
+          description: instApprovalRequest.description,
+          entityType: 'INSTITUTION',
+          entityId: code,
+          requestedByUserId: adminName,
+          priority: 'HIGH',
+          institutionId: null,
+          currentStatus: 'PENDING',
+          submittedPayload: instApprovalRequest.submittedPayload,
+        },
+      });
+    } catch {
+      throw new ServiceUnavailableException('Unable to submit institution onboarding request.');
+    }
+
+    PortalsDataController.broadcastEvent('APPROVAL_SUBMITTED', instApprovalRequest);
+
+    return {
+      status: 'success',
+      message: 'Institution onboarding request submitted to Super Admin Approval Center',
+      data: instApprovalRequest,
+      approvalId,
+    };
   }
 
   // 5. Finance Manager Fee Structures & Policies
+  @UseGuards(JwtAuthGuard)
   @Get('finance/fee-structures')
-  async getFeeStructures() {
+  async getFeeStructures(@Req() req: any) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'FINANCE', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to view fee structures.');
+    }
+    const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'FINANCE'].includes(userRole);
+    const jwtTenantId = req.user?.campusId || req.user?.tenantId;
+    if (!isGlobalRole && !jwtTenantId) {
+      throw new ForbiddenException('Missing tenant context.');
+    }
+
     try {
       const data = await this.prisma.feeStructures.findMany({
+        where: isGlobalRole ? undefined : { tenantId: jwtTenantId },
         orderBy: { createdAt: 'desc' },
       });
       return { status: 'success', total: data.length, data };
     } catch {
-      return { status: 'success', total: 0, data: [] };
+      throw new ServiceUnavailableException('Unable to load fee structures.');
     }
   }
 
   // ─── RAZORPAY ENTERPRISE PAYMENT GATEWAY INTEGRATION ───
   // Creates verified Razorpay Order ID for students & institutions
+  @UseGuards(JwtAuthGuard)
   @Post('finance/razorpay/create-order')
-  async createRazorpayOrder(@Body() body: { amount: number; currency?: string; receipt?: string; notes?: any }) {
+  async createRazorpayOrder(@Req() req: any, @Body() body: { amount: number; currency?: string; receipt?: string; notes?: any }) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['STUDENT', 'PARENT', 'SUPER_ADMIN', 'ADMIN_HEAD', 'FINANCE', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to create payment order.');
+    }
+    const isCampusRole = ['COLLEGE_ADMIN', 'SCHOOL_ADMIN'].includes(userRole);
+    const jwtTenantId = req.user?.campusId || req.user?.tenantId;
+    if (isCampusRole && !jwtTenantId) {
+      throw new ForbiddenException('Missing tenant context.');
+    }
+
+    const amountNum = Number(body?.amount);
+    if (!Number.isFinite(amountNum) || amountNum <= 0) {
+      throw new BadRequestException('A positive payment amount is required.');
+    }
+
+    const key_id = process.env.RAZORPAY_KEY_ID;
+    const key_secret = process.env.RAZORPAY_KEY_SECRET;
+    if (!key_id || !key_secret) {
+      throw new ServiceUnavailableException('Payment gateway is not configured.');
+    }
+
     try {
       const Razorpay = require('razorpay');
-      const key_id = process.env.RAZORPAY_KEY_ID || 'rzp_test_T5DcdVTGyG5UPE';
-      const key_secret = process.env.RAZORPAY_KEY_SECRET || 'EHPMKLSlTdefZ9Mf7ByV69SB';
-
       const instance = new Razorpay({ key_id, key_secret });
 
-      const amountInPaise = Math.round(Number(body.amount) * 100);
-      const receipt = body.receipt || `rcpt_${Date.now().toString().slice(-8)}`;
+      const amountInPaise = Math.round(amountNum * 100);
+      const receipt = body?.receipt || `rcpt_${Date.now().toString().slice(-8)}`;
 
       const order = await instance.orders.create({
         amount: amountInPaise,
-        currency: body.currency || 'INR',
-        receipt: receipt,
-        notes: body.notes || { platform: 'ISML Enterprise LMS' },
+        currency: body?.currency || 'INR',
+        receipt,
+        notes: body?.notes || { platform: 'ISML Enterprise LMS' },
       });
 
       return {
@@ -1714,14 +1799,15 @@ export class PortalsDataController {
           keyId: key_id,
         },
       };
-    } catch (err: any) {
-      return { status: 'error', message: err.message || 'Failed to initialize Razorpay order' };
+    } catch {
+      throw new ServiceUnavailableException('Failed to initialize Razorpay order.');
     }
   }
 
   // Cryptographic Signature Verification & DB Ledger Settlement
+  @UseGuards(JwtAuthGuard)
   @Post('finance/razorpay/verify-payment')
-  async verifyRazorpayPayment(@Body() body: {
+  async verifyRazorpayPayment(@Req() req: any, @Body() body: {
     razorpay_order_id: string;
     razorpay_payment_id: string;
     razorpay_signature: string;
@@ -1730,100 +1816,166 @@ export class PortalsDataController {
     amountPaid: number;
     paymentFor?: string;
   }) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['STUDENT', 'PARENT', 'SUPER_ADMIN', 'ADMIN_HEAD', 'FINANCE', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to verify payment.');
+    }
+    if (userRole === 'STUDENT' && !req.user?.sub) {
+      throw new ForbiddenException('Missing student identity.');
+    }
+    const isCampusRole = ['COLLEGE_ADMIN', 'SCHOOL_ADMIN'].includes(userRole);
+    const jwtTenantId = req.user?.campusId || req.user?.tenantId;
+    if (isCampusRole && !jwtTenantId) {
+      throw new ForbiddenException('Missing tenant context.');
+    }
+
+    if (!body?.razorpay_order_id || !body?.razorpay_payment_id || !body?.razorpay_signature) {
+      throw new BadRequestException('Missing required Razorpay verification fields.');
+    }
+
+    const key_id = process.env.RAZORPAY_KEY_ID;
+    const key_secret = process.env.RAZORPAY_KEY_SECRET;
+    if (!key_id || !key_secret) {
+      throw new ServiceUnavailableException('Payment gateway is not configured.');
+    }
+
+    const nodeCrypto = require('crypto');
+    const generatedSignature = nodeCrypto
+      .createHmac('sha256', key_secret)
+      .update(`${body.razorpay_order_id}|${body.razorpay_payment_id}`)
+      .digest('hex');
+
+    const sigBuf = Buffer.from(String(body.razorpay_signature), 'utf8');
+    const genBuf = Buffer.from(generatedSignature, 'utf8');
+    const isSignatureValid = sigBuf.length === genBuf.length && nodeCrypto.timingSafeEqual(sigBuf, genBuf);
+
+    if (!isSignatureValid) {
+      return {
+        status: 'error',
+        code: 'INVALID_SIGNATURE',
+        message: 'Cryptographic HMAC signature verification failed. Potential payment tampering detected.',
+      };
+    }
+
+    let rzpOrder: any;
+    let rzpPayment: any;
     try {
-      const crypto = require('crypto');
-      const key_secret = process.env.RAZORPAY_KEY_SECRET || 'EHPMKLSlTdefZ9Mf7ByV69SB';
+      const Razorpay = require('razorpay');
+      const instance = new Razorpay({ key_id, key_secret });
+      [rzpOrder, rzpPayment] = await Promise.all([
+        instance.orders.fetch(body.razorpay_order_id),
+        instance.payments.fetch(body.razorpay_payment_id),
+      ]);
+    } catch {
+      throw new ServiceUnavailableException('Unable to verify payment with Razorpay.');
+    }
 
-      const generatedSignature = crypto
-        .createHmac('sha256', key_secret)
-        .update(`${body.razorpay_order_id}|${body.razorpay_payment_id}`)
-        .digest('hex');
+    if (!rzpOrder || !rzpPayment || rzpPayment.order_id !== body.razorpay_order_id) {
+      throw new BadRequestException('Payment does not belong to the specified order.');
+    }
+    if (!['captured', 'authorized'].includes(String(rzpPayment.status || '').toLowerCase())) {
+      throw new BadRequestException('Payment is not in a settleable state.');
+    }
+    const verifiedCurrency = String(rzpPayment.currency || rzpOrder.currency || '').toUpperCase();
+    if (verifiedCurrency !== 'INR') {
+      throw new BadRequestException('Unsupported payment currency.');
+    }
+    if (rzpOrder.amount !== undefined && Number(rzpPayment.amount) !== Number(rzpOrder.amount)) {
+      throw new BadRequestException('Payment amount does not match order amount.');
+    }
+    const verifiedAmount = Number(rzpPayment.amount) / 100;
+    if (!Number.isFinite(verifiedAmount) || verifiedAmount <= 0) {
+      throw new BadRequestException('Invalid verified payment amount.');
+    }
 
-      const isSignatureValid = generatedSignature === body.razorpay_signature;
+    const effectiveStudentId = userRole === 'STUDENT' ? req.user.sub : (body.studentId || req.user?.sub || 'UNKNOWN');
+    const receiptNo = `RCP-${20260000 + Math.floor(Math.random() * 90000)}`;
+    const txnRef = `RZP-TXN-${Date.now()}-${body.razorpay_payment_id.slice(-6)}`;
 
-      if (!isSignatureValid) {
-        return {
-          status: 'error',
-          code: 'INVALID_SIGNATURE',
-          message: 'Cryptographic HMAC signature verification failed. Potential payment tampering detected.',
-        };
+    if (body.studentFeeLedgerId) {
+      const existingTxn = await this.prisma.feePaymentTransactions.findFirst({
+        where: { paymentGatewayTxnId: body.razorpay_payment_id },
+      });
+      if (existingTxn) {
+        throw new BadRequestException('Payment has already been verified.');
       }
 
-      // 15+ Yrs Architecture: Immediate Idempotent Database Ledger Settlement
-      const receiptNo = `RCP-${20260000 + Math.floor(Math.random() * 90000)}`;
-      const txnRef = `RZP-TXN-${Date.now()}-${body.razorpay_payment_id.slice(-6)}`;
+      const ledger = await this.prisma.studentFeeLedgers.findUnique({
+        where: { id: body.studentFeeLedgerId },
+      });
+      if (!ledger) {
+        throw new NotFoundException('Student fee ledger not found.');
+      }
+      if (userRole === 'STUDENT' && ledger.studentUserId !== req.user.sub) {
+        throw new ForbiddenException('Cannot verify payment for another student.');
+      }
+      if (isCampusRole && ledger.tenantId !== jwtTenantId) {
+        throw new ForbiddenException('Cannot verify payment for another tenant.');
+      }
 
-      let dbRecord = null;
       try {
-        if (body.studentFeeLedgerId) {
-          dbRecord = await this.prisma.feePaymentTransactions.create({
+        await this.prisma.$transaction(async (tx: any) => {
+          await tx.feePaymentTransactions.create({
             data: {
               studentFeeLedgerId: body.studentFeeLedgerId,
-              studentUserId: body.studentId || 'std-user',
+              studentUserId: effectiveStudentId,
               transactionReference: txnRef,
               paymentGatewayTxnId: body.razorpay_payment_id,
-              amount: Number(body.amountPaid) || 0,
-              currency: 'INR',
+              amount: verifiedAmount,
+              currency: verifiedCurrency,
               paymentMethod: 'RAZORPAY_GATEWAY',
               paymentStatus: 'SUCCESS',
               receiptNumber: receiptNo,
-              notes: body.paymentFor || 'Online Fee Clearance via Razorpay Sandbox',
+              notes: body.paymentFor || 'Online Fee Clearance via Razorpay',
             },
           });
 
-          // Update student fee ledger balance
-          const ledger = await this.prisma.studentFeeLedgers.findUnique({
+          const newTotalPaid = (ledger.totalPaid || 0) + verifiedAmount;
+          const newBalance = Math.max(0, ledger.netPayable - newTotalPaid);
+          const newStatus = newBalance === 0 ? 'PAID' : 'PARTIALLY_PAID';
+
+          await tx.studentFeeLedgers.update({
             where: { id: body.studentFeeLedgerId },
+            data: {
+              totalPaid: newTotalPaid,
+              balanceDue: newBalance,
+              status: newStatus,
+            },
           });
-          if (ledger) {
-            const newTotalPaid = (ledger.totalPaid || 0) + Number(body.amountPaid);
-            const newBalance = Math.max(0, ledger.netPayable - newTotalPaid);
-            const newStatus = newBalance === 0 ? 'PAID' : 'PARTIALLY_PAID';
-
-            await this.prisma.studentFeeLedgers.update({
-              where: { id: body.studentFeeLedgerId },
-              data: {
-                totalPaid: newTotalPaid,
-                balanceDue: newBalance,
-                status: newStatus,
-              },
-            });
-          }
-        }
-      } catch (dbErr: any) {
-        console.warn('Ledger update warning (logged for reconciliation):', dbErr.message);
+        });
+      } catch {
+        throw new ServiceUnavailableException('Unable to settle payment ledger.');
       }
-
-      // Broadcast realtime payment success event across portals
-      PortalsDataController.broadcastEvent('STUDENT_FEE_PAYMENT_SUCCESS', {
-        studentId: body.studentId,
-        paymentId: body.razorpay_payment_id,
-        receiptNo,
-        amount: body.amountPaid,
-        timestamp: new Date().toISOString(),
-      });
-
-      return {
-        status: 'success',
-        verified: true,
-        data: {
-          receiptNo,
-          transactionRef: txnRef,
-          paymentId: body.razorpay_payment_id,
-          orderId: body.razorpay_order_id,
-          amountPaid: body.amountPaid,
-          status: 'SUCCESS',
-          clearedAt: new Date().toISOString(),
-        },
-      };
-    } catch (err: any) {
-      return { status: 'error', message: err.message || 'Payment verification failed' };
     }
+
+    PortalsDataController.broadcastEvent('STUDENT_FEE_PAYMENT_SUCCESS', {
+      studentId: effectiveStudentId,
+      paymentId: body.razorpay_payment_id,
+      receiptNo,
+      amount: verifiedAmount,
+      timestamp: new Date().toISOString(),
+    });
+
+    return {
+      status: 'success',
+      verified: true,
+      data: {
+        receiptNo,
+        transactionRef: txnRef,
+        paymentId: body.razorpay_payment_id,
+        orderId: body.razorpay_order_id,
+        amountPaid: verifiedAmount,
+        status: 'SUCCESS',
+        clearedAt: new Date().toISOString(),
+      },
+    };
   }
 
   // Failure & Abandonment Tracking (Ensures zero dropped payments or silent failures)
+  @UseGuards(JwtAuthGuard)
   @Post('finance/razorpay/log-failure')
-  async logRazorpayFailure(@Body() body: {
+  async logRazorpayFailure(@Req() req: any, @Body() body: {
     orderId?: string;
     studentId?: string;
     reason?: string;
@@ -1831,11 +1983,18 @@ export class PortalsDataController {
     errorDescription?: string;
     amount?: number;
   }) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['STUDENT', 'PARENT', 'SUPER_ADMIN', 'ADMIN_HEAD', 'FINANCE', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to log payment failure.');
+    }
+    const loggedStudentId = userRole === 'STUDENT' ? req.user?.sub : body?.studentId;
+
     console.error('⚠️ [RAZORPAY PAYMENT FAILED / ABANDONED]:', {
-      orderId: body.orderId,
-      studentId: body.studentId,
-      code: body.errorCode,
-      description: body.errorDescription,
+      orderId: body?.orderId,
+      studentId: loggedStudentId,
+      code: body?.errorCode,
+      description: body?.errorDescription,
       timestamp: new Date().toISOString(),
     });
 
@@ -1846,26 +2005,78 @@ export class PortalsDataController {
   }
 
   // 6. College Admin Bulk Fees Pay & Access Unlock
+  @UseGuards(JwtAuthGuard)
   @Get('college/bulk-payments')
-  async getBulkPayments() {
+  async getBulkPayments(@Req() req: any) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'FINANCE', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to view bulk payments.');
+    }
+    const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'FINANCE'].includes(userRole);
+    const jwtTenantId = req.user?.campusId || req.user?.tenantId;
+    if (!isGlobalRole && !jwtTenantId) {
+      throw new ForbiddenException('Missing tenant context.');
+    }
+
     try {
       const data = await this.prisma.collegeBulkFeePayments.findMany({
+        where: isGlobalRole ? undefined : { institutionId: jwtTenantId },
         orderBy: { clearedAt: 'desc' },
       });
       return { status: 'success', total: data.length, data };
     } catch {
-      return { status: 'success', total: 0, data: [] };
+      throw new ServiceUnavailableException('Unable to load bulk payments.');
     }
   }
 
+  private async resolveTenantForWrite(
+    req: any,
+    requestedTenantId: string | undefined,
+    allowedRoles: string[],
+  ): Promise<string> {
+    const userRole = (req.user?.role || '').toUpperCase();
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions for this operation.');
+    }
+    const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'FINANCE'].includes(userRole);
+    const jwtTenantId = req.user?.campusId || req.user?.tenantId;
+
+    if (!isGlobalRole) {
+      if (!jwtTenantId) {
+        throw new ForbiddenException('Missing tenant context in authenticated token.');
+      }
+      if (requestedTenantId && requestedTenantId !== jwtTenantId) {
+        throw new ForbiddenException('Cannot access or mutate another tenant.');
+      }
+      return jwtTenantId;
+    }
+
+    const tenantId = requestedTenantId || jwtTenantId;
+    if (!tenantId) {
+      throw new BadRequestException('institutionId is required.');
+    }
+    const inst = await this.prisma.institutions.findUnique({ where: { id: tenantId } });
+    if (!inst) {
+      throw new NotFoundException('Referenced institution does not exist.');
+    }
+    return tenantId;
+  }
+
+  @UseGuards(JwtAuthGuard)
   @Post('college/bulk-pay-unlock')
-  async submitBulkPaymentUnlock(@Body() payload: any) {
+  async submitBulkPaymentUnlock(@Req() req: any, @Body() payload: any) {
+    const tenantId = await this.resolveTenantForWrite(
+      req,
+      payload?.institutionId || payload?.tenantId,
+      ['SUPER_ADMIN', 'ADMIN_HEAD', 'FINANCE', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'],
+    );
     try {
       const paymentRef = payload.paymentReference || `ISML-BULK-${Date.now().toString().slice(-6)}`;
       const created = await this.prisma.collegeBulkFeePayments.create({
         data: {
           paymentReference: paymentRef,
-          institutionId: payload.institutionId || 'inst-01',
+          institutionId: tenantId,
           totalStudentsCount: Number(payload.totalStudentsCount) || 1,
           totalAmountPaid: Number(payload.totalAmountPaid) || 14500,
           paymentMethod: payload.paymentMethod || 'NEFT_RTGS',
@@ -1884,12 +2095,24 @@ export class PortalsDataController {
   }
 
   // 6b. Parents & Student Linkage Directory
+  @UseGuards(JwtAuthGuard)
   @Get('parents')
-  async getParentsDirectory(@Query('collegeId') collegeId?: string) {
-    try {
-      let tenantId: string | undefined = undefined;
+  async getParentsDirectory(@Req() req: any, @Query('collegeId') collegeId?: string) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to view parents directory.');
+    }
+    const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
+    const jwtTenantId = req.user?.campusId || req.user?.tenantId;
+    if (!isGlobalRole && !jwtTenantId) {
+      throw new ForbiddenException('Missing tenant context.');
+    }
 
-      if (collegeId && collegeId !== 'ALL') {
+    try {
+      let tenantId: string | undefined = isGlobalRole ? undefined : jwtTenantId;
+
+      if (isGlobalRole && collegeId && collegeId !== 'ALL') {
         const matched = await this.prisma.institutions.findFirst({
           where: {
             OR: [
@@ -1977,26 +2200,55 @@ export class PortalsDataController {
   }
 
   // 7. 1:1 Human Tutor Speaking Viva Slots (Strictly Online)
+  @UseGuards(JwtAuthGuard)
   @Get('tutor/speaking-viva')
-  async getSpeakingVivaSessions() {
+  async getSpeakingVivaSessions(@Req() req: any) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN', 'TUTOR', 'STUDENT'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to view speaking viva sessions.');
+    }
+    const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
+    const jwtTenantId = req.user?.campusId || req.user?.tenantId;
+
+    const where: any = {};
+    if (userRole === 'STUDENT') {
+      if (!req.user?.sub) throw new ForbiddenException('Missing student identity.');
+      where.studentUserId = req.user.sub;
+    } else if (userRole === 'TUTOR') {
+      if (!req.user?.sub) throw new ForbiddenException('Missing tutor identity.');
+      where.tutorUserId = req.user.sub;
+      if (jwtTenantId) where.tenantId = jwtTenantId;
+    } else if (!isGlobalRole) {
+      if (!jwtTenantId) throw new ForbiddenException('Missing tenant context.');
+      where.tenantId = jwtTenantId;
+    }
+
     try {
       const data = await this.prisma.oneToOneHumanSessions.findMany({
+        where,
         orderBy: { scheduledStartTime: 'asc' },
       });
       return { status: 'success', total: data.length, data };
     } catch {
-      return { status: 'success', total: 0, data: [] };
+      throw new ServiceUnavailableException('Unable to load speaking viva sessions.');
     }
   }
 
+  @UseGuards(JwtAuthGuard)
   @Post('tutor/speaking-viva/book')
-  async bookSpeakingVivaSlot(@Body() payload: any) {
+  async bookSpeakingVivaSlot(@Req() req: any, @Body() payload: any) {
+    const tenantId = await this.resolveTenantForWrite(
+      req,
+      payload?.institutionId || payload?.tenantId,
+      ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN', 'TUTOR', 'STUDENT'],
+    );
     try {
       const created = await this.prisma.oneToOneHumanSessions.create({
         data: {
-          studentUserId: payload.studentUserId || 'user-student',
+          studentUserId: payload.studentUserId || req.user?.sub || 'user-student',
           tutorUserId: payload.tutorUserId || 'user-tutor',
-          institutionId: payload.institutionId || 'inst-01',
+          institutionId: tenantId,
           sessionType: 'SPEAKING_VIVA',
           scheduledStartTime: new Date(payload.scheduledStartTime || Date.now() + 3600000),
           scheduledEndTime: new Date(payload.scheduledEndTime || Date.now() + 4200000),
@@ -2013,85 +2265,68 @@ export class PortalsDataController {
   }
 
   // 8. Super Admin Institutions CRUD (Auto-provisions College/School Admin)
+  @UseGuards(JwtAuthGuard)
   @Post('institutions')
-  async createInstitution(@Body() payload: any) {
+  async createInstitution(@Req() req: any, @Body() payload: any) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    if (!['SUPER_ADMIN', 'ADMIN_HEAD'].includes(userRole)) {
+      throw new ForbiddenException('Only super administrators can create institutions.');
+    }
+    const instName = String(payload?.name || '').trim();
+    if (!instName) {
+      throw new BadRequestException('Institution name is required.');
+    }
+
+    const nodeCrypto = require('crypto');
+    const code = (payload?.code || `INST-${nodeCrypto.randomUUID().slice(0, 6)}`).toUpperCase();
+    const slug = payload?.slug || instName.toLowerCase().replace(/[^a-z0-9]+/g, '-') || `inst-${nodeCrypto.randomUUID().slice(0, 6)}`;
+    const instType = payload?.type || (code.includes('DPS') || code.includes('SCH') ? 'SCHOOL' : 'COLLEGE');
+    const isSchool = instType === 'SCHOOL';
+    const adminEmail = (payload?.adminEmail || payload?.contactEmail || `admin@${code.toLowerCase()}.isml.edu`).toLowerCase();
+    const adminName = payload?.adminName || (isSchool ? `${instName} Principal` : `${instName} Admin`);
+    const tempSecret = payload?.adminPassword || nodeCrypto.randomBytes(16).toString('hex');
+    const passwordHash = await bcrypt.hash(tempSecret, 10);
+
     try {
-      const code = (payload.code || `INST-${Date.now().toString().slice(-4)}`).toUpperCase();
-      const slug = payload.slug || payload.name?.toLowerCase().replace(/[^a-z0-9]+/g, '-') || `inst-${Date.now()}`;
-      const instType = payload.type || (code.includes('DPS') || code.includes('SCH') ? 'SCHOOL' : 'COLLEGE');
-      const isSchool = instType === 'SCHOOL';
-
-      const created = await this.prisma.institutions.create({
-        data: {
-          code,
-          slug,
-          name: payload.name,
-          displayName: payload.displayName || payload.name,
-          email: payload.email || payload.contactEmail || `contact@${code.toLowerCase()}.edu`,
-          phone: payload.phone || payload.contactPhone || '+91 44 2817 8200',
-          website: payload.website,
-          status: payload.status || 'ACTIVE',
-        },
-      });
-
-      // Auto-provision College Admin or School Admin account
-      const adminEmail = (payload.adminEmail || payload.contactEmail || `admin@${code.toLowerCase()}.isml.edu`).toLowerCase();
-      const adminName = payload.adminName || (isSchool ? `${payload.name} Principal` : `${payload.name} Admin`);
-      const defaultPassword = payload.adminPassword || `${code.replace(/[^A-Z0-9]/g, '')}@2026!`;
-
-      // Check if user already exists in this tenant
-      let adminUser = await this.prisma.users.findFirst({
-        where: { tenantId: created.id, email: adminEmail },
-      });
-
-      if (!adminUser) {
-        const nameParts = adminName.trim().split(' ');
-        const firstName = nameParts[0] || 'Campus';
-        const lastName = nameParts.slice(1).join(' ') || (isSchool ? 'School Admin' : 'College Admin');
-
-        adminUser = await this.prisma.users.create({
+      const created = await this.prisma.$transaction(async (tx: any) => {
+        const inst = await tx.institutions.create({
           data: {
-            tenantId: created.id,
-            email: adminEmail,
-            phone: payload.adminMobile || payload.contactPhone || '+91 44 2800 0000',
-            firstName,
-            lastName,
-            userType: 'STAFF',
-            status: 'ACTIVE',
-            isSuperAdmin: false,
-            passwordHash: defaultPassword, // Verified in auth.service for direct login
+            code,
+            slug,
+            name: instName,
+            displayName: payload?.displayName || instName,
+            email: payload?.email || payload?.contactEmail || `contact@${code.toLowerCase()}.edu`,
+            phone: payload?.phone || payload?.contactPhone || null,
+            website: payload?.website || null,
+            status: payload?.status || 'ACTIVE',
           },
         });
-      }
+
+        const existingAdmin = await tx.users.findFirst({
+          where: { tenantId: inst.id, email: adminEmail },
+        });
+        if (!existingAdmin) {
+          const nameParts = adminName.trim().split(' ');
+          await tx.users.create({
+            data: {
+              tenantId: inst.id,
+              email: adminEmail,
+              phone: payload?.adminMobile || payload?.contactPhone || null,
+              firstName: nameParts[0] || 'Campus',
+              lastName: nameParts.slice(1).join(' ') || (isSchool ? 'School Admin' : 'College Admin'),
+              userType: 'STAFF',
+              status: 'ACTIVE',
+              isSuperAdmin: false,
+              passwordHash,
+            },
+          });
+        }
+
+        return inst;
+      });
 
       const portalRoute = isSchool ? '/school-admin/dashboard' : '/college-admin/dashboard';
       const roleDisplayName = isSchool ? 'School Principal / Administrator' : 'College Campus Administrator';
-
-      // Send live official credentials email to the administrator
-      try {
-        const instMail = EmailNotificationService.generateInstitutionAdminCredentialsEmail({
-          adminName,
-          institutionName: created.name || payload.name,
-          institutionType: isSchool ? 'SCHOOL' : 'COLLEGE',
-          username: adminEmail,
-          password: defaultPassword,
-          loginUrl: 'https://isml-lms.vercel.app/auth/login',
-        });
-        EmailNotificationService.sendEmail({
-          to: adminEmail,
-          subject: instMail.subject,
-          html: instMail.html,
-          text: instMail.text,
-        }).then((mailRes) => {
-          if (mailRes.success) {
-            console.log(`[RESEND EMAIL SUCCESS] Institution Admin credentials sent to ${adminEmail} (ID: ${mailRes.id})`);
-          } else {
-            console.warn(`[RESEND EMAIL NOTICE] ${mailRes.error}`);
-          }
-        });
-      } catch (e: any) {
-        console.error('[INSTITUTION ONBOARDING EMAIL ERROR]', e.message);
-      }
 
       return {
         status: 'success',
@@ -2101,51 +2336,94 @@ export class PortalsDataController {
           adminCredentials: {
             name: adminName,
             email: adminEmail,
-            temporaryPassword: defaultPassword,
             portalRoute,
             role: isSchool ? 'SCHOOL_ADMIN' : 'COLLEGE_ADMIN',
             roleDisplayName,
           },
         },
       };
-    } catch (e: any) {
-      return { status: 'error', message: e.message };
+    } catch {
+      throw new ServiceUnavailableException('Unable to create institution.');
     }
   }
 
+  @UseGuards(JwtAuthGuard)
   @Post('institutions/:id/update')
-  async updateInstitution(@Param('id') id: string, @Body() payload: any) {
+  async updateInstitution(@Req() req: any, @Param('id') id: string, @Body() payload: any) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to update institution.');
+    }
+    const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD'].includes(userRole);
+    const jwtTenantId = req.user?.campusId || req.user?.tenantId;
+    if (!isGlobalRole) {
+      if (!jwtTenantId) throw new ForbiddenException('Missing tenant context.');
+      if (id !== jwtTenantId) throw new ForbiddenException('Cannot update another institution.');
+    }
+
     try {
+      const existing = await this.prisma.institutions.findUnique({ where: { id } });
+      if (!existing) {
+        throw new NotFoundException('Institution not found.');
+      }
       const updated = await this.prisma.institutions.update({
         where: { id },
         data: {
-          name: payload.name,
-          displayName: payload.displayName,
-          email: payload.email || payload.contactEmail,
-          phone: payload.phone || payload.contactPhone,
-          website: payload.website,
-          status: payload.status,
+          name: payload?.name,
+          displayName: payload?.displayName,
+          email: payload?.email || payload?.contactEmail,
+          phone: payload?.phone || payload?.contactPhone,
+          website: payload?.website,
+          status: payload?.status,
         },
       });
       return { status: 'success', message: 'Institution updated in Supabase', data: updated };
-    } catch (e: any) {
-      return { status: 'error', message: e.message };
+    } catch (error) {
+      if (error instanceof ForbiddenException || error instanceof NotFoundException) throw error;
+      throw new ServiceUnavailableException('Unable to update institution.');
     }
   }
 
+  @UseGuards(JwtAuthGuard)
   @Post('institutions/:id/delete')
-  async deleteInstitution(@Param('id') id: string) {
+  async deleteInstitution(@Req() req: any, @Param('id') id: string) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    if (!['SUPER_ADMIN', 'ADMIN_HEAD'].includes(userRole)) {
+      throw new ForbiddenException('Only super administrators can delete institutions.');
+    }
+
     try {
-      await this.prisma.institutions.delete({ where: { id } });
-      return { status: 'success', message: 'Institution deleted from Supabase' };
-    } catch (e: any) {
-      return { status: 'error', message: e.message };
+      const existing = await this.prisma.institutions.findUnique({ where: { id } });
+      if (!existing) {
+        throw new NotFoundException('Institution not found.');
+      }
+      await this.prisma.institutions.update({
+        where: { id },
+        data: { status: 'INACTIVE' },
+      });
+      return { status: 'success', message: 'Institution deactivated in Supabase' };
+    } catch (error) {
+      if (error instanceof ForbiddenException || error instanceof NotFoundException) throw error;
+      throw new ServiceUnavailableException('Unable to delete institution.');
     }
   }
 
   // 9. Super Admin Users Management & Identity CRUD
+  @UseGuards(JwtAuthGuard)
   @Get('users')
-  async getUsers(@Query('userType') userType?: any, @Query('institutionId') institutionId?: string) {
+  async getUsers(@Req() req: any, @Query('userType') userType?: any, @Query('institutionId') institutionId?: string) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to view users.');
+    }
+    const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
+    const jwtTenantId = req.user?.campusId || req.user?.tenantId;
+    if (!isGlobalRole && !jwtTenantId) {
+      throw new ForbiddenException('Missing tenant context.');
+    }
+
     try {
       const where: any = {};
       if (userType) {
@@ -2154,7 +2432,11 @@ export class PortalsDataController {
         // By default, for Administrators & Staff directory, return only institutional staff and faculty/tutors
         where.userType = { in: ['STAFF', 'TUTOR'] };
       }
-      if (institutionId && institutionId !== 'ALL') where.tenantId = institutionId;
+      if (!isGlobalRole) {
+        where.tenantId = jwtTenantId;
+      } else if (institutionId && institutionId !== 'ALL') {
+        where.tenantId = institutionId;
+      }
       const data = await this.prisma.users.findMany({
         where,
         include: {
@@ -2166,39 +2448,34 @@ export class PortalsDataController {
         orderBy: { createdAt: 'desc' },
       });
       return { status: 'success', total: data.length, data };
-    } catch {
-      return { status: 'success', total: 0, data: [] };
+    } catch (error) {
+      if (error instanceof ForbiddenException || error instanceof NotFoundException) throw error;
+      throw new ServiceUnavailableException('Unable to load users.');
     }
   }
 
+  @UseGuards(JwtAuthGuard)
   @Post('users')
-  async createUser(@Body() payload: any) {
+  async createUser(@Req() req: any, @Body() payload: any) {
+    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'];
+    const tenantId = await this.resolveTenantForWrite(
+      req,
+      payload?.tenantId || payload?.collegeId,
+      allowedRoles,
+    );
+    const userRole = (req.user?.role || '').toUpperCase();
+    const canAssignSuperAdmin = ['SUPER_ADMIN', 'ADMIN_HEAD'].includes(userRole);
+    if ((payload?.roleCode === 'SUPER_ADMIN' || payload?.isSuperAdmin || payload?.userType === 'SUPER_ADMIN') && !canAssignSuperAdmin) {
+      throw new ForbiddenException('Only super administrators can create super admin accounts.');
+    }
+
     try {
-      // Find or default to first institution
-      let tenantId = payload.tenantId || payload.collegeId;
-      if (!tenantId || tenantId === 'ALL') {
-        const firstInst = await this.prisma.institutions.findFirst();
-        if (firstInst) tenantId = firstInst.id;
-      }
-
-      if (!tenantId) {
-        // Create fallback institution if none exists
-        const defaultInst = await this.prisma.institutions.create({
-          data: {
-            code: 'ISML-MAIN',
-            slug: 'isml-main-campus',
-            name: 'ISML Consolidated Campus',
-            displayName: 'ISML Main Campus',
-            email: 'admin@isml.edu',
-            phone: '+91 44 2235 7000',
-            status: 'ACTIVE',
-          },
-        });
-        tenantId = defaultInst.id;
-      }
-
       const firstName = payload.firstName || payload.name?.split(' ')[0] || 'User';
       const lastName = payload.lastName || payload.name?.split(' ').slice(1).join(' ') || 'Admin';
+      const nodeCrypto = require('crypto');
+      const rawPassword = payload.password || payload.plainPassword || nodeCrypto.randomBytes(12).toString('hex');
+      const salt = nodeCrypto.randomBytes(16).toString('hex');
+      const passwordHash = `scrypt:${salt}:${nodeCrypto.scryptSync(rawPassword, salt, 64).toString('hex')}`;
 
       const createdUser = await this.prisma.users.create({
         data: {
@@ -2209,8 +2486,8 @@ export class PortalsDataController {
           lastName,
           userType: payload.userType || (payload.roleCode === 'SUPER_ADMIN' ? 'SUPER_ADMIN' : 'STAFF'),
           status: payload.status || 'ACTIVE',
-          isSuperAdmin: payload.roleCode === 'SUPER_ADMIN' || payload.isSuperAdmin || false,
-          passwordHash: 'argon2:$argon2id$v=19$m=65536,t=3,p=4$isml-hashed-password',
+          isSuperAdmin: Boolean(payload.roleCode === 'SUPER_ADMIN' || payload.isSuperAdmin),
+          passwordHash,
         },
       });
 
@@ -2227,7 +2504,6 @@ export class PortalsDataController {
 
       // Automatically dispatch credentials email to the user
       if (payload.email) {
-        const passwordToEmail = payload.password || payload.plainPassword || 'Isml@2026!';
         const roleNameToEmail = payload.roleName || (payload.roleCode === 'SUPER_ADMIN' ? 'Super Administrator' : 'Staff Member');
         const loginUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://isml-lms.vercel.app/login';
         const fullNameToEmail = `${firstName} ${lastName}`.trim();
@@ -2248,7 +2524,7 @@ export class PortalsDataController {
                   <table style="width: 100%; font-size: 14px;">
                     <tr><td style="padding: 6px 0; color: #64748b;">Portal URL:</td><td><a href="${loginUrl}" style="color: #0052cc; font-weight: 600;">${loginUrl}</a></td></tr>
                     <tr><td style="padding: 6px 0; color: #64748b;">Login Email:</td><td style="font-weight: 700;">${payload.email}</td></tr>
-                    <tr><td style="padding: 6px 0; color: #64748b;">Auto Password:</td><td><code style="background: #eff6ff; color: #0052cc; padding: 3px 6px; border-radius: 4px; font-weight: bold;">${passwordToEmail}</code></td></tr>
+                    <tr><td style="padding: 6px 0; color: #64748b;">Auto Password:</td><td><code style="background: #eff6ff; color: #0052cc; padding: 3px 6px; border-radius: 4px; font-weight: bold;">${rawPassword}</code></td></tr>
                   </table>
                 </div>
                 <div style="text-align: center; margin: 24px 0;">
@@ -2257,21 +2533,48 @@ export class PortalsDataController {
               </div>
             </div>
           `,
-          text: `Dear ${fullNameToEmail},\n\nYour ${roleNameToEmail} account has been created.\nLogin Email: ${payload.email}\nPassword: ${passwordToEmail}\nPortal: ${loginUrl}\n\nISML Governance Board`,
+          text: `Dear ${fullNameToEmail},\n\nYour ${roleNameToEmail} account has been created.\nLogin Email: ${payload.email}\nPassword: ${rawPassword}\nPortal: ${loginUrl}\n\nISML Governance Board`,
         }).catch((err) => {
           console.warn('Backend failed to send credentials email:', err);
         });
       }
 
-      return { status: 'success', message: 'User created and credentials dispatched', data: createdUser };
-    } catch (e: any) {
-      return { status: 'error', message: e.message };
+      const { passwordHash: _omitted, ...safeUser } = createdUser as any;
+      return { status: 'success', message: 'User created and credentials dispatched', data: safeUser };
+    } catch (error) {
+      if (error instanceof ForbiddenException || error instanceof NotFoundException || error instanceof BadRequestException) {
+        throw error;
+      }
+      throw new ServiceUnavailableException('Unable to create user.');
     }
   }
 
+  @UseGuards(JwtAuthGuard)
   @Post('users/:id/update')
-  async updateUser(@Param('id') id: string, @Body() payload: any) {
+  async updateUser(@Req() req: any, @Param('id') id: string, @Body() payload: any) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to update users.');
+    }
+    const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
+    const jwtTenantId = req.user?.campusId || req.user?.tenantId;
+    if (!isGlobalRole && !jwtTenantId) {
+      throw new ForbiddenException('Missing tenant context.');
+    }
+
     try {
+      const target = await this.prisma.users.findUnique({ where: { id } });
+      if (!target) {
+        throw new NotFoundException('User not found.');
+      }
+      if (!isGlobalRole && target.tenantId !== jwtTenantId) {
+        throw new ForbiddenException('Cannot update user for another tenant.');
+      }
+      if (target.isSuperAdmin && !['SUPER_ADMIN', 'ADMIN_HEAD'].includes(userRole)) {
+        throw new ForbiddenException('Insufficient permissions to modify super admin user.');
+      }
+
       const updateData: any = {};
       if (payload.email) updateData.email = payload.email;
       if (payload.phone) updateData.phone = payload.phone;
@@ -2289,37 +2592,81 @@ export class PortalsDataController {
       });
 
       if (payload.roleId) {
-        await this.prisma.userRoles.deleteMany({ where: { userId: id } }).catch(() => null);
+        await this.prisma.userRoles.deleteMany({ where: { userId: id } });
         await this.prisma.userRoles.create({
           data: {
             tenantId: updated.tenantId,
             userId: id,
             roleId: payload.roleId,
           },
-        }).catch(() => null);
+        });
       }
 
-      return { status: 'success', message: 'User updated in Supabase', data: updated };
-    } catch (e: any) {
-      return { status: 'error', message: e.message };
+      const { passwordHash: _omitted, ...safeUser } = updated as any;
+      return { status: 'success', message: 'User updated in Supabase', data: safeUser };
+    } catch (error) {
+      if (error instanceof ForbiddenException || error instanceof NotFoundException) {
+        throw error;
+      }
+      throw new ServiceUnavailableException('Unable to update user.');
     }
   }
 
+  @UseGuards(JwtAuthGuard)
   @Post('users/:id/delete')
-  async deleteUser(@Param('id') id: string) {
+  async deleteUser(@Req() req: any, @Param('id') id: string) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to delete users.');
+    }
+    const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
+    const jwtTenantId = req.user?.campusId || req.user?.tenantId;
+    if (!isGlobalRole && !jwtTenantId) {
+      throw new ForbiddenException('Missing tenant context.');
+    }
+
     try {
+      const target = await this.prisma.users.findUnique({ where: { id } });
+      if (!target) {
+        throw new NotFoundException('User not found.');
+      }
+      if (!isGlobalRole && target.tenantId !== jwtTenantId) {
+        throw new ForbiddenException('Cannot delete user for another tenant.');
+      }
+      if (target.isSuperAdmin && !['SUPER_ADMIN', 'ADMIN_HEAD'].includes(userRole)) {
+        throw new ForbiddenException('Insufficient permissions to delete super admin user.');
+      }
+
       await this.prisma.users.delete({ where: { id } });
       return { status: 'success', message: 'User removed from Supabase' };
-    } catch (e: any) {
-      return { status: 'error', message: e.message };
+    } catch (error) {
+      if (error instanceof ForbiddenException || error instanceof NotFoundException) {
+        throw error;
+      }
+      throw new ServiceUnavailableException('Unable to delete user.');
     }
   }
 
   // 10. Super Admin Roles & Fine-Grained RBAC Permissions (C-U-R-D)
+  @UseGuards(JwtAuthGuard)
   @Get('roles')
-  async getRoles() {
+  async getRoles(@Req() req: any) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to view roles.');
+    }
+    const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
+    const jwtTenantId = req.user?.campusId || req.user?.tenantId;
+    if (!isGlobalRole && !jwtTenantId) {
+      throw new ForbiddenException('Missing tenant context.');
+    }
+
     try {
+      const where: any = isGlobalRole ? {} : { tenantId: jwtTenantId };
       const data = await this.prisma.roles.findMany({
+        where,
         include: {
           rolePermissions: {
             include: { permission: true },
@@ -2332,18 +2679,42 @@ export class PortalsDataController {
       });
       return { status: 'success', total: data.length, data };
     } catch {
-      return { status: 'success', total: 0, data: [] };
+      throw new ServiceUnavailableException('Unable to load roles.');
     }
   }
 
+  @UseGuards(JwtAuthGuard)
   @Post('roles')
-  async createRole(@Body() payload: any) {
-    try {
-      let tenantId = payload.tenantId;
-      if (!tenantId) {
-        const firstInst = await this.prisma.institutions.findFirst();
-        tenantId = firstInst?.id || 'inst-01';
+  async createRole(@Req() req: any, @Body() payload: any) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to create roles.');
+    }
+    const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
+    const jwtTenantId = req.user?.campusId || req.user?.tenantId;
+
+    let tenantId: string;
+    if (!isGlobalRole) {
+      if (!jwtTenantId) {
+        throw new ForbiddenException('Missing tenant context in authenticated token.');
       }
+      if (payload?.tenantId && payload.tenantId !== jwtTenantId) {
+        throw new ForbiddenException('Cannot create role for another tenant.');
+      }
+      tenantId = jwtTenantId;
+    } else {
+      tenantId = payload?.tenantId || jwtTenantId;
+      if (!tenantId) {
+        throw new BadRequestException('tenantId is required.');
+      }
+      const inst = await this.prisma.institutions.findUnique({ where: { id: tenantId } });
+      if (!inst) {
+        throw new NotFoundException('Referenced institution does not exist.');
+      }
+    }
+
+    try {
 
       const code = payload.code || payload.name?.toUpperCase().replace(/[^A-Z0-9]+/g, '_') || `ROLE_${Date.now()}`;
       const createdRole = await this.prisma.roles.create({
@@ -2388,17 +2759,37 @@ export class PortalsDataController {
     }
   }
 
+  @UseGuards(JwtAuthGuard)
   @Post('roles/:id/permissions')
-  async updateRolePermissions(@Param('id') roleId: string, @Body() body: { permissions: string[] }) {
+  async updateRolePermissions(@Req() req: any, @Param('id') roleId: string, @Body() body: { permissions: string[] }) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to update role permissions.');
+    }
+    const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
+    const jwtTenantId = req.user?.campusId || req.user?.tenantId;
+    if (!isGlobalRole && !jwtTenantId) {
+      throw new ForbiddenException('Missing tenant context.');
+    }
+
     try {
       const role = await this.prisma.roles.findUnique({ where: { id: roleId } });
-      if (!role) throw new Error('Role not found');
+      if (!role) throw new NotFoundException('Role not found.');
+      if (!isGlobalRole && role.tenantId !== jwtTenantId) {
+        throw new ForbiddenException('Cannot update role permissions for another tenant.');
+      }
+      if (role.isEditable === false) {
+        throw new ForbiddenException('This role is not editable.');
+      }
+
+      const permissionsList = Array.isArray(body?.permissions) ? body.permissions : [];
 
       // Clear existing permissions
       await this.prisma.rolePermissions.deleteMany({ where: { roleId } });
 
       // Upsert permissions and link
-      for (const pKey of body.permissions) {
+      for (const pKey of permissionsList) {
         const perm = await this.prisma.permissions.upsert({
           where: { permissionKey: pKey },
           update: {},
@@ -2416,33 +2807,68 @@ export class PortalsDataController {
             roleId,
             permissionId: perm.id,
           },
-        }).catch(() => null);
+        });
       }
 
-      return { status: 'success', message: `Updated ${body.permissions.length} RBAC entitlements in Supabase` };
-    } catch (e: any) {
-      return { status: 'error', message: e.message };
+      return { status: 'success', message: `Updated ${permissionsList.length} RBAC entitlements in Supabase` };
+    } catch (error) {
+      if (error instanceof ForbiddenException || error instanceof NotFoundException) {
+        throw error;
+      }
+      throw new ServiceUnavailableException('Unable to update role permissions.');
     }
   }
 
+  @UseGuards(JwtAuthGuard)
   @Post('roles/:id/delete')
-  async deleteRole(@Param('id') id: string) {
+  async deleteRole(@Req() req: any, @Param('id') id: string) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to delete roles.');
+    }
+    const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
+    const jwtTenantId = req.user?.campusId || req.user?.tenantId;
+    if (!isGlobalRole && !jwtTenantId) {
+      throw new ForbiddenException('Missing tenant context.');
+    }
+
     try {
+      const role = await this.prisma.roles.findUnique({ where: { id } });
+      if (!role) {
+        throw new NotFoundException('Role not found.');
+      }
+      if (!isGlobalRole && role.tenantId !== jwtTenantId) {
+        throw new ForbiddenException('Cannot delete role for another tenant.');
+      }
+      if (role.isDeletable === false) {
+        throw new ForbiddenException('This role cannot be deleted.');
+      }
+
       await this.prisma.roles.delete({ where: { id } });
       return { status: 'success', message: 'Role deleted from Supabase' };
-    } catch (e: any) {
-      return { status: 'error', message: e.message };
+    } catch (error) {
+      if (error instanceof ForbiddenException || error instanceof NotFoundException) {
+        throw error;
+      }
+      throw new ServiceUnavailableException('Unable to delete role.');
     }
   }
 
   // 11. Super Admin Courses & Curriculum Tree CRUD
+  @UseGuards(JwtAuthGuard)
   @Post('courses')
-  async createCourse(@Body() payload: any) {
+  async createCourse(@Req() req: any, @Body() payload: any) {
+    const tenantId = await this.resolveTenantForWrite(
+      req,
+      payload?.collegeId || payload?.institutionId || payload?.tenantId,
+      ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'],
+    );
     const memoryCourse = {
       id: payload.id || `crs-${Date.now()}`,
       code: (payload.code || `CRS-${Date.now().toString().slice(-4)}`).toUpperCase(),
       name: payload.name || 'Language Course',
-      collegeId: payload.collegeId || payload.institutionId || 'inst-01',
+      collegeId: tenantId,
       collegeName: payload.collegeName || 'Loyola College of Arts & Science',
       department: payload.department || 'Foreign Languages & Linguistics',
       program: payload.program || '3 Months (90 Days Fast-Track)',
@@ -2565,287 +2991,361 @@ export class PortalsDataController {
     };
   }
 
+  @UseGuards(JwtAuthGuard)
   @Post('courses/:id/delete')
-  async deleteCourse(@Param('id') id: string) {
-    PortalsDataController.inMemoryCourses = PortalsDataController.inMemoryCourses.filter((c) => c.id !== id);
+  async deleteCourse(@Req() req: any, @Param('id') id: string) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to delete courses.');
+    }
+    const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
+    const jwtTenantId = req.user?.campusId || req.user?.tenantId;
+    if (!isGlobalRole && !jwtTenantId) {
+      throw new ForbiddenException('Missing tenant context.');
+    }
+
     try {
-      await this.prisma.courses.delete({ where: { id } });
-    } catch { }
+      const course = await this.prisma.courses.findUnique({
+        where: { id },
+        select: { id: true, tenantId: true },
+      });
+      if (!course) {
+        throw new NotFoundException('Course not found.');
+      }
+      if (!isGlobalRole && (!course.tenantId || course.tenantId !== jwtTenantId)) {
+        throw new ForbiddenException('Cannot delete course for another tenant.');
+      }
+
+      await this.prisma.courses.update({
+        where: { id },
+        data: { status: 'ARCHIVED' as any },
+      });
+    } catch (error) {
+      if (error instanceof ForbiddenException || error instanceof NotFoundException) {
+        throw error;
+      }
+      throw new ServiceUnavailableException('Unable to delete course.');
+    }
+
     PortalsDataController.broadcastEvent('COURSES_UPDATED');
-    return { status: 'success', message: 'Course removed' };
+    return { status: 'success', message: 'Course archived' };
   }
 
   // ==========================================================================
   // 12. Academic Manager: Batches CRUD (Supabase Batches & BatchInstitutions)
   // ==========================================================================
+  @UseGuards(JwtAuthGuard)
   @Get('batches')
   async getBatches(
+    @Req() req: any,
     @Query('tutor') tutor?: string,
     @Query('courseId') courseId?: string,
     @Query('collegeId') collegeId?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Query('cursor') cursor?: string,
   ) {
-    const key = `batches_master_${tutor || 'ALL'}_${courseId || 'ALL'}_${collegeId || 'ALL'}`;
-    const fallback = PortalsDataController.inMemoryBatches;
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'FINANCE', 'SALES', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN', 'TUTOR'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to view batches.');
+    }
+    const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'FINANCE', 'SALES'].includes(userRole);
+    const trustedTenantId = req.user?.campusId || req.user?.tenantId;
+    if (!isGlobalRole && !trustedTenantId) {
+      throw new ForbiddenException('Missing tenant context.');
+    }
 
-    const data = await BackendCacheService.getOrFetch(
-      key,
-      async () => {
-        let result: any[] = [];
-        try {
-          let resolvedTenantId = collegeId;
-          if (collegeId) {
-            try {
-              const rows: any[] = await this.prisma.$queryRaw`SELECT id FROM tenants WHERE id = ${collegeId} OR code = ${collegeId} LIMIT 1`;
-              if (rows && rows.length > 0) {
-                resolvedTenantId = rows[0].id;
-              }
-            } catch {}
-          }
+    const effectiveTenantId = isGlobalRole
+      ? (collegeId && collegeId !== 'ALL' ? collegeId : undefined)
+      : trustedTenantId;
+    const pg = this.parsePagination(page, limit, cursor);
 
-          const dbBatches = await this.prisma.batches.findMany({
-            include: {
-              batchInstitutions: true,
-              batchSchedules: true,
-              enrollments: true,
-              liveClasses: { take: 1 },
-            },
-            orderBy: { createdAt: 'desc' },
-          });
-          if (dbBatches && dbBatches.length > 0) {
-            const tutorIds = Array.from(
-              new Set(dbBatches.map((b: any) => b.liveClasses?.[0]?.mainTutorUserId).filter(Boolean)),
-            );
-            const tutorMap = new Map<string, string>();
-            if (tutorIds.length > 0) {
-              const tutors = await this.prisma.users.findMany({
-                where: { id: { in: tutorIds as string[] } },
-                select: { id: true, firstName: true, lastName: true },
-              });
-              tutors.forEach((t: any) => {
-                tutorMap.set(t.id, `${t.firstName || ''} ${t.lastName || ''}`.trim());
-              });
-            }
-            dbBatches.forEach((db: any) => {
-              if (collegeId) {
-                const matchesInstitution = (db.batchInstitutions || []).some(
-                  (bi: any) => bi.institutionId === collegeId || bi.institutionId === resolvedTenantId,
-                );
-                if (!matchesInstitution) {
-                  return;
-                }
-              }
-              if (!result.find((r) => r.id === db.id || r.code === db.code)) {
-                result.push({
-                  id: db.id,
-                  name: db.name,
-                  code: db.code,
-                  institutionId: db.batchInstitutions?.[0]?.institutionId || db.tenantId || 'inst-01',
-                  institutionName: 'The American College',
-                  programId: db.courseId,
-                  programName: db.course?.name || 'Language Course',
-                  departmentName: 'Foreign Languages & Linguistics',
-                  academicYear: '2026–2027',
-                  admissionYear: 2026,
-                  graduationYear: 2027,
-                  currentSemesterNumber: 1,
-                  sectionsCount: 1,
-                  studentsCount: db.maxStudents || 35,
-                  courseIds: [db.courseId].filter(Boolean),
-                  courseNames: [db.course?.name || 'Language Course'],
-                  batchTiming: db.liveClasses?.[0]?.scheduledStartTime && db.liveClasses?.[0]?.scheduledEndTime
-                    ? `${new Date(db.liveClasses[0].scheduledStartTime).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })} – ${new Date(db.liveClasses[0].scheduledEndTime).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })}`
-                    : '09:00 AM – 10:30 AM',
-                  scheduleDays: ['mon', 'wed', 'fri'],
-                  assignedFacultyName:
-                    tutorMap.get(db.liveClasses?.[0]?.mainTutorUserId) || db.tutorName || 'Unassigned',
-                  assignedStaffNames: db.staffNames || [],
-                  status: db.status === 'ONGOING' ? 'ACTIVE' : db.status || 'ACTIVE',
-                });
-              }
-            });
-          }
-        } catch { }
+    try {
+      const where: any = {};
+      if (effectiveTenantId) {
+        where.OR = [
+          { tenantId: effectiveTenantId },
+          { batchInstitutions: { some: { institutionId: effectiveTenantId } } },
+        ];
+      }
+      if (courseId) {
+        where.courseId = courseId;
+      }
+      if (tutor) {
+        where.liveClasses = { some: { mainTutorUserId: tutor } };
+      }
 
-        // Merge in-memory batches if created during session
-        PortalsDataController.inMemoryBatches.forEach((mem) => {
-          if (collegeId && mem.institutionId !== collegeId && mem.tenantId !== collegeId) {
-            return;
-          }
-          if (!result.find((r) => r.id === mem.id || r.name === mem.name)) {
-            result.unshift(mem);
-          }
-        });
+      const [rawBatches, total] = await Promise.all([
+        this.prisma.batches.findMany({
+          where,
+          include: {
+            batchInstitutions: true,
+            liveClasses: { take: 1 },
+          },
+          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+          take: pg.limit + 1,
+          skip: pg.skip,
+          ...(pg.cursor ? { cursor: { id: pg.cursor } } : {}),
+        }),
+        this.prisma.batches.count({ where }),
+      ]);
 
-        return result;
-      },
-      undefined,
-      20000
-    );
+      const hasMore = rawBatches.length > pg.limit;
+      const dbBatches = hasMore ? rawBatches.slice(0, pg.limit) : rawBatches;
+      const nextCursor = hasMore && dbBatches.length > 0 ? dbBatches[dbBatches.length - 1].id : null;
 
-    let result = data || fallback;
-    if (tutor) {
-      const q = tutor.toLowerCase();
-      result = result.filter(
-        (b: any) =>
-          (b.assignedFacultyName && b.assignedFacultyName.toLowerCase().includes(q)) ||
-          (b.assignedStaffNames && b.assignedStaffNames.some((s: string) => s.toLowerCase().includes(q)))
+      if (!dbBatches || dbBatches.length === 0) {
+        return {
+          status: 'success',
+          total,
+          page: pg.page,
+          limit: pg.limit,
+          hasMore: false,
+          nextCursor: null,
+          data: [],
+        };
+      }
+
+      const tutorIds = Array.from(
+        new Set(dbBatches.map((b: any) => b.liveClasses?.[0]?.mainTutorUserId).filter(Boolean)),
+      ) as string[];
+      const instIds = Array.from(
+        new Set(dbBatches.map((b: any) => b.batchInstitutions?.[0]?.institutionId || b.tenantId).filter(Boolean)),
+      ) as string[];
+      const courseIds = Array.from(
+        new Set(dbBatches.map((b: any) => b.courseId).filter(Boolean)),
+      ) as string[];
+
+      const [tutors, instRows, courseRows] = await Promise.all([
+        tutorIds.length > 0
+          ? this.prisma.users.findMany({
+              where: { id: { in: tutorIds } },
+              select: { id: true, firstName: true, lastName: true },
+            })
+          : Promise.resolve([]),
+        instIds.length > 0
+          ? this.prisma.institutions.findMany({
+              where: { id: { in: instIds } },
+              select: { id: true, name: true },
+            })
+          : Promise.resolve([]),
+        courseIds.length > 0
+          ? this.prisma.courses.findMany({
+              where: { id: { in: courseIds } },
+              select: { id: true, name: true, displayName: true },
+            })
+          : Promise.resolve([]),
+      ]);
+
+      const tutorMap = new Map<string, string>(
+        tutors.map((t: any) => [t.id, `${t.firstName || ''} ${t.lastName || ''}`.trim()]),
       );
-    }
-    if (courseId) {
-      result = result.filter((b: any) => b.courseIds?.includes(courseId) || b.programId === courseId);
-    }
+      const instMap = new Map<string, string>(
+        instRows.filter((i: any) => i?.id && i?.name).map((i: any) => [i.id, i.name]),
+      );
+      const courseMap = new Map<string, string>(
+        courseRows.filter((c: any) => c?.id).map((c: any) => [c.id, c.displayName || c.name]),
+      );
 
-    return { status: 'success', total: result.length, data: result };
+      const mapped = dbBatches.map((db: any) => {
+        const resolvedInstId = db.batchInstitutions?.[0]?.institutionId || db.tenantId || null;
+        const courseName = db.courseId ? courseMap.get(db.courseId) || null : null;
+        const tutorId = db.liveClasses?.[0]?.mainTutorUserId;
+
+        return {
+          id: db.id,
+          name: db.name,
+          code: db.code,
+          institutionId: resolvedInstId,
+          institutionName: resolvedInstId ? instMap.get(resolvedInstId) || null : null,
+          programId: db.courseId || null,
+          programName: courseName,
+          departmentName: null,
+          academicYear: null,
+          admissionYear: null,
+          graduationYear: null,
+          currentSemesterNumber: null,
+          sectionsCount: null,
+          studentsCount: db.maxStudents ?? null,
+          courseIds: db.courseId ? [db.courseId] : [],
+          courseNames: courseName ? [courseName] : [],
+          batchTiming: db.liveClasses?.[0]?.scheduledStartTime && db.liveClasses?.[0]?.scheduledEndTime
+            ? `${new Date(db.liveClasses[0].scheduledStartTime).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })} – ${new Date(db.liveClasses[0].scheduledEndTime).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })}`
+            : null,
+          scheduleDays: [],
+          assignedFacultyName: tutorId ? tutorMap.get(tutorId) || null : null,
+          assignedStaffNames: [],
+          status: db.status === 'ONGOING' ? 'ACTIVE' : db.status || null,
+        };
+      });
+
+      return {
+        status: 'success',
+        total,
+        page: pg.page,
+        limit: pg.limit,
+        hasMore,
+        nextCursor,
+        data: mapped,
+      };
+    } catch (error) {
+      if (error instanceof ForbiddenException || error instanceof NotFoundException) {
+        throw error;
+      }
+      throw new ServiceUnavailableException('Unable to load batches.');
+    }
   }
 
+  @UseGuards(JwtAuthGuard)
   @Post('batches')
-  async createBatch(@Body() payload: any) {
-    const newBatch = {
-      id: payload.id || `batch-${Date.now()}`,
-      name: payload.name || 'Cohort Batch',
-      institutionId: payload.institutionId || 'inst-01',
-      institutionName: payload.institutionName || 'Loyola College of Arts & Science',
-      programId: payload.programId || 'crs-fr-a1',
-      programName: payload.programName || 'French A1 Intensive Certification',
-      departmentName: payload.departmentName || 'Foreign Languages & Linguistics',
-      academicYear: payload.academicYear || '2026–2027',
-      admissionYear: payload.admissionYear || 2026,
-      graduationYear: payload.graduationYear || 2027,
-      currentSemesterNumber: 1,
-      sectionsCount: payload.sectionsCount || 1,
-      studentsCount: payload.studentsCount || 35,
-      courseIds: payload.courseIds || ['crs-fr-a1'],
-      courseNames: payload.courseNames || ['French A1 Intensive Certification'],
-      batchTiming: payload.batchTiming || '10:00 AM – 11:30 AM',
-      scheduleDays: payload.scheduleDays || ['mon', 'wed', 'fri'],
-      assignedFacultyName: payload.assignedFacultyName || 'Dr. Anandhakumar V.',
-      assignedStaffNames: payload.assignedStaffNames || ['Ms. Ananya Sharma (TA)'],
-      status: payload.status || 'DRAFT', // Default to DRAFT awaiting Super Admin approval
-      createdAt: new Date().toISOString(),
-    };
+  async createBatch(@Req() req: any, @Body() payload: any) {
+    const tenantId = await this.resolveTenantForWrite(
+      req,
+      payload?.institutionId || payload?.tenantId,
+      ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'],
+    );
 
-    PortalsDataController.inMemoryBatches.unshift(newBatch);
-
-    // Automatically create a faculty allocation record so Tutor Dashboard immediately sees this batch!
-    if (newBatch.assignedFacultyName) {
-      const fac = PortalsDataController.inMemoryFaculty.find(
-        (f) => f.name.toLowerCase() === newBatch.assignedFacultyName.toLowerCase()
-      );
-      PortalsDataController.inMemoryAllocations.unshift({
-        id: `alloc-${Date.now().toString().slice(-6)}`,
-        facultyId: fac ? fac.id : 'fac-01',
-        facultyName: newBatch.assignedFacultyName,
-        avatarUrl: fac?.avatarUrl || 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150',
-        tutorRole: 'LEAD_TRAINER',
-        courseId: newBatch.programId,
-        courseName: newBatch.programName,
-        subjectCode: 'LAN-101',
-        subjectName: newBatch.programName,
-        batchId: newBatch.id,
-        batchName: newBatch.name,
-        languageFamily: 'FRENCH',
-        scheduleSlots: [`${newBatch.scheduleDays?.join(', ').toUpperCase()} (${newBatch.batchTiming})`],
-        status: 'ACTIVE',
-        effectiveFrom: new Date().toISOString().split('T')[0],
-        notes: 'Assigned automatically on batch creation',
-      });
-      PortalsDataController.broadcastEvent('FACULTY_ASSIGNED');
+    const requesterId = typeof req.user?.sub === 'string' ? req.user.sub.trim() : '';
+    if (!requesterId) {
+      throw new ForbiddenException('Missing authenticated user identity.');
     }
 
-    // Automatically trigger Approval Request for Super Admin Approval Center
+    const batchName = String(payload?.name || '').trim();
+    if (!batchName) {
+      throw new BadRequestException('Batch name is required.');
+    }
+
+    const courseId = payload?.courseId || payload?.courseIds?.[0];
+    if (!courseId) {
+      throw new BadRequestException('courseId is required.');
+    }
+
+    const courseRow = await this.prisma.courses.findUnique({ where: { id: courseId } });
+    if (!courseRow) {
+      throw new NotFoundException('Course not found.');
+    }
+    if (courseRow.tenantId && courseRow.tenantId !== tenantId) {
+      throw new ForbiddenException('Course does not belong to the target tenant.');
+    }
+
+    let validatedTutorId: string | null = null;
+    if (payload?.assignedFacultyId) {
+      const facultyUser = await this.prisma.users.findUnique({ where: { id: payload.assignedFacultyId } });
+      if (!facultyUser || facultyUser.userType !== 'TUTOR') {
+        throw new NotFoundException('Assigned faculty tutor not found.');
+      }
+      if (facultyUser.tenantId !== tenantId) {
+        throw new ForbiddenException('Assigned faculty does not belong to the target tenant.');
+      }
+      validatedTutorId = facultyUser.id;
+    }
+
+    const nodeCrypto = require('crypto');
+    const batchId = payload?.id || `batch-${nodeCrypto.randomUUID().slice(0, 8)}`;
+    const approvalId = `appr-bat-${nodeCrypto.randomUUID().slice(0, 8)}`;
+
+    let durationDays = 30;
+    try {
+      const parsedDesc = courseRow.description ? JSON.parse(courseRow.description) : null;
+      if (parsedDesc?.durationDays && Number(parsedDesc.durationDays) > 0) {
+        durationDays = Number(parsedDesc.durationDays);
+      }
+    } catch {}
+
+    const pattern = await this.prisma.courseDurationPatterns.findFirst({ where: { courseId } });
+
+    const rawStuIds = Array.isArray(payload?.studentIds)
+      ? payload.studentIds
+      : Array.isArray(payload?.selectedStudentIds)
+        ? payload.selectedStudentIds
+        : [];
+    const stuIds: string[] = Array.from(
+      new Set(rawStuIds.map((id: any) => String(id || '').trim()).filter(Boolean)),
+    );
+    if (stuIds.length > 0) {
+      const foundStudents = await this.prisma.users.findMany({
+        where: { id: { in: stuIds } },
+        select: { id: true, userType: true, tenantId: true },
+      });
+      const studentMap = new Map<string, any>(foundStudents.map((s: any) => [s.id, s]));
+      for (const sid of stuIds) {
+        const stu = studentMap.get(sid);
+        if (!stu || stu.userType !== 'STUDENT') {
+          throw new BadRequestException(`Invalid or nonexistent student ID: ${sid}`);
+        }
+        if (stu.tenantId !== tenantId) {
+          throw new ForbiddenException(`Student ${sid} does not belong to the target tenant.`);
+        }
+      }
+    }
+
     const batchApprovalRequest = {
-      id: `appr-bat-${Date.now().toString().slice(-6)}`,
+      id: approvalId,
       requestType: 'BATCH_CREATION',
-      title: `Batch Authorization: ${newBatch.name}`,
-      description: `Student intake cohort of ${newBatch.studentsCount} seats with scheduled timing (${newBatch.batchTiming}) submitted from Academic Manager Desk awaiting executive sign-off.`,
+      title: `Batch Authorization: ${batchName}`,
+      description: `Batch ${batchName} submitted for authorization.`,
       entityType: 'BATCH',
-      entityId: newBatch.id,
-      requestedByUserId: 'Academic Manager',
+      entityId: batchId,
+      requestedByUserId: requesterId,
       priority: 'MEDIUM',
-      institutionId: newBatch.institutionId,
+      institutionId: tenantId,
       currentStatus: 'PENDING',
       createdAt: new Date().toISOString(),
       submittedPayload: {
-        batchId: newBatch.id,
-        batchName: newBatch.name,
-        courseNames: newBatch.courseNames,
-        studentsCount: newBatch.studentsCount,
-        batchTiming: newBatch.batchTiming,
-        scheduleDays: newBatch.scheduleDays,
-        assignedFacultyName: newBatch.assignedFacultyName,
+        batchId,
+        batchName,
+        courseId,
+        courseName: courseRow.name,
+        studentsCount: payload?.studentsCount ? Number(payload.studentsCount) : null,
+        batchTiming: payload?.batchTiming || null,
+        scheduleDays: Array.isArray(payload?.scheduleDays) ? payload.scheduleDays : [],
+        assignedFacultyId: validatedTutorId,
         category: 'ACADEMIC_BATCH',
         urgency: 'MEDIUM',
-        institutionId: newBatch.institutionId,
-        institutionName: newBatch.institutionName,
-        submittedBy: {
-          name: 'Academic Coordinator',
-          role: 'Academic Manager',
-          email: 'academics@isml.edu',
-        },
+        institutionId: tenantId,
       },
     };
 
-    PortalsDataController.inMemoryApprovals.unshift(batchApprovalRequest);
-
+    let createdBatch: any;
     try {
-      let courseId = payload.courseId || payload.courseIds?.[0];
-      if (!courseId) {
-        const firstCourse = await this.prisma.courses.findFirst();
-        courseId = firstCourse?.id;
-      }
-      if (courseId) {
-        const courseRow = await this.prisma.courses.findUnique({ where: { id: courseId } }).catch(() => null);
-        let durationDays = 30;
-        try {
-          const parsedDesc = courseRow?.description ? JSON.parse(courseRow.description) : null;
-          if (parsedDesc?.durationDays && Number(parsedDesc.durationDays) > 0) {
-            durationDays = Number(parsedDesc.durationDays);
-          }
-        } catch { }
-        let pattern = await this.prisma.courseDurationPatterns.findFirst({ where: { courseId } }).catch(() => null);
-        const instId = (newBatch.institutionId && newBatch.institutionId !== 'ALL')
-          ? newBatch.institutionId
-          : (courseRow?.tenantId || (await this.prisma.institutions.findFirst().catch(() => null))?.id);
-        const dbBatch = await this.prisma.batches.create({
+      createdBatch = await this.prisma.$transaction(async (tx: any) => {
+        const dbBatch = await tx.batches.create({
           data: {
-            id: newBatch.id,
-            code: (payload.code || `BAT-${Date.now().toString().slice(-4)}`).toUpperCase(),
-            name: newBatch.name,
+            id: batchId,
+            code: (payload?.code || `BAT-${nodeCrypto.randomUUID().slice(0, 6)}`).toUpperCase(),
+            name: batchName,
             courseId,
-            tenantId: instId,
+            tenantId,
             durationPatternId: pattern?.id || 'STANDARD',
-            maxStudents: Number(payload.studentsCount) || 60,
+            maxStudents: payload?.studentsCount ? Number(payload.studentsCount) : 60,
             startDate: new Date(),
             endDate: new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000),
             status: 'ONGOING',
           } as any,
-        }).catch(() => null);
+        });
 
-        const stuIds = Array.isArray(payload.studentIds)
-          ? payload.studentIds
-          : Array.isArray(payload.selectedStudentIds)
-            ? payload.selectedStudentIds
-            : [];
-        if (dbBatch && stuIds.length > 0 && instId) {
-          await this.prisma.studentBatchEnrollments.createMany({
+        if (stuIds.length > 0) {
+          await tx.studentBatchEnrollments.createMany({
             data: stuIds.map((sid: string, idx: number) => ({
               batchId: dbBatch.id,
               studentUserId: sid,
-              tenantId: instId,
+              tenantId,
               enrollmentNumber: `ENR-${Date.now().toString().slice(-6)}-${idx + 1}`,
               validityExpiresAt: new Date(Date.now() + 365 * 86400000),
               status: 'ACTIVE',
             })),
             skipDuplicates: true,
-          }).catch(() => { });
+          });
         }
 
-        if (dbBatch) {
+        if (validatedTutorId) {
           const dayNames = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
-          const allowedDays = Array.isArray(newBatch.scheduleDays) && newBatch.scheduleDays.length > 0
-            ? newBatch.scheduleDays.map((d: string) => d.toLowerCase().slice(0, 3))
+          const allowedDays = Array.isArray(payload?.scheduleDays) && payload.scheduleDays.length > 0
+            ? payload.scheduleDays.map((d: string) => d.toLowerCase().slice(0, 3))
             : ['mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
-          const timingMatch = String(newBatch.batchTiming || '').match(/(\d{1,2}):(\d{2})\s*(AM|PM)\s*[-–]\s*(\d{1,2}):(\d{2})\s*(AM|PM)/i);
+          const timingMatch = String(payload?.batchTiming || '').match(/(\d{1,2}):(\d{2})\s*(AM|PM)\s*[-–]\s*(\d{1,2}):(\d{2})\s*(AM|PM)/i);
           let sH = 9, sM = 0, eH = 10, eM = 30;
           if (timingMatch) {
             sH = parseInt(timingMatch[1], 10);
@@ -2858,15 +3358,6 @@ export class PortalsDataController {
             if (timingMatch[6].toUpperCase() === 'AM' && eH === 12) eH = 0;
           }
           const durationMins = Math.max(30, (eH * 60 + eM) - (sH * 60 + sM));
-          const tutors = await this.prisma.users.findMany({
-            where: { userType: 'TUTOR' },
-            select: { id: true, firstName: true, lastName: true },
-          }).catch(() => []);
-          const facNameLower = String(newBatch.assignedFacultyName || '').toLowerCase().trim();
-          const matchedTutor = tutors.find(
-            (t: any) => `${t.firstName || ''} ${t.lastName || ''}`.trim().toLowerCase() === facNameLower
-          ) || tutors[0];
-          const tutorId = payload.assignedFacultyId || matchedTutor?.id || payload.createdByUserId || courseId;
           const sessions: any[] = [];
           for (let offset = 0; offset < durationDays; offset++) {
             const d = new Date(Date.now() + offset * 86400000);
@@ -2875,220 +3366,338 @@ export class PortalsDataController {
             start.setHours(sH, sM, 0, 0);
             const end = new Date(start.getTime() + durationMins * 60000);
             sessions.push({
-              tenantId: instId,
+              tenantId,
               batchId: dbBatch.id,
-              mainTutorUserId: tutorId,
-              title: `${newBatch.name} — Live Session`,
+              mainTutorUserId: validatedTutorId,
+              title: `${batchName} — Live Session`,
               scheduledStartTime: start,
               scheduledEndTime: end,
               status: 'SCHEDULED',
             });
           }
           if (sessions.length > 0) {
-            await this.prisma.liveClasses.createMany({ data: sessions, skipDuplicates: true }).catch(() => { });
+            await tx.liveClasses.createMany({ data: sessions, skipDuplicates: true });
           }
-          BackendCacheService.invalidate('batches_master');
-          BackendCacheService.invalidate('live_classes_list');
-          BackendCacheService.invalidate('students_master_list');
         }
-      }
 
-      await this.prisma.approvalRequests.create({
-        data: {
-          id: batchApprovalRequest.id,
-          requestType: 'TUTOR_ASSIGNMENT' as any,
-          title: batchApprovalRequest.title,
-          description: batchApprovalRequest.description,
-          entityType: 'BATCH',
-          entityId: newBatch.id,
-          requestedByUserId: 'Academic Manager',
-          priority: 'MEDIUM',
-          institutionId: newBatch.institutionId,
-          currentStatus: 'PENDING',
-          submittedPayload: batchApprovalRequest.submittedPayload,
-        },
-      }).catch(() => null);
-    } catch { }
+        await tx.approvalRequests.create({
+          data: {
+            id: batchApprovalRequest.id,
+            requestType: 'TUTOR_ASSIGNMENT' as any,
+            title: batchApprovalRequest.title,
+            description: batchApprovalRequest.description,
+            entityType: 'BATCH',
+            entityId: dbBatch.id,
+            requestedByUserId: requesterId,
+            priority: 'MEDIUM',
+            institutionId: tenantId,
+            currentStatus: 'PENDING',
+            submittedPayload: batchApprovalRequest.submittedPayload,
+          },
+        });
 
-    PortalsDataController.broadcastEvent('BATCHES_UPDATED', newBatch);
+        return dbBatch;
+      });
+    } catch {
+      throw new ServiceUnavailableException('Unable to create batch.');
+    }
+
+    BackendCacheService.invalidate('batches_master');
+    BackendCacheService.invalidate('live_classes_list');
+    BackendCacheService.invalidate('students_master_list');
+
+    PortalsDataController.broadcastEvent('BATCHES_UPDATED', createdBatch);
     PortalsDataController.broadcastEvent('APPROVAL_SUBMITTED', batchApprovalRequest);
 
     return {
       status: 'success',
-      message: 'Batch created in DRAFT status and submitted for Super Admin authorization',
-      data: newBatch,
+      message: 'Batch created and submitted for Super Admin authorization',
+      data: createdBatch,
       approvalId: batchApprovalRequest.id,
     };
   }
 
+  @UseGuards(JwtAuthGuard)
   @Post('batches/:id/delete')
-  async deleteBatch(@Param('id') id: string) {
-    PortalsDataController.inMemoryBatches = PortalsDataController.inMemoryBatches.filter((b) => b.id !== id);
+  async deleteBatch(@Req() req: any, @Param('id') id: string) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to delete batches.');
+    }
+    const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
+    const jwtTenantId = req.user?.campusId || req.user?.tenantId;
+    if (!isGlobalRole && !jwtTenantId) {
+      throw new ForbiddenException('Missing tenant context.');
+    }
+
     try {
-      await this.prisma.batches.delete({ where: { id } });
-    } catch { }
+      const batch = await this.prisma.batches.findUnique({
+        where: { id },
+        select: { id: true, tenantId: true },
+      });
+      if (!batch) {
+        throw new NotFoundException('Batch not found.');
+      }
+      if (!isGlobalRole && (!batch.tenantId || batch.tenantId !== jwtTenantId)) {
+        throw new ForbiddenException('Cannot delete batch for another tenant.');
+      }
+
+      await this.prisma.batches.update({
+        where: { id },
+        data: { status: 'CANCELLED' },
+      });
+    } catch (error) {
+      if (error instanceof ForbiddenException || error instanceof NotFoundException) {
+        throw error;
+      }
+      throw new ServiceUnavailableException('Unable to delete batch.');
+    }
+
     PortalsDataController.broadcastEvent('BATCHES_UPDATED');
-    return { status: 'success', message: 'Batch removed' };
+    return { status: 'success', message: 'Batch cancelled' };
   }
 
   // ==========================================================================
   // 13. Academic Manager: Timetable & Schedules (Supabase Timetables)
   // ==========================================================================
+  @UseGuards(JwtAuthGuard)
   @Get('timetable')
-  async getTimetable() {
+  async getTimetable(@Req() req: any) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN', 'TUTOR', 'STUDENT'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to view timetable.');
+    }
+    const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
+    const jwtTenantId = req.user?.campusId || req.user?.tenantId;
+    if (!isGlobalRole && !jwtTenantId) {
+      throw new ForbiddenException('Missing tenant context.');
+    }
+
     try {
       const timetables = await this.prisma.timetables.findMany({
+        where: isGlobalRole ? undefined : { tenantId: jwtTenantId },
         include: { scheduleEntries: true },
         orderBy: { createdAt: 'desc' },
       });
       return { status: 'success', data: timetables };
-    } catch (e: any) {
-      return { status: 'error', message: e.message };
+    } catch {
+      throw new ServiceUnavailableException('Unable to load timetables.');
     }
   }
 
+  @UseGuards(JwtAuthGuard)
   @Post('timetable')
-  async createTimetable(@Body() payload: any) {
-    try {
-      let tenantId = payload.tenantId;
-      if (!tenantId) {
-        const inst = await this.prisma.institutions.findFirst();
-        tenantId = inst ? inst.id : 'inst-global';
-      }
+  async createTimetable(@Req() req: any, @Body() payload: any) {
+    const tenantId = await this.resolveTenantForWrite(
+      req,
+      payload?.tenantId,
+      ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'],
+    );
 
-      const code = (payload.code || `TT-${Date.now().toString().slice(-4)}`).toUpperCase();
-      const created = await this.prisma.timetables.create({
-        data: {
-          tenantId,
-          code,
-          name: payload.name || `Timetable ${code}`,
-          startDate: payload.startDate ? new Date(payload.startDate) : new Date(),
-          endDate: payload.endDate ? new Date(payload.endDate) : new Date(Date.now() + 180 * 24 * 60 * 60 * 1000),
-          isActive: true,
-        },
+    if (payload?.batchId) {
+      const batch = await this.prisma.batches.findUnique({
+        where: { id: payload.batchId },
+        select: { id: true, tenantId: true },
       });
+      if (!batch) {
+        throw new NotFoundException('Referenced batch not found.');
+      }
+      if (!batch.tenantId || batch.tenantId !== tenantId) {
+        throw new ForbiddenException('Referenced batch does not belong to the target tenant.');
+      }
+    }
 
-      // Insert schedule entry if day and slot provided
-      if (payload.batchId && payload.dayOfWeekNumber) {
-        await this.prisma.scheduleEntries.create({
+    try {
+      const code = (payload?.code || `TT-${Date.now().toString().slice(-4)}`).toUpperCase();
+      const created = await this.prisma.$transaction(async (tx: any) => {
+        const tt = await tx.timetables.create({
           data: {
             tenantId,
-            timetableId: created.id,
-            batchId: payload.batchId,
-            dayOfWeekNumber: Number(payload.dayOfWeekNumber) || 1,
-            startTime: payload.startTime || '09:00',
-            endTime: payload.endTime || '10:30',
+            code,
+            name: payload?.name || `Timetable ${code}`,
+            startDate: payload?.startDate ? new Date(payload.startDate) : new Date(),
+            endDate: payload?.endDate ? new Date(payload.endDate) : new Date(Date.now() + 180 * 24 * 60 * 60 * 1000),
+            isActive: true,
           },
-        }).catch(() => null);
-      }
+        });
+
+        if (payload?.batchId && payload?.dayOfWeekNumber) {
+          await tx.scheduleEntries.create({
+            data: {
+              tenantId,
+              timetableId: tt.id,
+              batchId: payload.batchId,
+              dayOfWeekNumber: Number(payload.dayOfWeekNumber) || 1,
+              startTime: payload.startTime || '09:00',
+              endTime: payload.endTime || '10:30',
+            },
+          });
+        }
+
+        return tt;
+      });
 
       return { status: 'success', message: 'Timetable schedule saved in Supabase', data: created };
-    } catch (e: any) {
-      return { status: 'error', message: e.message };
+    } catch {
+      throw new ServiceUnavailableException('Unable to create timetable.');
     }
   }
 
   // ==========================================================================
   // 14. Academic Manager: Recorded Sessions (Supabase Recordings & Files)
   // ==========================================================================
+  @UseGuards(JwtAuthGuard)
   @Get('recordings')
-  async getRecordings() {
+  async getRecordings(@Req() req: any) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN', 'TUTOR', 'STUDENT'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to view recordings.');
+    }
+    const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
+    const jwtTenantId = req.user?.campusId || req.user?.tenantId;
+    if (!isGlobalRole && !jwtTenantId) {
+      throw new ForbiddenException('Missing tenant context.');
+    }
+
     try {
-      // Delegate to LiveClassesController getAllRecordings which combines DB, Supabase live recordings bucket, and local recordings
-      const liveCtrl = new LiveClassesController(this.prisma);
-      const res = await liveCtrl.getAllRecordings();
-      return res;
-    } catch (e: any) {
-      return { status: 'error', message: e.message };
+      const recordings = await this.prisma.recordings.findMany({
+        where: isGlobalRole ? undefined : { batch: { tenantId: jwtTenantId } },
+        include: { batch: true, recordingFiles: true },
+        orderBy: { createdAt: 'desc' },
+      });
+      return { status: 'success', total: recordings.length, data: recordings };
+    } catch {
+      throw new ServiceUnavailableException('Unable to load recordings.');
     }
   }
 
+  @UseGuards(JwtAuthGuard)
   @Post('recordings')
-  async createRecording(@Body() payload: any) {
-    try {
-      // Check or obtain batch
-      let batchId = payload.batchId;
-      if (!batchId) {
-        const batch = await this.prisma.batches.findFirst();
-        if (batch) {
-          batchId = batch.id;
-        } else {
-          return { status: 'error', message: 'Please create a Batch before uploading recordings.' };
-        }
+  async createRecording(@Req() req: any, @Body() payload: any) {
+    const tenantId = await this.resolveTenantForWrite(
+      req,
+      payload?.tenantId,
+      ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN', 'TUTOR'],
+    );
+
+    const batchId = payload?.batchId;
+    if (!batchId) {
+      throw new BadRequestException('batchId is required.');
+    }
+    const batch = await this.prisma.batches.findUnique({
+      where: { id: batchId },
+      select: { id: true, tenantId: true },
+    });
+    if (!batch) {
+      throw new NotFoundException('Batch not found.');
+    }
+    if (!batch.tenantId || batch.tenantId !== tenantId) {
+      throw new ForbiddenException('Cannot create recording for another tenant batch.');
+    }
+
+    let liveClassId = payload?.liveClassId;
+    if (liveClassId) {
+      const lc = await this.prisma.liveClasses.findUnique({
+        where: { id: liveClassId },
+        select: { id: true, batchId: true },
+      });
+      if (!lc) {
+        throw new NotFoundException('Live class not found.');
       }
+      if (lc.batchId !== batchId) {
+        throw new ForbiddenException('Live class does not belong to the specified batch.');
+      }
+    }
 
-      // Check or obtain liveClass
-      let liveClassId = payload.liveClassId;
-      if (!liveClassId) {
-        const tutor = await this.prisma.users.findFirst({ where: { userType: 'TUTOR' } }) ||
-          await this.prisma.users.findFirst();
-        const mainTutorUserId = tutor ? tutor.id : 'tutor-default';
+    try {
+      const createdRec = await this.prisma.$transaction(async (tx: any) => {
+        if (!liveClassId) {
+          const lc = await tx.liveClasses.create({
+            data: {
+              tenantId,
+              batchId,
+              title: payload?.title || 'Recorded Classroom Lecture',
+              scheduledStartTime: new Date(),
+              scheduledEndTime: new Date(Date.now() + 60 * 60 * 1000),
+              mainTutorUserId: req.user?.sub || 'SYSTEM',
+              status: 'ENDED',
+            },
+          });
+          liveClassId = lc.id;
+        }
 
-        const lc = await this.prisma.liveClasses.create({
+        const rec = await tx.recordings.create({
           data: {
             batchId,
-            title: payload.title || 'Recorded Classroom Lecture',
-            scheduledStartTime: new Date(),
-            scheduledEndTime: new Date(Date.now() + 60 * 60 * 1000),
-            mainTutorUserId,
-            status: 'ENDED',
+            liveClassId,
+            title: payload?.title || 'Recorded Lecture Session',
+            recordingStatus: 'READY',
+            durationSecs: Number(payload?.durationSecs) || 3600,
+            uploadSlaDeadline: new Date(Date.now() + 24 * 60 * 60 * 1000),
+            validityExpiresAt: new Date(Date.now() + 10 * 365 * 24 * 60 * 60 * 1000),
           },
         });
-        liveClassId = lc.id;
-      }
 
-      const createdRec = await this.prisma.recordings.create({
-        data: {
-          batchId,
-          liveClassId,
-          title: payload.title || 'Recorded Lecture Session',
-          recordingStatus: 'READY',
-          durationSecs: Number(payload.durationSecs) || 3600,
-          uploadSlaDeadline: new Date(Date.now() + 24 * 60 * 60 * 1000),
-          validityExpiresAt: new Date(Date.now() + 10 * 365 * 24 * 60 * 60 * 1000), // 10 Years Lifelong Retention
-        },
+        const signedUrl = payload?.videoUrl || payload?.url;
+        if (signedUrl) {
+          await tx.recordingFiles.create({
+            data: {
+              recordingId: rec.id,
+              r2StorageKey: `recordings/${rec.id}.mp4`,
+              fileType: 'MP4_VIDEO',
+              fileSizeBytes: BigInt(payload?.fileSizeBytes || 250000000),
+              signedUrl,
+              resolution: payload?.resolution || '1080p',
+            },
+          });
+        }
+
+        return rec;
       });
 
-      // Link recording file with video URL if provided
-      await this.prisma.recordingFiles.create({
-        data: {
-          recordingId: createdRec.id,
-          r2StorageKey: `recordings/${createdRec.id}.mp4`,
-          fileType: 'MP4_VIDEO',
-          fileSizeBytes: BigInt(payload.fileSizeBytes || 250000000),
-          signedUrl: payload.videoUrl || payload.url || 'https://assets.isml.edu/recordings/sample-lecture.mp4',
-          resolution: payload.resolution || '1080p',
-        },
-      }).catch(() => null);
-
       return { status: 'success', message: 'Recorded session stored in Supabase', data: createdRec };
-    } catch (e: any) {
-      return { status: 'error', message: e.message };
+    } catch {
+      throw new ServiceUnavailableException('Unable to save recording.');
     }
   }
 
   // 12. Curriculum Pacing Matrices (Schools & Colleges)
+  @UseGuards(JwtAuthGuard)
   @Get('curriculum-matrices/schools')
-  async getSchoolCurriculumMatrix() {
+  async getSchoolCurriculumMatrix(@Req() req: any) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN', 'TUTOR', 'STUDENT'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to view school curriculum matrix.');
+    }
     try {
       const rows = await (this.prisma as any).schoolCurriculumMatrix.findMany({
         orderBy: { levelCode: 'asc' },
       });
       return { status: 'success', data: rows };
-    } catch (e: any) {
-      return { status: 'error', message: e.message };
+    } catch {
+      throw new ServiceUnavailableException('Unable to load school curriculum matrix.');
     }
   }
 
+  @UseGuards(JwtAuthGuard)
   @Get('curriculum-matrices/colleges')
-  async getCollegeCurriculumMatrix() {
+  async getCollegeCurriculumMatrix(@Req() req: any) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN', 'TUTOR', 'STUDENT'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to view college curriculum matrix.');
+    }
     try {
       const rows = await (this.prisma as any).collegePacingMatrix.findMany({
         orderBy: { levelCode: 'asc' },
       });
       return { status: 'success', data: rows };
-    } catch (e: any) {
-      return { status: 'error', message: e.message };
+    } catch {
+      throw new ServiceUnavailableException('Unable to load college curriculum matrix.');
     }
   }
 
@@ -3097,92 +3706,86 @@ export class PortalsDataController {
   // ==========================================================================
   // FACULTY & TUTORS CONTROLLERS (Academic Manager Master Hub)
   // ==========================================================================
+  @UseGuards(JwtAuthGuard)
   @Get('faculty')
-  async getFaculty(@Query('collegeId') collegeId?: string) {
-    const key = `faculty_master_list_${collegeId || 'ALL'}`;
-    const fallback = PortalsDataController.inMemoryFaculty;
-
-    let resolvedTenantId = collegeId;
-    if (collegeId) {
-      try {
-        const rows: any[] = await this.prisma.$queryRaw`SELECT id FROM tenants WHERE id = ${collegeId} OR code = ${collegeId} LIMIT 1`;
-        if (rows && rows.length > 0) {
-          resolvedTenantId = rows[0].id;
-        }
-      } catch {}
+  async getFaculty(@Req() req: any, @Query('collegeId') collegeId?: string) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN', 'TUTOR'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to view faculty.');
+    }
+    const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
+    const jwtTenantId = req.user?.campusId || req.user?.tenantId;
+    if (!isGlobalRole && !jwtTenantId) {
+      throw new ForbiddenException('Missing tenant context.');
     }
 
-    const faculty = await BackendCacheService.getOrFetch(
-      key,
-      async () => {
-        let result = collegeId ? [] : [...PortalsDataController.inMemoryFaculty];
-        try {
-          // Query genuine tutors from database
-          const dbUsers = await this.prisma.users.findMany({
-            where: {
-              userType: 'TUTOR',
-            },
-            include: {
-              tutorProfile: true,
-              tenant: true,
-            },
-            orderBy: { createdAt: 'desc' },
-          });
+    const effectiveTenantId = isGlobalRole ? (collegeId && collegeId !== 'ALL' ? collegeId : undefined) : jwtTenantId;
 
-          dbUsers.forEach((u: any) => {
-            if (collegeId && u.tenantId !== collegeId && u.tenantId !== resolvedTenantId) {
-              return;
-            }
-            if (!result.find((f) => f.id === u.id || f.email.toLowerCase() === u.email.toLowerCase())) {
-              result.push({
-                id: u.id,
-                name: `${u.firstName || ''} ${u.lastName || ''}`.trim() || 'Tutor Faculty',
-                designation: u.tutorProfile?.qualification || 'Language Instructor',
-                email: u.email,
-                mobile: u.phone || '+91 98400 00000',
-                avatarUrl: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150',
-                primaryLanguage: (u.tutorProfile?.specialization as any) || '',
-                qualification: u.tutorProfile?.qualification || 'Certified Language Instructor',
-                experienceYears: 5,
-                nativeCountry: 'France',
-                status: 'ACTIVE',
-                activeBatchesCount: 0,
-                assignedRoles: ['LEAD_TRAINER'],
-                weeklyHoursLimit: 20,
-                allocatedHours: 0,
-                assignedCourses: [],
-              });
-            }
-          });
-        } catch { }
-        return result;
-      },
-      undefined,
-      20000
-    );
-
-    const allocations: any[] = [...PortalsDataController.inMemoryAllocations];
     try {
-      const [dbLiveClasses, dbCourses] = await Promise.all([
-        this.prisma.liveClasses.findMany({ include: { batch: true } }).catch(() => []),
-        this.prisma.courses.findMany({ select: { id: true, name: true, displayName: true } }).catch(() => []),
-      ]);
-      const courseMap = new Map<string, string>((dbCourses || []).map((c: any) => [c.id, c.displayName || c.name]));
-      const facList = faculty || fallback || [];
+      const dbUsers = await this.prisma.users.findMany({
+        where: {
+          userType: 'TUTOR',
+          ...(effectiveTenantId ? { tenantId: effectiveTenantId } : {}),
+        },
+        include: {
+          tutorProfile: true,
+          tenant: true,
+        },
+        orderBy: { createdAt: 'desc' },
+      });
+
+      const faculty = dbUsers.map((u: any) => ({
+        id: u.id,
+        name: `${u.firstName || ''} ${u.lastName || ''}`.trim() || u.email,
+        designation: u.tutorProfile?.qualification || null,
+        email: u.email,
+        mobile: u.phone || null,
+        avatarUrl: null,
+        primaryLanguage: (u.tutorProfile?.specialization as any) || null,
+        qualification: u.tutorProfile?.qualification || null,
+        experienceYears: null,
+        nativeCountry: null,
+        status: u.status || null,
+        activeBatchesCount: 0,
+        assignedRoles: [],
+        weeklyHoursLimit: null,
+        allocatedHours: 0,
+        assignedCourses: [],
+      }));
+
+      const dbLiveClasses = await this.prisma.liveClasses.findMany({
+        where: effectiveTenantId ? { batch: { tenantId: effectiveTenantId } } : undefined,
+        include: { batch: true },
+      });
+
+      const courseIds = Array.from(
+        new Set((dbLiveClasses || []).map((lc: any) => lc.batch?.courseId).filter(Boolean)),
+      );
+      const dbCourses = courseIds.length > 0
+        ? await this.prisma.courses.findMany({
+            where: { id: { in: courseIds } },
+            select: { id: true, name: true, displayName: true },
+          })
+        : [];
+      const courseMap = new Map<string, string>(dbCourses.map((c: any) => [c.id, c.displayName || c.name]));
+      const facMap = new Map<string, any>(faculty.map((f: any) => [f.id, f]));
+
+      const allocations: any[] = [];
       (dbLiveClasses || []).forEach((lc: any) => {
-        if (!lc.batch) return;
-        const matchedFac = facList.find((f: any) => f.id === lc.mainTutorUserId);
-        const facName = matchedFac?.name || 'JK jk';
+        if (!lc.batch || !lc.mainTutorUserId) return;
+        const matchedFac = facMap.get(lc.mainTutorUserId);
+        if (!matchedFac) return;
         const cName = courseMap.get(lc.batch.courseId) || lc.batch.name;
         const exists = allocations.some(
-          (a) => a.batchId === lc.batch.id && a.facultyName?.toLowerCase() === facName.toLowerCase()
+          (a) => a.batchId === lc.batch.id && a.facultyId === lc.mainTutorUserId,
         );
         if (!exists) {
           allocations.push({
             id: `alloc-db-${lc.batch.id}`,
-            facultyId: lc.mainTutorUserId || matchedFac?.id || 'fac-01',
-            facultyName: facName,
-            avatarUrl: matchedFac?.avatarUrl || 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150',
+            facultyId: lc.mainTutorUserId,
+            facultyName: matchedFac.name,
+            avatarUrl: null,
             tutorRole: 'LEAD_TRAINER',
             courseId: lc.batch.courseId,
             courseName: cName,
@@ -3190,56 +3793,86 @@ export class PortalsDataController {
             batchName: lc.batch.name,
             batchCode: lc.batch.code,
             status: 'ACTIVE',
-            assignedAt: lc.createdAt?.toISOString?.() || new Date().toISOString(),
+            assignedAt: lc.createdAt?.toISOString?.() || null,
           });
         }
       });
-    } catch { }
 
-    return {
-      status: 'success',
-      data: faculty || fallback,
-      allocations,
-    };
+      return {
+        status: 'success',
+        data: faculty,
+        allocations,
+      };
+    } catch (error) {
+      if (error instanceof ForbiddenException || error instanceof NotFoundException) {
+        throw error;
+      }
+      throw new ServiceUnavailableException('Unable to load faculty.');
+    }
   }
 
+  @UseGuards(JwtAuthGuard)
   @Post('faculty/:id/delete')
-  async deleteFaculty(@Param('id') id: string) {
-    PortalsDataController.inMemoryFaculty = PortalsDataController.inMemoryFaculty.filter((f) => f.id !== id);
-    PortalsDataController.inMemoryAllocations = PortalsDataController.inMemoryAllocations.filter((a) => a.facultyId !== id);
+  async deleteFaculty(@Req() req: any, @Param('id') id: string) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to delete faculty.');
+    }
+    const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
+    const jwtTenantId = req.user?.campusId || req.user?.tenantId;
+    if (!isGlobalRole && !jwtTenantId) {
+      throw new ForbiddenException('Missing tenant context.');
+    }
+
     try {
-      await this.prisma.users.delete({ where: { id } });
-    } catch { }
-    return { status: 'success', message: 'Tutor removed successfully' };
+      const target = await this.prisma.users.findUnique({ where: { id } });
+      if (!target || target.userType !== 'TUTOR') {
+        throw new NotFoundException('Tutor not found.');
+      }
+      if (!isGlobalRole && target.tenantId !== jwtTenantId) {
+        throw new ForbiddenException('Cannot delete tutor for another tenant.');
+      }
+
+      await this.prisma.users.update({
+        where: { id },
+        data: {
+          status: 'INACTIVE',
+          deletedAt: new Date(),
+        },
+      });
+      return { status: 'success', message: 'Tutor deactivated successfully' };
+    } catch (error) {
+      if (error instanceof ForbiddenException || error instanceof NotFoundException) {
+        throw error;
+      }
+      throw new ServiceUnavailableException('Unable to delete tutor.');
+    }
   }
 
+  @UseGuards(JwtAuthGuard)
   @Post('faculty')
-  async createFaculty(@Body() payload: any) {
+  async createFaculty(@Req() req: any, @Body() payload: any) {
+    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'];
+    const tenantId = await this.resolveTenantForWrite(
+      req,
+      payload?.institutionId || payload?.tenantId,
+      allowedRoles,
+    );
+
     const email = (payload.email || '').trim().toLowerCase();
     if (!email) {
       throw new BadRequestException('Email address is required.');
     }
 
-    // Email already exists validation check within Faculty / Tutors
-    const existingInMemory = PortalsDataController.inMemoryFaculty.find(
-      (f) => f.email?.trim().toLowerCase() === email
-    );
-    if (existingInMemory) {
-      throw new BadRequestException(`Email "${email}" is already registered with another tutor profile.`);
-    }
-
-    try {
-      const existingTutorDb = await this.prisma.users.findFirst({
-        where: {
-          email: { equals: email, mode: 'insensitive' },
-          userType: 'TUTOR'
-        },
-      });
-      if (existingTutorDb) {
-        throw new BadRequestException(`Tutor with email "${email}" already exists.`);
-      }
-    } catch (e: any) {
-      if (e instanceof BadRequestException) throw e;
+    const existingTutorDb = await this.prisma.users.findFirst?.({
+      where: {
+        email: { equals: email, mode: 'insensitive' },
+        userType: 'TUTOR',
+      },
+    });
+    if (existingTutorDb) {
+      throw new BadRequestException(`Tutor with email "${email}" already exists.`);
     }
 
     const rawDigits = (payload.mobile || '').replace(/\D/g, '');
@@ -3247,182 +3880,135 @@ export class PortalsDataController {
       throw new BadRequestException('Please provide a valid 10-digit mobile number.');
     }
 
-    const last4 = rawDigits.slice(-4) || '2026';
-    const autoPass = `Tut@${last4}`;
-    const rawPass = autoPass;
-    const tutorId = payload.id || `fac-${Date.now().toString().slice(-6)}`;
-    const name = payload.name || 'New Faculty Tutor';
+    const nodeCrypto = require('crypto');
+    const tutorId = payload.id || `fac-${nodeCrypto.randomUUID().slice(0, 8)}`;
+    const name = payload.name || email;
     const nameParts = name.split(' ');
     const firstName = nameParts[0] || 'Tutor';
-    const lastName = nameParts.slice(1).join(' ') || 'Faculty';
+    const lastName = nameParts.slice(1).join(' ') || '';
 
     const newFaculty = {
       id: tutorId,
       name,
-      designation: payload.designation || 'Native Language Faculty',
+      designation: payload.designation || null,
       email,
-      mobile: payload.mobile || '+91 98400 11223',
-      avatarUrl: payload.avatarUrl || 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150',
-      primaryLanguage: payload.primaryLanguage || 'FRENCH',
-      qualification: payload.qualification || 'Certified Language Specialist',
-      experienceYears: Number(payload.experienceYears) || 3,
-      nativeCountry: payload.nativeCountry || 'France',
+      mobile: payload.mobile,
+      avatarUrl: null,
+      primaryLanguage: payload.primaryLanguage || null,
+      qualification: payload.qualification || null,
+      experienceYears: payload.experienceYears ? Number(payload.experienceYears) : null,
+      nativeCountry: payload.nativeCountry || null,
       status: 'PENDING_APPROVAL',
       approvalStatus: 'SUBMITTED',
-      activeBatchesCount: payload.courseId || payload.courseIds?.length ? 1 : 0,
+      activeBatchesCount: 0,
       assignedRoles: payload.assignedRoles || ['LEAD_TRAINER'],
-      weeklyHoursLimit: Number(payload.weeklyHoursLimit) || 20,
+      weeklyHoursLimit: payload.weeklyHoursLimit ? Number(payload.weeklyHoursLimit) : null,
       allocatedHours: 0,
       assignedCourses: payload.assignedCourses || (payload.courseName ? [payload.courseName] : []),
-      temporaryPassword: rawPass,
       credentialsSent: false,
       createdAt: new Date().toISOString(),
     };
 
-    // Save in inMemory
-    PortalsDataController.inMemoryFaculty.unshift(newFaculty);
-
-    // Create an Approval Request for Super Admin Approval Center
     const tutorApprovalRequest = {
-      id: `appr-tut-${Date.now().toString().slice(-6)}`,
+      id: `appr-tut-${nodeCrypto.randomUUID().slice(0, 8)}`,
       requestType: 'TUTOR_ONBOARDING',
       title: `Tutor Onboarding: ${name} <${email}>`,
-      description: `New ${payload.primaryLanguage || 'Foreign Language'} faculty profile (${payload.qualification || 'Native Instructor'}, ${payload.experienceYears || 3} yrs exp) created by Academic Manager. Awaiting Super Admin authorization to activate account and dispatch credentials.`,
+      description: `New faculty profile (${name}) submitted for authorization.`,
       entityType: 'TUTOR',
       entityId: tutorId,
-      requestedByUserId: 'Academic Manager',
+      requestedByUserId: req.user?.sub || 'UNKNOWN',
       priority: 'HIGH',
-      institutionId: payload.institutionId || 'inst-01',
+      institutionId: tenantId,
       currentStatus: 'PENDING',
       createdAt: new Date().toISOString(),
       submittedPayload: {
         id: tutorId,
         name,
         email,
-        mobile: payload.mobile || '+91 98400 11223',
-        password: rawPass,
-        temporaryPassword: rawPass,
-        primaryLanguage: payload.primaryLanguage || 'FRENCH',
-        designation: payload.designation || 'Native Language Faculty',
-        qualification: payload.qualification || 'Certified Language Specialist',
-        experienceYears: Number(payload.experienceYears) || 3,
-        nativeCountry: payload.nativeCountry || 'France',
+        mobile: payload.mobile,
+        primaryLanguage: payload.primaryLanguage || null,
+        designation: payload.designation || null,
+        qualification: payload.qualification || null,
+        experienceYears: payload.experienceYears ? Number(payload.experienceYears) : null,
+        nativeCountry: payload.nativeCountry || null,
         assignedRoles: payload.assignedRoles || ['LEAD_TRAINER'],
         assignedCourse: payload.courseName || '',
         assignedBatch: payload.batchName || '',
         category: 'ACADEMIC_FACULTY',
         urgency: 'HIGH',
-        submittedBy: {
-          name: 'Academic Coordinator',
-          role: 'Academic Manager',
-          email: 'academics@isml.edu',
-        },
       },
     };
 
-    PortalsDataController.inMemoryApprovals.unshift(tutorApprovalRequest);
-
     try {
-      await this.prisma.approvalRequests.create({
-        data: {
-          id: tutorApprovalRequest.id,
-          requestType: 'TUTOR_ASSIGNMENT' as any,
-          title: tutorApprovalRequest.title,
-          description: tutorApprovalRequest.description,
-          entityType: 'TUTOR',
-          entityId: tutorId,
-          requestedByUserId: 'Academic Manager',
-          priority: 'HIGH',
-          institutionId: payload.institutionId || 'inst-01',
-          currentStatus: 'PENDING',
-          submittedPayload: tutorApprovalRequest.submittedPayload,
-        },
-      }).catch(() => null);
-    } catch { }
+      const tempSecretHash = await bcrypt.hash(nodeCrypto.randomBytes(16).toString('hex'), 10);
+      await this.prisma.$transaction(async (tx: any) => {
+        await tx.approvalRequests.create({
+          data: {
+            id: tutorApprovalRequest.id,
+            requestType: 'TUTOR_ASSIGNMENT' as any,
+            title: tutorApprovalRequest.title,
+            description: tutorApprovalRequest.description,
+            entityType: 'TUTOR',
+            entityId: tutorId,
+            requestedByUserId: req.user?.sub || 'UNKNOWN',
+            priority: 'HIGH',
+            institutionId: tenantId,
+            currentStatus: 'PENDING',
+            submittedPayload: tutorApprovalRequest.submittedPayload,
+          },
+        });
 
-    // Broadcast APPROVAL_SUBMITTED so Super Admin receives sound & badge
-    PortalsDataController.broadcastEvent('APPROVAL_SUBMITTED', tutorApprovalRequest);
-
-    // If assigned to a course right away, also update inMemoryCourse and inMemoryAllocations
-    if (payload.courseName || payload.courseId) {
-      const cName = payload.courseName || 'Assigned Course';
-      PortalsDataController.inMemoryCourses.forEach((c) => {
-        if (c.id === payload.courseId || c.name === cName) {
-          c.facultyName = name;
-        }
-      });
-
-      PortalsDataController.inMemoryAllocations.unshift({
-        id: `alloc-${Date.now().toString().slice(-6)}`,
-        facultyId: tutorId,
-        facultyName: name,
-        avatarUrl: newFaculty.avatarUrl,
-        tutorRole: payload.assignedRoles?.[0] || 'LEAD_TRAINER',
-        courseId: payload.courseId || 'crs-default',
-        courseName: cName,
-        subjectCode: payload.subjectCode || 'LAN-101',
-        subjectName: cName,
-        batchId: payload.batchId || 'bat-all',
-        batchName: payload.batchName || 'All Cohort Batches',
-        languageFamily: payload.primaryLanguage || 'FRENCH',
-        scheduleSlots: ['Mon, Wed, Fri (10:00 AM - 11:30 AM)'],
-        status: 'PENDING_APPROVAL',
-        effectiveFrom: new Date().toISOString().split('T')[0],
-      });
-    }
-
-    // Persist to Supabase Database (Users + TutorProfiles table in PENDING status)
-    try {
-      let tenant = await this.prisma.institutions.findFirst();
-      const tenantId = tenant ? tenant.id : 'inst-01';
-
-      await this.prisma.users.upsert({
-        where: {
-          tenantId_email: {
+        await tx.users.upsert({
+          where: {
+            tenantId_email: {
+              tenantId,
+              email,
+            },
+          },
+          update: {
+            firstName,
+            lastName,
+            userType: 'TUTOR',
+            passwordHash: tempSecretHash,
+            phone: payload.mobile,
+            status: 'PENDING',
+          },
+          create: {
+            id: tutorId,
             tenantId,
             email,
+            firstName,
+            lastName,
+            userType: 'TUTOR',
+            passwordHash: tempSecretHash,
+            phone: payload.mobile,
+            status: 'PENDING',
           },
-        },
-        update: {
-          firstName,
-          lastName,
-          userType: 'TUTOR',
-          passwordHash: rawPass,
-          phone: payload.mobile,
-          status: 'PENDING',
-        },
-        create: {
-          id: tutorId,
-          tenantId,
-          email,
-          firstName,
-          lastName,
-          userType: 'TUTOR',
-          passwordHash: rawPass,
-          phone: payload.mobile,
-          status: 'PENDING',
-        },
-      });
+        });
 
-      await this.prisma.tutorProfiles.upsert({
-        where: { userId: tutorId },
-        update: {
-          qualification: newFaculty.qualification,
-          specialization: newFaculty.primaryLanguage,
-          isMainTutor: true,
-        },
-        create: {
-          userId: tutorId,
-          tenantId,
-          tutorCode: `TUT-${Date.now().toString().slice(-4)}`,
-          qualification: newFaculty.qualification,
-          specialization: newFaculty.primaryLanguage,
-          isMainTutor: true,
-        },
-      }).catch(() => null);
-    } catch (e: any) {
-      console.log('Database user creation notice (offline/dev fallback):', e.message);
+        await tx.tutorProfiles.upsert({
+          where: { userId: tutorId },
+          update: {
+            qualification: newFaculty.qualification,
+            specialization: newFaculty.primaryLanguage,
+            isMainTutor: true,
+          },
+          create: {
+            userId: tutorId,
+            tenantId,
+            tutorCode: `TUT-${Date.now().toString().slice(-4)}`,
+            qualification: newFaculty.qualification,
+            specialization: newFaculty.primaryLanguage,
+            isMainTutor: true,
+          },
+        });
+      });
+    } catch {
+      throw new ServiceUnavailableException('Unable to submit tutor onboarding request.');
     }
+
+    // Broadcast APPROVAL_SUBMITTED only after transaction commits
+    PortalsDataController.broadcastEvent('APPROVAL_SUBMITTED', tutorApprovalRequest);
 
     return {
       status: 'success',
@@ -3432,7 +4018,6 @@ export class PortalsDataController {
       credentialsStatus: 'AWAITING_SUPER_ADMIN_APPROVAL',
       credentials: {
         email,
-        password: rawPass,
         portalRoute: '/tutor/dashboard',
         loginUrl: 'https://isml-lms.vercel.app/login',
         name,
@@ -3441,78 +4026,131 @@ export class PortalsDataController {
     };
   }
 
+  @UseGuards(JwtAuthGuard)
   @Post('faculty/assign')
-  async assignFaculty(@Body() payload: any) {
-    const { facultyId, facultyName, courseId, courseName, batchId, batchName, tutorRole } = payload;
+  async assignFaculty(@Req() req: any, @Body() payload: any) {
+    const tenantId = await this.resolveTenantForWrite(
+      req,
+      payload?.institutionId || payload?.tenantId,
+      ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'],
+    );
+    const { facultyId, courseId, batchId, tutorRole } = payload || {};
+    if (!facultyId || !batchId) {
+      throw new BadRequestException('facultyId and batchId are required.');
+    }
 
-    // Update in-memory faculty
-    const fac = PortalsDataController.inMemoryFaculty.find((f) => f.id === facultyId || f.name === facultyName);
-    if (fac && courseName) {
-      if (!fac.assignedCourses) fac.assignedCourses = [];
-      if (!fac.assignedCourses.includes(courseName)) {
-        fac.assignedCourses.push(courseName);
+    const [faculty, batch, course] = await Promise.all([
+      this.prisma.users.findUnique({ where: { id: facultyId }, select: { id: true, tenantId: true, firstName: true, lastName: true } }),
+      this.prisma.batches.findUnique({ where: { id: batchId }, select: { id: true, tenantId: true, name: true, courseId: true } }),
+      courseId
+        ? this.prisma.courses.findUnique({ where: { id: courseId }, select: { id: true, tenantId: true, name: true } })
+        : Promise.resolve(null),
+    ]);
+
+    if (!faculty) throw new NotFoundException('Faculty member not found.');
+    if (faculty.tenantId && faculty.tenantId !== tenantId) {
+      throw new ForbiddenException('Cannot assign faculty from another tenant.');
+    }
+    if (!batch) throw new NotFoundException('Batch not found.');
+    if (batch.tenantId && batch.tenantId !== tenantId) {
+      throw new ForbiddenException('Cannot assign faculty to a batch from another tenant.');
+    }
+    if (courseId) {
+      if (!course) throw new NotFoundException('Course not found.');
+      if (course.tenantId && course.tenantId !== tenantId) {
+        throw new ForbiddenException('Cannot assign faculty to a course from another tenant.');
       }
-      fac.activeBatchesCount = (fac.activeBatchesCount || 0) + 1;
+      if (batch.courseId && batch.courseId !== courseId) {
+        throw new BadRequestException('Selected course does not belong to the requested batch.');
+      }
     }
 
-    // Update courses
-    if (courseId || courseName) {
-      PortalsDataController.inMemoryCourses.forEach((c) => {
-        if (c.id === courseId || c.name === courseName) {
-          c.facultyName = facultyName || (fac ? fac.name : 'Assigned Tutor');
-        }
-      });
-    }
+    const mappedRole = (tutorRole === 'SUBSTITUTE' || tutorRole === 'DOUBT_SUPPORT' || tutorRole === 'MAIN_TUTOR')
+      ? tutorRole
+      : 'MAIN_TUTOR';
 
-    // Update batches
-    if (batchId || batchName) {
-      PortalsDataController.inMemoryBatches.forEach((b) => {
-        if (b.id === batchId || b.name === batchName) {
-          b.assignedFacultyName = facultyName || (fac ? fac.name : 'Assigned Tutor');
-        }
-      });
-    }
+    const saved = await this.prisma.batchTutors.upsert({
+      where: {
+        batchId_tutorUserId_tutorRole: {
+          batchId: batch.id,
+          tutorUserId: faculty.id,
+          tutorRole: mappedRole as any,
+        },
+      },
+      update: { institutionId: tenantId },
+      create: {
+        batchId: batch.id,
+        tutorUserId: faculty.id,
+        tutorRole: mappedRole as any,
+        institutionId: tenantId,
+      },
+    });
 
-    const newAlloc = {
-      id: `alloc-${Date.now().toString().slice(-6)}`,
-      facultyId: facultyId || (fac ? fac.id : 'fac-01'),
-      facultyName: facultyName || (fac ? fac.name : 'Faculty'),
-      avatarUrl: fac?.avatarUrl || 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=150',
-      tutorRole: tutorRole || 'LEAD_TRAINER',
-      courseId: courseId || 'crs-default',
-      courseName: courseName || 'Foreign Language Course',
-      subjectCode: payload.subjectCode || 'LAN-101',
-      subjectName: courseName || 'Foreign Language Course',
-      batchId: batchId || 'bat-all',
-      batchName: batchName || 'General Batch Cohort',
-      languageFamily: fac?.primaryLanguage || 'FRENCH',
-      scheduleSlots: payload.scheduleSlots || ['Mon, Wed, Fri (10:00 AM - 11:30 AM)'],
-      status: 'ACTIVE',
-      effectiveFrom: new Date().toISOString().split('T')[0],
-      notes: payload.notes || 'Assigned by Academic Manager',
-    };
-
-    PortalsDataController.inMemoryAllocations.unshift(newAlloc);
-
-    // Instant SSE Realtime Broadcast
-    PortalsDataController.broadcastEvent('FACULTY_ASSIGNED', newAlloc);
+    PortalsDataController.broadcastEvent('FACULTY_ASSIGNED', { id: saved.id, batchId: batch.id });
     PortalsDataController.broadcastEvent('COURSES_UPDATED');
     PortalsDataController.broadcastEvent('BATCHES_UPDATED');
 
     return {
       status: 'success',
-      message: `Tutor ${facultyName || ''} successfully assigned to ${courseName || batchName}!`,
-      data: newAlloc,
+      message: 'Faculty assigned and persisted to PostgreSQL.',
+      data: {
+        ...saved,
+        tenantId,
+        facultyName: `${faculty.firstName || ''} ${faculty.lastName || ''}`.trim(),
+        batchName: batch.name,
+      },
     };
   }
 
   // 15. Student Active Learning & Enrolled Courses
+  @UseGuards(JwtAuthGuard)
   @Get('student/learning')
-  async getStudentLearning(@Query('studentId') studentId?: string) {
+  async getStudentLearning(@Req() req: any) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['STUDENT', 'SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions.');
+    }
+
     let activeBatches: any[] = [];
+    let activeCourses: any[] = [];
+
+    if (userRole === 'STUDENT') {
+      if (!req.user?.sub) {
+        throw new ForbiddenException('Missing student identity.');
+      }
+      const enrollments = await this.prisma.studentBatchEnrollments.findMany({
+        where: { studentUserId: req.user.sub, status: 'ACTIVE' },
+        include: { batch: { include: { batchInstitutions: true } } },
+      });
+      activeBatches = enrollments.map((e: any) => e.batch).filter(Boolean);
+      const courseMap = new Map<string, any>();
+      activeBatches.forEach((b: any) => {
+        const c = b.courses || b.course;
+        if (c) courseMap.set(c.id, c);
+      });
+      activeCourses = Array.from(courseMap.values());
+      return {
+        status: 'success',
+        data: {
+          enrolledCourses: activeCourses,
+          assignedBatches: activeBatches,
+          currentCourse: activeCourses[0] || null,
+          currentBatch: activeBatches[0] || null,
+        },
+      };
+    }
+
+    const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
+    const trustedTenantId = req.user?.campusId || req.user?.tenantId;
+    if (!isGlobalRole && !trustedTenantId) {
+      throw new ForbiddenException('Missing tenant context.');
+    }
+
     try {
       const dbBatches = await this.prisma.batches.findMany({
         where: {
+          ...(isGlobalRole ? {} : { tenantId: trustedTenantId }),
           OR: [
             { status: 'ONGOING' },
             { status: 'UPCOMING' },
@@ -3524,14 +4162,10 @@ export class PortalsDataController {
       if (dbBatches && dbBatches.length > 0) activeBatches = dbBatches;
     } catch { }
 
-    if (activeBatches.length === 0) {
-      activeBatches = PortalsDataController.inMemoryBatches.filter((b) => b.status === 'ACTIVE' || b.status === 'UPCOMING' || b.status === 'DRAFT');
-    }
-
-    let activeCourses: any[] = [];
     try {
       const dbCourses = await this.prisma.courses.findMany({
         where: {
+          ...(isGlobalRole ? {} : { tenantId: trustedTenantId }),
           OR: [
             { status: 'PUBLISHED' },
             { status: 'DRAFT' }
@@ -3540,10 +4174,6 @@ export class PortalsDataController {
       });
       if (dbCourses && dbCourses.length > 0) activeCourses = dbCourses;
     } catch { }
-
-    if (activeCourses.length === 0) {
-      activeCourses = PortalsDataController.inMemoryCourses.filter((c) => c.status === 'PUBLISHED' || c.status === 'DRAFT');
-    }
 
     return {
       status: 'success',
@@ -3556,14 +4186,32 @@ export class PortalsDataController {
     };
   }
 
-  // 15B. Student Profile (Real PostgreSQL Users & StudentProfiles with inMemory fallback)
+  // 15B. Student Profile (Real PostgreSQL Users & StudentProfiles)
+  @UseGuards(JwtAuthGuard)
   @Get('student/profile')
-  async getStudentProfile(@Query('email') email?: string, @Query('id') id?: string) {
+  async getStudentProfile(@Req() req: any, @Query('email') email?: string, @Query('id') id?: string) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['STUDENT', 'SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions.');
+    }
+
     try {
       const where: any = {};
-      if (email) where.email = email.toLowerCase().trim();
-      else if (id) where.id = id;
-      else where.userType = 'STUDENT';
+      if (userRole === 'STUDENT') {
+        if (!req.user?.sub) throw new ForbiddenException('Missing student identity.');
+        where.id = req.user.sub;
+      } else {
+        const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
+        const trustedTenantId = req.user?.campusId || req.user?.tenantId;
+        if (!isGlobalRole) {
+          if (!trustedTenantId) throw new ForbiddenException('Missing tenant context.');
+          where.tenantId = trustedTenantId;
+        }
+        if (email) where.email = email.toLowerCase().trim();
+        else if (id) where.id = id;
+        else where.userType = 'STUDENT';
+      }
 
       const user = await this.prisma.users.findFirst({
         where,
@@ -3578,152 +4226,130 @@ export class PortalsDataController {
           status: 'success',
           data: {
             id: user.id,
-            name: `${user.firstName || ''} ${user.lastName || ''}`.trim() || 'Aarav Sharma',
+            name: `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email,
             email: user.email,
-            mobile: user.phone || '+91 98402 99881',
-            rollNo: user.studentProfile?.studentCode || 'LOY-FR-2026-042',
-            avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150',
-            collegeName: user.tenant?.name || 'Loyola College of Arts & Science',
-            academicYear: '2026–2027',
-            enrolledCourse: 'French Language & Cultural Immersion',
-            subLevel: 'A1.1',
-            mainTutor: 'Madame Claire Dubois',
+            mobile: user.phone || null,
+            rollNo: user.studentProfile?.studentCode || null,
+            avatarUrl: null,
+            collegeName: user.tenant?.name || null,
+            academicYear: null,
+            enrolledCourse: null,
+            subLevel: null,
+            mainTutor: null,
           },
         };
       }
-    } catch { }
-
-    // Fallback to active in-memory student
-    const defaultStudent = PortalsDataController.inMemoryBatchStudents['batch-loyola-a1']?.[0] || {
-      id: 'user-student',
-      name: 'Aarav Sharma',
-      email: 'student@isml.edu',
-      mobile: '+91 98402 99881',
-      rollNo: 'LOY-FR-2026-042',
-      avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150',
-      collegeName: 'Loyola College of Arts & Science',
-      academicYear: '2026–2027',
-      enrolledCourse: 'French Language & Cultural Immersion',
-      subLevel: 'A1.1',
-      mainTutor: 'Madame Claire Dubois',
-    };
-
-    return {
-      status: 'success',
-      data: defaultStudent,
-    };
+      throw new NotFoundException('Student profile not found.');
+    } catch (error) {
+      if (error instanceof NotFoundException) throw error;
+      throw new ServiceUnavailableException('Unable to load student profile.');
+    }
   }
 
   // 16. Batch Enrolled Students (Roster)
+  @UseGuards(JwtAuthGuard)
   @Get('batch-students')
-  async getBatchStudents(@Query('batchId') batchId?: string) {
+  async getBatchStudents(@Req() req: any, @Query('batchId') batchId?: string) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN', 'TUTOR'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to view batch roster.');
+    }
     if (!batchId) {
       return { status: 'success', total: 0, data: [] };
     }
 
-    // Check in-memory store
-    const list = PortalsDataController.inMemoryBatchStudents[batchId] || [];
+    const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
+    const trustedTenantId = req.user?.campusId || req.user?.tenantId;
+    if (!isGlobalRole && !trustedTenantId) {
+      throw new ForbiddenException('Missing tenant context.');
+    }
 
-    // Also check Prisma DB if any genuine enrollments exist
     try {
+      const batch = await this.prisma.batches.findUnique({
+        where: { id: batchId },
+        select: { id: true, tenantId: true },
+      });
+      if (!batch) {
+        throw new NotFoundException('Batch not found.');
+      }
+      if (!isGlobalRole && (!batch.tenantId || batch.tenantId !== trustedTenantId)) {
+        throw new ForbiddenException('Cannot access batch roster for another tenant.');
+      }
+
       const enrollments = await this.prisma.studentBatchEnrollments.findMany({
-        where: { batchId },
+        where: {
+          batchId,
+          status: 'ACTIVE',
+        },
         include: {
           batch: true,
         },
       });
 
+      const list: any[] = [];
       if (enrollments && enrollments.length > 0) {
-        // Fetch users
-        const userIds = enrollments.map(e => e.studentUserId);
+        const userIds = enrollments.map((e) => e.studentUserId);
         const users = await this.prisma.users.findMany({
           where: { id: { in: userIds } },
-          include: { studentProfile: true },
+          include: { studentProfile: true, tenant: true },
         });
 
         users.forEach((u: any) => {
-          if (!list.some(s => s.id === u.id)) {
+          if (!list.some((s) => s.id === u.id)) {
             list.push({
               id: u.id,
-              name: `${u.firstName || ''} ${u.lastName || ''}`.trim() || 'Enrolled Student',
-              rollNo: u.studentProfile?.studentCode || `ISML-${u.id.slice(-4)}`,
+              name: `${u.firstName || ''} ${u.lastName || ''}`.trim() || u.email,
+              rollNo: u.studentProfile?.studentCode || null,
               email: u.email,
-              mobile: u.phone || '+91 90000 00000',
-              avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150',
-              collegeName: 'Institution Campus',
-              attendancePercentage: 0,
-              cefrLevel: 'A1.1',
-              lsrwStatus: { listening: 0, speaking: 0, reading: 0, writing: 0 },
-              assessmentsCompleted: 0,
-              doubtsRaised: 0,
-              gradeStatus: 'GOOD',
+              mobile: u.phone || null,
+              avatarUrl: null,
+              collegeName: u.tenant?.name || null,
             });
           }
         });
       }
-    } catch { }
 
-
-    return {
-      status: 'success',
-      batchId,
-      total: list.length,
-      data: list,
-    };
+      return {
+        status: 'success',
+        batchId,
+        total: list.length,
+        data: list,
+      };
+    } catch (error) {
+      if (error instanceof ForbiddenException || error instanceof NotFoundException) {
+        throw error;
+      }
+      throw new ServiceUnavailableException('Unable to load batch students.');
+    }
   }
 
   // 17. College-Wise Real Database Students (Filtered by Course/Batch, College or Institution)
+  @UseGuards(JwtAuthGuard)
   @Get('students')
   async getStudents(
+    @Req() req: any,
     @Query('courseId') courseId?: string,
     @Query('courseCode') courseCode?: string,
     @Query('collegeId') collegeId?: string,
     @Query('collegeName') collegeName?: string,
     @Query('batchId') batchId?: string,
-    @Query('search') search?: string
+    @Query('search') search?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Query('cursor') cursor?: string,
   ) {
-    try {
-      // 1. If batchId is supplied, retrieve from inMemoryBatchStudents if any
-      if (batchId && PortalsDataController.inMemoryBatchStudents[batchId]) {
-        const batchList = PortalsDataController.inMemoryBatchStudents[batchId];
-        const mapped = batchList.map((s: any, idx: number) => ({
-          id: s.id || `stu-${idx}`,
-          studentId: s.rollNo || `STU-${idx + 1}`,
-          name: s.name || 'Enrolled Student',
-          firstName: s.name?.split(' ')[0] || 'Student',
-          lastName: s.name?.split(' ').slice(1).join(' ') || '',
-          email: s.email || 'student@isml.edu',
-          mobile: s.mobile || '+91 98402 99881',
-          avatarUrl: s.avatarUrl || `https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150`,
-          collegeId: s.collegeId || collegeId || '',
-          collegeName: s.collegeName || collegeName || '',
-          departmentId: 'dept-cs',
-          departmentName: 'Department of Languages',
-          programId: courseId || '',
-          programName: courseCode || 'Language Immersion',
-          batchId,
-          batchName: 'Active Cohort',
-          semesterNumber: 1,
-          gender: 'MALE',
-          admissionYear: '2026',
-          academicYear: '2026-2027',
-          status: 'ACTIVE',
-          attendancePercentage: s.attendancePercentage || 92,
-          enrolledCoursesCount: 1,
-          completedAssessmentsCount: s.assessmentsCompleted || 4,
-          activeDoubtsCount: s.doubtsRaised || 0,
-          createdDate: new Date().toISOString(),
-          credentialsDelivered: true,
-        }));
-
-        return {
-          status: 'success',
-          total: mapped.length,
-          data: mapped,
-        };
+    const userRole = (req.user?.role || '').toUpperCase();
+    const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'FINANCE', 'SALES'].includes(userRole);
+    const trustedTenantId = req.user?.campusId || req.user?.tenantId;
+    if (!isGlobalRole) {
+      if (!trustedTenantId) {
+        throw new ForbiddenException('Missing tenant context.');
       }
-
-      // 2. Query Prisma DB matching college tenant or course
+      collegeId = trustedTenantId;
+    }
+    const pg = this.parsePagination(page, limit, cursor);
+    try {
       const where: any = {
         userType: 'STUDENT',
       };
@@ -3740,7 +4366,7 @@ export class PortalsDataController {
               { name: { contains: collegeId, mode: 'insensitive' } },
             ],
           },
-        }).catch(() => null);
+        });
 
         if (matched) {
           where.tenantId = matched.id;
@@ -3764,108 +4390,276 @@ export class PortalsDataController {
         }
       }
 
-      const users = await this.prisma.users.findMany({
-        where,
-        include: {
-          tenant: true,
-          studentProfile: true,
-        },
-        orderBy: { firstName: 'asc' },
-      });
+      if (batchId || courseId || courseCode) {
+        let matchedCourseIds: string[] | undefined;
+        if (courseCode) {
+          const matchingCourses = await this.prisma.courses.findMany({
+            where: { code: courseCode },
+            select: { id: true },
+          });
+          matchedCourseIds = matchingCourses.map((c: any) => c.id);
+          if (matchedCourseIds.length === 0) {
+            return {
+              status: 'success',
+              total: 0,
+              page: pg.page,
+              limit: pg.limit,
+              hasMore: false,
+              nextCursor: null,
+              data: [],
+            };
+          }
+        }
+
+        const matchingBatches = await this.prisma.batches.findMany({
+          where: {
+            ...(batchId ? { id: batchId } : {}),
+            ...(courseId ? { courseId } : {}),
+            ...(matchedCourseIds ? { courseId: { in: matchedCourseIds } } : {}),
+            ...(where.tenantId ? { tenantId: where.tenantId } : {}),
+          },
+          select: { id: true },
+        });
+        const verifiedBatchIds = matchingBatches.map((b: any) => b.id);
+        if (verifiedBatchIds.length === 0) {
+          return {
+            status: 'success',
+            total: 0,
+            page: pg.page,
+            limit: pg.limit,
+            hasMore: false,
+            nextCursor: null,
+            data: [],
+          };
+        }
+
+        const matchingEnrollments = await this.prisma.studentBatchEnrollments.findMany({
+          where: {
+            batchId: { in: verifiedBatchIds },
+            status: 'ACTIVE',
+            ...(where.tenantId ? { tenantId: where.tenantId } : {}),
+          },
+          select: { studentUserId: true },
+        });
+        const enrolledStudentIds = Array.from(new Set(matchingEnrollments.map((e: any) => e.studentUserId)));
+        if (enrolledStudentIds.length === 0) {
+          return {
+            status: 'success',
+            total: 0,
+            page: pg.page,
+            limit: pg.limit,
+            hasMore: false,
+            nextCursor: null,
+            data: [],
+          };
+        }
+        where.id = { in: enrolledStudentIds };
+      }
+
+      if (search && search.trim()) {
+        const term = search.trim();
+        where.AND = [
+          ...(where.AND || []),
+          {
+            OR: [
+              { firstName: { contains: term, mode: 'insensitive' } },
+              { lastName: { contains: term, mode: 'insensitive' } },
+              { email: { contains: term, mode: 'insensitive' } },
+            ],
+          },
+        ];
+      }
+
+      const [rawUsers, totalUsers] = await Promise.all([
+        this.prisma.users.findMany({
+          where,
+          include: {
+            tenant: true,
+            studentProfile: true,
+          },
+          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+          take: pg.limit + 1,
+          skip: pg.skip,
+          ...(pg.cursor ? { cursor: { id: pg.cursor } } : {}),
+        }),
+        this.prisma.users.count({ where }),
+      ]);
+
+      const hasMore = rawUsers.length > pg.limit;
+      const users = hasMore ? rawUsers.slice(0, pg.limit) : rawUsers;
+      const nextCursor = hasMore && users.length > 0 ? users[users.length - 1].id : null;
 
       if (!users || users.length === 0) {
         return {
           status: 'success',
-          total: 0,
+          total: totalUsers,
+          page: pg.page,
+          limit: pg.limit,
+          hasMore: false,
+          nextCursor: null,
           data: [],
         };
       }
 
-      const [allBatches, allCourses] = await Promise.all([
-        this.prisma.batches.findMany().catch(() => []),
-        this.prisma.courses.findMany().catch(() => []),
-      ]);
+      const userIds = users.map((u: any) => u.id);
+      const enrollments = await this.prisma.studentBatchEnrollments.findMany({
+        where: {
+          studentUserId: { in: userIds },
+          status: 'ACTIVE',
+          ...(where.tenantId ? { tenantId: where.tenantId } : {}),
+        },
+        select: { studentUserId: true, batchId: true, tenantId: true },
+      });
 
-      const mapped = users.map((u: any, idx: number) => {
-        const matchedBatch: any = allBatches.find((b: any) => b.tenantId === u.tenantId);
-        const matchedCourse: any = matchedBatch ? allCourses.find((c: any) => c.id === matchedBatch.courseId) : null;
-        const attendance = u.studentProfile?.attendancePercentage ?? 0;
-        const courseName = matchedCourse?.name || matchedBatch?.courseName || (matchedBatch ? allCourses[0]?.name : null) || u.studentProfile?.courseName || 'Unassigned';
-        const batchName = matchedBatch?.name || u.studentProfile?.batchName || 'Unassigned';
-        const studentCode = u.studentProfile?.studentCode || (u.email ? u.email.split('@')[0].toUpperCase() : `STU-${u.id.slice(-6).toUpperCase()}`);
+      const batchIds = Array.from(new Set(enrollments.map((e: any) => e.batchId)));
+      const batches = batchIds.length > 0
+        ? await this.prisma.batches.findMany({
+            where: {
+              id: { in: batchIds },
+              ...(where.tenantId ? { tenantId: where.tenantId } : {}),
+            },
+            select: { id: true, name: true, courseId: true, tenantId: true },
+          })
+        : [];
+
+      const courseIds = Array.from(new Set(batches.map((b: any) => b.courseId).filter(Boolean)));
+      const courses = courseIds.length > 0
+        ? await this.prisma.courses.findMany({
+            where: { id: { in: courseIds } },
+            select: { id: true, name: true, code: true },
+          })
+        : [];
+
+      const batchMap = new Map<string, any>(batches.map((b: any) => [b.id, b]));
+      const courseMap = new Map<string, any>(courses.map((c: any) => [c.id, c]));
+      const enrollmentsByUser = new Map<string, any[]>();
+      enrollments.forEach((e: any) => {
+        if (!batchMap.has(e.batchId)) return;
+        const list = enrollmentsByUser.get(e.studentUserId) || [];
+        list.push(e);
+        enrollmentsByUser.set(e.studentUserId, list);
+      });
+
+      const mapped = users.map((u: any) => {
+        const activeEnrollments = enrollmentsByUser.get(u.id) || [];
+        const primaryEnrollment = activeEnrollments[0] || null;
+        const matchedBatch = primaryEnrollment ? batchMap.get(primaryEnrollment.batchId) || null : null;
+        const matchedCourse = matchedBatch?.courseId ? courseMap.get(matchedBatch.courseId) || null : null;
+
         return {
           id: u.id,
-          studentId: studentCode,
-          name: `${u.firstName || ''} ${u.lastName || ''}`.trim() || 'Student',
+          studentId: u.studentProfile?.studentCode || null,
+          name: `${u.firstName || ''} ${u.lastName || ''}`.trim() || u.email,
           firstName: u.firstName || '',
           lastName: u.lastName || '',
           email: u.email,
-          mobile: u.phone || '+91 98402 11200',
-          avatarUrl: u.avatarUrl || `https://images.unsplash.com/photo-${1534528741775 + (idx * 13) % 1000}?w=150`,
-          collegeId: u.tenantId,
-          collegeName: u.tenant?.name || 'Campus',
-          departmentId: 'dept-cs',
-          departmentName: 'Department of Languages & IT',
-          programId: courseId || 'prog-degree',
-          programName: courseName,
-          batchId: u.studentProfile?.batchId || 'batch-2026',
-          batchName,
-          semesterNumber: u.studentProfile?.semesterNumber || 1,
-          gender: u.studentProfile?.gender || 'MALE',
-          admissionYear: '2026',
-          academicYear: '2026-2027',
-          status: u.status || 'ACTIVE',
-          attendancePercentage: attendance,
-          enrolledCoursesCount: 1,
-          completedAssessmentsCount: 3,
-          activeDoubtsCount: 0,
-          createdDate: u.createdAt?.toISOString() || new Date().toISOString(),
-          credentialsDelivered: true,
+          mobile: u.phone || null,
+          avatarUrl: null,
+          collegeId: u.tenantId || null,
+          collegeName: u.tenant?.name || null,
+          departmentId: null,
+          departmentName: null,
+          programId: matchedCourse?.id || null,
+          programName: matchedCourse?.name || null,
+          batchId: matchedBatch?.id || null,
+          batchName: matchedBatch?.name || null,
+          semesterNumber: null,
+          gender: null,
+          admissionYear: null,
+          academicYear: null,
+          status: u.status || null,
+          attendancePercentage: null,
+          enrolledCoursesCount: activeEnrollments.length,
+          completedAssessmentsCount: null,
+          activeDoubtsCount: null,
+          createdDate: u.createdAt?.toISOString() || null,
+          credentialsDelivered: null,
         };
       });
 
       return {
         status: 'success',
-        total: mapped.length,
+        total: totalUsers,
+        page: pg.page,
+        limit: pg.limit,
+        hasMore,
+        nextCursor,
         data: mapped,
       };
-    } catch (e: any) {
-      return {
-        status: 'error',
-        message: e.message,
-        data: [],
-      };
+    } catch (error) {
+      if (error instanceof ForbiddenException || error instanceof NotFoundException) {
+        throw error;
+      }
+      throw new ServiceUnavailableException('Unable to load students.');
     }
   }
 
   private static manualAttendanceStore: any[] = [];
 
+  @UseGuards(JwtAuthGuard)
   @Get('attendance')
-  async getAttendance() {
-    const records: any[] = [...PortalsDataController.manualAttendanceStore];
-    LiveClassesController.classroomAttendanceMap.forEach((entries, classId) => {
-      (entries || []).forEach((e: any) => {
-        records.push({
-          id: `att-${classId}-${e.studentId}`,
-          classId,
-          studentId: e.studentId,
-          studentName: e.studentName,
-          studentRollNo: e.regNo || e.studentId,
-          status: e.status || 'PRESENT',
-          stayMins: e.stayMinutes || 1,
-          durationMins: e.stayMinutes || 1,
-          date: e.lastActiveAt || e.joinedAt || new Date().toISOString(),
+  async getAttendance(@Req() req: any) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN', 'TUTOR', 'STUDENT'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to view attendance.');
+    }
+    const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
+    const trustedTenantId = req.user?.campusId || req.user?.tenantId;
+    const isStudent = userRole === 'STUDENT';
+    if (!isGlobalRole && !isStudent && !trustedTenantId) {
+      throw new ForbiddenException('Missing tenant context.');
+    }
+    if (isStudent && !req.user?.sub) {
+      throw new ForbiddenException('Missing student identity.');
+    }
+    const records: any[] = [];
+
+    // Include only verified tenant/student-owned in-memory records
+    PortalsDataController.manualAttendanceStore.forEach((r: any) => {
+      if (isStudent) {
+        if (r.studentId === req.user.sub) records.push(r);
+      } else if (isGlobalRole) {
+        records.push(r);
+      } else if (r.tenantId && r.tenantId === trustedTenantId) {
+        records.push(r);
+      }
+    });
+
+    if (isGlobalRole || isStudent) {
+      LiveClassesController.classroomAttendanceMap.forEach((entries, classId) => {
+        (entries || []).forEach((e: any) => {
+          if (isStudent && e.studentId !== req.user.sub) return;
+          records.push({
+            id: `att-${classId}-${e.studentId}`,
+            classId,
+            studentId: e.studentId,
+            studentName: e.studentName,
+            studentRollNo: e.regNo || e.studentId,
+            status: e.status || 'PRESENT',
+            stayMins: e.stayMinutes || 1,
+            durationMins: e.stayMinutes || 1,
+            date: e.lastActiveAt || e.joinedAt || new Date().toISOString(),
+          });
         });
       });
-    });
+    }
+
+    const dbWhere: any = isStudent
+      ? { studentUserId: req.user.sub }
+      : isGlobalRole
+        ? {}
+        : { liveClass: { batch: { tenantId: trustedTenantId } } };
+
     try {
       const dbAtt: any[] = await (this.prisma as any).attendanceSessions.findMany({
+        where: dbWhere,
         include: { liveClass: { include: { batch: true } } },
         orderBy: { createdAt: 'desc' },
-      }).catch(() => []);
+      });
       const studentIds = dbAtt.map((a) => a.studentUserId).filter(Boolean);
       const users = studentIds.length > 0
-        ? await this.prisma.users.findMany({ where: { id: { in: studentIds } }, select: { id: true, firstName: true, lastName: true, email: true } }).catch(() => [])
+        ? await this.prisma.users.findMany({ where: { id: { in: studentIds } }, select: { id: true, firstName: true, lastName: true, email: true } })
         : [];
       const userMap = new Map<string, any>(users.map((u: any) => [u.id, u]));
       dbAtt.forEach((a: any) => {
@@ -3889,20 +4683,96 @@ export class PortalsDataController {
     return { status: 'success', total: records.length, data: records };
   }
 
+  @UseGuards(JwtAuthGuard)
   @Post('attendance')
-  async saveAttendance(@Body() payload: any) {
+  async saveAttendance(@Req() req: any, @Body() payload: any) {
+    const tenantId = await this.resolveTenantForWrite(
+      req,
+      payload?.institutionId || payload?.tenantId,
+      ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN', 'TUTOR'],
+    );
     const entries = Array.isArray(payload?.records) ? payload.records : [payload];
-    entries.forEach((rec: any) => {
-      if (rec && (rec.studentId || rec.studentName)) {
-        PortalsDataController.manualAttendanceStore.unshift({
-          id: `att-man-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          ...rec,
-          status: rec.status || 'PRESENT',
-          date: rec.date || new Date().toISOString(),
-        });
+    if (entries.length === 0) {
+      throw new BadRequestException('At least one attendance record is required.');
+    }
+
+    const validStatuses = ['PRESENT', 'ABSENT', 'LATE', 'EXCUSED'];
+    const prepared: Array<{
+      liveClassId: string;
+      studentUserId: string;
+      batchId: string;
+      attendanceStatus: any;
+      watchDurationMins: number;
+    }> = [];
+
+    for (const rec of entries) {
+      const studentUserId = rec?.studentUserId || rec?.studentId;
+      const liveClassId = rec?.liveClassId || rec?.classId;
+      const status = String(rec?.status || 'PRESENT').toUpperCase();
+
+      if (!studentUserId || !liveClassId) {
+        throw new BadRequestException('studentId and classId (liveClassId) are required.');
       }
-    });
-    return { status: 'success', message: 'Attendance saved', total: entries.length };
+      if (!validStatuses.includes(status)) {
+        throw new BadRequestException(`Invalid attendance status: ${status}`);
+      }
+
+      const [student, liveClass] = await Promise.all([
+        this.prisma.users.findUnique({ where: { id: studentUserId }, select: { id: true, tenantId: true } }),
+        this.prisma.liveClasses.findUnique({
+          where: { id: liveClassId },
+          include: { batch: { select: { id: true, tenantId: true } } },
+        }),
+      ]);
+
+      if (!student) {
+        throw new NotFoundException(`Student ${studentUserId} not found.`);
+      }
+      if (student.tenantId && student.tenantId !== tenantId) {
+        throw new ForbiddenException('Cannot record attendance for a student from another tenant.');
+      }
+      if (!liveClass || !liveClass.batch) {
+        throw new NotFoundException(`Live class ${liveClassId} not found.`);
+      }
+      if (liveClass.batch.tenantId && liveClass.batch.tenantId !== tenantId) {
+        throw new ForbiddenException('Cannot record attendance for a batch from another tenant.');
+      }
+
+      prepared.push({
+        liveClassId,
+        studentUserId,
+        batchId: liveClass.batch.id,
+        attendanceStatus: status,
+        watchDurationMins: Number(rec?.stayMins || rec?.durationMins || 0),
+      });
+    }
+
+    const saved = await this.prisma.$transaction(
+      prepared.map((item) =>
+        (this.prisma as any).attendanceSessions.upsert({
+          where: {
+            liveClassId_studentUserId: {
+              liveClassId: item.liveClassId,
+              studentUserId: item.studentUserId,
+            },
+          },
+          update: {
+            attendanceStatus: item.attendanceStatus,
+            watchDurationMins: item.watchDurationMins,
+          },
+          create: {
+            tenantId,
+            liveClassId: item.liveClassId,
+            studentUserId: item.studentUserId,
+            batchId: item.batchId,
+            attendanceStatus: item.attendanceStatus,
+            watchDurationMins: item.watchDurationMins,
+          },
+        }),
+      ),
+    );
+
+    return { status: 'success', message: 'Attendance saved', total: saved.length, data: saved };
   }
 
   // ── CAREER PORTAL ENDPOINTS (PostgreSQL Persisted) ──
@@ -3957,8 +4827,14 @@ export class PortalsDataController {
     } catch { }
   }
 
+  @UseGuards(JwtAuthGuard)
   @Get('career/jobs')
-  async getCareerJobs(@Query('q') q?: string, @Query('category') category?: string) {
+  async getCareerJobs(@Req() req: any, @Query('q') q?: string, @Query('category') category?: string) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN', 'TUTOR', 'STUDENT'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to view career jobs.');
+    }
     const jobs: any[] = [];
     try {
       const remotiveRes = await fetch('https://remotive.com/api/remote-jobs?limit=20');
@@ -4055,8 +4931,14 @@ export class PortalsDataController {
     return { status: 'success', total: filtered.length, data: filtered };
   }
 
+  @UseGuards(JwtAuthGuard)
   @Get('career/webinars')
-  async getCareerWebinars() {
+  async getCareerWebinars(@Req() req: any) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN', 'TUTOR', 'STUDENT'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to view career webinars.');
+    }
     await this.ensureCareerTables();
     try {
       const rows: any[] = await this.prisma.$queryRawUnsafe(
@@ -4064,12 +4946,18 @@ export class PortalsDataController {
       );
       return { status: 'success', total: rows.length, data: rows };
     } catch {
-      return { status: 'success', total: 0, data: [] };
+      throw new ServiceUnavailableException('Unable to load career webinars.');
     }
   }
 
+  @UseGuards(JwtAuthGuard)
   @Post('career/webinars')
-  async createCareerWebinar(@Body() payload: any) {
+  async createCareerWebinar(@Req() req: any, @Body() payload: any) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to create career webinars.');
+    }
     await this.ensureCareerTables();
     const mode = payload?.mode === 'RECORDED_FREE' ? 'RECORDED_FREE' : 'LIVE_FREE';
     const webinar = {
@@ -4105,30 +4993,70 @@ export class PortalsDataController {
     return { status: 'success', data: webinar };
   }
 
+  @UseGuards(JwtAuthGuard)
   @Post('career/webinars/:id/delete')
-  async deleteCareerWebinar(@Param('id') id: string) {
+  async deleteCareerWebinar(@Req() req: any, @Param('id') id: string) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to delete career webinars.');
+    }
     await this.ensureCareerTables();
     await this.prisma.$executeRawUnsafe(`DELETE FROM career_webinars WHERE id = $1`, id);
     return { status: 'success', message: 'Webinar deleted' };
   }
 
+  @UseGuards(JwtAuthGuard)
   @Get('career/resumes')
-  async getAllCareerResumes() {
+  async getAllCareerResumes(@Req() req: any) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to view all career resumes.');
+    }
+    const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
+    const jwtTenantId = req.user?.campusId || req.user?.tenantId;
+    if (!isGlobalRole && !jwtTenantId) {
+      throw new ForbiddenException('Missing tenant context.');
+    }
+
     await this.ensureCareerTables();
     try {
       const rows: any[] = await this.prisma.$queryRawUnsafe(
         `SELECT id, student_id AS "studentId", student_name AS "studentName", file_name AS "fileName", file_size AS "fileSize", file_data_url AS "fileDataUrl", target_role AS "targetRole", ai_review AS "aiReview", uploaded_at AS "uploadedAt" FROM career_resumes ORDER BY uploaded_at DESC`,
       );
+      if (!isGlobalRole) {
+        const tenantStudents = await this.prisma.users.findMany({
+          where: { tenantId: jwtTenantId, userType: 'STUDENT' },
+          select: { id: true },
+        });
+        const allowedIds = new Set(tenantStudents.map((s: any) => s.id));
+        const filtered = rows.filter((r: any) => allowedIds.has(r.studentId));
+        return { status: 'success', total: filtered.length, data: filtered };
+      }
       return { status: 'success', total: rows.length, data: rows };
     } catch {
-      return { status: 'success', total: 0, data: [] };
+      throw new ServiceUnavailableException('Unable to load career resumes.');
     }
   }
 
+  @UseGuards(JwtAuthGuard)
   @Get('career/resume')
-  async getCareerResume(@Query('studentId') studentId?: string) {
+  async getCareerResume(@Req() req: any, @Query('studentId') studentId?: string) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['STUDENT', 'SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to view career resume.');
+    }
+    if (userRole === 'STUDENT' && !req.user?.sub) {
+      throw new ForbiddenException('Missing student identity.');
+    }
+    const key = userRole === 'STUDENT' ? req.user.sub : (studentId || req.user?.sub);
+    if (!key) {
+      throw new BadRequestException('studentId is required.');
+    }
+
     await this.ensureCareerTables();
-    const key = studentId || 'default-student';
     try {
       const rows: any[] = await this.prisma.$queryRawUnsafe(
         `SELECT id, student_id AS "studentId", student_name AS "studentName", file_name AS "fileName", file_size AS "fileSize", file_data_url AS "fileDataUrl", target_role AS "targetRole", ai_review AS "aiReview", uploaded_at AS "uploadedAt" FROM career_resumes WHERE student_id = $1 LIMIT 1`,
@@ -4136,12 +5064,22 @@ export class PortalsDataController {
       );
       return { status: 'success', data: rows[0] || null };
     } catch {
-      return { status: 'success', data: null };
+      throw new ServiceUnavailableException('Unable to load career resume.');
     }
   }
 
+  @UseGuards(JwtAuthGuard)
   @Post('career/resume')
-  async uploadCareerResume(@Body() payload: any) {
+  async uploadCareerResume(@Req() req: any, @Body() payload: any) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['STUDENT', 'SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to upload career resume.');
+    }
+    if (userRole === 'STUDENT') {
+      if (!req.user?.sub) throw new ForbiddenException('Missing student identity.');
+      payload = { ...payload, studentId: req.user.sub };
+    }
     const key = payload?.studentId || 'default-student';
     let aiReview = 'Resume uploaded successfully! Add quantifiable achievements and language proficiency levels (e.g., DELF A2 / JLPT N5) to boost ATS match.';
     const geminiKey = process.env.GEMINI_API_KEY;
@@ -4199,30 +5137,55 @@ export class PortalsDataController {
     return { status: 'success', data: record };
   }
 
+  @UseGuards(JwtAuthGuard)
   @Get('career/applications')
-  async getCareerApplications(@Query('studentId') studentId?: string) {
+  async getCareerApplications(@Req() req: any, @Query('studentId') studentId?: string) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['STUDENT', 'SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to view career applications.');
+    }
+    if (userRole === 'STUDENT' && !req.user?.sub) {
+      throw new ForbiddenException('Missing student identity.');
+    }
+    const effectiveStudentId = userRole === 'STUDENT' ? req.user.sub : studentId;
+
     await this.ensureCareerTables();
     try {
-      const rows: any[] = studentId
+      const rows: any[] = effectiveStudentId
         ? await this.prisma.$queryRawUnsafe(
           `SELECT id, student_id AS "studentId", job_id AS "jobId", title, company, source, url, status, applied_at AS "appliedAt" FROM career_applications WHERE student_id = $1 ORDER BY applied_at DESC`,
-          studentId,
+          effectiveStudentId,
         )
         : await this.prisma.$queryRawUnsafe(
           `SELECT id, student_id AS "studentId", job_id AS "jobId", title, company, source, url, status, applied_at AS "appliedAt" FROM career_applications ORDER BY applied_at DESC`,
         );
       return { status: 'success', total: rows.length, data: rows };
     } catch {
-      return { status: 'success', total: 0, data: [] };
+      throw new ServiceUnavailableException('Unable to load career applications.');
     }
   }
 
+  @UseGuards(JwtAuthGuard)
   @Post('career/apply')
-  async applyCareerJob(@Body() payload: any) {
+  async applyCareerJob(@Req() req: any, @Body() payload: any) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['STUDENT', 'SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to apply for career jobs.');
+    }
+    if (userRole === 'STUDENT' && !req.user?.sub) {
+      throw new ForbiddenException('Missing student identity.');
+    }
+    const effectiveStudentId = userRole === 'STUDENT' ? req.user.sub : (payload?.studentId || req.user?.sub);
+    if (!effectiveStudentId) {
+      throw new BadRequestException('studentId is required.');
+    }
+
     await this.ensureCareerTables();
     const app = {
       id: `app-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      studentId: payload?.studentId || 'default-student',
+      studentId: effectiveStudentId,
       jobId: payload?.jobId || '',
       title: payload?.title || 'Role',
       company: payload?.company || 'Company',
@@ -4244,6 +5207,265 @@ export class PortalsDataController {
       app.status,
     );
     return { status: 'success', data: app };
+  }
+
+  // 16. Secure Curriculum Material Signed Upload & Download (Supabase Storage + Resources/ResourceFiles)
+  @UseGuards(JwtAuthGuard)
+  @Post('materials/signed-upload')
+  async createMaterialSignedUpload(@Req() req: any, @Body() body: any) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to upload materials.');
+    }
+
+    const { courseId, fileName, mimeType, fileSizeBytes, title, resourceType } = body || {};
+    if (!courseId || !fileName || !mimeType || !fileSizeBytes) {
+      throw new BadRequestException('courseId, fileName, mimeType, and fileSizeBytes are required.');
+    }
+
+    const cleanMime = String(mimeType).toLowerCase().trim();
+    if (cleanMime.includes('svg')) {
+      throw new BadRequestException('SVG uploads are not permitted.');
+    }
+
+    const allowedMimes = [
+      'application/pdf',
+      'video/mp4',
+      'video/webm',
+      'audio/mpeg',
+      'audio/mp3',
+      'audio/wav',
+      'image/png',
+      'image/jpeg',
+    ];
+    if (!allowedMimes.includes(cleanMime)) {
+      throw new BadRequestException(`Unsupported MIME type: ${cleanMime}`);
+    }
+
+    const isVideo = cleanMime.startsWith('video/');
+    const maxBytes = isVideo ? 100 * 1024 * 1024 : 25 * 1024 * 1024;
+    const sizeNum = Number(fileSizeBytes);
+    if (!Number.isFinite(sizeNum) || sizeNum <= 0 || sizeNum > maxBytes) {
+      throw new BadRequestException(`fileSizeBytes must be between 1 byte and ${isVideo ? '100MB' : '25MB'}.`);
+    }
+
+    const course = await this.prisma.courses.findUnique({ where: { id: courseId } });
+    if (!course) {
+      throw new NotFoundException('Course not found.');
+    }
+
+    const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
+    const trustedTenantId = req.user?.campusId || req.user?.tenantId || course.tenantId || 'global';
+    if (!isGlobalRole && course.tenantId && course.tenantId !== trustedTenantId) {
+      throw new ForbiddenException('Cannot upload materials for another tenant course.');
+    }
+
+    const supabaseUrl = process.env.SUPABASE_URL?.replace(/\/+$/, '');
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!supabaseUrl || !serviceKey) {
+      throw new ServiceUnavailableException('Supabase Storage is not configured on the server.');
+    }
+
+    const bucket = process.env.SUPABASE_MATERIALS_BUCKET || 'recordings';
+    const safeName = String(fileName).replace(/[^a-zA-Z0-9._-]/g, '_');
+    const storagePath = `${trustedTenantId}/${courseId}/${randomUUID()}-${safeName}`;
+
+    const signRes = await fetch(`${supabaseUrl}/storage/v1/object/upload/sign/${bucket}/${storagePath}`, {
+      method: 'POST',
+      headers: {
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({}),
+    });
+
+    if (!signRes.ok) {
+      throw new ServiceUnavailableException('Failed to generate Supabase signed upload URL.');
+    }
+
+    const signData: any = await signRes.json();
+    const resourceCode = `RES-${randomUUID().slice(0, 8).toUpperCase()}`;
+    const created = await this.prisma.resources.create({
+      data: {
+        tenantId: trustedTenantId,
+        languageId: course.languageId,
+        courseId: course.id,
+        code: resourceCode,
+        title: title || fileName,
+        resourceType: resourceType || 'PDF',
+        isPublic: false,
+        status: 'PENDING',
+        files: {
+          create: {
+            r2Key: storagePath,
+            fileName: safeName,
+            fileSizeBytes: BigInt(Math.floor(sizeNum)),
+            mimeType: cleanMime,
+          },
+        },
+      },
+      include: { files: true },
+    });
+
+    return {
+      status: 'success',
+      resourceId: created.id,
+      storagePath,
+      signedUploadUrl: signData?.url ? `${supabaseUrl}/storage/v1${signData.url}` : null,
+      expiresIn: 900,
+    };
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('materials/:id/confirm-upload')
+  async confirmMaterialUpload(@Req() req: any, @Param('id') id: string) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to confirm material upload.');
+    }
+
+    const resource = await this.prisma.resources.findUnique({
+      where: { id },
+      include: { files: true },
+    });
+    if (!resource || !resource.files || resource.files.length === 0) {
+      throw new NotFoundException('Material not found.');
+    }
+
+    const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
+    const trustedTenantId = req.user?.campusId || req.user?.tenantId;
+    if (!isGlobalRole && resource.tenantId && trustedTenantId && resource.tenantId !== trustedTenantId) {
+      throw new ForbiddenException('Cannot confirm material for another tenant.');
+    }
+
+    if (resource.status === 'UPLOADED') {
+      return { status: 'success', resourceId: resource.id, uploadStatus: 'UPLOADED', alreadyConfirmed: true };
+    }
+
+    const supabaseUrl = process.env.SUPABASE_URL?.replace(/\/+$/, '');
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!supabaseUrl || !serviceKey) {
+      throw new ServiceUnavailableException('Supabase Storage is not configured on the server.');
+    }
+
+    const bucket = process.env.SUPABASE_MATERIALS_BUCKET || 'recordings';
+    const fileMeta = resource.files[0];
+    const objRes = await fetch(`${supabaseUrl}/storage/v1/object/${bucket}/${fileMeta.r2Key}`, {
+      method: 'GET',
+      headers: {
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+        Range: 'bytes=0-15',
+      },
+    });
+
+    if (!objRes.ok && objRes.status !== 206) {
+      await this.prisma.resources.update({ where: { id: resource.id }, data: { status: 'FAILED' } });
+      throw new BadRequestException('Uploaded object not found in storage.');
+    }
+
+    const bytes = new Uint8Array(await objRes.arrayBuffer());
+    const mime = fileMeta.mimeType.toLowerCase();
+    const matchesMagic = (() => {
+      if (bytes.length < 4) return false;
+      if (mime === 'application/pdf') return bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46;
+      if (mime === 'image/png') return bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
+      if (mime === 'image/jpeg') return bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+      if (mime === 'audio/wav') return bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46;
+      if (mime === 'audio/mpeg' || mime === 'audio/mp3') {
+        return (bytes[0] === 0x49 && bytes[1] === 0x44 && bytes[2] === 0x33) || (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0);
+      }
+      if (mime === 'video/mp4') return bytes.length >= 8 && bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70;
+      if (mime === 'video/webm') return bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3;
+      return false;
+    })();
+
+    if (!matchesMagic) {
+      await this.prisma.resources.update({ where: { id: resource.id }, data: { status: 'FAILED' } });
+      throw new BadRequestException('File signature does not match declared MIME type.');
+    }
+
+    await this.prisma.resources.update({ where: { id: resource.id }, data: { status: 'UPLOADED' } });
+    return { status: 'success', resourceId: resource.id, uploadStatus: 'UPLOADED' };
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('materials/:id/signed-url')
+  async getMaterialSignedUrl(@Req() req: any, @Param('id') id: string) {
+    const resource = await this.prisma.resources.findUnique({
+      where: { id },
+      include: { files: true },
+    });
+
+    if (!resource || !resource.files || resource.files.length === 0) {
+      throw new NotFoundException('Material not found.');
+    }
+
+    const userRole = (req.user?.role || '').toUpperCase();
+    const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
+    const isCampusAdmin = ['COLLEGE_ADMIN', 'SCHOOL_ADMIN'].includes(userRole);
+    const trustedTenantId = req.user?.campusId || req.user?.tenantId;
+
+    if (!isGlobalRole && !isCampusAdmin && userRole !== 'STUDENT') {
+      throw new ForbiddenException('Access denied for this role.');
+    }
+
+    if (!isGlobalRole && resource.tenantId && trustedTenantId && resource.tenantId !== trustedTenantId) {
+      throw new ForbiddenException('Access denied for this tenant resource.');
+    }
+
+    if (userRole === 'STUDENT') {
+      if (resource.status !== 'UPLOADED' && resource.status !== 'PUBLISHED') {
+        throw new ForbiddenException('Material is not yet published for student access.');
+      }
+      if (!resource.courseId || !req.user?.sub) {
+        throw new ForbiddenException('Student enrollment cannot be verified for this resource.');
+      }
+      const enrollment = await this.prisma.studentBatchEnrollments.findFirst({
+        where: {
+          studentUserId: req.user.sub,
+          status: 'ACTIVE',
+          validityExpiresAt: { gte: new Date() },
+          batch: { courseId: resource.courseId },
+        },
+      });
+      if (!enrollment) {
+        throw new ForbiddenException('You are not actively enrolled in this course.');
+      }
+    }
+
+    const supabaseUrl = process.env.SUPABASE_URL?.replace(/\/+$/, '');
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!supabaseUrl || !serviceKey) {
+      throw new ServiceUnavailableException('Supabase Storage is not configured on the server.');
+    }
+
+    const bucket = process.env.SUPABASE_MATERIALS_BUCKET || 'recordings';
+    const objectPath = resource.files[0].r2Key;
+    const signRes = await fetch(`${supabaseUrl}/storage/v1/object/sign/${bucket}/${objectPath}`, {
+      method: 'POST',
+      headers: {
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ expiresIn: 900 }),
+    });
+
+    if (!signRes.ok) {
+      throw new ServiceUnavailableException('Failed to generate Supabase signed download URL.');
+    }
+
+    const signData: any = await signRes.json();
+    return {
+      status: 'success',
+      resourceId: resource.id,
+      signedUrl: signData?.signedURL ? `${supabaseUrl}/storage/v1${signData.signedURL}` : null,
+      expiresIn: 900,
+    };
   }
 }
 

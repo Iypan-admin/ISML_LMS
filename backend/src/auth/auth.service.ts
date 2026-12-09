@@ -1,5 +1,6 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import * as bcrypt from 'bcrypt';
 import { SEED_CREDENTIALS, SeedUserCredential } from './credentials.seed';
 
 import { PrismaService } from '../prisma/prisma.service';
@@ -41,16 +42,28 @@ export class AuthService {
       });
 
       if (dbUser) {
-        // Validate password against passwordHash or default fallback passwords
         const pass = dto.password?.trim();
-        const isValidPass =
-          !pass ||
-          pass === dbUser.passwordHash ||
-          pass === 'password' ||
-          pass === '123456' ||
-          pass === 'Tutor@2026!' ||
-          pass === 'College@2026!' ||
-          pass.toLowerCase() === `${dbUser.tenant?.code?.toLowerCase()}@2026!`;
+        if (!pass) {
+          throw new UnauthorizedException('Password is required');
+        }
+
+        const storedHash = dbUser.passwordHash || '';
+        const isBcryptHash = /^\$2[aby]\$/.test(storedHash);
+        let isValidPass = false;
+
+        if (isBcryptHash) {
+          isValidPass = await bcrypt.compare(pass, storedHash);
+        } else {
+          // Legacy plaintext compatibility + atomic migration to bcrypt (no shared fallback passwords)
+          if (storedHash && pass === storedHash) {
+            isValidPass = true;
+            const upgradedHash = await bcrypt.hash(pass, 10);
+            await this.prisma.users.updateMany({
+              where: { id: dbUser.id, passwordHash: storedHash },
+              data: { passwordHash: upgradedHash },
+            }).catch(() => {});
+          }
+        }
 
         if (!isValidPass) {
           throw new UnauthorizedException('Invalid password for ' + dbUser.email);
@@ -124,10 +137,17 @@ export class AuthService {
       }
     } catch (e: any) {
       if (e instanceof UnauthorizedException) throw e;
-      // Continue to seed fallback if DB query failed
+      if (process.env.NODE_ENV === 'production') {
+        throw new UnauthorizedException('Authentication failed.');
+      }
+      // In non-production dev/test environments only, allow fallback to seed credentials
     }
 
-    // 2. Fallback to SEED_CREDENTIALS for demo roles
+    if (process.env.NODE_ENV === 'production') {
+      throw new UnauthorizedException('Invalid email or password.');
+    }
+
+    // 2. Development/Test-only fallback to SEED_CREDENTIALS for demo roles
     let matchedUser = SEED_CREDENTIALS.find(
       (u) => u.email.toLowerCase() === normalizedEmail,
     );

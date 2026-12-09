@@ -403,7 +403,7 @@ export default function StudentCareerPortalPage() {
                       {new Date(w.date).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}
                     </p>
                     <div className="flex flex-wrap gap-1.5 mt-3">
-                      {w.tags.map((t, i) => (
+                      {w.tags.map((t: string, i: number) => (
                         <span key={i} className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">
                           {t}
                         </span>

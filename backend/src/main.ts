@@ -25,8 +25,20 @@ async function bootstrap() {
   }
 
   // Cross-Origin Resource Sharing (CORS) with Next.js frontend
+  const allowedOrigins = (process.env.CORS_ORIGINS || 'http://localhost:3000')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+
   app.enableCors({
-    origin: true,
+    origin: (origin, callback) => {
+      // Allow non-browser / server-to-server requests with no Origin header
+      if (!origin || allowedOrigins.includes(origin)) {
+        callback(null, true);
+      } else {
+        callback(new Error(`Origin ${origin} not allowed by CORS`));
+      }
+    },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'X-Tenant-Id', 'X-Institution-Id'],
@@ -42,6 +54,9 @@ async function bootstrap() {
   );
 
   const port = process.env.PORT || 4000;
+  if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    console.warn('⚠️ Startup check: SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY is not set in environment.');
+  }
   await app.listen(port, '0.0.0.0');
   console.log(`🚀 ISML LMS Enterprise Backend running securely on port ${port}`);
 

@@ -9,26 +9,33 @@ const LIVEKIT_API_SECRET = process.env.LIVEKIT_API_SECRET || 'ccvA1VrAeyhqmYove8
 
 import { PortalsDataController } from '../portals/portals.controller';
 
-const SUPABASE_STORAGE_BASE = 'https://zxptctypljionckkkugb.supabase.co/storage/v1';
-const SUPABASE_SERVICE_ROLE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inp4cHRjdHlwbGppb25ja2trdWdiIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc2NzY4OTQwNiwiZXhwIjoyMDgzMjY1NDA2fQ.PxtObEJ3wqpMJ_Ttj9TTu31jj877VUm0v7koLkwZkRk';
-const RECORDINGS_BUCKET = 'live-recordings';
+const getSupabaseStorageBase = () => {
+  const baseUrl = process.env.SUPABASE_URL?.replace(/\/+$/, '');
+  return baseUrl ? `${baseUrl}/storage/v1` : '';
+};
+const getSupabaseServiceRoleKey = () => process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+const RECORDINGS_BUCKET = process.env.SUPABASE_RECORDINGS_BUCKET || 'live-recordings';
 
 // Helper to generate verified Supabase signed streaming URL directly from live-recordings bucket
 // Set to lifelong validity (10 years = 315,360,000 seconds) so recordings never expire!
 async function getSupabaseSignedRecordingUrl(objectPath: string): Promise<string | null> {
   try {
-    const res = await fetch(`${SUPABASE_STORAGE_BASE}/object/sign/${RECORDINGS_BUCKET}/${objectPath}`, {
+    const storageBase = getSupabaseStorageBase();
+    const serviceKey = getSupabaseServiceRoleKey();
+    if (!storageBase || !serviceKey) return null;
+
+    const res = await fetch(`${storageBase}/object/sign/${RECORDINGS_BUCKET}/${objectPath}`, {
       method: 'POST',
       headers: {
-        'apikey': SUPABASE_SERVICE_ROLE_KEY,
-        'Authorization': `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
+        'apikey': serviceKey,
+        'Authorization': `Bearer ${serviceKey}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({ expiresIn: 315360000 }), // 10 Years lifelong validity
     });
     const data = await res.json();
     if (data?.signedURL) {
-      return `${SUPABASE_STORAGE_BASE}${data.signedURL}`;
+      return `${storageBase}${data.signedURL}`;
     }
   } catch (err: any) {
     console.warn('Supabase signed URL generation fallback notice:', err?.message);
@@ -39,19 +46,22 @@ async function getSupabaseSignedRecordingUrl(objectPath: string): Promise<string
 // Helper to upload media file buffer/blob directly into Supabase live-recordings bucket
 async function uploadToSupabaseRecordings(objectPath: string, buffer: Buffer, contentType: string = 'video/webm'): Promise<string | null> {
   try {
+    const storageBase = getSupabaseStorageBase();
+    const serviceKey = getSupabaseServiceRoleKey();
+    if (!storageBase || !serviceKey) return null;
     const uint8Array = new Uint8Array(buffer);
-    const res = await fetch(`${SUPABASE_STORAGE_BASE}/object/${RECORDINGS_BUCKET}/${objectPath}`, {
+    const res = await fetch(`${storageBase}/object/${RECORDINGS_BUCKET}/${objectPath}`, {
       method: 'POST',
       headers: {
-        'apikey': SUPABASE_SERVICE_ROLE_KEY,
-        'Authorization': `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
+        'apikey': serviceKey,
+        'Authorization': `Bearer ${serviceKey}`,
         'Content-Type': contentType,
         'x-upsert': 'true',
       },
       body: uint8Array,
     });
     if (res.ok) {
-      return await getSupabaseSignedRecordingUrl(objectPath) || `${SUPABASE_STORAGE_BASE}/object/public/${RECORDINGS_BUCKET}/${objectPath}`;
+      return await getSupabaseSignedRecordingUrl(objectPath) || `${storageBase}/object/public/${RECORDINGS_BUCKET}/${objectPath}`;
     }
   } catch (err: any) {
     console.warn('Supabase upload error:', err?.message);
@@ -950,8 +960,8 @@ export class LiveClassesController {
       try {
         const res = await fetch(`https://zxptctypljionckkkugb.supabase.co/rest/v1/live_class_recordings?select=*,live_classes(*,batches(batch_id,batch_name),courses(id,course_name,language))&order=created_at.desc`, {
           headers: {
-            'apikey': SUPABASE_SERVICE_ROLE_KEY,
-            'Authorization': `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`
+            'apikey': getSupabaseServiceRoleKey(),
+            'Authorization': `Bearer ${getSupabaseServiceRoleKey()}`
           }
         });
         if (res.ok) {
