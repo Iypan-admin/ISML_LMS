@@ -448,12 +448,14 @@ export class PortalsDataController {
         const crs = PortalsDataController.inMemoryCourses.find(
           (c) => c.id === targetCourseId || (targetCode && c.code === targetCode)
         );
+        const isApprove = String(body?.action || '').toUpperCase().startsWith('APPROV');
+        const isReject = String(body?.action || '').toUpperCase().startsWith('REJECT');
         if (crs) {
-          crs.status = body.action === 'APPROVED' ? 'PUBLISHED' : body.action === 'REJECTED' ? 'REJECTED' : 'DRAFT';
+          crs.status = isApprove ? 'PUBLISHED' : isReject ? 'REJECTED' : 'DRAFT';
         }
 
         try {
-          const nextStatus = body.action === 'APPROVED' ? 'PUBLISHED' : body.action === 'REJECTED' ? 'ARCHIVED' : 'DRAFT';
+          const nextStatus = isApprove ? 'PUBLISHED' : isReject ? 'ARCHIVED' : 'DRAFT';
           const whereClause: any[] = [];
           if (targetCourseId) whereClause.push({ id: targetCourseId });
           if (targetCode) whereClause.push({ code: targetCode });
@@ -461,7 +463,7 @@ export class PortalsDataController {
           if (whereClause.length > 0) {
             await this.prisma.courses.updateMany({
               where: { OR: whereClause },
-              data: { status: nextStatus, isActive: body.action === 'APPROVED' },
+              data: { status: nextStatus, isActive: isApprove },
             });
           }
         } catch { }
