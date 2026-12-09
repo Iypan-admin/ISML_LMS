@@ -81,7 +81,7 @@ export default function CoursesPage() {
             department: c.department || 'Department of Foreign Languages',
             program: c.program || `${c.durationDays || 120} Days Track`,
             semester: c.semester || 1,
-            academicYear: c.academicYear || '2026–2027',
+            academicYear: c.academicYear || '',
             duration: c.duration || `${c.durationDays || 120} Days`,
             durationDays: Number(c.durationDays) || 120,
             durationType: c.durationType || '4_MONTHS',
@@ -158,9 +158,11 @@ export default function CoursesPage() {
         <div className="space-y-1">
           <p className="font-bold text-[#0B2447] text-sm leading-snug line-clamp-1">{row.name}</p>
           <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-[10px] font-bold text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200">
-              AY {row.academicYear || '2026–2027'}
-            </span>
+            {row.academicYear && (
+              <span className="text-[10px] font-bold text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200">
+                AY {row.academicYear}
+              </span>
+            )}
             <span className="text-[10px] font-semibold text-purple-700 bg-purple-50 px-1.5 py-0.5 rounded">
               ⏳ {row.durationDays ? `${row.durationDays} Days` : (row.duration || '90 Days')}
             </span>
