@@ -63,12 +63,18 @@ export default function CoursesPage() {
           const batchNames = matchedBatches.map((b: any) => b.name);
           const batchIds = matchedBatches.map((b: any) => b.id);
 
+          const batchStudentIds = new Set<string>(
+            matchedBatches.flatMap((b: any) => (Array.isArray(b.studentIds) ? b.studentIds : []))
+          );
+
           // 2. Exact dynamic count of students enrolled in this course from DB
           const enrolledInCourse = studentList.filter((s: any) => {
             const matchId = s.enrolledCourseId === c.id || s.programId === c.id;
             const matchCode = s.enrolledCourseCode?.toLowerCase() === c.code?.toLowerCase();
             const matchName = s.enrolledCourseName?.toLowerCase() === c.name?.toLowerCase() || s.programName?.toLowerCase() === c.name?.toLowerCase();
-            const matchBatch = s.batchId && batchIds.includes(s.batchId);
+            const matchBatch = (s.batchId && batchIds.includes(s.batchId)) ||
+              (Array.isArray(s.batchIds) && s.batchIds.some((bid: string) => batchIds.includes(bid))) ||
+              batchStudentIds.has(s.id);
             return matchId || matchCode || matchName || matchBatch;
           });
 
@@ -331,7 +337,10 @@ export default function CoursesPage() {
         if (s.programId === studentsDrawerCourse.id || (s.programName && s.programName.toLowerCase() === studentsDrawerCourse.name.toLowerCase())) {
           return true;
         }
-        if (studentsDrawerCourse.batchIds && s.batchId && studentsDrawerCourse.batchIds.includes(s.batchId)) {
+        if (studentsDrawerCourse.batchIds && (
+          (s.batchId && studentsDrawerCourse.batchIds.includes(s.batchId)) ||
+          (Array.isArray(s.batchIds) && s.batchIds.some((bid: string) => studentsDrawerCourse.batchIds!.includes(bid)))
+        )) {
           return true;
         }
         return false;
