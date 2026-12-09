@@ -926,27 +926,36 @@ export class PortalsDataController {
       const sliced = hasMore ? dbData.slice(0, pg.limit) : dbData;
       const nextCursor = hasMore && sliced.length > 0 ? sliced[sliced.length - 1].id : null;
 
-      const mapped = sliced.map((c: any) => ({
-        id: c.id,
-        code: c.code,
-        name: c.name,
-        collegeId: c.tenantId || '',
-        collegeName: '',
-        department: 'Languages & Humanities',
-        program: `${c.teachingHours || 80}h Track`,
-        duration: '90 Days',
-        durationDays: 90,
-        durationType: '3_MONTHS',
-        academicYear: '2026–2027',
-        facultyName: 'Lead Academic Faculty',
-        substituteTutors: [],
-        doubtSupportTutor: undefined,
-        enrolledStudents: 0,
-        completionRate: 0,
-        courseFee: 0,
-        status: c.status || 'PUBLISHED',
-        createdAt: c.createdAt,
-      }));
+      const mapped = sliced.map((c: any) => {
+        let meta: any = {};
+        try {
+          if (c.description && c.description.startsWith('{')) {
+            meta = JSON.parse(c.description);
+          }
+        } catch {}
+        const dDays = meta.durationDays ? Number(meta.durationDays) : null;
+        return {
+          id: c.id,
+          code: c.code,
+          name: c.name,
+          collegeId: c.tenantId || '',
+          collegeName: meta.collegeName || '',
+          department: meta.department || c.language?.name || null,
+          program: c.teachingHours ? `${c.teachingHours}h Track` : null,
+          duration: dDays ? `${dDays} Days` : (meta.duration || null),
+          durationDays: dDays,
+          durationType: meta.durationType || null,
+          academicYear: meta.academicYear || null,
+          facultyName: meta.facultyName || null,
+          substituteTutors: Array.isArray(meta.substituteTutors) ? meta.substituteTutors : [],
+          doubtSupportTutor: meta.doubtSupportTutor || undefined,
+          enrolledStudents: 0,
+          completionRate: 0,
+          courseFee: meta.courseFee ?? null,
+          status: c.status || 'PUBLISHED',
+          createdAt: c.createdAt,
+        };
+      });
 
       return {
         status: 'success',
