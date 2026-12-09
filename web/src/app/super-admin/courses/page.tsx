@@ -73,11 +73,14 @@ export default function CoursesPage() {
             const matchCode = s.enrolledCourseCode?.toLowerCase() === c.code?.toLowerCase();
             const matchName = s.enrolledCourseName?.toLowerCase() === c.name?.toLowerCase() || s.programName?.toLowerCase() === c.name?.toLowerCase();
             const matchBatch = (s.batchId && batchIds.includes(s.batchId)) ||
+              (s.batchName && batchNames.includes(s.batchName)) ||
               (Array.isArray(s.batchIds) && s.batchIds.some((bid: string) => batchIds.includes(bid))) ||
-              batchStudentIds.has(s.id);
+              batchStudentIds.has(s.id) ||
+              (s.userId && batchStudentIds.has(s.userId));
             return matchId || matchCode || matchName || matchBatch;
           });
 
+          const batchStudentsTotal = matchedBatches.reduce((sum: number, b: any) => sum + Number(b.studentsCount || 0), 0);
           return {
             id: c.id,
             code: c.code,
@@ -94,7 +97,7 @@ export default function CoursesPage() {
             facultyName: c.facultyName || (matchedBatches[0]?.assignedFacultyName || 'Joy JK'),
             substituteTutors: c.substituteTutors || [],
             doubtSupportTutor: c.doubtSupportTutor,
-            enrolledStudents: enrolledInCourse.length || 0,
+            enrolledStudents: Math.max(enrolledInCourse.length, batchStudentsTotal),
             completionRate: c.completionRate || 0,
             courseFee: c.courseFee || 18500,
             batchNames: batchNames.length > 0 ? batchNames : (c.batchNames || []),
@@ -339,6 +342,7 @@ export default function CoursesPage() {
         }
         if (studentsDrawerCourse.batchIds && (
           (s.batchId && studentsDrawerCourse.batchIds.includes(s.batchId)) ||
+          (s.batchName && studentsDrawerCourse.batchNames?.includes(s.batchName)) ||
           (Array.isArray(s.batchIds) && s.batchIds.some((bid: string) => studentsDrawerCourse.batchIds!.includes(bid)))
         )) {
           return true;
