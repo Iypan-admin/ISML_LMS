@@ -13,6 +13,7 @@ interface ApprovalItem {
   requesterRole?: string;
   campusName?: string;
   status: string;
+  currentStatus?: string;
   createdAt?: string;
 }
 
@@ -91,7 +92,7 @@ export default function SuperAdminApprovalsPage() {
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return items.filter((item) => {
-      const st = ((item as any).currentStatus || item.status || 'PENDING').toUpperCase();
+      const st = (item.currentStatus || item.status || 'PENDING').toUpperCase();
       const normStatus = st === 'PENDING_APPROVAL' ? 'PENDING' : st;
       const statusMatch = statusFilter === 'ALL' || normStatus === statusFilter;
       const dept = (item.department || item.type || 'ACADEMIC').toUpperCase();
@@ -145,7 +146,7 @@ export default function SuperAdminApprovalsPage() {
               <button
                 type="button"
                 onClick={async () => {
-                  const pending = approvals.filter((a) =>
+                  const pending = items.filter((a) =>
                     (a.currentStatus || a.status || 'PENDING').toUpperCase().includes('PENDING'),
                   );
                   for (const item of pending) {
@@ -205,7 +206,7 @@ export default function SuperAdminApprovalsPage() {
               </thead>
               <tbody className="divide-y divide-slate-100 text-xs">
                 {filteredItems.map((item) => {
-                  const st = ((item as any).currentStatus || item.status || 'PENDING').toUpperCase();
+                  const st = (item.currentStatus || item.status || 'PENDING').toUpperCase();
                   const isPending = st === 'PENDING' || st === 'PENDING_APPROVAL';
                   return (
                     <tr key={item.id} className="hover:bg-slate-50/70">

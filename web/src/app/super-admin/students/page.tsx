@@ -38,7 +38,7 @@ import StatusBadge from '@/components/common/StatusBadge';
 import StatusToggleSwitch from '@/components/common/StatusToggleSwitch';
 import DeleteConfirmDrawer from '@/components/common/DeleteConfirmDrawer';
 import { Can, useRbac } from '@/context/AuthRbacContext';
-import { StudentUser, UserStatus, SuperAdminUser } from '@/types/rbac';
+import { StudentUser, UserStatus, SuperAdminUser, Department } from '@/types/rbac';
 const realDbStudents: any[] = [];
 import { useToast } from '@/context/ToastContext';
 import AddUserDrawer from '@/components/super-admin/users/AddUserDrawer';
@@ -103,7 +103,7 @@ export default function StudentsPage() {
   // Departments belonging to selected College
   const availableDepartments = useMemo(() => {
     if (selectedCollegeId === 'ALL') return [];
-    return [].filter(
+    return ([] as Department[]).filter(
       (d) => !d.institutionId || d.institutionId === selectedCollegeId
     );
   }, [selectedCollegeId]);

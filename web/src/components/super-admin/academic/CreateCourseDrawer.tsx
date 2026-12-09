@@ -34,6 +34,11 @@ import { CourseSummary, Institution } from '@/types/rbac';
 import { useToast } from '@/context/ToastContext';
 import { useCollege } from '@/context/CollegeContext';
 
+type CourseSummaryWithEmi = CourseSummary & {
+  emiEnabled?: boolean;
+  emiMonths?: number;
+};
+
 interface CreateCourseDrawerProps {
   isOpen: boolean;
   onClose: () => void;
@@ -335,14 +340,13 @@ export default function CreateCourseDrawer({
     }
 
     if (isEditMode && editCourse) {
-      const updatedCourse: CourseSummary = {
+      const updatedCourse: CourseSummaryWithEmi = {
         ...editCourse,
         code: code.toUpperCase(),
         name,
         collegeId,
-      courseFee: Number(courseFee) || 0,
-      emiEnabled,
-      emiMonths: emiEnabled ? Number(emiMonths) : 0,
+        emiEnabled,
+        emiMonths: emiEnabled ? Number(emiMonths) : 0,
         collegeName,
         department,
         academicYear: academicYear.trim(),
@@ -358,7 +362,7 @@ export default function CreateCourseDrawer({
         campusTutors,
         startDate,
         endDate,
-        courseFee: editCourse.courseFee,
+        courseFee: Number(courseFee) || editCourse.courseFee,
         status,
       };
       if (onCourseUpdated) {
@@ -369,12 +373,11 @@ export default function CreateCourseDrawer({
       return;
     }
 
-    const newCourse: CourseSummary = {
+    const newCourse: CourseSummaryWithEmi = {
       id: `course-${Date.now().toString().slice(-4)}`,
       code: code.toUpperCase(),
       name,
       collegeId,
-      courseFee: Number(courseFee) || 0,
       emiEnabled,
       emiMonths: emiEnabled ? Number(emiMonths) : 0,
       collegeName,
@@ -394,7 +397,7 @@ export default function CreateCourseDrawer({
       endDate,
       enrolledStudents: 0,
       completionRate: 0,
-      courseFee: 0,
+      courseFee: Number(courseFee) || 0,
       batchIds: [],
       batchNames: [],
       status: 'DRAFT', // Courses start in DRAFT until authorized by Super Admin

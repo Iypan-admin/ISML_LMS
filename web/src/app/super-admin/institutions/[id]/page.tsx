@@ -151,15 +151,7 @@ export default function InstitutionDetailPage() {
       const cCode = (c.code || '').toLowerCase();
       const cCollegeName = (c.collegeName || '').toLowerCase();
       if (isSchool) {
-        if (!college) {
-    return (
-      <div className="p-12 text-center text-sm font-semibold text-slate-500">
-        Loading institution details...
-      </div>
-    );
-  }
-
-  return (
+        return (
           cCode.startsWith('SCH') ||
           cName.includes('School') ||
           cCollegeName.includes('School') ||
@@ -169,15 +161,7 @@ export default function InstitutionDetailPage() {
           c.collegeId === 'c37b62d5-6ca4-47cb-bed7-899ad75a3144'
         );
       } else {
-        if (!college) {
-    return (
-      <div className="p-12 text-center text-sm font-semibold text-slate-500">
-        Loading institution details...
-      </div>
-    );
-  }
-
-  return (
+        return (
           !cCode.startsWith('SCH') ||
           cCollegeName.includes('American') ||
           c.collegeId === college?.id ||
@@ -187,7 +171,7 @@ export default function InstitutionDetailPage() {
     });
   }, [allCourses, isSchool, college]);
 
-  const collegeBatches = useMemo(() => {
+  const collegeBatches = useMemo<Batch[]>(() => {
     if (isSchool) {
       const match = allBatches.filter(
         (b) =>
@@ -205,13 +189,15 @@ export default function InstitutionDetailPage() {
           institutionName: college?.name || 'Sivakasi Lions Matriculation Higher Secondary School',
           programId: 'prog-sch-fr-01',
           programName: 'Sample Course',
+          departmentName: 'Foreign Languages',
+          admissionYear: 2026,
+          graduationYear: 2027,
           academicYear: '2026–2027',
-          startDate: '2026-06-01',
-          endDate: '2027-04-30',
-          maxCapacity: 35,
-          enrolledCount: 6,
-          status: 'ACTIVE' as const,
-          shift: 'MORNING' as const,
+          currentSemesterNumber: 1,
+          sectionsCount: 1,
+          studentsCount: 6,
+          status: 'ACTIVE',
+          createdAt: '2026-06-01T00:00:00Z',
         },
       ];
     }
@@ -225,21 +211,20 @@ export default function InstitutionDetailPage() {
 
   const collegeStudents = useMemo(() => {
     return allStudents.filter((s) => {
+      const sExtra = s as StudentUser & {
+        institutionId?: string;
+        tenantId?: string;
+        tenantName?: string;
+        tenantCode?: string;
+        collegeCode?: string;
+      };
       const sid = (s.studentId || '').toUpperCase();
-      const sColName = ((s as any).collegeName || (s as any).tenantName || '').toLowerCase();
-      const sColId = ((s as any).collegeId || s.institutionId || (s as any).tenantId || '').toLowerCase();
-      const sColCode = ((s as any).tenantCode || (s as any).collegeCode || '').toUpperCase();
+      const sColName = (sExtra.collegeName || sExtra.tenantName || '').toLowerCase();
+      const sColId = (sExtra.collegeId || sExtra.institutionId || sExtra.tenantId || '').toLowerCase();
+      const sColCode = (sExtra.tenantCode || sExtra.collegeCode || '').toUpperCase();
 
       if (isSchool) {
-        if (!college) {
-    return (
-      <div className="p-12 text-center text-sm font-semibold text-slate-500">
-        Loading institution details...
-      </div>
-    );
-  }
-
-  return (
+        return (
           sid.startsWith('SLS') ||
           sColId === 'c37b62d5-6ca4-47cb-bed7-899ad75a3144' ||
           sColCode === 'SIVA-LIONS' ||
@@ -247,15 +232,7 @@ export default function InstitutionDetailPage() {
           sColName.includes('school')
         );
       } else {
-        if (!college) {
-    return (
-      <div className="p-12 text-center text-sm font-semibold text-slate-500">
-        Loading institution details...
-      </div>
-    );
-  }
-
-  return (
+        return (
           sid.startsWith('AMER') ||
           sColId === '521323cd-00da-49a6-98ed-6b7918d181b4' ||
           sColCode === 'AMER-COL' ||

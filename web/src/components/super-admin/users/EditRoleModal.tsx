@@ -20,6 +20,25 @@ import {
 import { Modal } from '@/components/common/Modal';
 import { SuperAdminUser, RoleDefinition, PermissionId } from '@/types/rbac';
 
+interface RoleOption {
+  id: string;
+  name: string;
+  description?: string;
+  permissions: PermissionId[];
+}
+
+const ROLE_OPTIONS: RoleOption[] = [
+  { id: 'role-super-admin', name: 'Super Admin', permissions: [] },
+  { id: 'role-college-admin', name: 'College Admin', permissions: [] },
+  { id: 'role-school-admin', name: 'School Admin', permissions: [] },
+  { id: 'role-academic-manager', name: 'Academic Manager', permissions: [] },
+  { id: 'role-finance-manager', name: 'Finance Manager', permissions: [] },
+  { id: 'role-sales-manager', name: 'Sales Manager', permissions: [] },
+  { id: 'role-dept-head', name: 'Department Head', permissions: [] },
+  { id: 'role-tutor', name: 'Tutor / Faculty', permissions: [] },
+  { id: 'role-assistant-finance', name: 'Assistant Finance', permissions: [] },
+];
+
 interface EditRoleModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -54,11 +73,11 @@ export default function EditRoleModal({
     };
   }, [user]);
 
-  const newRole = useMemo(() => {
+  const newRole = useMemo<RoleOption | null>(() => {
     if (!isOpen) return null;
 
-  return ([] as any[]).find((r) => r.id === selectedRoleId) || null;
-  }, [selectedRoleId]);
+    return ROLE_OPTIONS.find((r) => r.id === selectedRoleId) || null;
+  }, [isOpen, selectedRoleId]);
 
   const isSameRole = user?.roleId === selectedRoleId;
 
@@ -66,23 +85,23 @@ export default function EditRoleModal({
   const currentPermSet = useMemo(() => new Set(currentRole?.permissions || []), [currentRole]);
   const newPermSet = useMemo(() => new Set(newRole?.permissions || []), [newRole]);
 
-  const addedPermissions = useMemo(() => {
-    if (!isOpen) return null;
+  const addedPermissions = useMemo<PermissionId[]>(() => {
+    if (!isOpen) return [];
 
-  return (newRole?.permissions || []).filter((p) => !currentPermSet.has(p));
-  }, [newRole, currentPermSet]);
+    return (newRole?.permissions || []).filter((p) => !currentPermSet.has(p));
+  }, [isOpen, newRole, currentPermSet]);
 
-  const removedPermissions = useMemo(() => {
-    if (!isOpen) return null;
+  const removedPermissions = useMemo<PermissionId[]>(() => {
+    if (!isOpen) return [];
 
-  return (currentRole?.permissions || []).filter((p) => !newPermSet.has(p));
-  }, [currentRole, newPermSet]);
+    return (currentRole?.permissions || []).filter((p) => !newPermSet.has(p));
+  }, [isOpen, currentRole, newPermSet]);
 
   if (!user) return null;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (isSameRole) {
+    if (isSameRole || !newRole) {
       onClose();
       return;
     }
@@ -155,17 +174,7 @@ export default function EditRoleModal({
                 onChange={(e) => setSelectedRoleId(e.target.value)}
                 className="w-full p-2.5 bg-white border border-slate-300 rounded-xl font-medium text-slate-800 text-xs focus:ring-2 focus:ring-[#0052CC] focus:border-transparent outline-none cursor-pointer"
               >
-                {[
-                  { id: 'role-super-admin', name: 'Super Admin', permissions: [] },
-                  { id: 'role-college-admin', name: 'College Admin', permissions: [] },
-                  { id: 'role-school-admin', name: 'School Admin', permissions: [] },
-                  { id: 'role-academic-manager', name: 'Academic Manager', permissions: [] },
-                  { id: 'role-finance-manager', name: 'Finance Manager', permissions: [] },
-                  { id: 'role-sales-manager', name: 'Sales Manager', permissions: [] },
-                  { id: 'role-dept-head', name: 'Department Head', permissions: [] },
-                  { id: 'role-tutor', name: 'Tutor / Faculty', permissions: [] },
-                  { id: 'role-assistant-finance', name: 'Assistant Finance', permissions: [] },
-                ].map((r) => (
+                {ROLE_OPTIONS.map((r) => (
                   <option key={r.id} value={r.id}>
                     {r.name}
                   </option>

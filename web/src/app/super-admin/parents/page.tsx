@@ -53,7 +53,7 @@ import AddUserDrawer from '@/components/super-admin/users/AddUserDrawer';
 import { SuperAdminUser } from '@/types/rbac';
 
 // High-fidelity enriched Parent Dataset strictly scoped to The American College and Sivakasi Lions School
-export const superAdminMockParents: ParentUser[] = [
+const superAdminMockParents: ParentUser[] = [
   // ─── THE AMERICAN COLLEGE PARENTS ───
   {
     id: 'amer-prt-1',
@@ -363,6 +363,7 @@ export default function SuperAdminParentsDirectoryPage() {
                     {
                       id: item.student.id,
                       name: item.student.fullName || 'Student',
+                      studentName: item.student.fullName || 'Student',
                       studentId: item.student.rollNo || '—',
                       email: item.student.email || '',
                       attendancePercentage: 0,
@@ -384,7 +385,7 @@ export default function SuperAdminParentsDirectoryPage() {
 
   // 1. Available Courses filtered by selected College context (The American College & Sivakasi Lions School)
   const filteredCourses = useMemo(() => {
-    return [
+    const courses: Array<{ id: string; code?: string; name: string; collegeId: string }> = [
       {
         id: 'crs-amer-01',
         name: 'French Language Certification (CEFR A1)',
@@ -400,7 +401,8 @@ export default function SuperAdminParentsDirectoryPage() {
         name: 'Junior French Discovery',
         collegeId: 'c37b62d5-6ca4-47cb-bed7-899ad75a3144',
       },
-    ].filter((c) => isOverall || !selectedCollegeId || c.collegeId === selectedCollegeId);
+    ];
+    return courses.filter((c) => isOverall || !selectedCollegeId || c.collegeId === selectedCollegeId);
   }, [selectedCollegeId, isOverall]);
 
   // Selected Course Filter State ('ALL' or specific courseId)
@@ -809,7 +811,7 @@ export default function SuperAdminParentsDirectoryPage() {
                   <div className="flex items-center gap-1.5 min-w-0">
                     <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
                     <span className="text-[10px] font-black text-slate-500 uppercase tracking-wider truncate">
-                      {b.studentsCount} Students
+                      {b.studentCount} Students
                     </span>
                   </div>
                   {isSelected && (
@@ -825,7 +827,7 @@ export default function SuperAdminParentsDirectoryPage() {
 
                 <div className="flex items-center justify-between text-[10px] text-slate-500 mt-1.5 pt-1 border-t border-slate-100">
                   <span className="truncate max-w-[130px] font-medium text-slate-700">
-                    {b.assignedFacultyName || 'Mme. Claire Fontaine'}
+                    {b.facultyName || 'Mme. Claire Fontaine'}
                   </span>
                   <span className="font-bold text-emerald-700">
                     {parentCount} Parents
@@ -1013,7 +1015,7 @@ export default function SuperAdminParentsDirectoryPage() {
                       <td className="py-3 px-4">
                         {child ? (
                           <div>
-                            <p className="font-bold text-slate-800">{child.name}</p>
+                            <p className="font-bold text-slate-800">{child.studentName || (child as { name?: string }).name || 'Student'}</p>
                             <p className="text-[10px] text-slate-500 font-mono">{child.studentId}</p>
                           </div>
                         ) : (

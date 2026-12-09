@@ -204,8 +204,8 @@ export default function UsersPage() {
     const total = users.length;
     const active = users.filter((u) => u.status === 'ACTIVE').length;
     const inactive = users.filter((u) => u.status === 'INACTIVE' || u.status === 'SUSPENDED').length;
-    const students = users.filter((u) => (u.roleName || u.userType || '').toLowerCase().includes('student')).length;
-    const parents = users.filter((u) => u.roleId === 'role-parent' || (u.roleName || u.userType || '').toLowerCase().includes('parent')).length;
+    const students = users.filter((u) => (u.roleName || (u as SuperAdminUser & { userType?: string }).userType || '').toLowerCase().includes('student')).length;
+    const parents = users.filter((u) => u.roleId === 'role-parent' || (u.roleName || (u as SuperAdminUser & { userType?: string }).userType || '').toLowerCase().includes('parent')).length;
     return { total, active, inactive, students, parents };
   }, [users]);
 

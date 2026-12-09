@@ -50,7 +50,7 @@ export default function SuperAdminDashboardPage() {
   }, []);
 
   const { scopedInstitutions, counts, scopeLabel } = useMemo(() => {
-    const isRetail = institutionCategory === 'RETAIL';
+    const isRetail = String(institutionCategory) === 'RETAIL';
     const isAll = institutionCategory === 'ALL';
     const insts = isRetail
       ? []

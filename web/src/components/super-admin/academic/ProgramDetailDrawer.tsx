@@ -47,12 +47,13 @@ export default function ProgramDetailDrawer({
   const [selectedSubjectId, setSelectedSubjectId] = useState<string>('subj-fr101');
 
   // Filter batches belonging to this program
-  const programBatches = useMemo(() => {
+  const programBatches = useMemo<Batch[]>(() => {
     if (!program) return [];
-    const direct = mockBatches.filter((b) => b.programId === program.id);
+    const batches: Batch[] = [];
+    const direct = batches.filter((b) => b.programId === program.id);
     if (direct.length > 0) return direct;
     // Fallback matching by name
-    return mockBatches.filter((b) => b.programName.toLowerCase().includes(program.name.toLowerCase()));
+    return batches.filter((b) => b.programName.toLowerCase().includes(program.name.toLowerCase()));
   }, [program]);
 
   // Filter semesters

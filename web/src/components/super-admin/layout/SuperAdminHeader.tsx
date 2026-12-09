@@ -89,7 +89,7 @@ export default function SuperAdminHeader() {
                     ? 'bg-[#0052CC] text-white border-[#0052CC]'
                     : institutionCategory === 'SCHOOL'
                       ? 'bg-emerald-600 text-white border-emerald-600'
-                      : institutionCategory === 'RETAIL'
+                      : String(institutionCategory) === 'RETAIL'
                         ? 'bg-violet-600 text-white border-violet-600'
                         : 'bg-slate-800 text-white border-slate-800'
                 }`}
