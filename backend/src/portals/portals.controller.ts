@@ -2851,12 +2851,30 @@ export class PortalsDataController {
         languageId = newLang.id;
       }
 
+      const startMs = payload?.startDate ? new Date(payload.startDate).getTime() : NaN;
+      const endMs = payload?.endDate ? new Date(payload.endDate).getTime() : NaN;
+      const computedDurationDays = payload?.durationDays
+        ? Number(payload.durationDays)
+        : (Number.isFinite(startMs) && Number.isFinite(endMs) && endMs > startMs)
+          ? Math.max(1, Math.round((endMs - startMs) / 86400000))
+          : null;
+      const courseMeta = JSON.stringify({
+        text: payload?.description || '',
+        startDate: payload?.startDate || null,
+        endDate: payload?.endDate || null,
+        durationDays: computedDurationDays,
+        academicYear: payload?.academicYear || null,
+        department: payload?.department || null,
+        facultyName: payload?.facultyName || null,
+      });
+
       await this.prisma.courses.create({
         data: {
+          tenantId,
           code: memoryCourse.code,
           name: memoryCourse.name,
           displayName: memoryCourse.name,
-          description: payload.description,
+          description: courseMeta,
           totalHours: Number(payload.totalHours) || 100,
           teachingHours: Number(payload.teachingHours) || 80,
           assessmentsCount: Number(payload.assessmentsCount) || 4,
