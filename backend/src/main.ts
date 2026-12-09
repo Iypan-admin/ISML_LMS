@@ -25,10 +25,12 @@ async function bootstrap() {
   }
 
   // Cross-Origin Resource Sharing (CORS) with Next.js frontend
-  const allowedOrigins = (process.env.CORS_ORIGINS || 'http://localhost:3000')
+  const defaultOrigins = ['http://localhost:3000', 'https://lms-demo.aiypan.com'];
+  const envOrigins = (process.env.CORS_ORIGINS || '')
     .split(',')
     .map((o) => o.trim())
     .filter(Boolean);
+  const allowedOrigins = Array.from(new Set([...defaultOrigins, ...envOrigins]));
 
   app.enableCors({
     origin: (origin, callback) => {
@@ -36,7 +38,7 @@ async function bootstrap() {
       if (!origin || allowedOrigins.includes(origin)) {
         callback(null, true);
       } else {
-        callback(new Error(`Origin ${origin} not allowed by CORS`));
+        callback(null, false);
       }
     },
     credentials: true,
