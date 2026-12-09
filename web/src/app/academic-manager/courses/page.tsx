@@ -184,9 +184,6 @@ export default function AcademicManagerCoursesPage() {
             <span className="font-mono text-[10px] font-bold text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">
               {row.code}
             </span>
-            <span className="text-[10px] font-bold text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200">
-              {row.academicYear ? `AY ${row.academicYear}` : '—'}
-            </span>
             <span className="text-[10px] font-bold text-purple-700 bg-purple-50 px-1.5 py-0.5 rounded border border-purple-200">
               ⏳ {row.durationDays ? `${row.durationDays} Days` : (row.duration || '90 Days')}
             </span>
