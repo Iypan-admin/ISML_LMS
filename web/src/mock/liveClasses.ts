@@ -17,4 +17,4 @@ export interface LiveClass {
   recordingUrl?: string;
 }
 
-export const mockLiveClasses: LiveClassSession[] = [];
+export const mockLiveClasses: LiveClass[] = [];

@@ -121,7 +121,7 @@ export const SUPER_ADMIN_MENU_GROUPS: MenuGroup[] = [
     order: 4,
     items: [
       {
-        id: 'SUPER_ADMIN_PASSWORD',
+        id: 'SYSTEM_SETTINGS',
         label: 'Change Password',
         route: '/super-admin/change-password',
         iconName: 'Lock',

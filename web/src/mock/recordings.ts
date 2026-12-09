@@ -13,4 +13,4 @@ export interface LiveRecording {
   viewsCount: number;
 }
 
-export const mockLiveRecordings: LiveRecordingItem[] = [];
+export const mockLiveRecordings: LiveRecording[] = [];

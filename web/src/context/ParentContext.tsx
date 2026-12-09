@@ -13,6 +13,11 @@ const DEFAULT_PARENT_PROFILE: ParentProfile = {
   name: 'Parent',
   email: '',
   mobile: '',
+  address: '',
+  city: '',
+  avatarUrl: '',
+  linkedChildren: [],
+  notificationsCount: 0,
 };
 
 interface ParentContextType {

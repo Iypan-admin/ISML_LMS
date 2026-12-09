@@ -97,6 +97,6 @@ export interface RefundRequest {
 
 export const mockStudentFees: StudentFeeRecord[] = [];
 
-export const mockTransactions: SettlementTransaction[] = [];
+export const mockTransactions: TransactionRecord[] = [];
 
-export const mockRefunds: RefundRecord[] = [];
+export const mockRefunds: RefundRequest[] = [];

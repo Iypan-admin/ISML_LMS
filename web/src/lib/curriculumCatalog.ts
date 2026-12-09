@@ -215,7 +215,14 @@ export const COLLEGE_CURRICULUM_CATALOG: CollegeCurriculumItem[] = [
 ];
 
 // 2. School Catalog: Discrete individual language & level cards
-const BASE_SCHOOL_LEVELS = [
+const BASE_SCHOOL_LEVELS: {
+  level: string;
+  hours: number;
+  assessments: number;
+  humanSpeaking: number;
+  aiDaily: number;
+  categories: SchoolCurriculumItem['categories'];
+}[] = [
   {
     level: 'A1.1',
     hours: 60,
