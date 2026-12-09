@@ -62,11 +62,11 @@ export default function AcademicManagerCoursesPage() {
             department: c.department || 'Languages & Humanities',
             program: c.program || c.duration || `${c.durationDays || 90} Days Track`,
             semester: 1,
-            academicYear: c.academicYear || '2026–2027',
-            duration: c.duration || (c.durationDays ? `${c.durationDays} Days` : '90 Days'),
-            durationDays: Number(c.durationDays) || 90,
+            academicYear: c.academicYear || null,
+            duration: c.duration || (c.durationDays ? `${c.durationDays} Days` : '—'),
+            durationDays: c.durationDays ? Number(c.durationDays) : null,
             durationType: c.durationType || (c.durationDays === 180 ? '6_MONTHS' : c.durationDays === 365 ? '1_YEAR' : c.durationDays === 90 ? '3_MONTHS' : 'CUSTOM'),
-            facultyName: c.facultyName || 'Lead Academic Faculty',
+            facultyName: c.facultyName || null,
             substituteTutors: c.substituteTutors || [],
             doubtSupportTutor: c.doubtSupportTutor,
             enrolledStudents: c.enrolledStudents || 0,
@@ -185,7 +185,7 @@ export default function AcademicManagerCoursesPage() {
               {row.code}
             </span>
             <span className="text-[10px] font-bold text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-200">
-              AY {row.academicYear || '2026–2027'}
+              {row.academicYear ? `AY ${row.academicYear}` : '—'}
             </span>
             <span className="text-[10px] font-bold text-purple-700 bg-purple-50 px-1.5 py-0.5 rounded border border-purple-200">
               ⏳ {row.durationDays ? `${row.durationDays} Days` : (row.duration || '90 Days')}
@@ -201,11 +201,11 @@ export default function AcademicManagerCoursesPage() {
       className: 'w-[25%] min-w-[140px]',
       render: (row) => (
         <div className="space-y-0.5">
-          <p className="text-xs font-bold text-slate-800 line-clamp-1">{row.facultyName || 'Lead Academic Faculty'}</p>
+          <p className="text-xs font-bold text-slate-800 line-clamp-1">{row.facultyName || 'Unassigned'}</p>
           <p className="text-[10px] text-slate-500 font-medium">
             {row.substituteTutors && row.substituteTutors.length > 0
               ? `+${row.substituteTutors.length} Substitute`
-              : 'Primary Lead'}
+              : '—'}
           </p>
         </div>
       ),
