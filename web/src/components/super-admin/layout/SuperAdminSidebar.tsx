@@ -122,7 +122,11 @@ export default function SuperAdminSidebar() {
 
     const fetchCount = async () => {
       try {
-        const res = await fetch('/api/portals/approvals', { cache: 'no-store' });
+        const token = typeof window !== 'undefined' ? (localStorage.getItem('isml_token') || localStorage.getItem('token') || '') : '';
+        const res = await fetch('/api/portals/approvals', {
+          cache: 'no-store',
+          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        });
         const json = await res.json();
         if (json.data && Array.isArray(json.data)) {
           const count = json.data.filter((item: any) => {

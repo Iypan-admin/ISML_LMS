@@ -82,9 +82,12 @@ export function prefetchAllPortalData() {
     '/api/portals/assignments',
   ];
 
+  const token = typeof window !== 'undefined' ? (localStorage.getItem('isml_token') || localStorage.getItem('token') || '') : '';
+  if (!token) return;
+
   endpoints.forEach((url) => {
     if (!fastCache.get(url)) {
-      fetch(url)
+      fetch(url, { headers: { Authorization: `Bearer ${token}` } })
         .then((r) => (r.ok ? r.json() : null))
         .then((data) => {
           if (data) fastCache.set(url, data);

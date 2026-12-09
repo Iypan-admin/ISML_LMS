@@ -20,6 +20,24 @@ export function RealtimeSyncProvider({ children }: { children: React.ReactNode }
   const listenersRef = useRef<Map<string, Set<RealtimeCallback>>>(new Map());
 
   useEffect(() => {
+    if (typeof window !== 'undefined' && !(window as any).__ismlFetchPatched) {
+      (window as any).__ismlFetchPatched = true;
+      const origFetch = window.fetch.bind(window);
+      window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
+        const urlStr = typeof input === 'string' ? input : input instanceof URL ? input.toString() : (input as Request).url;
+        if (urlStr.startsWith('/api/')) {
+          const token = localStorage.getItem('isml_token') || localStorage.getItem('token') || '';
+          if (token) {
+            const headers = new Headers(init?.headers || (input instanceof Request ? input.headers : undefined));
+            if (!headers.has('Authorization')) {
+              headers.set('Authorization', `Bearer ${token}`);
+            }
+            return origFetch(input, { ...init, headers });
+          }
+        }
+        return origFetch(input, init);
+      };
+    }
     soundNotification.initUserInteraction();
     prefetchAllPortalData();
     let eventSource: EventSource | null = null;
