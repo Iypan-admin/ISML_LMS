@@ -888,27 +888,42 @@ export class PortalsDataController {
 
   // 3. Courses Master (Curriculum Engine - Direct Supabase PostgreSQL with Fast SWR Cache)
   @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard)
   @Get('courses')
   async getCourses(
+    @Req() req: any,
+    @Query('collegeId') collegeId?: string,
     @Query('page') page?: string,
     @Query('limit') limit?: string,
     @Query('cursor') cursor?: string,
   ) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'FINANCE', 'SALES'].includes(userRole);
+    const jwtTenantId = req.user?.campusId || req.user?.tenantId;
+    if (!isGlobalRole && !jwtTenantId) {
+      throw new ForbiddenException('Missing tenant context.');
+    }
+    const effectiveTenantId = isGlobalRole
+      ? (collegeId && collegeId !== 'ALL' ? collegeId : undefined)
+      : jwtTenantId;
+
     const pg = this.parsePagination(page, limit, cursor);
-    const key = `courses_master_p${pg.page}_l${pg.limit}_c${pg.cursor || 'none'}`;
+    const key = `courses_master_${effectiveTenantId || 'ALL'}_p${pg.page}_l${pg.limit}_c${pg.cursor || 'none'}`;
     const result = await BackendCacheService.getOrFetch(
       key,
       async () => {
         try {
+          const where = effectiveTenantId ? { tenantId: effectiveTenantId } : undefined;
           const [dbData, total] = await Promise.all([
             this.prisma.courses.findMany({
+              where,
               include: { language: true },
               orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
               take: pg.limit + 1,
               skip: pg.skip,
               ...(pg.cursor ? { cursor: { id: pg.cursor } } : {}),
             }),
-            this.prisma.courses.count(),
+            this.prisma.courses.count({ where }),
           ]);
 
           const hasMore = dbData.length > pg.limit;
