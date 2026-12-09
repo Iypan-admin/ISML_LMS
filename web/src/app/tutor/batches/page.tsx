@@ -144,7 +144,7 @@ export default function TutorBatchesPage() {
         const allocatedBatchIds = new Set(myAllocations.map((a) => a.batchId).filter(Boolean));
         const allocatedBatchNames = new Set(myAllocations.map((a) => a.batchName?.toLowerCase()).filter(Boolean));
 
-        const assignedCourses = rawCourses.filter((c: any) => {
+        let assignedCourses = rawCourses.filter((c: any) => {
           if (myAllocations.length === 0) return true;
           return (
             allocatedCourseIds.has(c.id) ||
@@ -152,6 +152,25 @@ export default function TutorBatchesPage() {
             allocatedSubjectCodes.has(c.code?.toLowerCase())
           );
         });
+
+        // Fallback: if rawCourses is empty (e.g. cross-campus course) but rawBatches has assigned batches, derive course entries from rawBatches
+        if (assignedCourses.length === 0 && rawBatches.length > 0) {
+          const derivedMap = new Map<string, any>();
+          rawBatches.forEach((b: any) => {
+            const cId = b.programId || (Array.isArray(b.courseIds) && b.courseIds[0]) || b.id;
+            const cName = b.programName || (Array.isArray(b.courseNames) && b.courseNames[0]) || b.name || 'Assigned Course';
+            if (!derivedMap.has(cId)) {
+              derivedMap.set(cId, {
+                id: cId,
+                code: b.code || 'COURSE',
+                name: cName,
+                department: b.department || 'Language Department',
+                duration: b.duration || 'Active Track',
+              });
+            }
+          });
+          assignedCourses = Array.from(derivedMap.values());
+        }
 
         const portfolio: CoursePortfolioItem[] = assignedCourses.map((c: any, idx: number) => {
           const style = PASTEL_STYLES[idx % PASTEL_STYLES.length];

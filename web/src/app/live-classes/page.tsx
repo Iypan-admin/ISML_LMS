@@ -80,11 +80,11 @@ export default function LiveClassesPage() {
 
   // Active verified Student Profile state (Always ensures real student identity, never Finance Manager / Staff)
   const [activeStudent, setActiveStudent] = useState({
-    id: 'AMER-COL-STD-23',
-    name: 'Muthu Pandian',
-    rollNo: 'AMER-COL-STD-23',
-    collegeName: 'The American College',
-    batchName: 'Morning Batch (BAT-SAMPLE-MRNG)',
+    id: '',
+    name: '',
+    rollNo: '',
+    collegeName: '',
+    batchName: '',
   });
 
   useEffect(() => {
@@ -92,14 +92,13 @@ export default function LiveClassesPage() {
       const stored = localStorage.getItem('isml_user');
       if (stored) {
         const u = JSON.parse(stored);
-        // Only adopt if it is actually a Student user, otherwise retain verified American College Student
         if (u.role === 'STUDENT' || (u.rollNo && !u.role?.includes('MANAGER') && !u.role?.includes('ADMIN') && !u.role?.includes('TUTOR'))) {
           setActiveStudent({
-            id: u.studentId || u.rollNo || u.id || 'AMER-COL-STD-23',
-            name: u.name || 'Muthu Pandian',
-            rollNo: u.rollNo || u.studentId || 'AMER-COL-STD-23',
-            collegeName: u.campusName || u.tenantName || 'The American College',
-            batchName: u.batchName || 'Morning Batch (BAT-SAMPLE-MRNG)',
+            id: u.studentId || u.rollNo || u.id || '',
+            name: u.name || u.fullName || 'Student',
+            rollNo: u.rollNo || u.studentId || '',
+            collegeName: u.campusName || u.tenantName || '',
+            batchName: u.batchName || '',
           });
         }
       }
@@ -1857,7 +1856,7 @@ export default function LiveClassesPage() {
 
             <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200 text-xs text-slate-600 flex items-center justify-center gap-2">
               <ShieldCheck className="w-4 h-4 text-emerald-600" />
-              <span>Identity Verified: {activeStudent.name} ({activeStudent.rollNo})</span>
+              <span>Identity Verified: {activeStudent.name}{activeStudent.rollNo ? ` (${activeStudent.rollNo})` : ''}</span>
             </div>
 
             <button
