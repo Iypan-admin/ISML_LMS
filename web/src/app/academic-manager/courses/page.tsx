@@ -72,7 +72,7 @@ export default function AcademicManagerCoursesPage() {
             enrolledStudents: c.enrolledStudents || 0,
             completionRate: c.completionRate || 0,
             courseFee: c.courseFee || 0,
-            status: c.status === 'PUBLISHED' ? 'PUBLISHED' : 'DRAFT',
+            status: c.status || 'DRAFT',
           }));
           setCourses(liveCourses);
           if (typeof window !== 'undefined') {
