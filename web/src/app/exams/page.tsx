@@ -1195,7 +1195,7 @@ export default function ExamsPage() {
                     href={
                       scheduledLiveExam
                         ? `/live-classes?room=${encodeURIComponent(scheduledLiveExam.roomName || 'isml-speaking-viva')}`
-                        : `/live-classes?room=viva-${finalSpeakingExam.courseId || 'exam'}`
+                        : `/live-classes?room=viva-${finalSpeakingExam?.courseId || 'exam'}`
                     }
                     className="w-full sm:w-auto px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-md shadow-blue-500/20 cursor-pointer transition-colors"
                   >

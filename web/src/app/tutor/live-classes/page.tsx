@@ -264,47 +264,6 @@ export default function TutorLiveClassesPage() {
   const activeLiveNow = myFilteredClasses.find((c) => c.status === 'LIVE_NOW');
   const todayClassesCount = myFilteredClasses.filter((c) => c.status === 'TODAY' || c.status === 'LIVE_NOW').length;
 
-  // Render Full-Screen Studio Modal if Tutor is Inside Class
-  if (activeWebinar) {
-    const matchingAlloc = myAllocations.find(
-      (a) => a.batchName?.toLowerCase().trim() === activeWebinar.batchName?.toLowerCase().trim()
-    );
-    const tutorRole = matchingAlloc?.tutorRole || 'LEAD_TRAINER';
-    const isLeadHost = tutorRole === 'LEAD_TRAINER';
-
-    const courseOptions = useMemo(
-    () => Array.from(new Set(classes.map((c) => c.moduleName).filter(Boolean))),
-    [classes],
-  );
-  const batchOptions = useMemo(
-    () => Array.from(new Set(classes.map((c) => c.batchName).filter(Boolean))),
-    [classes],
-  );
-
-  const filteredClasses = useMemo(() => {
-    return myFilteredClasses.filter((c) => {
-      if (selectedCourseFilter !== 'ALL' && c.moduleName !== selectedCourseFilter) return false;
-      if (selectedBatchFilter !== 'ALL' && c.batchName !== selectedBatchFilter) return false;
-      return true;
-    });
-  }, [myFilteredClasses, selectedCourseFilter, selectedBatchFilter]);
-
-  return (
-      <LiveWebinarStudioModal
-        isOpen={true}
-        onClose={handleCloseWebinar}
-        classId={activeWebinar.id}
-        sessionTitle={activeWebinar.topic}
-        batchName={activeWebinar.batchName}
-        subjectCode={activeWebinar.batchCode}
-        tutorName={currentFaculty.name}
-        isHost={isLeadHost}
-        tutorRole={tutorRole}
-        onEndSession={handleCloseWebinar}
-      />
-    );
-  }
-
   const courseOptions = useMemo(
     () => Array.from(new Set(classes.map((c) => c.moduleName).filter(Boolean))),
     [classes],
@@ -321,6 +280,30 @@ export default function TutorLiveClassesPage() {
       return true;
     });
   }, [myFilteredClasses, selectedCourseFilter, selectedBatchFilter]);
+
+  // Render Full-Screen Studio Modal if Tutor is Inside Class
+  if (activeWebinar) {
+    const matchingAlloc = myAllocations.find(
+      (a) => a.batchName?.toLowerCase().trim() === activeWebinar.batchName?.toLowerCase().trim()
+    );
+    const tutorRole = matchingAlloc?.tutorRole || 'LEAD_TRAINER';
+    const isLeadHost = tutorRole === 'LEAD_TRAINER';
+
+  return (
+      <LiveWebinarStudioModal
+        isOpen={true}
+        onClose={handleCloseWebinar}
+        classId={activeWebinar.id}
+        sessionTitle={activeWebinar.topic}
+        batchName={activeWebinar.batchName}
+        subjectCode={activeWebinar.batchCode}
+        tutorName={currentFaculty.name}
+        isHost={isLeadHost}
+        tutorRole={tutorRole}
+        onEndSession={handleCloseWebinar}
+      />
+    );
+  }
 
   return (
     <div className="-m-4 sm:-m-6 min-h-[calc(100dvh-4rem)] bg-[#F7F6FB] text-slate-900 px-3.5 py-4 pb-24 sm:p-6 lg:p-8 font-sans">
@@ -804,21 +787,6 @@ export default function TutorLiveClassesPage() {
         </div>
       )}
 
-      {/* ─── Active Webinar Studio Modal ─── */}
-      {activeWebinar && (
-        <LiveWebinarStudioModal
-          isOpen={true}
-          onClose={() => setActiveWebinar(null)}
-          classId={activeWebinar.id}
-          sessionTitle={activeWebinar.topic}
-          batchName={activeWebinar.batchName}
-          subjectCode={activeWebinar.batchCode}
-          tutorName={currentFaculty.name}
-          isHost={true}
-          tutorRole="LEAD_TRAINER"
-          onEndSession={() => setActiveWebinar(null)}
-        />
-      )}
       </div>
     </div>
   );

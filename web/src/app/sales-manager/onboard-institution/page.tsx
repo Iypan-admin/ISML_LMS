@@ -35,14 +35,23 @@ import { useCollege } from '@/context/CollegeContext';
 import { useToast } from '@/context/ToastContext';
 import OnboardCollegeDrawer from '@/components/super-admin/institutions/OnboardCollegeDrawer';
 
+type SalesInstitution = Institution & {
+  universityAffiliation?: string;
+  activeAcademicYear?: string;
+  city?: string;
+  state?: string;
+  studentsTarget?: number;
+  perStudentRate?: number;
+};
+
 export default function SalesManagerOnboardInstitutionPage() {
   const { showSuccess, showInfo } = useToast();
   const { isSchoolMode } = useCollege();
-  const [institutions, setInstitutions] = useState<Institution[]>([]);
+  const [institutions, setInstitutions] = useState<SalesInstitution[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [editingInst, setEditingInst] = useState<Institution | null>(null);
-  const [viewingInst, setViewingInst] = useState<Institution | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<Institution | null>(null);
+  const [editingInst, setEditingInst] = useState<SalesInstitution | null>(null);
+  const [viewingInst, setViewingInst] = useState<SalesInstitution | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<SalesInstitution | null>(null);
   const [isOnboardDrawerOpen, setIsOnboardDrawerOpen] = useState(false);
 
   // Fetch only genuine institutions & real enrolled student counts from Backend API / Database
@@ -349,7 +358,7 @@ export default function SalesManagerOnboardInstitutionPage() {
                   </div>
                   <div className="flex justify-between items-center gap-2">
                     <span className="text-slate-500">Affiliation:</span>
-                    <span className="font-bold text-slate-900">{viewingInst.universityAffiliation || 'Partner Campus'}</span>
+                    <span className="font-bold text-slate-900">{viewingInst.universityAffiliation || viewingInst.affiliation || 'Partner Campus'}</span>
                   </div>
                   <div className="flex justify-between items-center gap-2">
                     <span className="text-slate-500">Academic Year:</span>
@@ -357,7 +366,7 @@ export default function SalesManagerOnboardInstitutionPage() {
                   </div>
                   <div className="flex justify-between items-center gap-2">
                     <span className="text-slate-500">Location:</span>
-                    <span className="font-bold text-slate-900">{viewingInst.city}, {viewingInst.state}</span>
+                    <span className="font-bold text-slate-900">{viewingInst.city || 'Tamil Nadu'}, {viewingInst.state || 'TN'}</span>
                   </div>
                 </div>
               </div>

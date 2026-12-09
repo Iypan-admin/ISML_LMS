@@ -62,7 +62,7 @@ export default function ParentFeesPage() {
       studentEmail: `${selectedChild.name.toLowerCase().replace(/\s+/g, '.')}@americancollege.edu.in`,
       studentPhone: '+91 97890 12345',
       studentFeeLedgerId: dbMatch?.id,
-      paymentFor: `Term Fee Clearance • ${selectedChild.primaryCourse?.name || 'French A1 Certification'}`,
+      paymentFor: `Term Fee Clearance • ${selectedChild.primaryCourse?.courseName || 'French A1 Certification'}`,
       onSuccess: (receipt) => {
         setIsProcessing(false);
         setPaidOverride(totalFeeVal);

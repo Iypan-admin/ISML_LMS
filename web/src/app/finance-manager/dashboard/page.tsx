@@ -283,11 +283,13 @@ export default function FinanceManagerDashboardPage() {
       <CreateTeamMemberDrawer
         isOpen={isAddFinanceOpen}
         onClose={() => setIsAddFinanceOpen(false)}
+        title="Add Finance Team Member"
+        subtitle="Provision a Finance Assistant or Finance Controller account"
         allowedRoles={[
           { id: 'FINANCE_MANAGER', label: 'Finance Assistant' },
           { id: 'FINANCE_CONTROLLER', label: 'Finance Controller' },
         ]}
-        onSuccess={() => setIsAddFinanceOpen(false)}
+        onCreated={() => setIsAddFinanceOpen(false)}
       />
     </div>
   );

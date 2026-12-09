@@ -30,6 +30,7 @@ import {
 import { useToast } from '@/context/ToastContext';
 import { useCollege } from '@/context/CollegeContext';
 import type { TransactionRecord } from '@/mock/financeManagerData';
+import type { Program } from '@/types/rbac';
 import { financeProposalStore } from '@/services/financeProposalStore';
 import { Send } from 'lucide-react';
 
@@ -89,8 +90,8 @@ export default function RecordDeptSettlementDrawer({
   const [proofDocument, setProofDocument] = useState<string>('Bank_Corporate_Transfer_Advise.pdf');
 
   // Filtered Programs based on Department
-  const availablePrograms = useMemo(() => {
-    return ([] as any[]).filter((p) => p.departmentId === departmentId);
+  const availablePrograms = useMemo<Program[]>(() => {
+    return ([] as Program[]).filter((p) => p.departmentId === departmentId);
   }, [departmentId]);
 
   // Selected details
@@ -282,7 +283,7 @@ export default function RecordDeptSettlementDrawer({
                   value={programId}
                   onChange={(e) => {
                     setProgramId(e.target.value);
-                    const p = mockPrograms.find((prog) => prog.id === e.target.value);
+                    const p = availablePrograms.find((prog) => prog.id === e.target.value);
                     if (p) setPerStudentFee(p.semesterFee || 48000);
                   }}
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-teal-600"

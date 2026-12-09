@@ -74,7 +74,7 @@ export default function MasterTutorDashboardPage() {
     }
   }, []);
 
-  const handleOpenWebinar = (data: { batchName: string; subjectName: string; id?: string }) => {
+  const handleOpenWebinar = (data: { batchName: string; subjectName: string; id?: string; tutorRole?: string }) => {
     setActiveWebinar(data);
     if (typeof window !== 'undefined') {
       try {

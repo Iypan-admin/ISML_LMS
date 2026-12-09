@@ -32,8 +32,8 @@ import {
   RoomAudioRenderer,
   useLocalParticipant,
   useConnectionState,
-  ConnectionState,
 } from '@livekit/components-react';
+import { ConnectionState } from 'livekit-client';
 
 interface LanguageOption {
   code: string;

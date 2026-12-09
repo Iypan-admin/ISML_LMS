@@ -233,7 +233,7 @@ export default function CollegeAdminBulkFeesPage() {
               amount: totalPayableAmount,
               paymentMethod: 'UPI',
               channelType: 'RAZORPAY_GATEWAY',
-              gatewayRef: receipt.razorpayPaymentId || `rzp_${Date.now()}`,
+              gatewayRef: receipt.paymentId || `rzp_${Date.now()}`,
               receiptNo: receipt.receiptNo,
               collegeId: currentCollege.id,
               collegeName: currentCollege.name,

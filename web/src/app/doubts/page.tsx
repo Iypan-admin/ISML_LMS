@@ -271,20 +271,22 @@ export default function DoubtsPage() {
       }
     ];
 
+    const ticketNo = `TKT-${Date.now().toString().slice(-4)}`;
+
     // Check shift mode
     if (shiftInfo.isTutorShift) {
       initialMessages.push({
         id: `msg-tutor-ack-${Date.now()}`,
         sender: "AI_ASSISTANT",
         senderName: "Faculty Desk Dispatcher",
-        text: `📌 Ticket #${createdThread?.ticketNo || 'TKT-LIVE'} assigned to Dr. Joy JK.\nFaculty working shift is active (09:00 AM - 05:00 PM). Dr. Joy JK will review and respond live here.`,
+        text: `📌 Ticket #${ticketNo} assigned to Dr. Joy JK.\nFaculty working shift is active (09:00 AM - 05:00 PM). Dr. Joy JK will review and respond live here.`,
         timestamp: formattedTime
       });
     }
 
     const createdThread: any = {
       id: `dt-${Date.now()}`,
-      ticketNo: `TKT-${Date.now().toString().slice(-4)}`,
+      ticketNo,
       topicTitle: newTopic,
       category: newCategory,
       batchId: 'batch-all',

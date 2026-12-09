@@ -205,8 +205,9 @@ export default function TutorCurriculumPage() {
   }, [currentTopics, searchQuery]);
 
   // Blocks for active topic
-  const activeBlocks = useMemo(() => {
-    const list = (activeTopic?.id && mockCurriculumBlocks[activeTopic.id]) || [];
+  const activeBlocks = useMemo<CurriculumBlock[]>(() => {
+    const topicId = typeof activeTopic?.id === 'string' ? activeTopic.id : '';
+    const list: CurriculumBlock[] = (topicId && mockCurriculumBlocks[topicId]) || [];
     if (selectedSkillFilter === 'ALL') return list;
     return list.filter((b) => b.lsrwSkill === selectedSkillFilter);
   }, [activeTopic, selectedSkillFilter]);

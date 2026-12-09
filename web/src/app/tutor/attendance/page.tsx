@@ -9,6 +9,8 @@ interface LiveClassItem {
   batchName?: string;
   courseName?: string;
   scheduledDate?: string;
+  scheduledStartTime?: string;
+  scheduledEndTime?: string;
   status?: string;
   durationMinutes?: number;
 }
@@ -19,11 +21,13 @@ interface StudentItem {
   email?: string;
   rollNo?: string;
   batchName?: string;
+  collegeId?: string;
+  tenantId?: string;
 }
 
 export default function TutorAutoAttendancePage() {
   const [classes, setClasses] = useState<LiveClassItem[]>([]);
-  const [batches, setBatches] = useState<Array<{ id: string; name: string }>>([]);
+  const [batches, setBatches] = useState<Array<{ id: string; name: string; institutionId?: string; tenantId?: string }>>([]);
   const [selectedBatch, setSelectedBatch] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'PRESENT' | 'ABSENT'>('ALL');
   const [students, setStudents] = useState<StudentItem[]>([]);

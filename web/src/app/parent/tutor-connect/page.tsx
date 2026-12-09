@@ -96,7 +96,7 @@ export default function ParentTutorConnectPage() {
         {/* Quick Contact Chips */}
         <div className="flex items-center gap-2">
           <a
-            href={`tel:${selectedChild.primaryCourse.leadTutorPhone}`}
+            href={`tel:${(selectedChild.primaryCourse as { leadTutorPhone?: string }).leadTutorPhone || selectedChild.emergencyContact || '+91 94440 00000'}`}
             className="px-3 py-2 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-xl text-xs font-bold flex items-center gap-1.5 hover:bg-emerald-100 transition-colors"
           >
             <PhoneCall className="w-3.5 h-3.5 text-emerald-600" />

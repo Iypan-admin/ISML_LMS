@@ -255,7 +255,7 @@ export default function TutorDoubtsPage() {
                   topicTitle: th.topicTitle || 'Live Session Inquiry',
                   category: (th.category || 'Grammar') as any,
                   status: (th.status || 'OPEN') as any,
-                  priority: (th.priority || 'HIGH') as const,
+                  priority: (th.priority || 'HIGH') as CourseBatchDoubtItem['priority'],
                   createdAt: th.createdAt || 'Today',
                   messages: (th.messages || []).map((m: any, mIdx: number) => ({
                     id: m.id || `msg-${mIdx}`,

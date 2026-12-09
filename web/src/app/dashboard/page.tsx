@@ -41,7 +41,7 @@ export default function DashboardPage() {
     name: currentStudent.name,
     avatarUrl: currentStudent.avatarUrl,
     collegeName: currentStudent.collegeName,
-    currentLevel: currentStudent.currentLevel,
+    currentLevel: currentStudent.subLevel,
     courseName: currentStudent.enrolledCourse,
     batchName: currentStudent.batchName,
     overallAttendance: 0,
