@@ -52,6 +52,16 @@ export default function SuperAdminApprovalsPage() {
   };
 
   useEffect(() => {
+    try {
+      const cached = sessionStorage.getItem('isml_sa_approvals_cache');
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setItems(parsed);
+          setLoading(false);
+        }
+      }
+    } catch {}
     fetchApprovals();
   }, []);
 
