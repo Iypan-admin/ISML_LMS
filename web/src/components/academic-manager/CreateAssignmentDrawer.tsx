@@ -36,14 +36,16 @@ import {
   ShieldCheck,
   AlertCircle
 } from 'lucide-react';
-import type { HomeworkAssignment, AssignmentLsrwSkill } from '@/mock/assignments';
+import type { SharedAssignment, AssignmentLsrwSkill } from '@/services/assignmentStore';
 import { useToast } from '@/context/ToastContext';
 import { useCollege } from '@/context/CollegeContext';
+
+export type CreatedAssignmentPayload = Omit<SharedAssignment, 'submissions' | 'createdAt'>;
 
 interface CreateAssignmentDrawerProps {
   isOpen: boolean;
   onClose: () => void;
-  onAssignmentCreated: (newAssignment: HomeworkAssignment) => void;
+  onAssignmentCreated: (newAssignment: CreatedAssignmentPayload) => void;
 }
 
 export default function CreateAssignmentDrawer({
@@ -103,7 +105,7 @@ export default function CreateAssignmentDrawer({
   };
 
   const [selectedSubjectId, setSelectedSubjectId] = useState('subj-fr101');
-  const selectedSubject = useMemo(() => {
+  const selectedSubject = useMemo<{ code?: string; name?: string } | null>(() => {
     return null;
   }, [selectedSubjectId]);
 
@@ -289,7 +291,7 @@ export default function CreateAssignmentDrawer({
     const batchIdSummary = selectedBatches.map(b => b.id).join(',');
     const assignedTutor = selectedBatches[0]?.assignedFacultyName || 'Joy JK';
 
-    const newAssignment: HomeworkAssignment = {
+    const newAssignment: CreatedAssignmentPayload = {
       id: `asg-${Date.now().toString().slice(-4)}`,
       title: title || `${selectedSubject?.code || 'FR-101'} ${lsrwSkill} Assignment: ${selectedCourse?.name || 'Course Track'}`,
       courseId: selectedCourse?.id || 'crs-01',

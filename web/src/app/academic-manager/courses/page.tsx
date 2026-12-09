@@ -226,7 +226,7 @@ export default function AcademicManagerCoursesPage() {
                 <CheckCircle2 className="w-3 h-3 text-emerald-600" />
                 <span>Active ✓</span>
               </>
-            ) : row.status === 'ARCHIVED' || row.status === 'REJECTED' ? (
+            ) : row.status === 'ARCHIVED' || (row.status as string) === 'REJECTED' ? (
               <>
                 <span className="w-1.5 h-1.5 rounded-full bg-rose-500 mr-0.5" />
                 <span>Rejected</span>
@@ -241,7 +241,7 @@ export default function AcademicManagerCoursesPage() {
           <p className="text-[10px] text-slate-500 font-semibold truncate">
             {row.status === 'PUBLISHED'
               ? 'Authorized by Super Admin'
-              : row.status === 'ARCHIVED' || row.status === 'REJECTED'
+              : row.status === 'ARCHIVED' || (row.status as string) === 'REJECTED'
                 ? 'Rejected by Super Admin'
                 : 'Awaiting Super Admin Approval'}
           </p>

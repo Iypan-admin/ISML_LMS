@@ -12,6 +12,7 @@ interface MaterialItem {
   topicTitle: string;
   materialType: 'PDF' | 'VIDEO' | 'SLIDES' | 'AUDIO';
   fileName?: string;
+  fileUrl?: string;
   notes?: string;
   createdAt: string;
 }

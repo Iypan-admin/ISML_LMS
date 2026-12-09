@@ -342,26 +342,34 @@ export default function AcademicManagerRecordedSessionsPage() {
       ) : (
         /* STUDY MATERIALS VIEW */
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {[
-            {
-              title: 'Sample Course — Unit 1 Grammar & Vocabulary Notes.pdf',
-              type: 'PDF' as const,
-              size: '2.4 MB',
-              batchName: 'Morning Batch',
-            },
-            {
-              title: 'Sample Course — Interactive Dialogue Slides.pptx',
-              type: 'PPT' as const,
-              size: '5.1 MB',
-              batchName: 'Evening Batch',
-            },
-            {
-              title: 'Sample Course — Practice Exercises & Worksheets.pdf',
-              type: 'PDF' as const,
-              size: '1.8 MB',
-              batchName: 'Morning Batch',
-            },
-          ].map((item, idx) => (
+          {(
+            [
+              {
+                title: 'Sample Course — Unit 1 Grammar & Vocabulary Notes.pdf',
+                type: 'PDF',
+                size: '2.4 MB',
+                batchName: 'Morning Batch',
+              },
+              {
+                title: 'Sample Course — Interactive Dialogue Slides.pptx',
+                type: 'PPT',
+                size: '5.1 MB',
+                batchName: 'Evening Batch',
+              },
+              {
+                title: 'Sample Course — Practice Exercises & Worksheets.pdf',
+                type: 'PDF',
+                size: '1.8 MB',
+                batchName: 'Morning Batch',
+              },
+            ] as Array<{
+              title: string;
+              type: 'PDF' | 'PPT';
+              size: string;
+              batchName: string;
+              instructorName?: string;
+            }>
+          ).map((item, idx) => (
             <div
               key={idx}
               className="p-4 bg-white rounded-2xl border border-slate-200 hover:border-emerald-300 hover:shadow-md transition-all flex flex-col justify-between space-y-3"

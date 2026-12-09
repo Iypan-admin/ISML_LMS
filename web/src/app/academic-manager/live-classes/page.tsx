@@ -241,7 +241,7 @@ export default function AcademicManagerLiveClassesPage() {
     });
   };
 
-  const tableData: ClassSessionItem[] = useMemo(() => {
+  const tableData: Array<ClassSessionItem & { tutorJoined?: boolean }> = useMemo(() => {
     return filteredClasses.map((c) => ({
       id: c.id,
       subjectName: c.title,
@@ -255,11 +255,12 @@ export default function AcademicManagerLiveClassesPage() {
       timeSlot: c.timeSlot,
       attendeesCount: c.enrolledStudentsCount,
       institutionId: c.institutionId,
+      tutorJoined: c.tutorJoined,
       status: c.isBroadcastingNow ? 'LIVE_NOW' : c.status === 'DRAFT' ? 'DRAFT' : 'UPCOMING',
     }));
   }, [filteredClasses]);
 
-  const columns: Column<ClassSessionItem>[] = [
+  const columns: Column<ClassSessionItem & { tutorJoined?: boolean }>[] = [
     {
       key: 'date',
       header: 'Date & Day',
@@ -672,7 +673,7 @@ export default function AcademicManagerLiveClassesPage() {
         </div>
       ) : (
         /* TABLE VIEW (Clean fallback) */
-        <DataTable<ClassSessionItem>
+        <DataTable<ClassSessionItem & { tutorJoined?: boolean }>
           data={tableData}
           columns={columns}
           rowKey={(row) => row.id}

@@ -32,7 +32,8 @@ import {
 } from 'lucide-react';
 import Breadcrumbs from '@/components/common/Breadcrumbs';
 import { useToast } from '@/context/ToastContext';
-import type { StudentMarkEntry } from '@/mock/results';
+import { mockStudentMarksLedger } from '@/mock/results';
+import { mockStudents } from '@/mock/superAdminData';
 
 export default function StudentReportCardPage() {
   const params = useParams();

@@ -63,6 +63,7 @@ import {
 import Breadcrumbs from '@/components/common/Breadcrumbs';
 import StatusBadge from '@/components/common/StatusBadge';
 import { useToast } from '@/context/ToastContext';
+import type { AcademicTopic, CourseSummary } from '@/types/rbac';
 
 // Block types matching NEET_platform & AiYpan language pedagogy
 export type ContentBlockType =
@@ -207,7 +208,7 @@ function NeetCourseBuilderContent() {
 
   // Active Selected Course
   const [activeCourseId, setActiveCourseId] = useState(courseIdParam);
-  const selectedCourse = useMemo(() => {
+  const selectedCourse = useMemo<CourseSummary | null>(() => {
     return null;
   }, [activeCourseId]);
 
@@ -232,7 +233,7 @@ function NeetCourseBuilderContent() {
   const [isAddBlockPickerOpen, setIsAddBlockPickerOpen] = useState(false);
 
   // Active Topic entity
-  const activeTopic = useMemo(() => {
+  const activeTopic = useMemo<AcademicTopic | null>(() => {
     return null;
   }, [selectedTopicId]);
 

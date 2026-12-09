@@ -138,7 +138,7 @@ export default function AcademicManagerDashboardPage() {
         institutionId: b.tenantId || 'inst-01',
       }));
 
-      const isRetail = institutionCategory === 'RETAIL';
+      const isRetail = (institutionCategory as string) === 'RETAIL';
       const isAll = institutionCategory === 'ALL';
       const instIds = new Set(institutions.filter((i) => (isSchoolMode ? i.type === 'SCHOOL' : i.type !== 'SCHOOL')).map((i) => i.id));
       if (isAll) {
@@ -158,7 +158,7 @@ export default function AcademicManagerDashboardPage() {
   const scopedCourses = useMemo(() => {
     // Strictly live DB courses
     if (dbCourses.length > 0) {
-      const isRetail = institutionCategory === 'RETAIL';
+      const isRetail = (institutionCategory as string) === 'RETAIL';
       const isAll = institutionCategory === 'ALL';
       const instIds = new Set(institutions.filter((i) => (isSchoolMode ? i.type === 'SCHOOL' : i.type !== 'SCHOOL')).map((i) => i.id));
       let filtered = isAll ? dbCourses : dbCourses.filter((c) => {
@@ -191,7 +191,7 @@ export default function AcademicManagerDashboardPage() {
   // Aggregate Metrics based on real database records
   const totalStudentsCount = useMemo(() => {
     if (dbStudents.length > 0) {
-      const isRetail = institutionCategory === 'RETAIL';
+      const isRetail = (institutionCategory as string) === 'RETAIL';
       const isAll = institutionCategory === 'ALL';
       const instIds = new Set(institutions.filter((i) => (isSchoolMode ? i.type === 'SCHOOL' : i.type !== 'SCHOOL')).map((i) => i.id));
       return dbStudents.filter((s) => {

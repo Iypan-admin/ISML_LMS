@@ -29,6 +29,7 @@ import {
   Volume2
 } from 'lucide-react';
 import { PreRecordedSession, LessonResource } from '@/mock/preRecorded';
+import { mockCourses } from '@/mock/superAdminData';
 import { useToast } from '@/context/ToastContext';
 
 interface UploadPreRecordedDrawerProps {

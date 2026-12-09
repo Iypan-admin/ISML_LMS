@@ -56,7 +56,7 @@ export default function AssignTutorDrawer({
   const [tutorRole, setTutorRole] = useState<TutorRoleType>(defaultRole);
 
   const [selectedSubjectId, setSelectedSubjectId] = useState('subj-fr101');
-  const selectedSubject = useMemo(() => {
+  const selectedSubject = useMemo<{ code?: string; name?: string } | null>(() => {
     return null;
   }, [selectedSubjectId]);
 
@@ -207,7 +207,7 @@ export default function AssignTutorDrawer({
     // Check if the selected faculty is ALREADY assigned to ANY batch in this EXACT same schedule slot
     const existingFacultyAllocation = ([] as any[]).find(alloc => 
       alloc.facultyId === selectedFaculty.id &&
-      alloc.scheduleSlots.some(s => s.toLowerCase().includes(scheduleSlot.toLowerCase()))
+      alloc.scheduleSlots.some((s: string) => s.toLowerCase().includes(scheduleSlot.toLowerCase()))
     );
 
     if (existingFacultyAllocation) {
@@ -226,7 +226,7 @@ export default function AssignTutorDrawer({
       const batchClash = ([] as any[]).find(alloc =>
         alloc.batchId === selectedBatch?.id &&
         alloc.tutorRole === 'LEAD_TRAINER' &&
-        alloc.scheduleSlots.some(s => s.toLowerCase().includes(scheduleSlot.toLowerCase()))
+        alloc.scheduleSlots.some((s: string) => s.toLowerCase().includes(scheduleSlot.toLowerCase()))
       );
 
       if (batchClash) {
