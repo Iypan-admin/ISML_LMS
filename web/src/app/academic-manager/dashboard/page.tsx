@@ -102,7 +102,7 @@ export default function AcademicManagerDashboardPage() {
     });
 
     // Fetch live students from local DB
-    fastFetch('/api/portals/students', (data) => {
+    fastFetch('/api/portals/students?limit=10000', (data) => {
       if (data?.status === 'success' && Array.isArray(data.data)) {
         setDbStudents(data.data);
       }

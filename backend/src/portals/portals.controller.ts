@@ -865,7 +865,7 @@ export class PortalsDataController {
     if (!Number.isFinite(parsedLimit) || parsedLimit < 1 || !Number.isInteger(parsedLimit)) {
       throw new BadRequestException('Invalid limit parameter. Must be a positive integer.');
     }
-    const safeLimit = Math.min(parsedLimit, 100);
+    const safeLimit = Math.min(parsedLimit, 10000);
 
     const parsedPage = page !== undefined ? Number(page) : 1;
     if (!Number.isFinite(parsedPage) || parsedPage < 1 || !Number.isInteger(parsedPage)) {

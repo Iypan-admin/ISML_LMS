@@ -38,7 +38,7 @@ export default function SuperAdminDashboardPage() {
     fastFetch('/api/portals/batches', (b) => {
       if (Array.isArray(b?.data)) setRawData((prev) => ({ ...prev, batches: b.data }));
     });
-    fastFetch('/api/portals/students', (s) => {
+    fastFetch('/api/portals/students?limit=10000', (s) => {
       if (Array.isArray(s?.data)) setRawData((prev) => ({ ...prev, students: s.data }));
     });
     fastFetch('/api/portals/approvals', (a) => {
