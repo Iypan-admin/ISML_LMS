@@ -6,6 +6,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { LiveClassesController } from '../live-classes/live-classes.controller';
 import { BackendCacheService } from '../cache/backend-cache.service';
 import { BulkNotificationQueueService, DispatchRecipient } from '../notifications/bulk-queue.service';
+import { DurableEmailQueueService } from '../notifications/durable-email-queue.service';
 import { EmailNotificationService } from '../notifications/email-notification.service';
 import { Subject, Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
@@ -18,12 +19,20 @@ export class PortalsDataController {
 
   constructor(private prisma: PrismaService) { }
 
-  public static inMemoryApprovals: any[] = [];
-  public static inMemoryCourses: any[] = [];
-  public static inMemoryBatches: any[] = [];
-  public static inMemoryFaculty: any[] = [];
-  public static inMemoryAllocations: any[] = [];
-  public static inMemoryBatchStudents: Record<string, any[]> = {};
+  private getRequiredFrontendUrl(): string {
+    const url = (process.env.FRONTEND_URL || process.env.NEXT_PUBLIC_APP_URL || '').trim().replace(/\/+$/, '');
+    if (!url) {
+      throw new ServiceUnavailableException('FRONTEND_URL or NEXT_PUBLIC_APP_URL must be configured.');
+    }
+    return url;
+  }
+
+  private getLoginUrl(): string {
+    const base = this.getRequiredFrontendUrl();
+    return base.endsWith('/login') ? base : `${base}/login`;
+  }
+
+
 
   public static broadcastEvent(type: string, payload?: any) {
     PortalsDataController.eventBus.publish(type, payload);
@@ -120,26 +129,52 @@ export class PortalsDataController {
     if (!['SUPER_ADMIN', 'ADMIN_HEAD'].includes(userRole)) {
       throw new ForbiddenException('Only super administrators can review approval requests.');
     }
-    let item = PortalsDataController.inMemoryApprovals.find((a) => a.id === id);
+    let item: any = null;
+    try {
+      item = await this.prisma.approvalRequests.findUnique({ where: { id } });
+    } catch {
+      throw new ServiceUnavailableException('Unable to load approval request.');
+    }
     if (!item) {
-      try {
-        const dbReq = await this.prisma.approvalRequests.findUnique({ where: { id } });
-        if (dbReq) {
-          item = dbReq;
-          PortalsDataController.inMemoryApprovals.unshift(item);
-        }
-      } catch { }
+      throw new NotFoundException('Approval request not found.');
+    }
+
+    const rawAction = String(body?.action || '').toUpperCase();
+    const normalizedStatus =
+      rawAction.startsWith('APPROV')
+        ? 'APPROVED'
+        : rawAction.startsWith('REJECT')
+          ? 'REJECTED'
+          : rawAction;
+
+    if (item.currentStatus === normalizedStatus && (normalizedStatus === 'APPROVED' || normalizedStatus === 'REJECTED')) {
+      return { status: 'success', message: `Request already ${normalizedStatus.toLowerCase()}`, alreadyProcessed: true, data: item };
+    }
+
+    // Update approval status first / atomically before triggering side effects
+    try {
+      await this.prisma.approvalRequests.update({
+        where: { id },
+        data: {
+          currentStatus: normalizedStatus as any,
+          reviewerRemarks: body?.remarks,
+          reviewedAt: new Date(),
+        },
+      });
+    } catch {
+      throw new ServiceUnavailableException('Unable to update approval status.');
     }
 
     if (item) {
-      item.currentStatus = body.action;
+      item.currentStatus = normalizedStatus;
       item.reviewerRemarks = body.remarks;
       item.reviewedAt = new Date().toISOString();
 
       // Dispatch queued welcome emails only after Super Admin approves
-      if (body.action === 'APPROVED' && Array.isArray(item.submittedPayload?.pendingEmails)) {
+      if (normalizedStatus === 'APPROVED' && Array.isArray(item.submittedPayload?.pendingEmails)) {
+        const loginUrl = this.getLoginUrl();
         item.submittedPayload.pendingEmails.forEach((em: any) => {
-          PortalsDataController.enqueueAdmissionEmails(em);
+          PortalsDataController.enqueueAdmissionEmails({ ...em, loginUrl });
         });
       }
 
@@ -160,8 +195,8 @@ export class PortalsDataController {
                   slug,
                   name: payload.name || payload.institutionName,
                   displayName: payload.displayName || payload.name || payload.institutionName,
-                  email: payload.email || payload.contactEmail || `contact@${code.toLowerCase()}.edu`,
-                  phone: payload.phone || payload.contactPhone || '+91 44 2817 8200',
+                  email: payload.email || payload.contactEmail || null,
+                  phone: payload.phone || payload.contactPhone || null,
                   website: payload.website,
                   status: 'ACTIVE',
                 },
@@ -189,7 +224,7 @@ export class PortalsDataController {
                   data: {
                     tenantId: existing.id,
                     email: adminEmail,
-                    phone: payload.adminMobile || payload.contactPhone || '+91 44 2800 0000',
+                    phone: payload.adminMobile || payload.contactPhone || null,
                     firstName: nameParts[0] || 'Campus',
                     lastName: nameParts.slice(1).join(' ') || (isSchool ? 'School Admin' : 'College Admin'),
                     userType: 'STAFF',
@@ -208,7 +243,7 @@ export class PortalsDataController {
                   institutionType: isSchool ? 'SCHOOL' : 'COLLEGE',
                   username: adminEmail,
                   password: defaultPassword,
-                  loginUrl: 'https://isml-lms.vercel.app/auth/login',
+                  loginUrl: `${this.getLoginUrl()}`,
                 });
                 EmailNotificationService.sendEmail({
                   to: adminEmail,
@@ -245,32 +280,41 @@ export class PortalsDataController {
             if (body.action === 'APPROVED') {
               const adm = await this.prisma.admissionApplications.findFirst({ where: { applicationNumber: appNo } });
               if (adm?.createdStudentId) {
-                // Activate Student User
+                // Activate Student User and rotate temporary activation secret on approval
+                const { randomBytes } = require('crypto');
+                const studentTempPass = randomBytes(9).toString('base64url');
                 await this.prisma.users.update({
                   where: { id: adm.createdStudentId },
-                  data: { status: 'ACTIVE' },
-                }).catch(() => null);
+                  data: {
+                    status: 'ACTIVE',
+                    passwordHash: await bcrypt.hash(studentTempPass, 10),
+                  },
+                });
 
                 // Find and activate linked Parent User
                 const parentLink = await this.prisma.parentStudentLinks.findFirst({
                   where: { studentUserId: adm.createdStudentId },
-                }).catch(() => null);
+                });
 
+                const parentTempPass = randomBytes(9).toString('base64url');
                 if (parentLink?.parentUserId) {
                   await this.prisma.users.update({
                     where: { id: parentLink.parentUserId },
-                    data: { status: 'ACTIVE' },
-                  }).catch(() => null);
+                    data: {
+                      status: 'ACTIVE',
+                      passwordHash: await bcrypt.hash(parentTempPass, 10),
+                    },
+                  });
                 }
 
-                // Disptach Realtime Credentials Delivery Notification & Event
-                const stuCreds = item.studentCredentials || payload.studentCredentials || {
+                // Dispatch Realtime Credentials Delivery Notification & Event (without exposing passwords in SSE/logs)
+                const stuCreds = {
                   username: payload.email,
-                  password: `Stud@${(payload.mobileNumber || payload.phone || '').slice(-4) || '2026'}`,
+                  password: studentTempPass,
                 };
-                const parCreds = item.parentCredentials || payload.parentCredentials || {
+                const parCreds = {
                   username: payload.parentEmail || `parent.${payload.email}`,
-                  password: `Par@${(payload.parentPhone || payload.phone || '').slice(-4) || '2026'}`,
+                  password: parentTempPass,
                 };
 
                 const deliveryPayload = {
@@ -280,31 +324,23 @@ export class PortalsDataController {
                     id: adm.createdStudentId,
                     name: payload.fullName || `${adm.firstName} ${adm.lastName}`,
                     email: stuCreds.username,
-                    credentials: {
-                      loginUrl: 'https://isml-lms.vercel.app/auth/login',
-                      username: stuCreds.username,
-                      password: stuCreds.password,
-                    },
-                    dispatchedVia: ['SMS', 'EMAIL', 'WHATSAPP'],
+                    loginUrl: `${this.getLoginUrl()}`,
+                    dispatchedVia: ['EMAIL'],
                     dispatchedAt: new Date().toISOString(),
                   },
                   parent: {
                     id: parentLink?.parentUserId,
                     name: payload.parentName || 'Parent / Guardian',
                     email: parCreds.username,
-                    credentials: {
-                      loginUrl: 'https://isml-lms.vercel.app/auth/login',
-                      username: parCreds.username,
-                      password: parCreds.password,
-                    },
-                    dispatchedVia: ['SMS', 'EMAIL', 'WHATSAPP'],
+                    loginUrl: `${this.getLoginUrl()}`,
+                    dispatchedVia: ['EMAIL'],
                     dispatchedAt: new Date().toISOString(),
                   },
                 };
 
                 item.credentialsDispatched = deliveryPayload;
                 PortalsDataController.broadcastEvent('CREDENTIALS_DISPATCHED', deliveryPayload);
-                console.log(`[CREDENTIALS DISPATCHED] Credentials generated and delivered for Student: ${stuCreds.username} (${stuCreds.password}) and Parent: ${parCreds.username} (${parCreds.password})`);
+                console.log(`[CREDENTIALS DISPATCHED] Approved admission credentials dispatched for Student ${adm.createdStudentId}`);
 
                 // Send live email via Resend API to Student
                 try {
@@ -312,7 +348,7 @@ export class PortalsDataController {
                     studentName: payload.fullName || `${adm.firstName} ${adm.lastName}`,
                     username: stuCreds.username,
                     password: stuCreds.password,
-                    loginUrl: 'https://isml-lms.vercel.app/auth/login',
+                    loginUrl: `${this.getLoginUrl()}`,
                     courseName: payload.courseName,
                     batchName: payload.batchName,
                     collegeName: payload.collegeName,
@@ -340,7 +376,7 @@ export class PortalsDataController {
                     studentName: payload.fullName || `${adm.firstName} ${adm.lastName}`,
                     username: parCreds.username,
                     password: parCreds.password,
-                    loginUrl: 'https://isml-lms.vercel.app/auth/login',
+                    loginUrl: `${this.getLoginUrl()}`,
                   });
                   EmailNotificationService.sendEmail({
                     to: parCreds.username,
@@ -393,7 +429,7 @@ export class PortalsDataController {
                       email: r.studentCredentials.username,
                       username: r.studentCredentials.username,
                       password: r.studentCredentials.password,
-                      loginUrl: 'https://isml-lms.vercel.app/auth/login',
+                      loginUrl: `${this.getLoginUrl()}`,
                     });
                   }
                   if (r.parentCredentials?.username) {
@@ -403,7 +439,7 @@ export class PortalsDataController {
                       email: r.parentCredentials.username,
                       username: r.parentCredentials.username,
                       password: r.parentCredentials.password,
-                      loginUrl: 'https://isml-lms.vercel.app/auth/login',
+                      loginUrl: `${this.getLoginUrl()}`,
                     });
                   }
                 });
@@ -445,14 +481,8 @@ export class PortalsDataController {
         const targetCourseId = item.entityId || item.submittedPayload?.courseId;
         const targetCode = item.submittedPayload?.courseCode || (item.title?.match(/:\s*([A-Za-z0-9_-]+)/)?.[1]);
 
-        const crs = PortalsDataController.inMemoryCourses.find(
-          (c) => c.id === targetCourseId || (targetCode && c.code === targetCode)
-        );
         const isApprove = String(body?.action || '').toUpperCase().startsWith('APPROV');
         const isReject = String(body?.action || '').toUpperCase().startsWith('REJECT');
-        if (crs) {
-          crs.status = isApprove ? 'PUBLISHED' : isReject ? 'REJECTED' : 'DRAFT';
-        }
 
         try {
           const nextStatus = isApprove ? 'PUBLISHED' : isReject ? 'ARCHIVED' : 'DRAFT';
@@ -474,12 +504,7 @@ export class PortalsDataController {
         const targetBatchId = item.entityId || item.submittedPayload?.batchId;
         const targetBatchName = item.submittedPayload?.batchName || (item.title?.match(/:\s*(.+)$/)?.[1]?.trim());
 
-        const batch = PortalsDataController.inMemoryBatches.find(
-          (b) => b.id === targetBatchId || (targetBatchName && b.name === targetBatchName)
-        );
-        if (batch) {
-          batch.status = body.action === 'APPROVED' ? 'ACTIVE' : body.action === 'REJECTED' ? 'REJECTED' : 'DRAFT';
-        }
+
 
         try {
           const nextBatchStatus: any = body.action === 'APPROVED' ? 'ONGOING' : body.action === 'REJECTED' ? 'CANCELLED' : 'UPCOMING';
@@ -500,21 +525,7 @@ export class PortalsDataController {
         const payload = item.submittedPayload || {};
         const tutorId = item.entityId || payload.id;
         const tutorEmail = payload.email || item.title?.match(/<([^>]+)>/)?.[1];
-        const rawDigits = (payload.mobile || '').replace(/\D/g, '');
-        const last4 = rawDigits.slice(-4) || '2026';
-        const rawPass = payload.temporaryPassword || payload.password || randomBytes(24).toString('hex');
-
-        // Update in-memory faculty status
-        const fac = PortalsDataController.inMemoryFaculty.find(
-          (f) => f.id === tutorId || (tutorEmail && f.email?.toLowerCase() === tutorEmail.toLowerCase())
-        );
-        if (fac) {
-          fac.status = body.action === 'APPROVED' ? 'ACTIVE' : body.action === 'REJECTED' ? 'REJECTED' : 'PENDING_APPROVAL';
-          fac.approvalStatus = body.action;
-          if (body.action === 'APPROVED') {
-            fac.credentialsSent = true;
-          }
-        }
+        const rawPass = payload.temporaryPassword || payload.password || randomBytes(12).toString('base64url');
 
         try {
           if (tutorId || tutorEmail) {
@@ -522,20 +533,24 @@ export class PortalsDataController {
             if (tutorId) whereClause.push({ id: tutorId });
             if (tutorEmail) whereClause.push({ email: tutorEmail.toLowerCase() });
 
+            const nextStatus = normalizedStatus === 'APPROVED' ? 'ACTIVE' : normalizedStatus === 'REJECTED' ? 'INACTIVE' : 'PENDING';
+            const updateData: any = { status: nextStatus };
+            if (normalizedStatus === 'APPROVED') {
+              updateData.passwordHash = await bcrypt.hash(rawPass, 10);
+            }
+
             await this.prisma.users.updateMany({
               where: { OR: whereClause },
-              data: {
-                status: body.action === 'APPROVED' ? 'ACTIVE' : body.action === 'REJECTED' ? 'INACTIVE' : 'PENDING',
-              },
-            }).catch(() => null);
+              data: updateData,
+            });
 
-            if (body.action === 'APPROVED') {
+            if (normalizedStatus === 'APPROVED') {
               const tutorCreds = {
                 username: tutorEmail,
                 password: rawPass,
-                loginUrl: 'https://isml-lms.vercel.app/auth/login',
+                loginUrl: `${this.getLoginUrl()}`,
                 portalRoute: '/tutor/dashboard',
-                name: payload.name || fac?.name || 'Tutor Faculty',
+                name: payload.name || 'Tutor Faculty',
               };
 
               const deliveryPayload = {
@@ -543,19 +558,15 @@ export class PortalsDataController {
                 tutorId,
                 name: tutorCreds.name,
                 email: tutorCreds.username,
-                credentials: {
-                  username: tutorCreds.username,
-                  password: tutorCreds.password,
-                  loginUrl: tutorCreds.loginUrl,
-                  portalRoute: tutorCreds.portalRoute,
-                },
-                dispatchedVia: ['EMAIL', 'SMS'],
+                loginUrl: tutorCreds.loginUrl,
+                portalRoute: tutorCreds.portalRoute,
+                dispatchedVia: ['EMAIL'],
                 dispatchedAt: new Date().toISOString(),
               };
 
               item.credentialsDispatched = deliveryPayload;
               PortalsDataController.broadcastEvent('TUTOR_CREDENTIALS_DISPATCHED', deliveryPayload);
-              console.log(`[TUTOR CREDENTIALS DISPATCHED] Approved by Super Admin! Generated credentials for Tutor: ${tutorCreds.username} (${tutorCreds.password})`);
+              console.log(`[TUTOR CREDENTIALS DISPATCHED] Approved tutor ${tutorId} notified.`);
 
               // Send live email via Resend API to Tutor
               try {
@@ -563,7 +574,7 @@ export class PortalsDataController {
                   tutorName: tutorCreds.name,
                   username: tutorCreds.username,
                   password: tutorCreds.password,
-                  loginUrl: 'https://isml-lms.vercel.app/auth/login',
+                  loginUrl: `${this.getLoginUrl()}`,
                   department: payload.department,
                   designation: payload.designation,
                 });
@@ -588,25 +599,6 @@ export class PortalsDataController {
           console.error('Error activating tutor user upon approval:', tutorErr?.message);
         }
       }
-    }
-
-    const normalizedStatus = String(body?.action || '').toUpperCase().startsWith('APPROV')
-      ? 'APPROVED'
-      : String(body?.action || '').toUpperCase().startsWith('REJECT')
-        ? 'REJECTED'
-        : String(body?.action || '').toUpperCase();
-
-    try {
-      await this.prisma.approvalRequests.update({
-        where: { id },
-        data: {
-          currentStatus: normalizedStatus as any,
-          reviewerRemarks: body?.remarks,
-          reviewedAt: new Date(),
-        },
-      });
-    } catch {
-      throw new ServiceUnavailableException('Unable to update approval status.');
     }
 
     PortalsDataController.broadcastEvent('APPROVAL_REVIEWED', { id, action: body.action, item });
@@ -665,96 +657,35 @@ export class PortalsDataController {
     if (!['SUPER_ADMIN', 'ADMIN_HEAD'].includes(userRole)) {
       throw new ForbiddenException('Only super administrators can delete approval requests.');
     }
-    const item = PortalsDataController.inMemoryApprovals.find((a) => a.id === id);
-    const targetCourseId = item?.entityId || item?.submittedPayload?.courseId;
-    const targetCode = item?.submittedPayload?.courseCode || (item?.title?.match(/:\s*([A-Za-z0-9_-]+)/)?.[1]);
-
-    const targetBatchId = item?.entityId || item?.submittedPayload?.batchId;
-    const targetBatchName = item?.submittedPayload?.batchName || (item?.title?.match(/:\s*(.+)$/)?.[1]?.trim());
-
-    const targetLiveClassId = item?.entityId || item?.submittedPayload?.liveClassId;
-    const targetLiveTitle = item?.submittedPayload?.liveClassTitle || (item?.title?.match(/:\s*(.+)$/)?.[1]?.trim());
-
-    // Remove from in-memory approvals
-    PortalsDataController.inMemoryApprovals = PortalsDataController.inMemoryApprovals.filter((a) => a.id !== id);
-
-    // If associated with a course, also remove from in-memory courses
-    if (targetCourseId || targetCode) {
-      PortalsDataController.inMemoryCourses = PortalsDataController.inMemoryCourses.filter(
-        (c) => c.id !== targetCourseId && (!targetCode || c.code !== targetCode)
-      );
+    const item = await this.prisma.approvalRequests.findUnique({ where: { id } }).catch((err) => {
+      throw new ServiceUnavailableException('Unable to look up approval request.');
+    });
+    if (!item) {
+      throw new NotFoundException('Approval request not found.');
+    }
+    const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD'].includes(userRole);
+    const jwtTenantId = req.user?.campusId || req.user?.tenantId;
+    if (!isGlobalRole && item.institutionId && item.institutionId !== jwtTenantId) {
+      throw new ForbiddenException('Cannot delete approval request for another tenant.');
     }
 
-    // If associated with a batch, also remove from in-memory batches
-    if (targetBatchId || targetBatchName) {
-      PortalsDataController.inMemoryBatches = PortalsDataController.inMemoryBatches.filter(
-        (b) => b.id !== targetBatchId && (!targetBatchName || b.name !== targetBatchName)
-      );
-    }
-
-    // If associated with a live class, remove from in-memory live classes
-    if (targetLiveClassId || targetLiveTitle) {
-      LiveClassesController.liveClassRoster = LiveClassesController.liveClassRoster.filter(
-        (l) => l.id !== targetLiveClassId && (!targetLiveTitle || l.title !== targetLiveTitle)
-      );
-    }
-
+    const targetEntityId = item.entityId || undefined;
     try {
-      // 1. Delete approval request from DB
-      await this.prisma.approvalRequests.deleteMany({
-        where: { id },
-      }).catch(() => null);
+      await this.prisma.$transaction(async (tx: any) => {
+        await tx.approvalRequests.deleteMany({ where: { id } });
 
-      // 2. Cascade delete course if applicable
-      if (targetCourseId || targetCode) {
-        const whereClause: any[] = [];
-        if (targetCourseId) whereClause.push({ id: targetCourseId });
-        if (targetCode) whereClause.push({ code: targetCode });
-
-        if (whereClause.length > 0) {
-          const coursesToDelete = await this.prisma.courses.findMany({
-            where: { OR: whereClause },
-          }).catch(() => []);
-
-          const cIds = coursesToDelete.map((c: any) => c.id);
-          if (cIds.length > 0) {
-            await this.prisma.batches.deleteMany({
-              where: { courseId: { in: cIds } },
-            }).catch(() => null);
-
-            await this.prisma.courses.deleteMany({
-              where: { id: { in: cIds } },
-            }).catch(() => null);
-          }
+        if (item.entityType === 'COURSE' && targetEntityId) {
+          await tx.batches.deleteMany({ where: { courseId: targetEntityId } });
+          await tx.courses.deleteMany({ where: { id: targetEntityId } });
+        } else if (item.entityType === 'BATCH' && targetEntityId) {
+          await tx.batches.deleteMany({ where: { id: targetEntityId } });
+        } else if (item.entityType === 'LIVE_CLASS' && targetEntityId) {
+          await tx.liveClasses.deleteMany({ where: { id: targetEntityId } });
         }
-      }
-
-      // 3. Cascade delete batch if applicable
-      if (targetBatchId || targetBatchName) {
-        const batchWhere: any[] = [];
-        if (targetBatchId) batchWhere.push({ id: targetBatchId });
-        if (targetBatchName) batchWhere.push({ name: targetBatchName });
-
-        if (batchWhere.length > 0) {
-          await this.prisma.batches.deleteMany({
-            where: { OR: batchWhere },
-          }).catch(() => null);
-        }
-      }
-
-      // 4. Cascade delete live class if applicable
-      if (targetLiveClassId || targetLiveTitle) {
-        const liveWhere: any[] = [];
-        if (targetLiveClassId) liveWhere.push({ id: targetLiveClassId });
-        if (targetLiveTitle) liveWhere.push({ title: targetLiveTitle });
-
-        if (liveWhere.length > 0) {
-          await this.prisma.liveClasses.deleteMany({
-            where: { OR: liveWhere },
-          }).catch(() => null);
-        }
-      }
-    } catch { }
+      });
+    } catch {
+      throw new ServiceUnavailableException('Unable to delete approval request and associated records.');
+    }
 
     return { status: 'success', message: `Approval request ${id} and associated records removed permanently.` };
   }
@@ -888,7 +819,6 @@ export class PortalsDataController {
 
   // 3. Courses Master (Curriculum Engine - Direct Supabase PostgreSQL with Fast SWR Cache)
   @UseGuards(JwtAuthGuard)
-  @UseGuards(JwtAuthGuard)
   @Get('courses')
   async getCourses(
     @Req() req: any,
@@ -898,6 +828,10 @@ export class PortalsDataController {
     @Query('cursor') cursor?: string,
   ) {
     const userRole = (req.user?.role || '').toUpperCase();
+    const allowedCoursesRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'FINANCE', 'SALES', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN', 'TUTOR', 'STUDENT'];
+    if (!allowedCoursesRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to view courses.');
+    }
     const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'FINANCE', 'SALES'].includes(userRole);
     const jwtTenantId = req.user?.campusId || req.user?.tenantId;
     if (!isGlobalRole && !jwtTenantId) {
@@ -997,44 +931,18 @@ export class PortalsDataController {
     }
   }
 
-  private static emailQueue: Array<{ to: string; subject: string; html: string }> = [];
-  private static isProcessingEmailQueue = false;
-
-  private static enqueueEmail(to: string, subject: string, html: string) {
+  private static enqueueEmail(to: string, subject: string, html: string, opts?: { tenantId?: string; emailType?: string; idempotencyKey?: string }) {
     if (!to || to.endsWith('@isml.edu')) return;
-    PortalsDataController.emailQueue.push({ to, subject, html });
-    if (!PortalsDataController.isProcessingEmailQueue) {
-      void PortalsDataController.processEmailQueue();
-    }
-  }
-
-  private static async processEmailQueue() {
-    if (PortalsDataController.isProcessingEmailQueue) return;
-    PortalsDataController.isProcessingEmailQueue = true;
-    const apiKey = process.env.RESEND_API_KEY;
-    const fromEmail = process.env.RESEND_FROM_EMAIL || 'ISML LMS <onboarding@joyautomations.in>';
-    while (PortalsDataController.emailQueue.length > 0) {
-      const job = PortalsDataController.emailQueue.shift();
-      if (!job || !apiKey) continue;
-      try {
-        await fetch('https://api.resend.com/emails', {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${apiKey}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            from: fromEmail,
-            to: [job.to],
-            subject: job.subject,
-            html: job.html,
-          }),
-        });
-      } catch { }
-      // 600ms delay between emails to respect Resend rate limits for 500+ bulk batches
-      await new Promise((r) => setTimeout(r, 600));
-    }
-    PortalsDataController.isProcessingEmailQueue = false;
+    void DurableEmailQueueService.enqueue({
+      to,
+      subject,
+      html,
+      tenantId: opts?.tenantId,
+      emailType: opts?.emailType || 'TRANSACTIONAL',
+      idempotencyKey: opts?.idempotencyKey,
+    }).catch((err: any) => {
+      console.error('[DURABLE EMAIL ENQUEUE ERROR]', err?.message || err);
+    });
   }
 
   private static enqueueAdmissionEmails(opts: {
@@ -1045,18 +953,21 @@ export class PortalsDataController {
     parentEmail?: string;
     parentPassword?: string;
     institutionName?: string;
+    loginUrl?: string;
   }) {
     const campus = opts.institutionName || 'ISML Campus';
+    const loginHref = opts.loginUrl || (process.env.FRONTEND_URL || process.env.NEXT_PUBLIC_APP_URL || '');
+    const loginLink = loginHref ? `<p>Login at: <a href="${loginHref}">${loginHref}</a></p>` : '';
     PortalsDataController.enqueueEmail(
       opts.studentEmail,
       `Welcome to ${campus} — Your ISML LMS Student Credentials`,
-      `<p>Hi <strong>${opts.studentName}</strong>,</p><p>Your student account at <strong>${campus}</strong> is ready.</p><p><strong>Login ID:</strong> ${opts.studentEmail}<br/><strong>Password:</strong> ${opts.studentPassword}</p><p>Login at: <a href="https://isml-lms.vercel.app/login">https://isml-lms.vercel.app/login</a></p>`,
+      `<p>Hi <strong>${opts.studentName}</strong>,</p><p>Your student account at <strong>${campus}</strong> is ready.</p><p><strong>Login ID:</strong> ${opts.studentEmail}<br/><strong>Password:</strong> ${opts.studentPassword}</p>${loginLink}`,
     );
     if (opts.parentEmail && opts.parentPassword) {
       PortalsDataController.enqueueEmail(
         opts.parentEmail,
         `Parent Portal Access — ${opts.studentName} (${campus})`,
-        `<p>Dear <strong>${opts.parentName || 'Parent/Guardian'}</strong>,</p><p>Your ward <strong>${opts.studentName}</strong> has been enrolled at <strong>${campus}</strong>.</p><p><strong>Parent Login ID:</strong> ${opts.parentEmail}<br/><strong>Password:</strong> ${opts.parentPassword}</p><p>Login at: <a href="https://isml-lms.vercel.app/login">https://isml-lms.vercel.app/login</a></p>`,
+        `<p>Dear <strong>${opts.parentName || 'Parent/Guardian'}</strong>,</p><p>Your ward <strong>${opts.studentName}</strong> has been enrolled at <strong>${campus}</strong>.</p><p><strong>Parent Login ID:</strong> ${opts.parentEmail}<br/><strong>Password:</strong> ${opts.parentPassword}</p>${loginLink}`,
       );
     }
   }
@@ -1095,7 +1006,10 @@ export class PortalsDataController {
           },
         }).catch(() => null);
       }
-      const tenantId = matchedInst?.id || 'c2009073-0a9b-40f7-955d-6cfd2c5bc471'; // Fallback to primary college
+      if (!matchedInst?.id) {
+        throw new BadRequestException('Valid institution / tenant is required for admission registration.');
+      }
+      const tenantId = matchedInst.id;
 
       // 2. Compute Auto-Credentials:
       // Student password: Stud@(last 4 digits of student mobile or random 4 digits)
@@ -1123,7 +1037,7 @@ export class PortalsDataController {
           update: {
             firstName,
             lastName,
-            phone: payload.mobileNumber || payload.phone || '+91 98840 00000',
+            phone: payload.mobileNumber || payload.phone || null,
             userType: 'STUDENT',
             passwordHash: await bcrypt.hash(studentPassword, 10), // pre-provisioned, activated upon approval
           },
@@ -1131,7 +1045,7 @@ export class PortalsDataController {
             email: studentEmail,
             firstName,
             lastName,
-            phone: payload.mobileNumber || payload.phone || '+91 98840 00000',
+            phone: payload.mobileNumber || payload.phone || null,
             userType: 'STUDENT',
             status: 'PENDING',
             passwordHash: await bcrypt.hash(studentPassword, 10),
@@ -1149,8 +1063,8 @@ export class PortalsDataController {
               userId: createdUser.id,
               tenantId,
               studentCode: payload.rollNo || payload.currentRollNumber || appNumber,
-              gender: payload.gender || 'MALE',
-              dateOfBirth: payload.dob ? new Date(payload.dob) : new Date('2005-06-15'),
+              gender: payload.gender || null,
+              dateOfBirth: payload.dob ? new Date(payload.dob) : null,
             },
           }).catch(() => null);
 
@@ -1162,18 +1076,18 @@ export class PortalsDataController {
               update: {
                 firstName: parentNameParts[0] || 'Parent',
                 lastName: parentNameParts.slice(1).join(' ') || 'Guardian',
-                phone: parentMobileRaw || payload.phone || '+91 94440 00000',
+                phone: parentMobileRaw || payload.phone || null,
                 userType: 'PARENT',
-                passwordHash: parentPassword,
+                passwordHash: await bcrypt.hash(parentPassword, 10),
               },
               create: {
                 email: parentEmail,
                 firstName: parentNameParts[0] || 'Parent',
                 lastName: parentNameParts.slice(1).join(' ') || 'Guardian',
-                phone: parentMobileRaw || payload.phone || '+91 94440 00000',
+                phone: parentMobileRaw || payload.phone || null,
                 userType: 'PARENT',
                 status: 'PENDING',
-                passwordHash: parentPassword,
+                passwordHash: await bcrypt.hash(parentPassword, 10),
                 tenantId,
               },
             }).catch(() => null);
@@ -1214,7 +1128,7 @@ export class PortalsDataController {
           firstName,
           lastName,
           email: studentEmail,
-          mobileNumber: payload.mobileNumber || payload.phone || '+91 98840 00000',
+          mobileNumber: payload.mobileNumber || payload.phone || null,
           targetLanguage: (payload.targetLanguage || 'FRENCH').toUpperCase() as any,
           targetLevel: 'A1_1',
           admissionType,
@@ -1240,52 +1154,32 @@ export class PortalsDataController {
         createdAt: new Date().toISOString(),
         studentCredentials: {
           username: studentEmail,
-          password: studentPassword,
           role: 'STUDENT',
           status: 'PENDING_APPROVAL',
         },
         parentCredentials: {
           username: parentEmail,
-          password: parentPassword,
           role: 'PARENT',
           parentName,
           status: 'PENDING_APPROVAL',
         },
         submittedPayload: {
-          ...payload,
           applicationNumber: appNumber,
           fullName,
           email: studentEmail,
+          parentEmail,
+          parentName,
           institutionName,
           category: payload.category || (admissionType === 'SCHOOL_STUDENT' ? 'SCHOOL' : 'COLLEGE'),
-          studentCredentials: {
-            username: studentEmail,
-            password: studentPassword,
-          },
-          parentCredentials: {
-            username: parentEmail,
-            password: parentPassword,
-          },
           submittedBy: {
             name: fullName,
             email: studentEmail,
             role: 'Applicant (Online Registration)',
           },
-          pendingEmails: [
-            {
-              studentName: fullName,
-              studentEmail,
-              studentPassword,
-              parentName,
-              parentEmail,
-              parentPassword,
-              institutionName,
-            },
-          ],
         },
       };
 
-      PortalsDataController.inMemoryApprovals.unshift(studentApprovalRequest);
+
       PortalsDataController.broadcastEvent('STUDENT_ENROLLED', createdUser);
       PortalsDataController.broadcastEvent('APPROVAL_SUBMITTED', studentApprovalRequest);
 
@@ -1350,17 +1244,26 @@ export class PortalsDataController {
           },
         }).catch(() => null);
       }
-      const tenantId = matchedInst?.id || 'c2009073-0a9b-40f7-955d-6cfd2c5bc471';
+      if (!matchedInst?.id) {
+        throw new BadRequestException('Valid institution / tenant is required for bulk admission.');
+      }
+      const tenantId = matchedInst.id;
 
       const results = [];
       for (let idx = 0; idx < roster.length; idx++) {
         const item = roster[idx];
         const appNumber = `ISML-BULK-${Date.now().toString().slice(-4)}-${idx + 1}`;
-        const fullName = item.name || `Student ${idx + 1}`;
+        const fullName = (item.name || '').trim();
+        if (!fullName) {
+          throw new BadRequestException(`Row ${idx + 1}: student name is required.`);
+        }
         const nameParts = fullName.split(' ');
-        const firstName = nameParts[0] || 'Student';
-        const lastName = nameParts.slice(1).join(' ') || `${idx + 1}`;
-        const studentEmail = item.email || `student.${Date.now()}.${idx + 1}@${matchedInst?.code?.toLowerCase() || 'isml'}.edu`;
+        const firstName = nameParts[0];
+        const lastName = nameParts.slice(1).join(' ') || '';
+        const studentEmail = (item.email || '').trim().toLowerCase();
+        if (!studentEmail) {
+          throw new BadRequestException(`Row ${idx + 1}: student email is required.`);
+        }
 
         // Compute credentials
         const cleanStudentPhone = (item.phone || '').replace(/\D/g, '');
@@ -1379,18 +1282,18 @@ export class PortalsDataController {
             update: {
               firstName,
               lastName,
-              phone: item.phone || '+91 98840 00000',
+              phone: item.phone || null,
               userType: 'STUDENT',
-              passwordHash: studentPassword,
+              passwordHash: await bcrypt.hash(studentPassword, 10),
             },
             create: {
               email: studentEmail,
               firstName,
               lastName,
-              phone: item.phone || '+91 98840 00000',
+              phone: item.phone || null,
               userType: 'STUDENT',
               status: 'PENDING',
-              passwordHash: studentPassword,
+              passwordHash: await bcrypt.hash(studentPassword, 10),
               tenantId,
             },
           });
@@ -1404,8 +1307,8 @@ export class PortalsDataController {
               userId: user.id,
               tenantId,
               studentCode: item.rollNo || appNumber,
-              gender: idx % 2 === 0 ? 'MALE' : 'FEMALE',
-              dateOfBirth: new Date('2005-06-15'),
+              gender: item.gender || null,
+              dateOfBirth: item.dob ? new Date(item.dob) : null,
             },
           }).catch(() => null);
 
@@ -1418,18 +1321,18 @@ export class PortalsDataController {
               update: {
                 firstName: pNameParts[0] || 'Parent',
                 lastName: pNameParts.slice(1).join(' ') || 'Guardian',
-                phone: item.parentPhone || item.phone || '+91 94440 00000',
+                phone: item.parentPhone || item.phone || null,
                 userType: 'PARENT',
-                passwordHash: parentPassword,
+                passwordHash: await bcrypt.hash(parentPassword, 10),
               },
               create: {
                 email: parentEmail,
                 firstName: pNameParts[0] || 'Parent',
                 lastName: pNameParts.slice(1).join(' ') || 'Guardian',
-                phone: item.parentPhone || item.phone || '+91 94440 00000',
+                phone: item.parentPhone || item.phone || null,
                 userType: 'PARENT',
                 status: 'PENDING',
-                passwordHash: parentPassword,
+                passwordHash: await bcrypt.hash(parentPassword, 10),
                 tenantId,
               },
             }).catch(() => null);
@@ -1449,7 +1352,7 @@ export class PortalsDataController {
                   studentUserId: user.id,
                   relationship: 'LEGAL_GUARDIAN',
                   isPrimaryContact: true,
-                  emergencyContactNum: item.parentPhone || item.phone || '+91 94440 00000',
+                  emergencyContactNum: item.parentPhone || item.phone || null,
                 },
               }).catch(() => null);
             }
@@ -1461,7 +1364,7 @@ export class PortalsDataController {
               firstName,
               lastName,
               email: studentEmail,
-              mobileNumber: item.phone || '+91 98840 00000',
+              mobileNumber: item.phone || null,
               targetLanguage: (item.languageSelected || 'FRENCH').toUpperCase() as any,
               targetLevel: 'A1_1',
               admissionType,
@@ -1477,8 +1380,8 @@ export class PortalsDataController {
             name: fullName,
             rollNo: item.rollNo || appNumber,
             email: studentEmail,
-            studentCredentials: { username: studentEmail, password: studentPassword },
-            parentCredentials: { username: parentEmail, password: parentPassword, parentName },
+            studentCredentials: { username: studentEmail, status: 'PENDING_APPROVAL' },
+            parentCredentials: { username: parentEmail, parentName, status: 'PENDING_APPROVAL' },
           });
         } catch (e: any) {
           console.error('Failed to enroll roster student:', e?.message);
@@ -1510,10 +1413,8 @@ export class PortalsDataController {
           pendingEmails: results.map((r) => ({
             studentName: r.name,
             studentEmail: r.email,
-            studentPassword: r.studentCredentials?.password,
             parentName: r.parentCredentials?.parentName,
             parentEmail: r.parentCredentials?.username,
-            parentPassword: r.parentCredentials?.password,
             institutionName,
           })),
           submittedBy: {
@@ -1523,7 +1424,7 @@ export class PortalsDataController {
         },
       };
 
-      PortalsDataController.inMemoryApprovals.unshift(batchApprovalRequest);
+
       PortalsDataController.broadcastEvent('APPROVAL_SUBMITTED', batchApprovalRequest);
 
       try {
@@ -1649,7 +1550,8 @@ export class PortalsDataController {
         where: isGlobalRole ? undefined : { tenantId: jwtTenantId },
         orderBy: { createdAt: 'desc' },
       });
-      return { status: 'success', total: data.length, data };
+      const safeData = data.map(({ passwordHash, ...rest }: any) => rest);
+      return { status: 'success', total: safeData.length, data: safeData };
     } catch {
       throw new ServiceUnavailableException('Unable to load fee structures.');
     }
@@ -1817,6 +1719,14 @@ export class PortalsDataController {
       if (userRole === 'STUDENT' && ledger.studentUserId !== req.user.sub) {
         throw new ForbiddenException('Cannot verify payment for another student.');
       }
+      if (userRole === 'PARENT') {
+        const link = await this.prisma.parentStudentLinks.findFirst({
+          where: { parentUserId: req.user.sub, studentUserId: ledger.studentUserId },
+        });
+        if (!link) {
+          throw new ForbiddenException('Parent is not linked to this student fee ledger.');
+        }
+      }
       if (isCampusRole && ledger.tenantId !== jwtTenantId) {
         throw new ForbiddenException('Cannot verify payment for another tenant.');
       }
@@ -1931,7 +1841,8 @@ export class PortalsDataController {
         where: isGlobalRole ? undefined : { institutionId: jwtTenantId },
         orderBy: { clearedAt: 'desc' },
       });
-      return { status: 'success', total: data.length, data };
+      const safeData = data.map(({ passwordHash, ...rest }: any) => rest);
+      return { status: 'success', total: safeData.length, data: safeData };
     } catch {
       throw new ServiceUnavailableException('Unable to load bulk payments.');
     }
@@ -1978,26 +1889,49 @@ export class PortalsDataController {
       payload?.institutionId || payload?.tenantId,
       ['SUPER_ADMIN', 'ADMIN_HEAD', 'FINANCE', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'],
     );
+    const totalStudents = Number(payload?.totalStudentsCount);
+    const totalAmount = Number(payload?.totalAmountPaid);
+    const paymentRef = typeof payload?.paymentReference === 'string' ? payload.paymentReference.trim() : '';
+    if (!paymentRef) {
+      throw new BadRequestException('paymentReference is required for bulk payment unlock.');
+    }
+    if (!Number.isFinite(totalStudents) || totalStudents <= 0) {
+      throw new BadRequestException('totalStudentsCount must be a positive number.');
+    }
+    if (!Number.isFinite(totalAmount) || totalAmount <= 0) {
+      throw new BadRequestException('totalAmountPaid must be a positive verified amount.');
+    }
+
+    const userRole = (req.user?.role || '').toUpperCase();
+    const isFinanceAuthorized = ['SUPER_ADMIN', 'ADMIN_HEAD', 'FINANCE'].includes(userRole);
     try {
-      const paymentRef = payload.paymentReference || `ISML-BULK-${Date.now().toString().slice(-6)}`;
+      const existing = await this.prisma.collegeBulkFeePayments.findFirst({
+        where: { paymentReference: paymentRef },
+      });
+      if (existing) {
+        throw new BadRequestException('Duplicate paymentReference has already been processed.');
+      }
       const created = await this.prisma.collegeBulkFeePayments.create({
         data: {
           paymentReference: paymentRef,
           institutionId: tenantId,
-          totalStudentsCount: Number(payload.totalStudentsCount) || 1,
-          totalAmountPaid: Number(payload.totalAmountPaid) || 14500,
+          totalStudentsCount: Math.floor(totalStudents),
+          totalAmountPaid: totalAmount,
           paymentMethod: payload.paymentMethod || 'NEFT_RTGS',
-          accessAutoUnlocked: true,
-          clearedAt: new Date(),
+          accessAutoUnlocked: isFinanceAuthorized,
+          clearedAt: isFinanceAuthorized ? new Date() : null,
         },
       });
       return {
         status: 'success',
-        message: `Verified and stored in Supabase! LMS access unlocked for ${created.totalStudentsCount} students.`,
+        message: isFinanceAuthorized
+          ? `Verified and recorded! LMS access unlocked for ${created.totalStudentsCount} students.`
+          : `Bulk payment reference ${paymentRef} recorded awaiting Finance verification.`,
         data: created,
       };
     } catch (e: any) {
-      return { status: 'error', message: e.message };
+      if (e instanceof BadRequestException || e instanceof ForbiddenException) throw e;
+      throw new ServiceUnavailableException('Unable to process bulk payment unlock.');
     }
   }
 
@@ -2136,7 +2070,8 @@ export class PortalsDataController {
         where,
         orderBy: { scheduledStartTime: 'asc' },
       });
-      return { status: 'success', total: data.length, data };
+      const safeData = data.map(({ passwordHash, ...rest }: any) => rest);
+      return { status: 'success', total: safeData.length, data: safeData };
     } catch {
       throw new ServiceUnavailableException('Unable to load speaking viva sessions.');
     }
@@ -2354,7 +2289,8 @@ export class PortalsDataController {
         },
         orderBy: { createdAt: 'desc' },
       });
-      return { status: 'success', total: data.length, data };
+      const safeData = data.map(({ passwordHash, ...rest }: any) => rest);
+      return { status: 'success', total: safeData.length, data: safeData };
     } catch (error) {
       if (error instanceof ForbiddenException || error instanceof NotFoundException) throw error;
       throw new ServiceUnavailableException('Unable to load users.');
@@ -2380,9 +2316,8 @@ export class PortalsDataController {
       const firstName = payload.firstName || payload.name?.split(' ')[0] || 'User';
       const lastName = payload.lastName || payload.name?.split(' ').slice(1).join(' ') || 'Admin';
       const nodeCrypto = require('crypto');
-      const rawPassword = payload.password || payload.plainPassword || nodeCrypto.randomBytes(12).toString('hex');
-      const salt = nodeCrypto.randomBytes(16).toString('hex');
-      const passwordHash = `scrypt:${salt}:${nodeCrypto.scryptSync(rawPassword, salt, 64).toString('hex')}`;
+      const rawPassword = payload.password || payload.plainPassword || nodeCrypto.randomBytes(12).toString('base64url');
+      const passwordHash = await bcrypt.hash(rawPassword, 10);
 
       const createdUser = await this.prisma.users.create({
         data: {
@@ -2412,7 +2347,7 @@ export class PortalsDataController {
       // Automatically dispatch credentials email to the user
       if (payload.email) {
         const roleNameToEmail = payload.roleName || (payload.roleCode === 'SUPER_ADMIN' ? 'Super Administrator' : 'Staff Member');
-        const loginUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://isml-lms.vercel.app/login';
+        const loginUrl = this.getLoginUrl();
         const fullNameToEmail = `${firstName} ${lastName}`.trim();
 
         EmailNotificationService.sendEmail({
@@ -2584,7 +2519,8 @@ export class PortalsDataController {
         },
         orderBy: { priority: 'asc' },
       });
-      return { status: 'success', total: data.length, data };
+      const safeData = data.map(({ passwordHash, ...rest }: any) => rest);
+      return { status: 'success', total: safeData.length, data: safeData };
     } catch {
       throw new ServiceUnavailableException('Unable to load roles.');
     }
@@ -2776,19 +2712,19 @@ export class PortalsDataController {
       code: (payload.code || `CRS-${Date.now().toString().slice(-4)}`).toUpperCase(),
       name: payload.name || 'Language Course',
       collegeId: tenantId,
-      collegeName: payload.collegeName || 'Loyola College of Arts & Science',
-      department: payload.department || 'Foreign Languages & Linguistics',
+      collegeName: payload.collegeName || null,
+      department: payload.department || null,
       program: payload.program || null,
-      semester: 1,
+      semester: payload.semester ? Number(payload.semester) : null,
       academicYear: payload.academicYear || null,
       duration: payload.duration || (payload.durationDays ? `${payload.durationDays} Days` : null),
-      durationDays: payload.durationDays || 90,
-      durationType: payload.durationType || '3_MONTHS',
+      durationDays: payload.durationDays ? Number(payload.durationDays) : null,
+      durationType: payload.durationType || null,
       startDate: payload.startDate || null,
       endDate: payload.endDate || null,
-      facultyName: payload.facultyName || 'Madame Claire Dubois',
-      substituteTutors: payload.substituteTutors || ['JK Faculty'],
-      doubtSupportTutor: payload.doubtSupportTutor || 'Prof. Antoine Martin',
+      facultyName: payload.facultyName || null,
+      substituteTutors: Array.isArray(payload.substituteTutors) ? payload.substituteTutors : [],
+      doubtSupportTutor: payload.doubtSupportTutor || null,
       assignedCollegeTutor: payload.assignedCollegeTutor || null,
       campusTutors: payload.campusTutors || {},
       enrolledStudents: payload.enrolledStudents || 0,
@@ -2798,7 +2734,7 @@ export class PortalsDataController {
       createdAt: new Date().toISOString(),
     };
 
-    PortalsDataController.inMemoryCourses.unshift(memoryCourse);
+
 
     // Automatically trigger Approval Request for Super Admin Approval Center
     const courseApprovalRequest = {
@@ -2830,7 +2766,7 @@ export class PortalsDataController {
       },
     };
 
-    PortalsDataController.inMemoryApprovals.unshift(courseApprovalRequest);
+
 
     try {
       // Find or link Language in DB
@@ -3488,8 +3424,25 @@ export class PortalsDataController {
     }
 
     try {
+      const recordingWhere: any = isGlobalRole
+        ? undefined
+        : userRole === 'STUDENT'
+          ? {
+              batch: {
+                tenantId: jwtTenantId,
+                enrollments: { some: { studentUserId: req.user.sub, status: 'ACTIVE' } },
+              },
+            }
+          : userRole === 'TUTOR'
+            ? {
+                batch: {
+                  tenantId: jwtTenantId,
+                  batchTutors: { some: { tutorUserId: req.user.sub } },
+                },
+              }
+            : { batch: { tenantId: jwtTenantId } };
       const recordings = await this.prisma.recordings.findMany({
-        where: isGlobalRole ? undefined : { batch: { tenantId: jwtTenantId } },
+        where: recordingWhere,
         include: { batch: true, recordingFiles: true },
         orderBy: { createdAt: 'desc' },
       });
@@ -3554,28 +3507,28 @@ export class PortalsDataController {
           liveClassId = lc.id;
         }
 
+        const signedUrl = payload?.videoUrl || payload?.url;
         const rec = await tx.recordings.create({
           data: {
             batchId,
             liveClassId,
             title: payload?.title || 'Recorded Lecture Session',
-            recordingStatus: 'READY',
-            durationSecs: Number(payload?.durationSecs) || 3600,
+            recordingStatus: signedUrl ? 'READY' : 'SCHEDULED',
+            durationSecs: payload?.durationSecs ? Number(payload.durationSecs) : 0,
             uploadSlaDeadline: new Date(Date.now() + 24 * 60 * 60 * 1000),
             validityExpiresAt: new Date(Date.now() + 10 * 365 * 24 * 60 * 60 * 1000),
           },
         });
 
-        const signedUrl = payload?.videoUrl || payload?.url;
         if (signedUrl) {
           await tx.recordingFiles.create({
             data: {
               recordingId: rec.id,
-              r2StorageKey: `recordings/${rec.id}.mp4`,
-              fileType: 'MP4_VIDEO',
-              fileSizeBytes: BigInt(payload?.fileSizeBytes || 250000000),
+              r2StorageKey: payload?.r2StorageKey || `recordings/${rec.id}.mp4`,
+              fileType: payload?.fileType || 'MP4_VIDEO',
+              fileSizeBytes: BigInt(payload?.fileSizeBytes ? Number(payload.fileSizeBytes) : 0),
               signedUrl,
-              resolution: payload?.resolution || '1080p',
+              resolution: payload?.resolution || null,
             },
           });
         }
@@ -3944,7 +3897,7 @@ export class PortalsDataController {
       credentials: {
         email,
         portalRoute: '/tutor/dashboard',
-        loginUrl: 'https://isml-lms.vercel.app/login',
+        loginUrl: `${this.getLoginUrl()}`,
         name,
         role: 'TUTOR',
       },
@@ -4265,6 +4218,10 @@ export class PortalsDataController {
     @Query('cursor') cursor?: string,
   ) {
     const userRole = (req.user?.role || '').toUpperCase();
+    const allowedStudentsRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'FINANCE', 'SALES', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN', 'TUTOR'];
+    if (!allowedStudentsRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to view students.');
+    }
     const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'FINANCE', 'SALES'].includes(userRole);
     const trustedTenantId = req.user?.campusId || req.user?.tenantId;
     if (!isGlobalRole) {
@@ -4519,7 +4476,7 @@ export class PortalsDataController {
     }
   }
 
-  private static manualAttendanceStore: any[] = [];
+
 
   @UseGuards(JwtAuthGuard)
   @Get('attendance')
@@ -4540,35 +4497,9 @@ export class PortalsDataController {
     }
     const records: any[] = [];
 
-    // Include only verified tenant/student-owned in-memory records
-    PortalsDataController.manualAttendanceStore.forEach((r: any) => {
-      if (isStudent) {
-        if (r.studentId === req.user.sub) records.push(r);
-      } else if (isGlobalRole) {
-        records.push(r);
-      } else if (r.tenantId && r.tenantId === trustedTenantId) {
-        records.push(r);
-      }
-    });
 
-    if (isGlobalRole || isStudent) {
-      LiveClassesController.classroomAttendanceMap.forEach((entries, classId) => {
-        (entries || []).forEach((e: any) => {
-          if (isStudent && e.studentId !== req.user.sub) return;
-          records.push({
-            id: `att-${classId}-${e.studentId}`,
-            classId,
-            studentId: e.studentId,
-            studentName: e.studentName,
-            studentRollNo: e.regNo || e.studentId,
-            status: e.status || 'PRESENT',
-            stayMins: e.stayMinutes || 1,
-            durationMins: e.stayMinutes || 1,
-            date: e.lastActiveAt || e.joinedAt || new Date().toISOString(),
-          });
-        });
-      });
-    }
+
+
 
     const dbWhere: any = isStudent
       ? { studentUserId: req.user.sub }
@@ -4883,15 +4814,20 @@ export class PortalsDataController {
     if (!allowedRoles.includes(userRole)) {
       throw new ForbiddenException('Insufficient permissions to create career webinars.');
     }
+    const title = String(payload?.title || '').trim();
+    const speaker = String(payload?.speaker || '').trim();
+    if (!title || !speaker) {
+      throw new BadRequestException('Webinar title and speaker are required.');
+    }
     await this.ensureCareerTables();
     const mode = payload?.mode === 'RECORDED_FREE' ? 'RECORDED_FREE' : 'LIVE_FREE';
     const webinar = {
       id: `web-${Date.now()}`,
-      title: payload?.title || 'Career Upskill Webinar',
-      speaker: payload?.speaker || 'ISML Faculty',
-      courseName: payload?.courseName || 'All Courses',
+      title,
+      speaker,
+      courseName: payload?.courseName ? String(payload.courseName).trim() : 'All Courses',
       date: payload?.date || new Date().toISOString(),
-      duration: payload?.duration || '60 mins',
+      duration: payload?.duration ? String(payload.duration).trim() : null,
       mode,
       status: mode === 'RECORDED_FREE' ? 'RECORDED' : 'UPCOMING',
       meetingUrl: payload?.meetingUrl || '',
@@ -5005,7 +4941,10 @@ export class PortalsDataController {
       if (!req.user?.sub) throw new ForbiddenException('Missing student identity.');
       payload = { ...payload, studentId: req.user.sub };
     }
-    const key = payload?.studentId || 'default-student';
+    const key = userRole === 'STUDENT' ? req.user.sub : (payload?.studentId || req.user?.sub);
+    if (!key) {
+      throw new BadRequestException('studentId is required.');
+    }
     let aiReview = 'Resume uploaded successfully! Add quantifiable achievements and language proficiency levels (e.g., DELF A2 / JLPT N5) to boost ATS match.';
     const geminiKey = process.env.GEMINI_API_KEY;
     if (geminiKey && payload?.summaryText) {
@@ -5028,14 +4967,19 @@ export class PortalsDataController {
       } catch { }
     }
 
+    const fileName = String(payload?.fileName || '').trim();
+    const fileDataUrl = String(payload?.fileDataUrl || '').trim();
+    if (!fileName || !fileDataUrl) {
+      throw new BadRequestException('fileName and fileDataUrl are required.');
+    }
     const record = {
       id: `res-${Date.now()}`,
       studentId: key,
-      studentName: payload?.studentName || 'Student',
-      fileName: payload?.fileName || 'resume.pdf',
-      fileSize: payload?.fileSize || 0,
-      fileDataUrl: payload?.fileDataUrl || '',
-      targetRole: payload?.targetRole || 'Language & Global Operations',
+      studentName: payload?.studentName ? String(payload.studentName).trim() : null,
+      fileName,
+      fileSize: Number(payload?.fileSize) || 0,
+      fileDataUrl,
+      targetRole: payload?.targetRole ? String(payload.targetRole).trim() : null,
       uploadedAt: new Date().toISOString(),
       aiReview,
     };
@@ -5075,8 +5019,23 @@ export class PortalsDataController {
     }
     const effectiveStudentId = userRole === 'STUDENT' ? req.user.sub : studentId;
 
+    const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
+    const jwtTenantId = req.user?.campusId || req.user?.tenantId;
+    if (!isGlobalRole && userRole !== 'STUDENT' && !jwtTenantId) {
+      throw new ForbiddenException('Missing tenant context.');
+    }
+
     await this.ensureCareerTables();
     try {
+      if (effectiveStudentId && !isGlobalRole && userRole !== 'STUDENT') {
+        const stu = await this.prisma.users.findUnique({
+          where: { id: effectiveStudentId },
+          select: { id: true, tenantId: true },
+        });
+        if (stu && stu.tenantId !== jwtTenantId) {
+          throw new ForbiddenException('Cannot view career applications for another tenant.');
+        }
+      }
       const rows: any[] = effectiveStudentId
         ? await this.prisma.$queryRawUnsafe(
           `SELECT id, student_id AS "studentId", job_id AS "jobId", title, company, source, url, status, applied_at AS "appliedAt" FROM career_applications WHERE student_id = $1 ORDER BY applied_at DESC`,
@@ -5085,8 +5044,18 @@ export class PortalsDataController {
         : await this.prisma.$queryRawUnsafe(
           `SELECT id, student_id AS "studentId", job_id AS "jobId", title, company, source, url, status, applied_at AS "appliedAt" FROM career_applications ORDER BY applied_at DESC`,
         );
+      if (!effectiveStudentId && !isGlobalRole) {
+        const tenantStudents = await this.prisma.users.findMany({
+          where: { tenantId: jwtTenantId, userType: 'STUDENT' },
+          select: { id: true },
+        });
+        const allowedIds = new Set(tenantStudents.map((s: any) => s.id));
+        const filtered = rows.filter((r: any) => allowedIds.has(r.studentId));
+        return { status: 'success', total: filtered.length, data: filtered };
+      }
       return { status: 'success', total: rows.length, data: rows };
-    } catch {
+    } catch (e: any) {
+      if (e instanceof ForbiddenException) throw e;
       throw new ServiceUnavailableException('Unable to load career applications.');
     }
   }
@@ -5107,14 +5076,19 @@ export class PortalsDataController {
       throw new BadRequestException('studentId is required.');
     }
 
+    const title = String(payload?.title || '').trim();
+    const company = String(payload?.company || '').trim();
+    if (!title || !company) {
+      throw new BadRequestException('Job title and company are required.');
+    }
     await this.ensureCareerTables();
     const app = {
       id: `app-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       studentId: effectiveStudentId,
       jobId: payload?.jobId || '',
-      title: payload?.title || 'Role',
-      company: payload?.company || 'Company',
-      source: payload?.source || 'Portal',
+      title,
+      company,
+      source: payload?.source || 'DIRECT',
       url: payload?.url || '',
       status: 'APPLIED',
       appliedAt: new Date().toISOString(),
@@ -5262,7 +5236,10 @@ export class PortalsDataController {
 
     const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
     const trustedTenantId = req.user?.campusId || req.user?.tenantId;
-    if (!isGlobalRole && resource.tenantId && trustedTenantId && resource.tenantId !== trustedTenantId) {
+    if (!isGlobalRole && !trustedTenantId) {
+      throw new ForbiddenException('Missing tenant context.');
+    }
+    if (!isGlobalRole && resource.tenantId && resource.tenantId !== trustedTenantId) {
       throw new ForbiddenException('Cannot confirm material for another tenant.');
     }
 
@@ -5337,8 +5314,10 @@ export class PortalsDataController {
     if (!isGlobalRole && !isCampusAdmin && userRole !== 'STUDENT') {
       throw new ForbiddenException('Access denied for this role.');
     }
-
-    if (!isGlobalRole && resource.tenantId && trustedTenantId && resource.tenantId !== trustedTenantId) {
+    if (!isGlobalRole && !trustedTenantId) {
+      throw new ForbiddenException('Missing tenant context.');
+    }
+    if (!isGlobalRole && resource.tenantId && resource.tenantId !== trustedTenantId) {
       throw new ForbiddenException('Access denied for this tenant resource.');
     }
 

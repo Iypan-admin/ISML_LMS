@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ForbiddenException, BadRequestException, NotFoundException } from '@nestjs/common';
+process.env.FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:3000';
 import { PortalsDataController } from './portals.controller';
 import { PortalsRealtimeController } from './realtime/portals-realtime.controller';
 import { RealtimeEventBusService } from '../common/realtime-event-bus.service';
@@ -174,15 +175,22 @@ describe('PortalsDataController - Batch A.1 RBAC & Tenant Isolation', () => {
   describe('Group C1.2 - Tenant-Scoped Write Endpoints', () => {
     it('submitBulkPaymentUnlock: locks COLLEGE_ADMIN to JWT campusId and allows FINANCE', async () => {
       mockPrisma.collegeBulkFeePayments = {
-        create: vi.fn().mockResolvedValue({ id: 'pay-1', institutionId: 'inst-campus-1' }),
+        findFirst: vi.fn().mockResolvedValue(null),
+        create: vi.fn().mockResolvedValue({ id: 'pay-1', institutionId: 'inst-campus-1', totalStudentsCount: 10 }),
       };
+      await expect(
+        controller.submitBulkPaymentUnlock(
+          { user: { role: 'COLLEGE_ADMIN', campusId: 'inst-campus-1' } },
+          { totalStudentsCount: 10 },
+        ),
+      ).rejects.toThrow(BadRequestException);
       await controller.submitBulkPaymentUnlock(
         { user: { role: 'COLLEGE_ADMIN', campusId: 'inst-campus-1' } },
-        { totalStudentsCount: 10 },
+        { paymentReference: 'REF-100', totalStudentsCount: 10, totalAmountPaid: 50000 },
       );
       expect(mockPrisma.collegeBulkFeePayments.create).toHaveBeenCalledWith(
         expect.objectContaining({
-          data: expect.objectContaining({ institutionId: 'inst-campus-1' }),
+          data: expect.objectContaining({ institutionId: 'inst-campus-1', accessAutoUnlocked: false }),
         }),
       );
 
@@ -199,11 +207,11 @@ describe('PortalsDataController - Batch A.1 RBAC & Tenant Isolation', () => {
 
       await controller.submitBulkPaymentUnlock(
         { user: { role: 'FINANCE' } },
-        { institutionId: 'inst-amer', totalStudentsCount: 5 },
+        { institutionId: 'inst-amer', paymentReference: 'REF-FIN', totalStudentsCount: 5, totalAmountPaid: 25000 },
       );
       expect(mockPrisma.collegeBulkFeePayments.create).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          data: expect.objectContaining({ institutionId: 'inst-amer' }),
+          data: expect.objectContaining({ institutionId: 'inst-amer', accessAutoUnlocked: true }),
         }),
       );
     });
@@ -984,9 +992,11 @@ describe('PortalsDataController - Batch A.1 RBAC & Tenant Isolation', () => {
 
       await expect(controller.getRecordings({ user: { role: 'TUTOR' } })).rejects.toThrow(ForbiddenException);
       mockPrisma.recordings = { findMany: vi.fn().mockResolvedValue([]) };
-      await controller.getRecordings({ user: { role: 'TUTOR', campusId: 'inst-1' } });
+      await controller.getRecordings({ user: { role: 'TUTOR', sub: 'tut-1', campusId: 'inst-1' } });
       expect(mockPrisma.recordings.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { batch: { tenantId: 'inst-1' } } }),
+        expect.objectContaining({
+          where: { batch: { tenantId: 'inst-1', batchTutors: { some: { tutorUserId: 'tut-1' } } } },
+        }),
       );
 
       await expect(
@@ -1111,11 +1121,49 @@ describe('PortalsDataController - Batch A.1 RBAC & Tenant Isolation', () => {
         'stu-A',
       );
 
+      await expect(
+        controller.applyCareerJob(
+          { user: { role: 'STUDENT', sub: 'stu-A' } },
+          { studentId: 'stu-B', jobId: 'j-1', title: 'Dev' },
+        ),
+      ).rejects.toThrow(BadRequestException);
+
       const appRes: any = await controller.applyCareerJob(
         { user: { role: 'STUDENT', sub: 'stu-A' } },
-        { studentId: 'stu-B', jobId: 'j-1', title: 'Dev' },
+        { studentId: 'stu-B', jobId: 'j-1', title: 'Dev', company: 'Acme Corp' },
       );
       expect(appRes.data.studentId).toBe('stu-A');
+    });
+
+    it('P0 Final Hardening: strips passwordHash from GET /users, locks getStudents role, checks parent link on Razorpay, and avoids fake recording defaults', async () => {
+      mockPrisma.users = {
+        ...mockPrisma.users,
+        findMany: vi.fn().mockResolvedValue([
+          { id: 'u-1', email: 'staff@inst.edu', passwordHash: 'secret-hash', userType: 'STAFF' },
+        ]),
+      };
+      const usersRes: any = await controller.getUsers({ user: { role: 'SUPER_ADMIN' } });
+      expect(usersRes.data[0].passwordHash).toBeUndefined();
+
+      await expect(
+        controller.getStudents({ user: { role: 'STUDENT', sub: 'stu-1', campusId: 'inst-1' } }),
+      ).rejects.toThrow(ForbiddenException);
+
+      mockPrisma.batches = { findUnique: vi.fn().mockResolvedValue({ id: 'b-1', tenantId: 'inst-1' }) };
+      mockPrisma.$transaction = vi.fn(async (cb: any) => {
+        const tx = {
+          liveClasses: { create: vi.fn().mockResolvedValue({ id: 'lc-new' }) },
+          recordings: { create: vi.fn(async (arg: any) => arg.data) },
+          recordingFiles: { create: vi.fn() },
+        };
+        return cb(tx);
+      });
+      const recRes: any = await controller.createRecording(
+        { user: { role: 'TUTOR', sub: 'tut-1', campusId: 'inst-1' } },
+        { batchId: 'b-1', title: 'Pending Lecture' },
+      );
+      expect(recRes.data.recordingStatus).toBe('SCHEDULED');
+      expect(recRes.data.durationSecs).toBe(0);
     });
 
     it('P1 Queue Fix: enqueueBatch stores tenantId and same-tenant user can list/view while cross-tenant is blocked', async () => {

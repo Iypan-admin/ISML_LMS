@@ -6,9 +6,11 @@ try {
 } catch {}
 import * as express from 'express';
 import { AppModule } from './app.module';
+import { BulkNotificationQueueService } from './notifications/bulk-queue.service';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+  app.enableShutdownHooks();
 
   // Allow high-res uploads (PDFs, Audio clips, Videos, Images) up to 50MB
   app.use(express.json({ limit: '50mb' }));
@@ -61,6 +63,7 @@ async function bootstrap() {
   }
   await app.listen(port, '0.0.0.0');
   console.log(`🚀 ISML LMS Enterprise Backend running securely on port ${port}`);
+  void BulkNotificationQueueService.recoverPendingTasks().catch(() => {});
 
 
   // Instant Background Warmup: Pre-fetch critical queries so the VERY FIRST request is instant (0ms delay)

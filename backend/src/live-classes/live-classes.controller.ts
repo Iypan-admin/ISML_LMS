@@ -106,6 +106,46 @@ export class LiveClassesController {
     return LiveClassesController.waitingRoomSessions.get(cId)!;
   }
 
+  private async persistWaitingRoomEntry(classId: string, entry: JoinRequestEntry): Promise<void> {
+    try {
+      const dbStatus = entry.status === 'PENDING' ? 'WAITING' : entry.status;
+      await (this.prisma as any).$executeRawUnsafe(
+        `INSERT INTO "LiveClassWaitingRoom" ("id", "classId", "studentId", "studentName", "rollNo", "status", "requestedAt", "updatedAt")
+         VALUES ($1, $2, $3, $4, $5, $6, $7, CURRENT_TIMESTAMP)
+         ON CONFLICT ("classId", "studentId") DO UPDATE SET
+           "studentName" = EXCLUDED."studentName",
+           "rollNo" = EXCLUDED."rollNo",
+           "status" = EXCLUDED."status",
+           "updatedAt" = CURRENT_TIMESTAMP`,
+        `${classId}:${entry.studentId}`,
+        String(classId),
+        String(entry.studentId),
+        String(entry.studentName || 'Student'),
+        String(entry.regNo || ''),
+        dbStatus,
+        new Date(entry.requestedAt || Date.now()),
+      );
+    } catch {}
+  }
+
+  private async loadWaitingRoomFromDb(classId: string): Promise<JoinRequestEntry[]> {
+    try {
+      const rows: any[] = await (this.prisma as any).$queryRawUnsafe(
+        `SELECT "studentId", "studentName", "rollNo", "status", "requestedAt" FROM "LiveClassWaitingRoom" WHERE "classId" = $1 ORDER BY "requestedAt" ASC`,
+        String(classId),
+      );
+      return rows.map((r) => ({
+        studentId: r.studentId,
+        studentName: r.studentName,
+        regNo: r.rollNo || r.studentId,
+        status: r.status === 'WAITING' ? 'PENDING' : r.status,
+        requestedAt: r.requestedAt ? new Date(r.requestedAt).toISOString() : new Date().toISOString(),
+      }));
+    } catch {
+      return [];
+    }
+  }
+
   @Get()
   async getLiveClasses(@Query('campusId') campusId?: string, @Query('role') role?: string) {
     const key = `live_classes_list_${campusId || 'ALL'}_${role || 'ALL'}`;
@@ -359,7 +399,7 @@ export class LiveClassesController {
       },
     };
 
-    PortalsDataController.inMemoryApprovals.unshift(liveClassApprovalRequest);
+
 
     // Try saving in Prisma PostgreSQL if available
     try {
@@ -459,9 +499,16 @@ export class LiveClassesController {
 
     // Save Live Class session with recorded material, whiteboards, and chats into Supabase & VOD Archive
     try {
+      await this.ensureActiveStateLoaded(id);
       const currentContent = LiveClassesController.classroomContentMap.get(id) || null;
       const currentChats = LiveClassesController.classroomChatMap.get(id) || [];
       const currentAttendance = LiveClassesController.classroomAttendanceMap.get(id) || [];
+      LiveClassesController.classroomContentMap.delete(id);
+      LiveClassesController.classroomChatMap.delete(id);
+      LiveClassesController.classroomPermissionsMap.delete(id);
+      (this.prisma as any)
+        .$executeRawUnsafe('DELETE FROM "LiveClassActiveStates" WHERE "classId" = $1', String(id))
+        .catch(() => {});
 
       // Determine real dynamic storage object path for the ended class
       const batchId = item?.batchId || item?.batchCode || 'batch-general';
@@ -526,9 +573,9 @@ export class LiveClassesController {
               recordingId: rec.id,
               r2StorageKey: `supabase-recordings/${rec.id}.mp4`,
               fileType: 'MP4_VIDEO',
-              fileSizeBytes: BigInt(280000000),
+              fileSizeBytes: BigInt(0),
               signedUrl: recordingItem.videoUrl,
-              resolution: '1080p',
+              resolution: null,
             },
           });
         }
@@ -763,6 +810,7 @@ export class LiveClassesController {
       if (body.studentName) existing.studentName = body.studentName;
       if (body.regNo) existing.regNo = body.regNo;
 
+      await this.persistWaitingRoomEntry(id, existing);
       PortalsDataController.broadcastEvent('STUDENT_JOIN_REQUEST', {
         classId: id,
         student: existing,
@@ -773,12 +821,13 @@ export class LiveClassesController {
 
     const entry: JoinRequestEntry = {
       studentId: sId,
-      studentName: body.studentName || 'Student Learner',
+      studentName: body.studentName || 'Student',
       regNo: body.regNo || `REG-${sId.slice(-4)}`,
       status: 'PENDING',
       requestedAt: new Date().toISOString(),
     };
     classMap.set(sId, entry);
+    await this.persistWaitingRoomEntry(id, entry);
 
     // Broadcast Realtime SSE Event so Tutor Dashboard plays Ding sound & opens Admission Bar
     PortalsDataController.broadcastEvent('STUDENT_JOIN_REQUEST', {
@@ -792,7 +841,12 @@ export class LiveClassesController {
   @Get(':id/join-status')
   async getJoinStatus(@Param('id') id: string, @Query('studentId') studentId: string) {
     const classMap = this.getWaitingMap(id);
-    const entry = classMap.get(String(studentId));
+    let entry = classMap.get(String(studentId));
+    if (!entry) {
+      const dbEntries = await this.loadWaitingRoomFromDb(id);
+      for (const e of dbEntries) classMap.set(e.studentId, e);
+      entry = classMap.get(String(studentId));
+    }
     return {
       status: 'success',
       data: entry || { status: 'NONE' },
@@ -802,6 +856,10 @@ export class LiveClassesController {
   @Get(':id/join-requests')
   async getJoinRequests(@Param('id') id: string) {
     const classMap = this.getWaitingMap(id);
+    if (classMap.size === 0) {
+      const dbEntries = await this.loadWaitingRoomFromDb(id);
+      for (const e of dbEntries) classMap.set(e.studentId, e);
+    }
     return {
       status: 'success',
       data: Array.from(classMap.values()),
@@ -827,6 +885,7 @@ export class LiveClassesController {
       entry.status = 'APPROVED';
       entry.admittedAt = new Date().toISOString();
     }
+    await this.persistWaitingRoomEntry(id, entry);
 
     PortalsDataController.broadcastEvent('STUDENT_ADMITTED', {
       classId: id,
@@ -844,6 +903,7 @@ export class LiveClassesController {
       if (entry.status === 'PENDING') {
         entry.status = 'APPROVED';
         entry.admittedAt = new Date().toISOString();
+        await this.persistWaitingRoomEntry(id, entry);
         count++;
       }
     }
@@ -869,6 +929,7 @@ export class LiveClassesController {
       entry.status = 'REJECTED';
       entry.rejectedAt = new Date().toISOString();
     }
+    await this.persistWaitingRoomEntry(id, entry);
 
     PortalsDataController.broadcastEvent('STUDENT_REJECTED', {
       classId: id,
@@ -897,6 +958,15 @@ export class LiveClassesController {
         removedId = entry.studentId;
       }
     }
+    if (removedId || sId) {
+      try {
+        await (this.prisma as any).$executeRawUnsafe(
+          `DELETE FROM "LiveClassWaitingRoom" WHERE "classId" = $1 AND "studentId" = $2`,
+          String(id),
+          String(removedId || sId),
+        );
+      } catch {}
+    }
 
     PortalsDataController.broadcastEvent('STUDENT_CANCEL_JOIN', {
       classId: id,
@@ -915,7 +985,60 @@ export class LiveClassesController {
   private static classroomChatMap: Map<string, any[]> = new Map();
   public static classroomAttendanceMap: Map<string, any[]> = new Map();
   // Room Permissions Map (Lead Tutor controls if students can turn on Mic & Video)
-  private static classroomPermissionsMap: Map<string, { allowStudentMic: boolean; allowStudentVideo: boolean }> = new Map();
+  public static classroomPermissionsMap: Map<string, { allowStudentMic: boolean; allowStudentVideo: boolean }> = new Map();
+
+  private async ensureActiveStateLoaded(classId: string): Promise<void> {
+    const cId = String(classId);
+    if (
+      LiveClassesController.classroomContentMap.has(cId) ||
+      LiveClassesController.classroomChatMap.has(cId) ||
+      LiveClassesController.classroomPermissionsMap.has(cId)
+    ) {
+      return;
+    }
+    try {
+      const rows: any[] = await (this.prisma as any).$queryRawUnsafe(
+        `SELECT "sharedContent", "messages", "permissions" FROM "LiveClassActiveStates" WHERE "classId" = $1 LIMIT 1`,
+        cId,
+      );
+      if (rows[0]) {
+        if (rows[0].sharedContent) {
+          const sc = typeof rows[0].sharedContent === 'string' ? JSON.parse(rows[0].sharedContent) : rows[0].sharedContent;
+          if (sc) LiveClassesController.classroomContentMap.set(cId, sc);
+        }
+        if (rows[0].messages) {
+          const msgs = typeof rows[0].messages === 'string' ? JSON.parse(rows[0].messages) : rows[0].messages;
+          if (Array.isArray(msgs)) LiveClassesController.classroomChatMap.set(cId, msgs);
+        }
+        if (rows[0].permissions) {
+          const perms = typeof rows[0].permissions === 'string' ? JSON.parse(rows[0].permissions) : rows[0].permissions;
+          if (perms) LiveClassesController.classroomPermissionsMap.set(cId, perms);
+        }
+      }
+    } catch {}
+  }
+
+  private async persistActiveState(classId: string): Promise<void> {
+    const cId = String(classId);
+    const sharedContent = LiveClassesController.classroomContentMap.get(cId) || null;
+    const messages = LiveClassesController.classroomChatMap.get(cId) || [];
+    const permissions = LiveClassesController.classroomPermissionsMap.get(cId) || { allowStudentMic: false, allowStudentVideo: false };
+    try {
+      await (this.prisma as any).$executeRawUnsafe(
+        `INSERT INTO "LiveClassActiveStates" ("classId", "sharedContent", "messages", "permissions", "updatedAt")
+         VALUES ($1, $2::jsonb, $3::jsonb, $4::jsonb, CURRENT_TIMESTAMP)
+         ON CONFLICT ("classId") DO UPDATE SET
+           "sharedContent" = EXCLUDED."sharedContent",
+           "messages" = EXCLUDED."messages",
+           "permissions" = EXCLUDED."permissions",
+           "updatedAt" = CURRENT_TIMESTAMP`,
+        cId,
+        sharedContent ? JSON.stringify(sharedContent) : null,
+        JSON.stringify(messages),
+        JSON.stringify(permissions),
+      );
+    } catch {}
+  }
 
   private static deletedRecordingIds: Set<string> = new Set([
     'c1b75e6a-87b6-49f3-906f-a3e68ca3683e',
@@ -1095,6 +1218,7 @@ export class LiveClassesController {
 
   @Get(':id/interactive-state')
   async getInteractiveState(@Param('id') id: string) {
+    await this.ensureActiveStateLoaded(id);
     const sharedContent = LiveClassesController.classroomContentMap.get(id) || null;
     const messages = LiveClassesController.classroomChatMap.get(id) || [];
     let attendance = LiveClassesController.classroomAttendanceMap.get(id) || [];
@@ -1140,6 +1264,7 @@ export class LiveClassesController {
     } else {
       LiveClassesController.classroomContentMap.set(id, content);
     }
+    await this.persistActiveState(id);
 
     PortalsDataController.broadcastEvent('CLASSROOM_CONTENT_SHARED', {
       classId: id,
@@ -1164,6 +1289,7 @@ export class LiveClassesController {
     @Param('id') id: string,
     @Body() body: { senderId: string; senderName: string; role: string; text: string }
   ) {
+    await this.ensureActiveStateLoaded(id);
     if (!LiveClassesController.classroomChatMap.has(id)) {
       LiveClassesController.classroomChatMap.set(id, []);
     }
@@ -1184,6 +1310,7 @@ export class LiveClassesController {
       moderatedAt: null,
     };
     msgs.push(msg);
+    await this.persistActiveState(id);
 
     PortalsDataController.broadcastEvent('CLASSROOM_CHAT_MESSAGE', {
       classId: id,
@@ -1199,6 +1326,7 @@ export class LiveClassesController {
     @Param('msgId') msgId: string,
     @Body() body: { moderatorName?: string; note?: string }
   ) {
+    await this.ensureActiveStateLoaded(id);
     const msgs = LiveClassesController.classroomChatMap.get(id) || [];
     const targetMsg = msgs.find((m: any) => m.id === msgId);
     if (!targetMsg) {
@@ -1211,6 +1339,7 @@ export class LiveClassesController {
     if (body.note) {
       targetMsg.moderatorNote = body.note;
     }
+    await this.persistActiveState(id);
 
     PortalsDataController.broadcastEvent('CLASSROOM_CHAT_FORWARDED_TO_LEAD', {
       classId: id,
@@ -1307,12 +1436,14 @@ export class LiveClassesController {
     @Param('id') id: string,
     @Body() body: { allowStudentMic?: boolean; allowStudentVideo?: boolean; role?: string }
   ) {
+    await this.ensureActiveStateLoaded(id);
     const current = LiveClassesController.classroomPermissionsMap.get(id) || { allowStudentMic: false, allowStudentVideo: false };
     
     if (body.allowStudentMic !== undefined) current.allowStudentMic = Boolean(body.allowStudentMic);
     if (body.allowStudentVideo !== undefined) current.allowStudentVideo = Boolean(body.allowStudentVideo);
     
     LiveClassesController.classroomPermissionsMap.set(id, current);
+    await this.persistActiveState(id);
 
     // Broadcast permission change immediately to all students in room
     PortalsDataController.broadcastEvent('CLASSROOM_PERMISSIONS_UPDATED', {

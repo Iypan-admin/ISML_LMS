@@ -9,7 +9,7 @@ import { EmailNotificationService } from './email-notification.service';
 
 let queuePrisma: PrismaClient | null = null;
 function getQueuePrisma(): PrismaClient | null {
-  if (process.env.VITEST || process.env.NODE_ENV === 'test') return null;
+  if ((process.env.VITEST || process.env.NODE_ENV === 'test') && process.env.RUN_LIVE_E2E !== 'true') return null;
   if (!queuePrisma) {
     try {
       queuePrisma = new PrismaClient();
@@ -79,13 +79,60 @@ export class BulkNotificationQueueService {
     };
 
     BulkNotificationQueueService.tasks.set(taskId, task);
-    BulkNotificationQueueService.persistTask(task);
-    console.log(`[BULK QUEUE] Task ${taskId} enqueued (${recipients.length} recipients)`);
+    void BulkNotificationQueueService.persistTaskAsync(task);
 
     // Kick off worker loop asynchronously
     BulkNotificationQueueService.triggerWorker();
 
     return task;
+  }
+
+  /**
+   * Recover QUEUED or abandoned PROCESSING tasks from PostgreSQL after restart.
+   */
+  public static async recoverPendingTasks(): Promise<number> {
+    const prisma = getQueuePrisma();
+    if (!prisma) return 0;
+    try {
+      const rows: any[] = await prisma.$queryRawUnsafe(
+        `SELECT * FROM "BulkDispatchTasks" WHERE "status" IN ('QUEUED', 'PROCESSING') ORDER BY "createdAt" ASC LIMIT 50`,
+      );
+      let recovered = 0;
+      for (const row of rows) {
+        const recipients = Array.isArray(row.recipients)
+          ? row.recipients
+          : typeof row.recipients === 'string'
+            ? JSON.parse(row.recipients)
+            : [];
+        const logs = Array.isArray(row.logs)
+          ? row.logs
+          : typeof row.logs === 'string'
+            ? JSON.parse(row.logs)
+            : [];
+        const task: DispatchTask = {
+          id: row.id,
+          tenantId: row.tenantId || undefined,
+          batchRef: row.batchRef,
+          totalRecipients: Number(row.totalRecipients) || recipients.length,
+          processedCount: Number(row.processedCount) || 0,
+          successCount: Number(row.successCount) || 0,
+          failedCount: Number(row.failedCount) || 0,
+          status: 'QUEUED',
+          startedAt: row.startedAt || undefined,
+          completedAt: row.completedAt || undefined,
+          recipients,
+          logs: [...logs, `[${new Date().toISOString()}] Recovered pending task after server restart.`],
+        };
+        BulkNotificationQueueService.tasks.set(task.id, task);
+        recovered++;
+      }
+      if (recovered > 0) {
+        BulkNotificationQueueService.triggerWorker();
+      }
+      return recovered;
+    } catch {
+      return 0;
+    }
   }
 
   /**
@@ -100,11 +147,11 @@ export class BulkNotificationQueueService {
     return tenantId ? all.filter((t) => t.tenantId === tenantId) : all;
   }
 
-  private static persistTask(task: DispatchTask): void {
+  private static async persistTaskAsync(task: DispatchTask): Promise<void> {
     const prisma = getQueuePrisma();
     if (!prisma) return;
-    prisma
-      .$executeRawUnsafe(
+    try {
+      await prisma.$executeRawUnsafe(
         `INSERT INTO "BulkDispatchTasks" ("id", "tenantId", "batchRef", "totalRecipients", "processedCount", "successCount", "failedCount", "status", "startedAt", "completedAt", "recipients", "logs", "updatedAt")
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12::jsonb, CURRENT_TIMESTAMP)
          ON CONFLICT ("id") DO UPDATE SET
@@ -128,8 +175,8 @@ export class BulkNotificationQueueService {
         task.completedAt || null,
         JSON.stringify(task.recipients || []),
         JSON.stringify(task.logs || []),
-      )
-      .catch(() => {});
+      );
+    } catch {}
   }
 
   /**
@@ -154,6 +201,7 @@ export class BulkNotificationQueueService {
     task.status = 'PROCESSING';
     task.startedAt = new Date().toISOString();
     task.logs.push(`[${new Date().toISOString()}] Started rate-limited background credential dispatcher.`);
+    await BulkNotificationQueueService.persistTaskAsync(task);
 
     const total = task.recipients.length;
     let offset = 0;
@@ -229,6 +277,7 @@ export class BulkNotificationQueueService {
     task.logs.push(
       `[${new Date().toISOString()}] Successfully completed dispatch to ${task.successCount}/${task.totalRecipients} recipients.`
     );
+    await BulkNotificationQueueService.persistTaskAsync(task);
     console.log(`[BULK QUEUE] Task ${task.id} finished: ${task.successCount} sent.`);
   }
 }
