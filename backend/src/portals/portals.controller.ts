@@ -588,16 +588,24 @@ export class PortalsDataController {
       }
     }
 
+    const normalizedStatus = String(body?.action || '').toUpperCase().startsWith('APPROV')
+      ? 'APPROVED'
+      : String(body?.action || '').toUpperCase().startsWith('REJECT')
+        ? 'REJECTED'
+        : String(body?.action || '').toUpperCase();
+
     try {
       await this.prisma.approvalRequests.update({
         where: { id },
         data: {
-          currentStatus: body.action,
-          reviewerRemarks: body.remarks,
+          currentStatus: normalizedStatus as any,
+          reviewerRemarks: body?.remarks,
           reviewedAt: new Date(),
         },
-      }).catch(() => null);
-    } catch { }
+      });
+    } catch {
+      throw new ServiceUnavailableException('Unable to update approval status.');
+    }
 
     PortalsDataController.broadcastEvent('APPROVAL_REVIEWED', { id, action: body.action, item });
     PortalsDataController.broadcastEvent('COURSES_UPDATED');
