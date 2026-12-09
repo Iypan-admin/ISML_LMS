@@ -908,67 +908,58 @@ export class PortalsDataController {
       : jwtTenantId;
 
     const pg = this.parsePagination(page, limit, cursor);
-    const key = `courses_master_${effectiveTenantId || 'ALL'}_p${pg.page}_l${pg.limit}_c${pg.cursor || 'none'}`;
-    const result = await BackendCacheService.getOrFetch(
-      key,
-      async () => {
-        try {
-          const where = effectiveTenantId ? { tenantId: effectiveTenantId } : undefined;
-          const [dbData, total] = await Promise.all([
-            this.prisma.courses.findMany({
-              where,
-              include: { language: true },
-              orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-              take: pg.limit + 1,
-              skip: pg.skip,
-              ...(pg.cursor ? { cursor: { id: pg.cursor } } : {}),
-            }),
-            this.prisma.courses.count({ where }),
-          ]);
+    try {
+      const where = effectiveTenantId ? { tenantId: effectiveTenantId } : undefined;
+      const [dbData, total] = await Promise.all([
+        this.prisma.courses.findMany({
+          where,
+          include: { language: true },
+          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+          take: pg.limit + 1,
+          skip: pg.skip,
+          ...(pg.cursor ? { cursor: { id: pg.cursor } } : {}),
+        }),
+        this.prisma.courses.count({ where }),
+      ]);
 
-          const hasMore = dbData.length > pg.limit;
-          const sliced = hasMore ? dbData.slice(0, pg.limit) : dbData;
-          const nextCursor = hasMore && sliced.length > 0 ? sliced[sliced.length - 1].id : null;
+      const hasMore = dbData.length > pg.limit;
+      const sliced = hasMore ? dbData.slice(0, pg.limit) : dbData;
+      const nextCursor = hasMore && sliced.length > 0 ? sliced[sliced.length - 1].id : null;
 
-          const mapped = sliced.map((c: any) => ({
-            id: c.id,
-            code: c.code,
-            name: c.name,
-            collegeId: c.tenantId || '',
-            collegeName: '',
-            department: 'Languages & Humanities',
-            program: `${c.teachingHours || 80}h Track`,
-            duration: '90 Days',
-            durationDays: 90,
-            durationType: '3_MONTHS',
-            academicYear: '2026–2027',
-            facultyName: 'Lead Academic Faculty',
-            substituteTutors: [],
-            doubtSupportTutor: undefined,
-            enrolledStudents: 0,
-            completionRate: 0,
-            courseFee: 0,
-            status: c.status || 'PUBLISHED',
-            createdAt: c.createdAt,
-          }));
-          return { items: mapped, total, hasMore, nextCursor };
-        } catch {
-          return { items: [], total: 0, hasMore: false, nextCursor: null };
-        }
-      },
-      undefined,
-      60000
-    );
+      const mapped = sliced.map((c: any) => ({
+        id: c.id,
+        code: c.code,
+        name: c.name,
+        collegeId: c.tenantId || '',
+        collegeName: '',
+        department: 'Languages & Humanities',
+        program: `${c.teachingHours || 80}h Track`,
+        duration: '90 Days',
+        durationDays: 90,
+        durationType: '3_MONTHS',
+        academicYear: '2026–2027',
+        facultyName: 'Lead Academic Faculty',
+        substituteTutors: [],
+        doubtSupportTutor: undefined,
+        enrolledStudents: 0,
+        completionRate: 0,
+        courseFee: 0,
+        status: c.status || 'PUBLISHED',
+        createdAt: c.createdAt,
+      }));
 
-    return {
-      status: 'success',
-      total: result.total,
-      page: pg.page,
-      limit: pg.limit,
-      hasMore: result.hasMore,
-      nextCursor: result.nextCursor,
-      data: result.items,
-    };
+      return {
+        status: 'success',
+        total,
+        page: pg.page,
+        limit: pg.limit,
+        hasMore,
+        nextCursor,
+        data: mapped,
+      };
+    } catch {
+      throw new ServiceUnavailableException('Unable to load courses.');
+    }
   }
 
   // 4. Sales Manager Admissions (Direct Live Fetch from Database)
