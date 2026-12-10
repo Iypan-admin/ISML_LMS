@@ -11,6 +11,7 @@ import FinanceManagerAppShell from "@/components/finance-manager/layout/FinanceM
 import { ToastProvider } from "@/context/ToastContext";
 import { CollegeProvider } from "@/context/CollegeContext";
 import StudentAccessLockGuard from "@/components/student/StudentAccessLockGuard";
+import { getTabUser } from "@/lib/tabSession";
 
 const ROLE_HOME: Record<string, string> = {
   STUDENT: "/dashboard",
@@ -48,9 +49,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
     const enforcePortalRole = () => {
       try {
-        const raw = localStorage.getItem("isml_user");
-        if (!raw) return;
-        const user = JSON.parse(raw);
+        const user = getTabUser();
+        if (!user) return;
         const role = String(user?.role || user?.userType || "").toUpperCase();
         if (!role) return;
 
@@ -81,8 +81,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     };
 
     enforcePortalRole();
-    window.addEventListener("storage", enforcePortalRole);
-    return () => window.removeEventListener("storage", enforcePortalRole);
   }, [pathname, isAuthPage, router]);
 
   if (isAuthPage) {

@@ -668,24 +668,24 @@ export default function StudentAssignmentsStudioPage() {
                     </h2>
                   </div>
 
-                  {/* Speaking Lab: Premium AI Speaking Agent Launch Card */}
+                  {/* Speaking Lab: 1-on-1 AI Speaking Coach Launch Card */}
                   {activeLab === "speaking" && (
-                    <div className="rounded-2xl border border-violet-200 bg-gradient-to-br from-violet-50 to-indigo-50 p-5">
+                    <div className="rounded-2xl border border-rose-200 bg-gradient-to-br from-rose-50/80 via-white to-red-50/60 p-5 shadow-xs">
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <div>
-                          <h3 className="text-sm font-bold text-violet-950">
-                            AI Speaking Agent
+                          <h3 className="text-sm font-extrabold text-rose-950">
+                            1-on-1 AI Speaking Coach
                           </h3>
-                          <p className="mt-0.5 text-xs text-violet-800">
-                            Practice pronunciation, fluency, and live conversation for this session.
+                          <p className="mt-0.5 text-xs text-rose-800/90">
+                            Talk live with your personal AI language coach — practice real-time 1-on-1 conversation, fluency, and confidence.
                           </p>
                         </div>
                         <Link
                           href="/speaking-practice"
-                          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-violet-700"
+                          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-rose-700"
                         >
                           <Sparkles className="h-4 w-4" />
-                          Practice with AI Speaking Agent
+                          Start 1-on-1 AI Coach Session →
                         </Link>
                       </div>
                     </div>

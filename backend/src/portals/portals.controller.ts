@@ -4244,6 +4244,204 @@ export class PortalsDataController {
     };
   }
 
+  @UseGuards(JwtAuthGuard)
+  @Get('assignments')
+  async getLsrwAssignments(@Req() req: any) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const userId = req.user?.sub;
+    const tenantId = req.user?.tenantId;
+
+    const where: any = {};
+    if (userRole === 'STUDENT') {
+      where.studentUserId = userId;
+    } else if (userRole === 'TUTOR') {
+      const [tutorBatches, liveTutorClasses] = await Promise.all([
+        this.prisma.batchTutors.findMany({ where: { tutorUserId: userId }, select: { batchId: true } }),
+        this.prisma.liveClasses.findMany({ where: { mainTutorUserId: userId }, select: { batchId: true } }),
+      ]);
+      const batchIds = Array.from(
+        new Set([...tutorBatches.map((b) => b.batchId), ...liveTutorClasses.map((l) => l.batchId)].filter(Boolean)),
+      );
+      if (batchIds.length > 0) {
+        where.assignment = { batchId: { in: batchIds } };
+      } else if (tenantId) {
+        where.tenantId = tenantId;
+      } else {
+        return { status: 'success', data: [] };
+      }
+    } else if (tenantId && userRole !== 'SUPER_ADMIN') {
+      where.tenantId = tenantId;
+    }
+
+    const submissions = await this.prisma.assignmentSubmissions.findMany({
+      where,
+      include: {
+        assignment: { select: { id: true, title: true, description: true, batchId: true, totalMarks: true } },
+        files: true,
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    const studentIds = Array.from(new Set(submissions.map((s) => s.studentUserId).filter(Boolean)));
+    const students = studentIds.length > 0
+      ? await this.prisma.users.findMany({
+          where: { id: { in: studentIds } },
+          select: { id: true, firstName: true, lastName: true, email: true },
+        })
+      : [];
+    const studentMap = new Map(
+      students.map((u) => [u.id, { name: `${u.firstName || ''} ${u.lastName || ''}`.trim() || u.email, email: u.email }]),
+    );
+
+    const data = submissions.map((s) => {
+      const stu = studentMap.get(s.studentUserId);
+      const titleParts = (s.assignment?.title || '').split('::');
+      const sessionNumMatch = (s.assignment?.title || '').match(/Session\s+(\d+)/i);
+      const skillMatch = (s.assignment?.title || '').match(/(LISTENING|READING|WRITING|SPEAKING)/i);
+      return {
+        id: s.id,
+        assignmentId: s.assignmentId,
+        studentId: s.studentUserId,
+        studentName: stu?.name || 'Student',
+        studentEmail: stu?.email || '',
+        title: titleParts[0] || s.assignment?.title || 'LSRW Lab',
+        sessionNumber: sessionNumMatch ? Number(sessionNumMatch[1]) : 1,
+        skillType: skillMatch ? skillMatch[1].toUpperCase() : 'WRITING',
+        answerText: s.submittedText || '',
+        submittedText: s.submittedText || '',
+        fileUrl: s.files?.[0]?.r2Key || null,
+        status: s.submissionStatus,
+        score: Number(s.obtainedMarks || 0),
+        obtainedMarks: Number(s.obtainedMarks || 0),
+        feedback: s.tutorFeedback || '',
+        createdAt: s.createdAt,
+        submittedAt: s.createdAt,
+      };
+    });
+
+    return { status: 'success', total: data.length, data };
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('assignments')
+  async submitLsrwAssignment(@Req() req: any, @Body() payload: any) {
+    const userId = req.user?.sub;
+    const tenantId = req.user?.tenantId;
+    const sessionNumber = Number(payload?.sessionNumber) || 1;
+    const skillType = String(payload?.skillType || 'WRITING').toUpperCase();
+    const answerText = String(payload?.answerText || payload?.submittedText || payload?.responseText || '').trim();
+    const fileUrl = payload?.fileUrl ? String(payload.fileUrl).trim() : null;
+
+    if (!answerText && !fileUrl) {
+      throw new BadRequestException('Please provide an answer or upload a file.');
+    }
+
+    const enrollment = await this.prisma.studentBatchEnrollments.findFirst({
+      where: { studentUserId: userId },
+      select: { batchId: true },
+    });
+    const batch = enrollment?.batchId
+      ? await this.prisma.batches.findUnique({ where: { id: enrollment.batchId }, select: { id: true, tenantId: true } })
+      : await this.prisma.batches.findFirst({ where: tenantId ? { tenantId } : undefined, select: { id: true, tenantId: true } });
+
+    if (!batch) {
+      throw new BadRequestException('No active batch found for assignment submission.');
+    }
+
+    const effectiveTenantId = tenantId || batch.tenantId || 'default';
+    const assignmentTitle = `Session ${sessionNumber} — ${skillType} Lab`;
+
+    let assignment = await this.prisma.assignments.findFirst({
+      where: { batchId: batch.id, title: assignmentTitle },
+    });
+    if (!assignment) {
+      assignment = await this.prisma.assignments.create({
+        data: {
+          tenantId: effectiveTenantId,
+          batchId: batch.id,
+          title: assignmentTitle,
+          description: `${skillType} practice submission for Session ${sessionNumber}`,
+          dueDate: new Date(Date.now() + 30 * 86400000),
+          status: 'PUBLISHED' as any,
+        },
+      });
+    }
+
+    const existing = await this.prisma.assignmentSubmissions.findFirst({
+      where: { assignmentId: assignment.id, studentUserId: userId },
+    });
+
+    let submission;
+    if (existing) {
+      submission = await this.prisma.assignmentSubmissions.update({
+        where: { id: existing.id },
+        data: {
+          submittedText: answerText || existing.submittedText,
+          submissionStatus: 'SUBMITTED' as any,
+        },
+      });
+      if (fileUrl) {
+        await this.prisma.submissionFiles.create({
+          data: {
+            submissionId: submission.id,
+            fileName: fileUrl.split('/').pop() || 'submission-file',
+            r2Key: fileUrl,
+            fileSizeBytes: BigInt(0),
+            mimeType: 'application/octet-stream',
+          },
+        });
+      }
+    } else {
+      submission = await this.prisma.assignmentSubmissions.create({
+        data: {
+          tenantId: effectiveTenantId,
+          assignmentId: assignment.id,
+          studentUserId: userId,
+          submittedText: answerText || null,
+          submissionStatus: 'SUBMITTED' as any,
+        },
+      });
+      if (fileUrl) {
+        await this.prisma.submissionFiles.create({
+          data: {
+            submissionId: submission.id,
+            fileName: fileUrl.split('/').pop() || 'submission-file',
+            r2Key: fileUrl,
+            fileSizeBytes: BigInt(0),
+            mimeType: 'application/octet-stream',
+          },
+        });
+      }
+    }
+
+    PortalsDataController.broadcastEvent('ASSIGNMENTS_UPDATED', { submissionId: submission.id, sessionNumber, skillType });
+    return { status: 'success', data: submission };
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('assignments')
+  async gradeLsrwAssignment(@Req() req: any, @Body() payload: any) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    if (!['TUTOR', 'SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'].includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to grade assignments.');
+    }
+    const id = String(payload?.id || payload?.submissionId || '').trim();
+    if (!id) throw new BadRequestException('Submission ID is required.');
+
+    const updated = await this.prisma.assignmentSubmissions.update({
+      where: { id },
+      data: {
+        obtainedMarks: payload?.score !== undefined ? Number(payload.score) : payload?.obtainedMarks !== undefined ? Number(payload.obtainedMarks) : undefined,
+        tutorFeedback: payload?.feedback !== undefined ? String(payload.feedback) : undefined,
+        submissionStatus: 'GRADED' as any,
+        gradedByUserId: req.user?.sub,
+        gradedAt: new Date(),
+      },
+    });
+    PortalsDataController.broadcastEvent('ASSIGNMENTS_UPDATED', { submissionId: updated.id });
+    return { status: 'success', data: updated };
+  }
+
   // 13. Dynamic Courses Engine (Academic Manager, Super Admin, Tutors, Students)
 
   // ==========================================================================

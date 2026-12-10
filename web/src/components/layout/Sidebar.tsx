@@ -93,7 +93,7 @@ export default function Sidebar() {
   React.useEffect(() => {
     let hasLocalUser = false;
     try {
-      const stored = localStorage.getItem('isml_user');
+      const stored = sessionStorage.getItem('isml_user') || localStorage.getItem('isml_user');
       if (stored) {
         const u = JSON.parse(stored);
         // Only treat as student if role is STUDENT or rollNo/studentId exists, NOT an admin or finance manager role!
@@ -270,6 +270,8 @@ export default function Sidebar() {
                   onClick={() => {
                     setShowSignOutModal(false);
                     try {
+                      sessionStorage.removeItem('isml_user');
+                      sessionStorage.removeItem('isml_token');
                       localStorage.removeItem('isml_user');
                       localStorage.removeItem('isml_student_profile');
                       localStorage.removeItem('isml_token');

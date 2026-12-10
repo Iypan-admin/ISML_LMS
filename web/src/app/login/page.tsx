@@ -5,6 +5,7 @@ import React, { Suspense, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { setTabSession } from '@/lib/tabSession';
 import { 
   ShieldCheck, 
   Lock, 
@@ -447,8 +448,7 @@ function LoginPageContent() {
         const authJson = await directAuthRes.json().catch(() => null);
         if (authJson?.accessToken && authJson?.user) {
           const u = authJson.user;
-          localStorage.setItem('isml_token', authJson.accessToken);
-          localStorage.setItem('isml_user', JSON.stringify(u));
+          setTabSession(authJson.accessToken, u);
           if (u.role === 'STUDENT' || u.role === 'PARENT' || u.role === 'TUTOR') {
             localStorage.removeItem('isml_admin_user');
           }
@@ -481,8 +481,7 @@ function LoginPageContent() {
         setSuccessMessage(`Welcome back, ${authUser.name}! Redirecting...`);
         
         if (typeof window !== 'undefined') {
-          localStorage.setItem('isml_token', accessToken);
-          localStorage.setItem('isml_user', JSON.stringify(authUser));
+          setTabSession(accessToken, authUser);
           if (authUser.role === 'COLLEGE_ADMIN' || authUser.role === 'SCHOOL_ADMIN') {
             localStorage.setItem('isml_admin_user', JSON.stringify(authUser));
           } else {

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useEffect, useRef } from 'react';
+import { getTabToken } from '@/lib/tabSession';
 import { soundNotification } from '@/lib/soundNotification';
 import { notificationStore } from '@/services/notificationStore';
 import { prefetchAllPortalData } from '@/lib/fastCache';
@@ -26,7 +27,7 @@ export function RealtimeSyncProvider({ children }: { children: React.ReactNode }
       window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
         const urlStr = typeof input === 'string' ? input : input instanceof URL ? input.toString() : (input as Request).url;
         if (urlStr.startsWith('/api/')) {
-          const token = localStorage.getItem('isml_token') || localStorage.getItem('token') || '';
+          const token = getTabToken() || localStorage.getItem('token') || '';
           if (token) {
             const headers = new Headers(init?.headers || (input instanceof Request ? input.headers : undefined));
             if (!headers.has('Authorization')) {

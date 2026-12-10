@@ -3,6 +3,7 @@
 // Instantly serves cached responses (0ms) on page navigation or refresh,
 // and background revalidates or updates via SSE Webhook push.
 // ============================================================================
+import { getTabToken } from '@/lib/tabSession';
 
 type CacheEntry<T = any> = {
   data: T;
@@ -82,7 +83,7 @@ export function prefetchAllPortalData() {
     '/api/portals/assignments',
   ];
 
-  const token = typeof window !== 'undefined' ? (localStorage.getItem('isml_token') || localStorage.getItem('token') || '') : '';
+  const token = typeof window !== 'undefined' ? (getTabToken() || localStorage.getItem('token') || '') : '';
   if (!token) return;
 
   endpoints.forEach((url) => {
