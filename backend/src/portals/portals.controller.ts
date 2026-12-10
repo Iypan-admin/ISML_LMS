@@ -3932,6 +3932,13 @@ export class PortalsDataController {
         subject: String(payload?.subject || 'Direct Doubt').trim(),
         description: question,
         status: 'OPEN',
+        conversation: {
+          create: {
+            institutionId: tenantId || null,
+            title: String(payload?.subject || 'Direct Doubt').trim(),
+            type: 'DOUBT',
+          },
+        },
       },
     });
     PortalsDataController.broadcastEvent('DOUBTS_UPDATED', { ticketId: ticket.id });
