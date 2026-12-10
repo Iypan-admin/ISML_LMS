@@ -2926,6 +2926,8 @@ export class PortalsDataController {
       throw new ForbiddenException('Missing tenant context.');
     }
 
+
+    
     const effectiveTenantId = isGlobalRole
       ? (collegeId && collegeId !== 'ALL' ? collegeId : undefined)
       : trustedTenantId;
@@ -3972,6 +3974,10 @@ export class PortalsDataController {
         tutorName: tutorByBatch.get(c.batchId) || 'Assigned Tutor',
         createdAt: c.createdAt,
         updatedAt: c.updatedAt,
+        isOtherTyping: (() => {
+          const ts = (PortalsDataController as any).doubtTypingMap?.get(`${c.id}:${userRole === 'STUDENT' ? 'TUTOR' : 'STUDENT'}`);
+          return Boolean(ts && Date.now() - ts < 4000);
+        })(),
         messages: msgs.map((m) => {
           const sender = userMap.get(m.senderUserId);
           return {
@@ -4001,6 +4007,18 @@ export class PortalsDataController {
     const userRole = (req.user?.role || '').toUpperCase();
     const userId = req.user?.sub;
     const tenantId = req.user?.tenantId;
+
+    if (payload?.typing === true && payload?.conversationId) {
+      if (!(PortalsDataController as any).doubtTypingMap) {
+        (PortalsDataController as any).doubtTypingMap = new Map<string, number>();
+      }
+      (PortalsDataController as any).doubtTypingMap.set(
+        `${payload.conversationId}:${userRole === 'TUTOR' ? 'TUTOR' : 'STUDENT'}`,
+        Date.now(),
+      );
+      return { status: 'success', typing: true };
+    }
+
     const text = String(payload?.answer || payload?.question || payload?.message || '').trim();
     if (!text) throw new BadRequestException('Message cannot be empty.');
 

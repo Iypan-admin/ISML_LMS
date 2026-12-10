@@ -23,9 +23,11 @@ interface ChatMessage {
 
 interface TutorContact {
   id: string;
+  conversationId?: string;
   tutorName: string;
   courseName: string;
   batchName: string;
+  isOtherTyping?: boolean;
   messages: ChatMessage[];
 }
 
@@ -86,6 +88,8 @@ export default function StudentDoubtsMessengerPage() {
           });
         }
         const contact = tutorMap.get(key)!;
+        if (d.id) contact.conversationId = d.id;
+        if (d.isOtherTyping) contact.isOtherTyping = true;
         if (Array.isArray(d.messages) && d.messages.length > 0) {
           d.messages.forEach((m: any) => {
             contact.messages.push({
@@ -146,7 +150,7 @@ export default function StudentDoubtsMessengerPage() {
     loadChats();
     const onSync = () => loadChats();
     window.addEventListener('isml:realtime-sync', onSync);
-    const poll = setInterval(loadChats, 12000);
+    const poll = setInterval(loadChats, 2500);
     return () => {
       window.removeEventListener('isml:realtime-sync', onSync);
       clearInterval(poll);
@@ -302,9 +306,9 @@ export default function StudentDoubtsMessengerPage() {
                     </p>
                   </div>
                 </div>
-                {isTyping && (
+                {activeContact.isOtherTyping && (
                   <span className="text-[11px] font-semibold text-emerald-600 animate-pulse">
-                    Typing...
+                    {activeContact.tutorName} is typing...
                   </span>
                 )}
               </div>
@@ -368,6 +372,13 @@ export default function StudentDoubtsMessengerPage() {
                   onChange={(e) => {
                     setComposer(e.target.value);
                     setIsTyping(e.target.value.trim().length > 0);
+                    if (activeContact?.conversationId && e.target.value.trim().length > 0) {
+                      fetch('/api/portals/doubts', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ typing: true, conversationId: activeContact.conversationId }),
+                      }).catch(() => null);
+                    }
                   }}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && !e.shiftKey) {

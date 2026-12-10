@@ -20,6 +20,7 @@ interface StudentThread {
   studentName: string;
   studentEmail: string;
   latestTicketId: string;
+  isOtherTyping?: boolean;
   messages: ChatMessage[];
 }
 
@@ -59,6 +60,7 @@ export default function TutorDoubtsMessengerPage() {
         }
         const thread = map.get(sId)!;
         thread.latestTicketId = t.id;
+        if (t.isOtherTyping) thread.isOtherTyping = true;
         if (Array.isArray(t.messages) && t.messages.length > 0) {
           t.messages.forEach((m: any) => {
             thread.messages.push({
@@ -114,7 +116,7 @@ export default function TutorDoubtsMessengerPage() {
     loadDoubts();
     const onSync = () => loadDoubts();
     window.addEventListener('isml:realtime-sync', onSync);
-    const poll = setInterval(loadDoubts, 10000);
+    const poll = setInterval(loadDoubts, 2500);
     return () => {
       window.removeEventListener('isml:realtime-sync', onSync);
       clearInterval(poll);
@@ -273,9 +275,9 @@ export default function TutorDoubtsMessengerPage() {
                     <p className="text-[11px] text-slate-500">{activeThread.studentEmail}</p>
                   </div>
                 </div>
-                {isTyping && (
+                {activeThread.isOtherTyping && (
                   <span className="text-[11px] font-semibold text-emerald-600 animate-pulse">
-                    Typing...
+                    {activeThread.studentName} is typing...
                   </span>
                 )}
               </div>
@@ -319,6 +321,13 @@ export default function TutorDoubtsMessengerPage() {
                   onChange={(e) => {
                     setComposer(e.target.value);
                     setIsTyping(e.target.value.trim().length > 0);
+                    if (activeThread?.latestTicketId && e.target.value.trim().length > 0) {
+                      fetch('/api/portals/doubts', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ typing: true, conversationId: activeThread.latestTicketId }),
+                      }).catch(() => null);
+                    }
                   }}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && !e.shiftKey) {
