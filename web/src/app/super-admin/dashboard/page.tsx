@@ -32,7 +32,7 @@ export default function SuperAdminDashboardPage() {
   });
 
   useEffect(() => {
-    fastFetch('/api/portals/courses?includeDrafts=true', (c) => {
+    fastFetch('/api/portals/courses', (c) => {
       if (Array.isArray(c?.data)) setRawData((prev) => ({ ...prev, courses: c.data }));
     });
     fastFetch('/api/portals/batches', (b) => {
@@ -64,6 +64,7 @@ export default function SuperAdminDashboardPage() {
     const getInstId = (item: any) => item?.institutionId || item?.institution?.id || item?.collegeId || null;
 
     const scopedCourses = rawData.courses.filter((c: any) => {
+      if (String(c.status || '').toUpperCase() !== 'PUBLISHED') return false;
       if (isAll) return true;
       const cInstId = getInstId(c);
       if (isRetail) return c.targetSegment === 'RETAIL' || (!cInstId && !c.targetSegment);
