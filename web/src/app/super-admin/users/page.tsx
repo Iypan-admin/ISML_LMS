@@ -101,12 +101,10 @@ export default function UsersPage() {
       .catch(() => null);
 
     // 2. Fetch from backend
-    fastFetch('/api/portals/executive-metrics', (m) => {
-      if (m?.data) {
-        setRealCounts((prev) => ({
-          students: m.data.totalStudents ?? prev.students,
-          parents: m.data.totalParents ?? prev.parents,
-        }));
+    fastFetch('/api/portals/parents', (p) => {
+      const count = Array.isArray(p?.data) ? p.data.length : (typeof p?.total === 'number' ? p.total : 0);
+      if (count > 0) {
+        setRealCounts((prev) => ({ ...prev, parents: count }));
       }
     });
     fastFetch('/api/portals/students?limit=10000', (s) => {
