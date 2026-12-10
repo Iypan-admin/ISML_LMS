@@ -3632,8 +3632,8 @@ export class PortalsDataController {
     if (!allowedRoles.includes(userRole)) {
       throw new ForbiddenException('Insufficient permissions to create curriculum sessions.');
     }
-    const validCefr = ['A1', 'A2', 'B1', 'B2'];
-    const validSkills = ['LISTENING', 'READING', 'WRITING', 'SPEAKING'];
+    const validCefr = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2', 'N5', 'N4', 'N3', 'N2', 'N1', 'TOPIK 1', 'TOPIK 2', 'TOPIK 3', 'TOPIK 4', 'TOPIK 5', 'TOPIK 6'];
+    const validSkills = ['CONCEPT', 'LISTENING', 'READING', 'WRITING', 'SPEAKING'];
     const cefrLevel = String(payload?.cefrLevel || '').trim().toUpperCase();
     const skillType = String(payload?.skillType || '').trim().toUpperCase();
     const sessionNumber = Number(payload?.sessionNumber);
@@ -3694,8 +3694,8 @@ export class PortalsDataController {
     if (!allowedRoles.includes(userRole)) {
       throw new ForbiddenException('Insufficient permissions to update curriculum sessions.');
     }
-    const validCefr = ['A1', 'A2', 'B1', 'B2'];
-    const validSkills = ['LISTENING', 'READING', 'WRITING', 'SPEAKING'];
+    const validCefr = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2', 'N5', 'N4', 'N3', 'N2', 'N1', 'TOPIK 1', 'TOPIK 2', 'TOPIK 3', 'TOPIK 4', 'TOPIK 5', 'TOPIK 6'];
+    const validSkills = ['CONCEPT', 'LISTENING', 'READING', 'WRITING', 'SPEAKING'];
     const data: any = {};
 
     if (payload?.cefrLevel !== undefined) {
