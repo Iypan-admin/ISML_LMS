@@ -86,7 +86,7 @@ export default function CoursesPage() {
             code: c.code,
             name: c.name,
             collegeId: c.collegeId || c.tenantId || '521323cd-00da-49a6-98ed-6b7918d181b4',
-            collegeName: c.collegeName || 'The American College',
+            collegeName: c.collegeName || c.institutionName || c.institution?.name || (c.targetSegment === 'RETAIL' ? 'Retail / Direct B2C' : 'Unassigned'),
             department: c.department || 'Department of Foreign Languages',
             program: c.program || `${c.durationDays || 120} Days Track`,
             semester: c.semester || 1,
@@ -186,7 +186,7 @@ export default function CoursesPage() {
       render: (row) => (
         <div className="space-y-0.5">
           <p className="font-semibold text-slate-800 text-xs leading-tight line-clamp-1">
-            {row.collegeName || 'Loyola College'}
+            {row.collegeName || 'Unassigned'}
           </p>
           <p className="text-[11px] text-slate-500 leading-tight">
             {row.duration || (row.durationDays ? `${row.durationDays} Days Track` : '90 Days Track')}
@@ -383,7 +383,7 @@ export default function CoursesPage() {
               <div>
                 <p className="font-bold text-[#0B2447] text-xs leading-tight">{row.name}</p>
                 <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-                  {row.collegeName || 'Loyola College'} • {row.department}
+                  {row.collegeName || 'Unassigned'} • {row.department}
                 </p>
               </div>
               <div className="flex items-center gap-2 shrink-0">
