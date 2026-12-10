@@ -4277,7 +4277,7 @@ export class PortalsDataController {
       where,
       include: {
         assignment: { select: { id: true, title: true, description: true, batchId: true, totalMarks: true } },
-        files: true,
+        files: { orderBy: { createdAt: 'desc' } },
       },
       orderBy: { createdAt: 'desc' },
     });
@@ -4310,6 +4310,7 @@ export class PortalsDataController {
         answerText: s.submittedText || '',
         submittedText: s.submittedText || '',
         fileUrl: s.files?.[0]?.r2Key || null,
+        files: (s.files || []).map((f) => ({ id: f.id, fileName: f.fileName, url: f.r2Key, mimeType: f.mimeType })),
         status: s.submissionStatus,
         score: Number(s.obtainedMarks || 0),
         obtainedMarks: Number(s.obtainedMarks || 0),
@@ -4371,47 +4372,38 @@ export class PortalsDataController {
       where: { assignmentId: assignment.id, studentUserId: userId },
     });
 
-    let submission;
     if (existing) {
-      submission = await this.prisma.assignmentSubmissions.update({
-        where: { id: existing.id },
+      throw new BadRequestException('You have already submitted this lab. Re-submission is not allowed.');
+    }
+
+    const submission = await this.prisma.assignmentSubmissions.create({
+      data: {
+        tenantId: effectiveTenantId,
+        assignmentId: assignment.id,
+        studentUserId: userId,
+        submittedText: answerText || null,
+        submissionStatus: 'SUBMITTED' as any,
+      },
+    });
+    if (fileUrl) {
+      await this.prisma.submissionFiles.deleteMany({
+        where: { r2Key: fileUrl },
+      });
+      await this.prisma.submissionFiles.create({
         data: {
-          submittedText: answerText || existing.submittedText,
-          submissionStatus: 'SUBMITTED' as any,
+          submissionId: submission.id,
+          fileName: fileUrl.split('/').pop()?.split('?')[0] || 'submission-file',
+          r2Key: fileUrl,
+          fileSizeBytes: BigInt(0),
+          mimeType: /\.(png|jpe?g|gif|webp|bmp|avif)$/i.test(fileUrl)
+            ? 'image/jpeg'
+            : /\.(mp3|wav|ogg|m4a|webm)$/i.test(fileUrl)
+            ? 'audio/webm'
+            : /\.pdf$/i.test(fileUrl)
+            ? 'application/pdf'
+            : 'application/octet-stream',
         },
       });
-      if (fileUrl) {
-        await this.prisma.submissionFiles.create({
-          data: {
-            submissionId: submission.id,
-            fileName: fileUrl.split('/').pop() || 'submission-file',
-            r2Key: fileUrl,
-            fileSizeBytes: BigInt(0),
-            mimeType: 'application/octet-stream',
-          },
-        });
-      }
-    } else {
-      submission = await this.prisma.assignmentSubmissions.create({
-        data: {
-          tenantId: effectiveTenantId,
-          assignmentId: assignment.id,
-          studentUserId: userId,
-          submittedText: answerText || null,
-          submissionStatus: 'SUBMITTED' as any,
-        },
-      });
-      if (fileUrl) {
-        await this.prisma.submissionFiles.create({
-          data: {
-            submissionId: submission.id,
-            fileName: fileUrl.split('/').pop() || 'submission-file',
-            r2Key: fileUrl,
-            fileSizeBytes: BigInt(0),
-            mimeType: 'application/octet-stream',
-          },
-        });
-      }
     }
 
     PortalsDataController.broadcastEvent('ASSIGNMENTS_UPDATED', { submissionId: submission.id, sessionNumber, skillType });
@@ -4428,10 +4420,16 @@ export class PortalsDataController {
     const id = String(payload?.id || payload?.submissionId || '').trim();
     if (!id) throw new BadRequestException('Submission ID is required.');
 
+    const rawScore = payload?.score ?? payload?.obtainedMarks ?? payload?.grade;
+    const numericScore =
+      rawScore !== undefined && rawScore !== null && String(rawScore).trim() !== ''
+        ? parseFloat(String(rawScore))
+        : NaN;
+
     const updated = await this.prisma.assignmentSubmissions.update({
       where: { id },
       data: {
-        obtainedMarks: payload?.score !== undefined ? Number(payload.score) : payload?.obtainedMarks !== undefined ? Number(payload.obtainedMarks) : undefined,
+        obtainedMarks: !Number.isNaN(numericScore) ? numericScore : undefined,
         tutorFeedback: payload?.feedback !== undefined ? String(payload.feedback) : undefined,
         submissionStatus: 'GRADED' as any,
         gradedByUserId: req.user?.sub,

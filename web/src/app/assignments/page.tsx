@@ -148,13 +148,19 @@ export default function StudentAssignmentsStudioPage() {
       try {
         setLoading(true);
         setError(null);
-        const res = await fetch("/api/portals/curriculum-sessions", {
-          credentials: "include",
-        });
+        const [res, subRes] = await Promise.all([
+          fetch("/api/portals/curriculum-sessions", {
+            credentials: "include",
+          }),
+          fetch("/api/portals/assignments", {
+            credentials: "include",
+          }).catch(() => null),
+        ]);
         if (!res.ok) {
           throw new Error(`Failed to load curriculum sessions (${res.status})`);
         }
         const json = await res.json();
+        const subJson = subRes && subRes.ok ? await subRes.json().catch(() => null) : null;
         if (cancelled) return;
 
         const payload = json?.data ?? json ?? {};
@@ -249,6 +255,36 @@ export default function StudentAssignmentsStudioPage() {
           level: String(payload.level ?? "A1"),
           unlockedUpTo,
         });
+
+        // Restore already-submitted LSRW labs from DB so Submit stays disabled
+        const existingSubs: any[] = Array.isArray(subJson?.data)
+          ? subJson.data
+          : Array.isArray(subJson?.submissions)
+          ? subJson.submissions
+          : Array.isArray(subJson)
+          ? subJson
+          : [];
+        if (existingSubs.length > 0) {
+          const nextSubmitted: Record<string, boolean> = {};
+          const nextAnswers: Record<string, string> = {};
+          const nextFiles: Record<string, string> = {};
+          existingSubs.forEach((s: any) => {
+            const sNum = Number(s.sessionNumber ?? s.session_number ?? 1);
+            const sk = String(s.skillType ?? s.skill ?? s.type ?? "").trim().toLowerCase();
+            if (!sk) return;
+            const k = `session-${sNum}:${sk}`;
+            nextSubmitted[k] = true;
+            if (s.answerText || s.submittedText) {
+              nextAnswers[k] = String(s.answerText || s.submittedText);
+            }
+            if (s.fileUrl) {
+              nextFiles[k] = String(s.fileUrl);
+            }
+          });
+          setSubmittedKeys((prev) => ({ ...nextSubmitted, ...prev }));
+          setAnswers((prev) => ({ ...nextAnswers, ...prev }));
+          setUploadedFiles((prev) => ({ ...nextFiles, ...prev }));
+        }
       } catch (err: any) {
         if (!cancelled) {
           setError(err?.message || "Unable to load LSRW assignments.");
@@ -327,6 +363,7 @@ export default function StudentAssignmentsStudioPage() {
   async function handleSubmitLab(skill: LsrwKey) {
     if (!activeSession) return;
     const key = `${activeSession.id}:${skill}`;
+    if (submittedKeys[key]) return;
     const answerText = answers[key] ?? "";
     const fileUrl = uploadedFiles[key] ?? "";
 
@@ -827,17 +864,23 @@ export default function StudentAssignmentsStudioPage() {
                 <div className="flex items-center justify-end border-t border-slate-100 pt-4">
                   <button
                     type="button"
-                    disabled={submittingKey === labKey}
+                    disabled={submittingKey === labKey || !!submittedKeys[labKey]}
                     onClick={() => handleSubmitLab(activeLab)}
-                    className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-slate-800 disabled:opacity-60"
+                    className={`inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition-colors ${
+                      submittedKeys[labKey]
+                        ? "bg-emerald-600 text-white opacity-80 cursor-not-allowed"
+                        : "bg-slate-900 text-white hover:bg-slate-800 disabled:opacity-60 cursor-pointer"
+                    }`}
                   >
                     {submittingKey === labKey ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : submittedKeys[labKey] ? (
+                      <CheckCircle2 className="h-4 w-4" />
                     ) : (
                       <Send className="h-4 w-4" />
                     )}
                     <span>
-                      {submittedKeys[labKey] ? "Resubmit Answer" : "Submit Answer"}
+                      {submittedKeys[labKey] ? "Submitted" : "Submit Answer"}
                     </span>
                   </button>
                 </div>

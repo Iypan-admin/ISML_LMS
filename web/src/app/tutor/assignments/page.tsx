@@ -14,6 +14,12 @@ import {
   Send,
   User,
   Filter,
+  Image as ImageIcon,
+  Maximize2,
+  ZoomIn,
+  ZoomOut,
+  RotateCcw,
+  X,
 } from "lucide-react";
 import { useToast } from "@/context/ToastContext";
 
@@ -21,6 +27,7 @@ type SkillFilter = "ALL" | "LISTENING" | "READING" | "WRITING" | "SPEAKING";
 
 interface SubmissionItem {
   id: string;
+  studentId?: string;
   studentName: string;
   studentEmail?: string;
   sessionNumber: number;
@@ -77,12 +84,47 @@ function getSkillBadge(skill: string) {
   };
 }
 
-function renderInlineAttachment(fileUrl?: string) {
+function matchesStudent(sub: SubmissionItem, st: BatchStudent): boolean {
+  if (sub.studentId && st.id && sub.studentId === st.id) return true;
+  if (
+    st.email &&
+    sub.studentEmail &&
+    sub.studentEmail.toLowerCase() === st.email.toLowerCase()
+  ) {
+    return true;
+  }
+  return sub.studentName.toLowerCase() === st.name.toLowerCase();
+}
+
+function getSkillResponseLabel(skill: string): string {
+  switch (skill.toUpperCase()) {
+    case "LISTENING":
+      return "Listening Response";
+    case "READING":
+      return "Reading Comprehension Answer";
+    case "WRITING":
+      return "Writing Essay / Notes";
+    case "SPEAKING":
+      return "Spoken Transcript & AI Match";
+    default:
+      return "Student Response";
+  }
+}
+
+function renderInlineAttachment(
+  fileUrl?: string,
+  title?: string,
+  onExpand?: (att: { url: string; kind: "image" | "pdf"; title?: string }) => void
+) {
   if (!fileUrl) return null;
   const lower = fileUrl.toLowerCase();
-  if (/\.(mp3|wav|ogg|m4a|webm)(\?|$)/i.test(lower)) {
+  if (/\.(mp3|wav|ogg|m4a|webm|aac|opus)(\?|$)/i.test(lower)) {
     return (
-      <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+      <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+        <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600">
+          <Headphones className="w-3.5 h-3.5 text-indigo-600" />
+          <span>Voice / Audio Recording</span>
+        </div>
         <audio
           controls
           controlsList="nodownload"
@@ -93,26 +135,82 @@ function renderInlineAttachment(fileUrl?: string) {
       </div>
     );
   }
-  if (/\.(png|jpe?g|gif|webp|svg)(\?|$)/i.test(lower)) {
+  if (
+    /\.(png|jpe?g|gif|webp|svg|bmp|heic|avif)(\?|$)/i.test(lower) ||
+    lower.startsWith("data:image/")
+  ) {
     return (
       <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-50">
-        <img
-          src={fileUrl}
-          alt="Student submission"
-          draggable={false}
-          onContextMenu={(e) => e.preventDefault()}
-          className="w-full max-h-96 object-contain"
-        />
+        <div className="flex items-center justify-between px-3 py-2 bg-white border-b border-slate-200/80">
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-700">
+            <ImageIcon className="w-3.5 h-3.5 text-amber-600" />
+            Uploaded Image / Handwritten Sheet
+          </span>
+          {onExpand && (
+            <button
+              type="button"
+              onClick={() =>
+                onExpand({
+                  url: fileUrl,
+                  kind: "image",
+                  title: title || "Student Image Submission",
+                })
+              }
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold transition cursor-pointer"
+            >
+              <Maximize2 className="w-3 h-3" />
+              View Full Image
+            </button>
+          )}
+        </div>
+        <div className="p-2 bg-slate-100/60 flex items-center justify-center">
+          <img
+            src={fileUrl}
+            alt="Student submission"
+            draggable={false}
+            onContextMenu={(e) => e.preventDefault()}
+            onClick={() =>
+              onExpand?.({
+                url: fileUrl,
+                kind: "image",
+                title: title || "Student Image Submission",
+              })
+            }
+            className="w-full max-h-80 object-contain rounded-lg bg-white cursor-zoom-in"
+          />
+        </div>
       </div>
     );
   }
   return (
     <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-50">
+      <div className="flex items-center justify-between px-3 py-2 bg-white border-b border-slate-200/80">
+        <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-700">
+          <FileText className="w-3.5 h-3.5 text-indigo-600" />
+          Uploaded Document
+        </span>
+        {onExpand && (
+          <button
+            type="button"
+            onClick={() =>
+              onExpand({
+                url: fileUrl,
+                kind: "pdf",
+                title: title || "Student Document Submission",
+              })
+            }
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold transition cursor-pointer"
+          >
+            <Maximize2 className="w-3 h-3" />
+            Expand View
+          </button>
+        )}
+      </div>
       <iframe
         src={`${fileUrl}${fileUrl.includes("#") ? "&" : "#"}toolbar=0&navpanes=0`}
         title="Student Document Submission"
         onContextMenu={(e) => e.preventDefault()}
-        className="w-full h-80 border-0"
+        className="w-full h-80 border-0 bg-white"
       />
     </div>
   );
@@ -136,6 +234,114 @@ export default function TutorAssignmentsPage() {
   const [draftGrades, setDraftGrades] = useState<Record<string, string>>({});
   const [draftFeedback, setDraftFeedback] = useState<Record<string, string>>({});
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [lightboxAttachment, setLightboxAttachment] = useState<{
+    url: string;
+    kind: "image" | "pdf";
+    title?: string;
+  } | null>(null);
+  const [imageZoom, setImageZoom] = useState<number>(1);
+
+  useEffect(() => {
+    if (!lightboxAttachment) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setLightboxAttachment(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [lightboxAttachment]);
+
+  const openLightbox = (att: {
+    url: string;
+    kind: "image" | "pdf";
+    title?: string;
+  }) => {
+    setImageZoom(1);
+    setLightboxAttachment(att);
+  };
+
+  const renderLightboxModal = () => {
+    if (!lightboxAttachment) return null;
+    return (
+      <div
+        className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-xs flex flex-col"
+        onContextMenu={(e) => e.preventDefault()}
+      >
+        <div className="flex items-center justify-between px-4 sm:px-6 py-3 bg-slate-900/90 border-b border-slate-800 text-white">
+          <div className="flex items-center gap-2 min-w-0">
+            <ImageIcon className="w-4 h-4 text-amber-400 shrink-0" />
+            <span className="text-xs sm:text-sm font-bold truncate">
+              {lightboxAttachment.title || "Student Submission Preview"}
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            {lightboxAttachment.kind === "image" && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setImageZoom((z) => Math.max(0.5, +(z - 0.25).toFixed(2)))}
+                  className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer"
+                  title="Zoom out"
+                >
+                  <ZoomOut className="w-4 h-4" />
+                </button>
+                <span className="text-xs font-bold text-slate-300 w-12 text-center">
+                  {Math.round(imageZoom * 100)}%
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setImageZoom((z) => Math.min(3, +(z + 0.25).toFixed(2)))}
+                  className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer"
+                  title="Zoom in"
+                >
+                  <ZoomIn className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setImageZoom(1)}
+                  className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer"
+                  title="Reset zoom"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={() => setLightboxAttachment(null)}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+              Close
+            </button>
+          </div>
+        </div>
+        <div
+          className="flex-1 overflow-auto p-4 sm:p-8 flex items-center justify-center"
+          onClick={() => setLightboxAttachment(null)}
+        >
+          {lightboxAttachment.kind === "image" ? (
+            <img
+              src={lightboxAttachment.url}
+              alt={lightboxAttachment.title || "Submission"}
+              draggable={false}
+              onClick={(e) => e.stopPropagation()}
+              onContextMenu={(e) => e.preventDefault()}
+              style={{ transform: `scale(${imageZoom})`, transformOrigin: "center center" }}
+              className="max-w-full max-h-full object-contain rounded-xl shadow-2xl bg-white transition-transform duration-150"
+            />
+          ) : (
+            <iframe
+              src={`${lightboxAttachment.url}${lightboxAttachment.url.includes("#") ? "&" : "#"}toolbar=0&navpanes=0`}
+              title={lightboxAttachment.title || "Document Preview"}
+              onClick={(e) => e.stopPropagation()}
+              onContextMenu={(e) => e.preventDefault()}
+              className="w-full max-w-5xl h-[85vh] rounded-xl bg-white shadow-2xl border-0"
+            />
+          )}
+        </div>
+      </div>
+    );
+  };
 
   useEffect(() => {
     let mounted = true;
@@ -164,6 +370,7 @@ export default function TutorAssignmentsPage() {
 
         const normalized: SubmissionItem[] = raw.map((row: any, idx: number) => ({
           id: String(row.id || `sub-${idx}`),
+          studentId: row.studentId ? String(row.studentId) : undefined,
           studentName:
             row.studentName ||
             row.student?.name ||
@@ -385,6 +592,7 @@ export default function TutorAssignmentsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           id: sub.id,
+          score: grade,
           grade,
           feedback,
           status: "GRADED",
@@ -415,6 +623,7 @@ export default function TutorAssignmentsPage() {
           <Loader2 className="w-5 h-5 animate-spin text-indigo-600" />
           Loading LSRW &amp; Assignment Submissions...
         </div>
+        {renderLightboxModal()}
       </div>
     );
   }
@@ -429,16 +638,15 @@ export default function TutorAssignmentsPage() {
           </h2>
           <p className="text-xs text-slate-500">{error}</p>
         </div>
+        {renderLightboxModal()}
       </div>
     );
   }
 
   if (hubStudent) {
     const skills: SkillFilter[] = ["LISTENING", "READING", "WRITING", "SPEAKING"];
-    const studentAllSubs = submissions.filter(
-      (s) =>
-        s.studentName.toLowerCase() === hubStudent.name.toLowerCase() ||
-        (hubStudent.email && s.studentEmail === hubStudent.email)
+    const studentAllSubs = submissions.filter((s) =>
+      matchesStudent(s, hubStudent)
     );
     const sessionSubs = studentAllSubs.filter(
       (s) => s.sessionNumber === hubSessionNum
@@ -555,21 +763,38 @@ export default function TutorAssignmentsPage() {
                         <SkillIcon className="w-3.5 h-3.5" />
                         {sk}
                       </span>
-                      <span
-                        className={`text-[11px] font-bold px-2.5 py-0.5 rounded-md ${
-                          !sub
-                            ? "bg-slate-100 text-slate-500"
+                      <div className="flex items-center gap-2">
+                        {sub?.submittedAt && (
+                          <span className="text-[11px] text-slate-400 font-medium">
+                            {new Date(sub.submittedAt).toLocaleString("en-US", {
+                              month: "short",
+                              day: "numeric",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </span>
+                        )}
+                        {sub?.grade && (
+                          <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            Score: {sub.grade}
+                          </span>
+                        )}
+                        <span
+                          className={`text-[11px] font-bold px-2.5 py-0.5 rounded-md ${
+                            !sub
+                              ? "bg-slate-100 text-slate-500"
+                              : sub.status === "GRADED"
+                              ? "bg-emerald-50 text-emerald-700"
+                              : "bg-indigo-50 text-indigo-700"
+                          }`}
+                        >
+                          {!sub
+                            ? "Pending"
                             : sub.status === "GRADED"
-                            ? "bg-emerald-50 text-emerald-700"
-                            : "bg-indigo-50 text-indigo-700"
-                        }`}
-                      >
-                        {!sub
-                          ? "Pending"
-                          : sub.status === "GRADED"
-                          ? "Graded"
-                          : "Submitted"}
-                      </span>
+                            ? "Graded"
+                            : "Submitted"}
+                        </span>
+                      </div>
                     </div>
 
                     {!sub ? (
@@ -579,11 +804,20 @@ export default function TutorAssignmentsPage() {
                     ) : (
                       <>
                         {sub.textResponse && (
-                          <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/70 text-xs text-slate-700 whitespace-pre-line">
-                            {sub.textResponse}
+                          <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/70 space-y-1.5">
+                            <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
+                              {getSkillResponseLabel(sk)}
+                            </p>
+                            <p className="text-xs text-slate-800 whitespace-pre-line leading-relaxed">
+                              {sub.textResponse}
+                            </p>
                           </div>
                         )}
-                        {renderInlineAttachment(sub.fileUrl)}
+                        {renderInlineAttachment(
+                          sub.fileUrl,
+                          `${hubStudent.name} — ${sk} (Session ${hubSessionNum})`,
+                          openLightbox
+                        )}
 
                         <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end pt-2 border-t border-slate-100">
                           <div className="sm:col-span-4 space-y-1">
@@ -644,6 +878,7 @@ export default function TutorAssignmentsPage() {
             )}
           </div>
         </div>
+        {renderLightboxModal()}
       </div>
     );
   }
@@ -727,9 +962,7 @@ export default function TutorAssignmentsPage() {
                       (sub) =>
                         (sessionFilter === "ALL" ||
                           sub.sessionNumber === matrixSessionNum) &&
-                        (sub.studentName.toLowerCase() ===
-                          st.name.toLowerCase() ||
-                          (st.email && sub.studentEmail === st.email))
+                        matchesStudent(sub, st)
                     );
                     const subCount = studentSubs.length;
                     const latestDateRaw = studentSubs
@@ -938,7 +1171,11 @@ export default function TutorAssignmentsPage() {
                     </div>
                   )}
 
-                  {renderInlineAttachment(sub.fileUrl)}
+                  {renderInlineAttachment(
+                    sub.fileUrl,
+                    `${sub.studentName} — ${sub.skillType} (Session ${sub.sessionNumber})`,
+                    openLightbox
+                  )}
 
                   {/* Grading Controls */}
                   <div className="pt-2 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
@@ -998,6 +1235,7 @@ export default function TutorAssignmentsPage() {
           </div>
         )}
       </div>
+      {renderLightboxModal()}
     </div>
   );
 }
