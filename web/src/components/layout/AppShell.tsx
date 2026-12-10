@@ -1,7 +1,7 @@
 "use client";
 
-import React from "react";
-import { usePathname } from "next/navigation";
+import React, { useEffect } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import Sidebar from "@/components/layout/Sidebar";
 import Header from "@/components/layout/Header";
 import MobileNav from "@/components/layout/MobileNav";
@@ -12,9 +12,78 @@ import { ToastProvider } from "@/context/ToastContext";
 import { CollegeProvider } from "@/context/CollegeContext";
 import StudentAccessLockGuard from "@/components/student/StudentAccessLockGuard";
 
+const ROLE_HOME: Record<string, string> = {
+  STUDENT: "/dashboard",
+  LEARNER: "/dashboard",
+  TUTOR: "/tutor/dashboard",
+  FACULTY: "/tutor/dashboard",
+  PARENT: "/parent/dashboard",
+  SUPER_ADMIN: "/super-admin/dashboard",
+  ADMIN_HEAD: "/super-admin/dashboard",
+  ACADEMIC_MANAGER: "/academic-manager/dashboard",
+  COLLEGE_ADMIN: "/college-admin/dashboard",
+  SCHOOL_ADMIN: "/school-admin/dashboard",
+  FINANCE_MANAGER: "/finance-manager/dashboard",
+  SALES_MANAGER: "/sales-manager/dashboard",
+};
+
+const NON_STUDENT_PREFIXES = [
+  "/super-admin",
+  "/academic-manager",
+  "/tutor",
+  "/parent",
+  "/college-admin",
+  "/finance-manager",
+  "/sales-manager",
+  "/school-admin",
+];
+
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const isAuthPage = pathname === "/" || pathname === "/login" || pathname === "/register" || pathname.startsWith("/register/");
+
+  useEffect(() => {
+    if (isAuthPage) return;
+
+    const enforcePortalRole = () => {
+      try {
+        const raw = localStorage.getItem("isml_user");
+        if (!raw) return;
+        const user = JSON.parse(raw);
+        const role = String(user?.role || user?.userType || "").toUpperCase();
+        if (!role) return;
+
+        const isNonStudentRoute = NON_STUDENT_PREFIXES.some((p) => pathname.startsWith(p));
+        const isStudentRole = role === "STUDENT" || role === "LEARNER";
+
+        if (isStudentRole && isNonStudentRoute) {
+          router.replace("/dashboard");
+          return;
+        }
+
+        if (!isStudentRole && !isNonStudentRoute) {
+          const target = ROLE_HOME[role] || "/login";
+          router.replace(target);
+          return;
+        }
+
+        if ((role === "TUTOR" || role === "FACULTY") && !pathname.startsWith("/tutor")) {
+          router.replace("/tutor/dashboard");
+        } else if (role === "PARENT" && !pathname.startsWith("/parent")) {
+          router.replace("/parent/dashboard");
+        } else if (role === "ACADEMIC_MANAGER" && !pathname.startsWith("/academic-manager")) {
+          router.replace("/academic-manager/dashboard");
+        }
+      } catch {
+        // ignore malformed storage
+      }
+    };
+
+    enforcePortalRole();
+    window.addEventListener("storage", enforcePortalRole);
+    return () => window.removeEventListener("storage", enforcePortalRole);
+  }, [pathname, isAuthPage, router]);
 
   if (isAuthPage) {
     return <div className="min-h-screen w-full">{children}</div>;

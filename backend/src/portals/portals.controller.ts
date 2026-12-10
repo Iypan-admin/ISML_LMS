@@ -3652,7 +3652,7 @@ export class PortalsDataController {
           where: {
             batchId: { in: enrolledBatchIds },
             OR: [
-              { status: { in: ['LIVE', 'COMPLETED'] as any } },
+              { status: { in: ['LIVE', 'ENDED'] as any } },
               { scheduledStartTime: { lte: now } },
             ],
           },
@@ -4108,6 +4108,140 @@ export class PortalsDataController {
 
     PortalsDataController.broadcastEvent('DOUBTS_UPDATED', { conversationId: conv.id });
     return { status: 'success', data: { id: msg.id, conversationId: conv.id, messageText: msg.messageText } };
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('speaking-match')
+  async analyzeSpeakingMatch(@Body() payload: any) {
+    const deepgramKey = process.env.DEEPGRAM_API_KEY;
+    let referenceText = String(payload?.referenceText || '')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const referenceAudioUrl = String(payload?.referenceAudioUrl || '').trim();
+    let spokenTranscript = String(payload?.spokenTranscript || '').trim();
+    const audioBase64 = String(payload?.audioBase64 || '').trim();
+    const mimeType = String(payload?.mimeType || 'audio/webm').trim();
+
+    if (!referenceText && referenceAudioUrl && deepgramKey) {
+      try {
+        const refRes = await fetch('https://api.deepgram.com/v1/listen?model=nova-2&smart_format=true&detect_language=true', {
+          method: 'POST',
+          headers: {
+            Authorization: `Token ${deepgramKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ url: referenceAudioUrl }),
+        });
+        if (refRes.ok) {
+          const refJson: any = await refRes.json();
+          referenceText = refJson?.results?.channels?.[0]?.alternatives?.[0]?.transcript?.trim() || '';
+        }
+      } catch { }
+    }
+
+    if (!spokenTranscript && audioBase64 && deepgramKey) {
+      try {
+        const cleanB64 = audioBase64.includes(',') ? audioBase64.split(',')[1] : audioBase64;
+        const audioBuf = Buffer.from(cleanB64, 'base64');
+        const sttRes = await fetch('https://api.deepgram.com/v1/listen?model=nova-2&smart_format=true&detect_language=true', {
+          method: 'POST',
+          headers: {
+            Authorization: `Token ${deepgramKey}`,
+            'Content-Type': mimeType,
+          },
+          body: audioBuf,
+        });
+        if (sttRes.ok) {
+          const sttJson: any = await sttRes.json();
+          spokenTranscript = sttJson?.results?.channels?.[0]?.alternatives?.[0]?.transcript?.trim() || '';
+        }
+      } catch { }
+    }
+
+    if (!referenceText) {
+      throw new BadRequestException('Reference text or audio is required for pronunciation matching.');
+    }
+
+    const normalizeWord = (w: string) =>
+      w
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N}]/gu, '');
+
+    const levenshtein = (a: string, b: string) => {
+      const m = a.length;
+      const n = b.length;
+      if (m === 0) return n;
+      if (n === 0) return m;
+      const dp = Array.from({ length: m + 1 }, () => Array(n + 1).fill(0));
+      for (let i = 0; i <= m; i++) dp[i][0] = i;
+      for (let j = 0; j <= n; j++) dp[0][j] = j;
+      for (let i = 1; i <= m; i++) {
+        for (let j = 1; j <= n; j++) {
+          dp[i][j] = Math.min(
+            dp[i - 1][j] + 1,
+            dp[i][j - 1] + 1,
+            dp[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1),
+          );
+        }
+      }
+      return dp[m][n];
+    };
+
+    const rawRefWords = referenceText.split(/\s+/).filter(Boolean);
+    const spokenWords = spokenTranscript.split(/\s+/).map(normalizeWord).filter(Boolean);
+
+    let matchedScore = 0;
+    const usedIndices = new Set<number>();
+    const wordAnalysis = rawRefWords.map((rawWord) => {
+      const target = normalizeWord(rawWord);
+      if (!target) return { word: rawWord, status: 'matched' as const };
+
+      let bestIdx = -1;
+      let bestSim = 0;
+      for (let i = 0; i < spokenWords.length; i++) {
+        if (usedIndices.has(i)) continue;
+        const cand = spokenWords[i];
+        if (cand === target) {
+          bestIdx = i;
+          bestSim = 1;
+          break;
+        }
+        const maxLen = Math.max(target.length, cand.length);
+        const sim = maxLen > 0 ? 1 - levenshtein(target, cand) / maxLen : 0;
+        if (sim > bestSim) {
+          bestSim = sim;
+          bestIdx = i;
+        }
+      }
+
+      if (bestIdx !== -1 && bestSim === 1) {
+        usedIndices.add(bestIdx);
+        matchedScore += 1;
+        return { word: rawWord, status: 'matched' as const };
+      }
+      if (bestIdx !== -1 && bestSim >= 0.72) {
+        usedIndices.add(bestIdx);
+        matchedScore += 0.75;
+        return { word: rawWord, status: 'close' as const };
+      }
+      return { word: rawWord, status: 'missed' as const };
+    });
+
+    const total = rawRefWords.length || 1;
+    const matchPercent = Math.min(100, Math.round((matchedScore / total) * 100));
+
+    return {
+      status: 'success',
+      data: {
+        matchPercent,
+        spokenTranscript,
+        referenceText,
+        wordAnalysis,
+      },
+    };
   }
 
   // 13. Dynamic Courses Engine (Academic Manager, Super Admin, Tutors, Students)

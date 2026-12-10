@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import SpeakingPronunciationLab from "@/components/assignments/SpeakingPronunciationLab";
 import {
   Headphones,
   FileText,
@@ -690,6 +691,30 @@ export default function StudentAssignmentsStudioPage() {
                     </div>
                   )}
 
+                  {activeLab === "speaking" && (
+                    <SpeakingPronunciationLab
+                      referenceText={
+                        activeItems[0]?.speakingPrompt ||
+                        (activeItems[0] as any)?.htmlContent ||
+                        (activeItems[0] as any)?.content ||
+                        ""
+                      }
+                      referenceAudioUrl={
+                        (activeItems[0] as any)?.mediaUrl ||
+                        (activeItems[0] as any)?.fileUrl ||
+                        null
+                      }
+                      onResultReady={(summary) =>
+                        setAnswers((prev) => ({
+                          ...prev,
+                          [labKey]: prev[labKey]?.trim()
+                            ? `${prev[labKey]}\n\n${summary}`
+                            : summary,
+                        }))
+                      }
+                    />
+                  )}
+
                   {/* Textarea */}
                   <div>
                     <div className="flex items-center justify-between">
@@ -727,8 +752,8 @@ export default function StudentAssignmentsStudioPage() {
                     />
                   </div>
 
-                  {/* Drag-and-Drop File Upload + Take Photo (Camera) */}
-                  {(activeLab === "writing" || activeLab === "speaking") && (
+                  {/* Drag-and-Drop File Upload + Take Photo (Camera) — Writing only */}
+                  {activeLab === "writing" && (
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-stretch">
                       <label
                         onDragOver={(e) => e.preventDefault()}
@@ -747,13 +772,10 @@ export default function StudentAssignmentsStudioPage() {
                         <span className="text-xs font-semibold text-slate-700">
                           {uploadingKey === labKey
                             ? "Uploading..."
-                            : activeLab === "speaking"
-                            ? "Drag & drop or click to upload Audio / Notes"
                             : "Drag & drop or click to upload Answer File"}
                         </span>
                         <input
                           type="file"
-                          accept={activeLab === "speaking" ? "audio/*,.pdf,.doc,.docx" : undefined}
                           className="hidden"
                           disabled={uploadingKey === labKey}
                           onChange={(e) => handleFileInput(e, activeLab)}
