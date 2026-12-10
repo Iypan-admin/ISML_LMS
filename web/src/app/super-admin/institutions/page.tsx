@@ -94,7 +94,7 @@ export default function InstitutionsPage() {
           );
           setInstitutions(filtered.length > 0 ? filtered : mapped);
 
-          fetch('/api/portals/students')
+          fetch('/api/portals/students?limit=10000')
             .then((r) => (r.ok ? r.json() : { data: [] }))
             .then((stuJson) => {
               const stuList: any[] = Array.isArray(stuJson?.data) ? stuJson.data : [];
