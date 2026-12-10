@@ -718,6 +718,7 @@ export class PortalsDataController {
         realStudentsCount,
         realTutorsCount,
         batchesCount,
+        parentsCount,
       ] = await Promise.all([
         this.prisma.institutions.count(effectiveTenantId ? { where: { id: effectiveTenantId } } : undefined),
         this.prisma.courses.count({ where: { ...(tenantFilter || {}), status: 'PUBLISHED' } }),
@@ -746,6 +747,12 @@ export class PortalsDataController {
           },
         }),
         this.prisma.batches.count({ where: tenantFilter }),
+        this.prisma.users.count({
+          where: {
+            ...(tenantFilter || {}),
+            userType: 'PARENT',
+          },
+        }),
       ]);
 
       return {
@@ -753,6 +760,7 @@ export class PortalsDataController {
         data: {
           totalStudents: realStudentsCount,
           totalFaculty: realTutorsCount,
+          totalParents: parentsCount,
           activeCourses: courseCount,
           activeBatches: batchesCount,
           pendingApprovals: pendingApprovalsCount,

@@ -52,17 +52,18 @@ export default function UsersPage() {
   const { hasPermission } = useRbac();
   const { showSuccess, showInfo } = useToast();
   const { selectedCollegeId, setSelectedCollegeId, isOverall, institutions } = useCollege();
+  const [realCounts, setRealCounts] = useState<{ students: number; parents: number }>({ students: 0, parents: 0 });
 
   const [users, setUsers] = useState<SuperAdminUser[]>(() => {
     if (typeof window !== 'undefined') {
       try {
         const cached = sessionStorage.getItem('isml_users_cache');
         if (cached) return JSON.parse(cached);
-      } catch {}
+      } catch { }
     }
     return [];
   });
-  
+
   // Fetch users from API on mount with local staff fallback and 0ms fast cache
   React.useEffect(() => {
     // 1. Fetch locally created staff users
@@ -92,7 +93,7 @@ export default function UsersPage() {
                 merged.push(p);
               }
             });
-            try { sessionStorage.setItem('isml_users_cache', JSON.stringify(merged)); } catch {}
+            try { sessionStorage.setItem('isml_users_cache', JSON.stringify(merged)); } catch { }
             return merged;
           });
         }
@@ -100,8 +101,38 @@ export default function UsersPage() {
       .catch(() => null);
 
     // 2. Fetch from backend
+    fastFetch('/api/portals/executive-metrics', (m) => {
+      if (m?.data) {
+        setRealCounts((prev) => ({
+          students: m.data.totalStudents ?? prev.students,
+          parents: m.data.totalParents ?? prev.parents,
+        }));
+      }
+    });
+    fastFetch('/api/portals/students?limit=10000', (s) => {
+      if (Array.isArray(s?.data)) {
+        const uniqueParents = new Set<string>();
+        s.data.forEach((st: any) => {
+          if (Array.isArray(st.parentLinks)) {
+            st.parentLinks.forEach((pl: any) => {
+              if (pl?.parentId || pl?.parent?.id) uniqueParents.add(pl.parentId || pl.parent.id);
+            });
+          } else if (st.parentId) {
+            uniqueParents.add(st.parentId);
+          } else if (st.parentEmail) {
+            uniqueParents.add(String(st.parentEmail).toLowerCase());
+          }
+        });
+        setRealCounts((prev) => ({
+          students: s.data.length,
+          parents: prev.parents || uniqueParents.size,
+        }));
+      }
+    });
     fastFetch('/api/portals/users', (json) => {
       if (json?.data && json.data.length > 0) {
+        const parentCount = json.data.filter((u: any) => (u.userType || '').toUpperCase() === 'PARENT').length;
+        setRealCounts((prev) => ({ ...prev, parents: prev.parents || parentCount }));
         // Exclude learners and parents from Administrators & Staff directory
         const staffOnly = json.data.filter((u: any) => {
           const type = (u.userType || '').toUpperCase();
@@ -163,7 +194,7 @@ export default function UsersPage() {
           };
         });
         setUsers(() => {
-          try { sessionStorage.setItem('isml_users_cache', JSON.stringify(mapped)); } catch {}
+          try { sessionStorage.setItem('isml_users_cache', JSON.stringify(mapped)); } catch { }
           return mapped;
         });
       }
@@ -206,7 +237,25 @@ export default function UsersPage() {
     const inactive = users.filter((u) => u.status === 'INACTIVE' || u.status === 'SUSPENDED').length;
     const students = users.filter((u) => (u.roleName || (u as SuperAdminUser & { userType?: string }).userType || '').toLowerCase().includes('student')).length;
     const parents = users.filter((u) => u.roleId === 'role-parent' || (u.roleName || (u as SuperAdminUser & { userType?: string }).userType || '').toLowerCase().includes('parent')).length;
-    return { total, active, inactive, students, parents };
+    return {
+      total,
+      active,
+      inactive,
+      students: realCounts.students || students,
+      parents: realCounts.parents || parents,
+    };
+  }, [users, realCounts]);
+
+  const availableRoles = useMemo(() => {
+    const map = new Map<string, string>();
+    users.forEach((u) => {
+      if (u.roleId && u.roleName) {
+        map.set(u.roleId, u.roleName);
+      }
+    });
+    return Array.from(map.entries())
+      .map(([id, name]) => ({ id, name }))
+      .sort((a, b) => a.name.localeCompare(b.name));
   }, [users]);
 
   // Filtered dataset
@@ -538,13 +587,12 @@ export default function UsersPage() {
         </div>
 
         {/* Card 5: Parents / Guardians */}
-        <div 
+        <div
           onClick={() => setRoleFilter(roleFilter === 'role-parent' ? 'ALL' : 'role-parent')}
-          className={`bg-white p-3 sm:p-4 rounded-xl sm:rounded-2xl border transition-all cursor-pointer min-h-[94px] sm:min-h-[110px] flex flex-col justify-between ${
-            roleFilter === 'role-parent'
-              ? 'border-amber-400 bg-amber-50/40 ring-2 ring-amber-300 shadow-sm'
-              : 'border-slate-200/90 shadow-2xs hover:shadow-xs hover:border-amber-200'
-          }`}
+          className={`bg-white p-3 sm:p-4 rounded-xl sm:rounded-2xl border transition-all cursor-pointer min-h-[94px] sm:min-h-[110px] flex flex-col justify-between ${roleFilter === 'role-parent'
+            ? 'border-amber-400 bg-amber-50/40 ring-2 ring-amber-300 shadow-sm'
+            : 'border-slate-200/90 shadow-2xs hover:shadow-xs hover:border-amber-200'
+            }`}
         >
           <div className="flex items-center justify-between">
             <span className="text-[11px] sm:text-xs font-semibold text-slate-500">Parents & Guardians</span>
@@ -584,7 +632,7 @@ export default function UsersPage() {
               className="px-2.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#0052CC] cursor-pointer"
             >
               <option value="ALL">All Roles</option>
-              {[].map((r: any) => (
+              {availableRoles.map((r) => (
                 <option key={r.id} value={r.id}>
                   {r.name}
                 </option>
@@ -725,11 +773,10 @@ export default function UsersPage() {
                       action: user.status === 'ACTIVE' ? 'DEACTIVATE' : 'ACTIVATE',
                     })
                   }
-                  className={`p-1.5 rounded-xl transition-colors cursor-pointer ${
-                    user.status === 'ACTIVE'
-                      ? 'text-rose-600 bg-rose-50 hover:bg-rose-100'
-                      : 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100'
-                  }`}
+                  className={`p-1.5 rounded-xl transition-colors cursor-pointer ${user.status === 'ACTIVE'
+                    ? 'text-rose-600 bg-rose-50 hover:bg-rose-100'
+                    : 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100'
+                    }`}
                   title={user.status === 'ACTIVE' ? 'Deactivate User Account' : 'Activate User Account'}
                 >
                   {user.status === 'ACTIVE' ? <UserX className="w-4 h-4" /> : <UserCheck className="w-4 h-4" />}
