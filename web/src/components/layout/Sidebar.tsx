@@ -55,7 +55,7 @@ const studentNavGroups = [
     groupTitle: 'Practice & Tasks',
     items: [
       { name: 'Speaking Practice', href: '/speaking-practice', icon: Mic, badge: 'AI' },
-      { name: 'Assignments', href: '/assignments', icon: FileCheck2 },
+      { name: 'LSRW & Assignments', href: '/assignments', icon: FileCheck2 },
       { name: 'Exams & Tests', href: '/exams', icon: GraduationCap },
       { name: 'Doubt Support', href: '/doubts', icon: MessageSquare },
     ],
