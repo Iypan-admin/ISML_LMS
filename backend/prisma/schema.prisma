@@ -1177,6 +1177,7 @@ model Courses {
   levels           CourseLevels[]
   versions         CourseVersions[]
   modules          CourseModules[]
+  curriculumSessions CurriculumSessions[]
   durationPatterns CourseDurationPatterns[]
   prerequisites    CoursePrerequisites[]    @relation("MainCourse")
   prerequisiteOf   CoursePrerequisites[]    @relation("PrereqCourse")
@@ -1265,6 +1266,32 @@ model CourseModules {
 
   @@unique([courseId, code])
   @@index([courseId, displayOrder])
+}
+
+model CurriculumSessions {
+  id              String       @id @default(uuid())
+  courseId        String?
+  tenantId        String?
+  cefrLevel       String       // A1, A2, B1, B2
+  sessionNumber   Int
+  sessionTitle    String
+  sessionDate     DateTime?
+  unlockDate      DateTime?
+  skillType       LSRWTypeEnum
+  content         String?      @db.Text
+  fileUrl         String?
+  assignmentLink  String?
+  speakingPrompt  String?      @db.Text
+  createdByUserId String?
+  isActive        Boolean      @default(true)
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  course Courses? @relation(fields: [courseId], references: [id], onDelete: SetNull)
+
+  @@index([courseId, cefrLevel, sessionNumber])
+  @@index([tenantId, cefrLevel, sessionNumber])
+  @@index([skillType])
 }
 
 model CourseUnits {

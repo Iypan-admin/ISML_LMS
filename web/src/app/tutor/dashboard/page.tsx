@@ -194,6 +194,8 @@ export default function MasterTutorDashboardPage() {
   // Pending Tasks
   const pendingDoubtsCount = 0;
   const [pendingAssignmentsCount, setPendingAssignmentsCount] = useState(0);
+  const [curriculumSessions, setCurriculumSessions] = useState<any[]>([]);
+  const [curriculumLoading, setCurriculumLoading] = useState(true);
 
   useEffect(() => {
     fetch('/api/portals/assignments')
@@ -204,6 +206,15 @@ export default function MasterTutorDashboardPage() {
         }
       })
       .catch(() => {});
+
+    fetch('/api/portals/curriculum-sessions')
+      .then(r => r.json())
+      .then(d => {
+        const list = Array.isArray(d?.data) ? d.data : Array.isArray(d?.sessions) ? d.sessions : Array.isArray(d) ? d : [];
+        setCurriculumSessions(list);
+      })
+      .catch(() => {})
+      .finally(() => setCurriculumLoading(false));
   }, []);
 
   const handleStartClass = (batchName: string, subjectName: string, tutorRole: string = 'LEAD_TRAINER') => {
@@ -264,6 +275,26 @@ export default function MasterTutorDashboardPage() {
               <p className="text-xs text-slate-500 font-medium truncate">
                 {myAllocations.length} Assigned Batches • {leadBatches.length} Lead Cohorts
               </p>
+              {(() => {
+                const primaryAlloc: any = myAllocations[0];
+                const firstSession: any = curriculumSessions[0];
+                const course = primaryAlloc?.courseName || primaryAlloc?.subjectName || firstSession?.courseName || firstSession?.course || 'Assigned Course';
+                const language = primaryAlloc?.language || firstSession?.language || 'Language';
+                const level = primaryAlloc?.level || firstSession?.level || 'Level';
+                return (
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                    <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                      Course: {course}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                      Language: {language}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                      Level: {level}
+                    </span>
+                  </div>
+                );
+              })()}
             </div>
           </div>
 
@@ -445,6 +476,79 @@ export default function MasterTutorDashboardPage() {
                   </Link>
                 </div>
               </div>
+            </div>
+
+            {/* SESSION-BASED LSRW CURRICULUM PREVIEW */}
+            <div className="rounded-3xl bg-white p-5 shadow-2xs space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <BookOpen className="w-4 h-4 text-cyan-600" />
+                  <h3 className="text-sm font-extrabold text-slate-800">Session-based LSRW Curriculum</h3>
+                </div>
+                <Link href="/tutor/curriculum" className="text-xs font-bold text-indigo-600 hover:underline">
+                  Full syllabus
+                </Link>
+              </div>
+              {curriculumLoading ? (
+                <p className="text-xs text-slate-400 py-4 text-center">Loading curriculum sessions...</p>
+              ) : curriculumSessions.length === 0 ? (
+                <p className="text-xs text-slate-400 py-4 text-center">No curriculum sessions available yet.</p>
+              ) : (
+                <div className="space-y-3 max-h-[340px] overflow-y-auto pr-1">
+                  {curriculumSessions.slice(0, 6).map((session: any, idx: number) => {
+                    const sessionNum = session.sessionNumber ?? session.session_number ?? idx + 1;
+                    const title = session.title || session.topic || `Session ${sessionNum}`;
+                    const course = session.courseName || session.course || 'Course';
+                    const language = session.language || '';
+                    const level = session.level || '';
+                    const lsrw = session.lsrw || session.lsrwContent || {};
+                    const listening = lsrw.listening || session.listening;
+                    const speaking = lsrw.speaking || session.speaking;
+                    const reading = lsrw.reading || session.reading;
+                    const writing = lsrw.writing || session.writing;
+
+                    return (
+                      <div key={session.id || idx} className="p-3.5 rounded-2xl border border-slate-100 bg-slate-50/60 space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="px-2 py-0.5 rounded-md text-[10px] font-black bg-cyan-100 text-cyan-800 shrink-0">
+                              Session {sessionNum}
+                            </span>
+                            <p className="text-xs font-extrabold text-slate-900 truncate">{title}</p>
+                          </div>
+                          <div className="flex items-center gap-1.5 text-[10px] font-bold text-slate-500 shrink-0">
+                            <span>{course}</span>
+                            {language && <span>• {language}</span>}
+                            {level && <span>• {level}</span>}
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
+                          {listening && (
+                            <div className="px-2.5 py-1.5 rounded-xl bg-white border border-slate-100 text-slate-700">
+                              <span className="font-bold text-blue-700">L: </span>{listening}
+                            </div>
+                          )}
+                          {speaking && (
+                            <div className="px-2.5 py-1.5 rounded-xl bg-white border border-slate-100 text-slate-700">
+                              <span className="font-bold text-emerald-700">S: </span>{speaking}
+                            </div>
+                          )}
+                          {reading && (
+                            <div className="px-2.5 py-1.5 rounded-xl bg-white border border-slate-100 text-slate-700">
+                              <span className="font-bold text-amber-700">R: </span>{reading}
+                            </div>
+                          )}
+                          {writing && (
+                            <div className="px-2.5 py-1.5 rounded-xl bg-white border border-slate-100 text-slate-700">
+                              <span className="font-bold text-fuchsia-700">W: </span>{writing}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
 

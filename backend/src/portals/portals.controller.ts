@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Param, Query, Sse, MessageEvent, Res, BadRequestException, ForbiddenException, NotFoundException, ServiceUnavailableException, UseGuards, Req } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Delete, Body, Param, Query, Sse, MessageEvent, Res, BadRequestException, ForbiddenException, NotFoundException, ServiceUnavailableException, UseGuards, Req } from '@nestjs/common';
 import { randomUUID, randomBytes } from 'crypto';
 import * as bcrypt from 'bcrypt';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -3584,6 +3584,192 @@ export class PortalsDataController {
       return { status: 'success', data: rows };
     } catch {
       throw new ServiceUnavailableException('Unable to load college curriculum matrix.');
+    }
+  }
+
+  // 12B. Session-Based LSRW Curriculum Items CRUD
+  @UseGuards(JwtAuthGuard)
+  @Get('curriculum-sessions')
+  async getCurriculumSessions(
+    @Req() req: any,
+    @Query('courseId') courseId?: string,
+    @Query('cefrLevel') cefrLevel?: string,
+    @Query('skillType') skillType?: string,
+    @Query('sessionNumber') sessionNumber?: string,
+  ) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN', 'TUTOR', 'STUDENT'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to view curriculum sessions.');
+    }
+    const where: any = { isActive: true };
+    if (courseId) where.courseId = courseId;
+    if (cefrLevel) where.cefrLevel = cefrLevel.toUpperCase();
+    if (skillType) where.skillType = skillType.toUpperCase();
+    if (sessionNumber !== undefined && sessionNumber !== '') {
+      const parsed = Number(sessionNumber);
+      if (!Number.isFinite(parsed) || parsed < 1) {
+        throw new BadRequestException('sessionNumber must be a positive integer.');
+      }
+      where.sessionNumber = Math.floor(parsed);
+    }
+    try {
+      const rows = await (this.prisma as any).curriculumSessions.findMany({
+        where,
+        orderBy: [{ cefrLevel: 'asc' }, { sessionNumber: 'asc' }, { createdAt: 'asc' }],
+      });
+      return { status: 'success', data: rows };
+    } catch {
+      throw new ServiceUnavailableException('Unable to load curriculum sessions.');
+    }
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('curriculum-sessions')
+  async createCurriculumSession(@Req() req: any, @Body() payload: any) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN', 'TUTOR'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to create curriculum sessions.');
+    }
+    const validCefr = ['A1', 'A2', 'B1', 'B2'];
+    const validSkills = ['LISTENING', 'READING', 'WRITING', 'SPEAKING'];
+    const cefrLevel = String(payload?.cefrLevel || '').trim().toUpperCase();
+    const skillType = String(payload?.skillType || '').trim().toUpperCase();
+    const sessionNumber = Number(payload?.sessionNumber);
+    const sessionTitle = String(payload?.sessionTitle || '').trim();
+
+    if (!validCefr.includes(cefrLevel)) {
+      throw new BadRequestException('cefrLevel must be one of A1, A2, B1, B2.');
+    }
+    if (!validSkills.includes(skillType)) {
+      throw new BadRequestException('skillType must be one of LISTENING, READING, WRITING, SPEAKING.');
+    }
+    if (!Number.isFinite(sessionNumber) || sessionNumber < 1) {
+      throw new BadRequestException('sessionNumber must be a positive integer.');
+    }
+    if (!sessionTitle) {
+      throw new BadRequestException('sessionTitle is required.');
+    }
+
+    const sessionDate = payload?.sessionDate ? new Date(payload.sessionDate) : null;
+    const unlockDate = payload?.unlockDate ? new Date(payload.unlockDate) : null;
+    if (sessionDate && Number.isNaN(sessionDate.getTime())) {
+      throw new BadRequestException('Invalid sessionDate.');
+    }
+    if (unlockDate && Number.isNaN(unlockDate.getTime())) {
+      throw new BadRequestException('Invalid unlockDate.');
+    }
+
+    try {
+      const created = await (this.prisma as any).curriculumSessions.create({
+        data: {
+          courseId: payload?.courseId || null,
+          tenantId: payload?.tenantId || req.user?.campusId || req.user?.tenantId || null,
+          cefrLevel,
+          sessionNumber: Math.floor(sessionNumber),
+          sessionTitle,
+          sessionDate,
+          unlockDate,
+          skillType,
+          content: payload?.content ?? null,
+          fileUrl: payload?.fileUrl ?? null,
+          assignmentLink: payload?.assignmentLink ?? null,
+          speakingPrompt: payload?.speakingPrompt ?? null,
+          createdByUserId: req.user?.userId || req.user?.id || null,
+          isActive: true,
+        },
+      });
+      return { status: 'success', data: created };
+    } catch {
+      throw new ServiceUnavailableException('Unable to create curriculum session.');
+    }
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('curriculum-sessions/:id')
+  async updateCurriculumSession(@Req() req: any, @Param('id') id: string, @Body() payload: any) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN', 'TUTOR'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to update curriculum sessions.');
+    }
+    const validCefr = ['A1', 'A2', 'B1', 'B2'];
+    const validSkills = ['LISTENING', 'READING', 'WRITING', 'SPEAKING'];
+    const data: any = {};
+
+    if (payload?.cefrLevel !== undefined) {
+      const cefrLevel = String(payload.cefrLevel).trim().toUpperCase();
+      if (!validCefr.includes(cefrLevel)) {
+        throw new BadRequestException('cefrLevel must be one of A1, A2, B1, B2.');
+      }
+      data.cefrLevel = cefrLevel;
+    }
+    if (payload?.skillType !== undefined) {
+      const skillType = String(payload.skillType).trim().toUpperCase();
+      if (!validSkills.includes(skillType)) {
+        throw new BadRequestException('skillType must be one of LISTENING, READING, WRITING, SPEAKING.');
+      }
+      data.skillType = skillType;
+    }
+    if (payload?.sessionNumber !== undefined) {
+      const sessionNumber = Number(payload.sessionNumber);
+      if (!Number.isFinite(sessionNumber) || sessionNumber < 1) {
+        throw new BadRequestException('sessionNumber must be a positive integer.');
+      }
+      data.sessionNumber = Math.floor(sessionNumber);
+    }
+    if (payload?.sessionTitle !== undefined) {
+      const sessionTitle = String(payload.sessionTitle).trim();
+      if (!sessionTitle) {
+        throw new BadRequestException('sessionTitle cannot be empty.');
+      }
+      data.sessionTitle = sessionTitle;
+    }
+    if (payload?.sessionDate !== undefined) {
+      const d = payload.sessionDate ? new Date(payload.sessionDate) : null;
+      if (d && Number.isNaN(d.getTime())) throw new BadRequestException('Invalid sessionDate.');
+      data.sessionDate = d;
+    }
+    if (payload?.unlockDate !== undefined) {
+      const d = payload.unlockDate ? new Date(payload.unlockDate) : null;
+      if (d && Number.isNaN(d.getTime())) throw new BadRequestException('Invalid unlockDate.');
+      data.unlockDate = d;
+    }
+    if (payload?.courseId !== undefined) data.courseId = payload.courseId || null;
+    if (payload?.content !== undefined) data.content = payload.content;
+    if (payload?.fileUrl !== undefined) data.fileUrl = payload.fileUrl;
+    if (payload?.assignmentLink !== undefined) data.assignmentLink = payload.assignmentLink;
+    if (payload?.speakingPrompt !== undefined) data.speakingPrompt = payload.speakingPrompt;
+    if (payload?.isActive !== undefined) data.isActive = Boolean(payload.isActive);
+
+    try {
+      const updated = await (this.prisma as any).curriculumSessions.update({
+        where: { id },
+        data,
+      });
+      return { status: 'success', data: updated };
+    } catch {
+      throw new NotFoundException('Curriculum session not found or unable to update.');
+    }
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Delete('curriculum-sessions/:id')
+  async deleteCurriculumSession(@Req() req: any, @Param('id') id: string) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN', 'TUTOR'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to delete curriculum sessions.');
+    }
+    try {
+      await (this.prisma as any).curriculumSessions.update({
+        where: { id },
+        data: { isActive: false },
+      });
+      return { status: 'success', id };
+    } catch {
+      throw new NotFoundException('Curriculum session not found.');
     }
   }
 

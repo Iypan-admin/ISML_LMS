@@ -45,7 +45,7 @@ const studentNavGroups = [
     groupTitle: 'Core Learning',
     items: [
       { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-      { name: 'My Curriculum', href: '/learning', icon: BookOpen },
+      { name: 'My Curriculum', href: '/student/curriculum', icon: BookOpen },
       { name: 'Live Classes', href: '/live-classes', icon: Video, badge: 'LIVE' },
       { name: 'Class Recordings', href: '/recordings', icon: Film },
       { name: 'Academic Calendar', href: '/student/calendar', icon: Calendar },
