@@ -3613,12 +3613,82 @@ export class PortalsDataController {
       }
       where.sessionNumber = Math.floor(parsed);
     }
+    let unlockedSessionNumber = 999;
+
+    if (userRole === 'STUDENT') {
+      const enrollments = await this.prisma.studentBatchEnrollments.findMany({
+        where: { studentUserId: req.user?.sub },
+        select: { batchId: true },
+      });
+      const enrolledBatchIds: string[] = Array.from(
+        new Set(enrollments.map((e) => e.batchId).filter(Boolean)),
+      );
+      const enrolledBatches = enrolledBatchIds.length > 0
+        ? await this.prisma.batches.findMany({
+            where: { id: { in: enrolledBatchIds } },
+            select: { courseId: true },
+          })
+        : [];
+      const enrolledCourseIds = Array.from(
+        new Set(enrolledBatches.map((b) => b.courseId).filter(Boolean)),
+      );
+      if (enrolledCourseIds.length === 0) {
+        return { status: 'success', unlockedSessionNumber: 0, data: [] };
+      }
+      if (courseId && !enrolledCourseIds.includes(courseId)) {
+        return { status: 'success', unlockedSessionNumber: 0, data: [] };
+      }
+      if (!courseId) {
+        where.courseId = { in: enrolledCourseIds };
+      }
+      if (enrolledBatchIds.length > 0) {
+        const now = new Date();
+        unlockedSessionNumber = await this.prisma.liveClasses.count({
+          where: {
+            batchId: { in: enrolledBatchIds },
+            OR: [
+              { status: { in: ['LIVE', 'COMPLETED'] as any } },
+              { scheduledStartTime: { lte: now } },
+            ],
+          },
+        });
+      } else {
+        unlockedSessionNumber = 0;
+      }
+    } else if (userRole === 'TUTOR') {
+      const tutorBatches = await this.prisma.batchTutors.findMany({
+        where: { tutorUserId: req.user?.sub },
+        select: { batchId: true },
+      });
+      const tutorBatchIds = Array.from(
+        new Set(tutorBatches.map((bt) => bt.batchId).filter(Boolean)),
+      );
+      const assignedBatches = tutorBatchIds.length > 0
+        ? await this.prisma.batches.findMany({
+            where: { id: { in: tutorBatchIds } },
+            select: { courseId: true },
+          })
+        : [];
+      const assignedCourseIds = Array.from(
+        new Set(assignedBatches.map((b) => b.courseId).filter(Boolean)),
+      );
+      if (assignedCourseIds.length === 0) {
+        return { status: 'success', unlockedSessionNumber: 999, data: [] };
+      }
+      if (courseId && !assignedCourseIds.includes(courseId)) {
+        return { status: 'success', unlockedSessionNumber: 999, data: [] };
+      }
+      if (!courseId) {
+        where.courseId = { in: assignedCourseIds };
+      }
+    }
+
     try {
       const rows = await (this.prisma as any).curriculumSessions.findMany({
         where,
         orderBy: [{ cefrLevel: 'asc' }, { sessionNumber: 'asc' }, { createdAt: 'asc' }],
       });
-      return { status: 'success', data: rows };
+      return { status: 'success', unlockedSessionNumber, data: rows };
     } catch {
       throw new ServiceUnavailableException('Unable to load curriculum sessions.');
     }
