@@ -67,9 +67,10 @@ export default function StudentDoubtsMessengerPage() {
         });
       }
 
-      // Group real doubt messages by tutor
+      // Group real doubt messages by tutor (merge generic 'Assigned Tutor' into the real assignedTutor if known)
       doubtsList.forEach((d: any) => {
-        const tName = d.tutorName || d.answeredBy || assignedTutor || 'Assigned Tutor';
+        const rawTName = d.tutorName && d.tutorName !== 'Assigned Tutor' ? d.tutorName : null;
+        const tName = rawTName || assignedTutor || d.answeredBy || 'Assigned Tutor';
         const key = String(tName).toLowerCase();
         if (!tutorMap.has(key)) {
           tutorMap.set(key, {

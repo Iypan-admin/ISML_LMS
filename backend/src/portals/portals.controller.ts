@@ -3860,7 +3860,9 @@ export class PortalsDataController {
         select: { batchId: true },
       });
       const batchIds = tutorBatches.map((bt) => bt.batchId).filter(Boolean);
-      if (batchIds.length > 0) {
+      if (batchIds.length > 0 && tenantId) {
+        where.OR = [{ batchId: { in: batchIds } }, { tenantId }];
+      } else if (batchIds.length > 0) {
         where.batchId = { in: batchIds };
       } else if (tenantId) {
         where.tenantId = tenantId;
