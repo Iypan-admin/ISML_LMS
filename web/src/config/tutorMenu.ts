@@ -58,7 +58,7 @@ export const TUTOR_NAV_SECTIONS: TutorMenuSection[] = [
     items: [
       {
         id: 'TUTOR_BATCHES',
-        label: 'My Batches & Students',
+        label: 'My Courses & Batches',
         route: '/tutor/batches',
         iconName: 'Layers',
         badge: 'Active',

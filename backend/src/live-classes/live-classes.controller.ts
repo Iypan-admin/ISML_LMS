@@ -582,10 +582,38 @@ export class LiveClassesController {
       } catch { }
     } catch { }
 
+    // Auto-Attendance: 50%+ duration -> PRESENT in PostgreSQL + instant SSE broadcast
+    try {
+      const startMs = item?.actualStartTime ? new Date(item.actualStartTime).getTime() : Date.now() - 3600000;
+      const classDurationMins = Math.max(1, Math.round((Date.now() - startMs) / 60000));
+      const attendanceLogs = LiveClassesController.classroomAttendanceMap.get(id) || [];
+      if (item?.batchId && attendanceLogs.length > 0) {
+        const attendanceDate = new Date();
+        attendanceDate.setHours(0, 0, 0, 0);
+        for (const log of attendanceLogs) {
+          const studentUserId = log?.studentId || log?.userId;
+          if (!studentUserId) continue;
+          const joinedMs = log?.joinedAt ? new Date(log.joinedAt).getTime() : startMs;
+          const minsAttended = log?.durationMinutes ?? Math.max(0, Math.round((Date.now() - joinedMs) / 60000));
+          const status = minsAttended >= classDurationMins * 0.5 ? 'PRESENT' : 'ABSENT';
+          await (this.prisma as any).attendance.create({
+            data: {
+              batchId: item.batchId,
+              studentUserId,
+              date: attendanceDate,
+              status,
+              remarks: `Auto-tracked (${minsAttended}/${classDurationMins} mins)`,
+            },
+          }).catch(() => null);
+        }
+      }
+    } catch { }
+
     // Instant SSE Realtime Broadcast to immediately disconnect all students in this room!
     PortalsDataController.broadcastEvent('LIVE_CLASS_ENDED', { classId: id });
     PortalsDataController.broadcastEvent('LIVE_CLASSES_UPDATED');
     PortalsDataController.broadcastEvent('RECORDINGS_UPDATED');
+    PortalsDataController.broadcastEvent('ATTENDANCE_UPDATED', { classId: id, batchId: item?.batchId });
 
     const createdRecording = LiveClassesController.classroomRecordingsList.find((r) => r.id.startsWith(`rec_${id}`));
     return { status: 'success', message: 'Class ended and recorded session saved to Supabase bucket', data: createdRecording || item };

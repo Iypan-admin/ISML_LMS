@@ -192,13 +192,15 @@ export default function TutorBatchesPage() {
                 (a) => a.batchId === b.id || a.batchName?.toLowerCase() === b.name?.toLowerCase()
               );
               const dutyRole =
-                matchedAlloc?.tutorRole === 'LEAD_TRAINER'
+                String(matchedAlloc?.tutorRole || '').toUpperCase() === 'MODERATOR' || b.isModerator
+                  ? 'Moderator'
+                  : matchedAlloc?.tutorRole === 'LEAD_TRAINER'
                   ? 'Lead Native Trainer'
                   : matchedAlloc?.tutorRole === 'SUBSTITUTE_TUTOR'
                   ? 'Substitute Standby'
                   : matchedAlloc?.tutorRole === 'DOUBT_SOLVING_TUTOR'
                   ? 'Doubt Clearing Faculty'
-                  : 'Assistant Evaluator';
+                  : 'Main Tutor';
 
               const schedule = b.batchTiming || matchedAlloc?.scheduleSlots?.[0] || '07:30 PM – 11:00 PM';
 
@@ -475,92 +477,106 @@ export default function TutorBatchesPage() {
           </div>
         </div>
 
-        {/* Batches Grid under this Course */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {filteredBatches.map((b) => {
-            const isCurrentlyInspecting = activeBatchDrawer?.batchId === b.batchId;
-
-            return (
-              <div
-                key={b.id}
-                className={`p-5 bg-white rounded-2xl border transition-all flex flex-col justify-between space-y-4 ${
-                  isCurrentlyInspecting
-                    ? 'border-[#0052CC] ring-2 ring-blue-500/20 shadow-md'
-                    : 'border-slate-200/90 hover:border-blue-400 hover:shadow-md'
-                }`}
-              >
-                <div className="space-y-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border ${b.dutyBadgeColor}`}>
-                      Duty: {b.dutyRole}
-                    </span>
-                    <span className="font-mono text-[10px] font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
-                      {b.sectionCode}
-                    </span>
-                  </div>
-
-                  <div>
-                    <h3 className="text-sm font-extrabold text-slate-900 leading-snug">
-                      {b.batchName}
-                    </h3>
-                    <p className="text-xs text-[#0052CC] font-bold mt-0.5">
-                      {activeCourse.name}
-                    </p>
-                  </div>
-
-                  {/* Info row */}
-                  <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 text-xs text-slate-600">
-                    <div className="flex items-center gap-1.5">
-                      <Users className="w-3.5 h-3.5 text-[#0052CC]" />
-                      <span><strong>{b.studentsCount}</strong> Enrolled Learners</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <Clock className="w-3.5 h-3.5 text-slate-400" />
-                      <span className="truncate">{b.schedule}</span>
-                    </div>
-                  </div>
-
-                </div>
-
-                {/* Action Buttons: High-Fidelity Professional Bar */}
-                <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
-                  {/* Primary Action: View Student Roster Drawer */}
-                  <button
-                    onClick={() => {
-                      setActiveBatchDrawer({
-                        batchId: b.batchId,
-                        batchName: b.batchName,
-                        courseName: activeCourse.name,
-                        roleName: b.dutyRole,
-                        students: b.students,
-                      });
-                      setInspectStudent(null);
-                    }}
-                    className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-xs ${
-                      isCurrentlyInspecting
-                        ? 'bg-[#0052CC] text-white shadow-md'
-                        : 'bg-gradient-to-r from-blue-50 to-indigo-50/70 hover:from-blue-100 hover:to-indigo-100 text-[#0052CC] border border-blue-200/90'
-                    }`}
-                  >
-                    <Eye className="w-3.5 h-3.5 shrink-0" />
-                    <span>View Student Roster ({b.studentsCount})</span>
-                  </button>
-
-                  {/* Secondary Quick Action Buttons */}
-                  <div className="flex items-center gap-2 justify-end">
-                    <Link
-                      href="/tutor/attendance"
-                      className="flex-1 sm:flex-initial px-3 py-2 bg-slate-50 hover:bg-slate-100 text-slate-700 hover:text-slate-900 border border-slate-200 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-2xs hover:shadow-xs"
-                      title="Take daily student attendance for this batch"
-                    >
-                      <CheckSquare className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                      <span>Take Attendance</span>
-                    </Link>
-                  </div>
-                </div>
+        {/* Moderators List Section */}
+        {(() => {
+          const moderatorBatches = coursesPortfolio.flatMap((c: any) =>
+            c.batches
+              .filter((b: any) => b.dutyRole === 'Moderator')
+              .map((b: any) => ({ ...b, courseName: c.name, courseCode: c.code }))
+          );
+          return (
+            <div className="bg-white rounded-2xl border border-violet-200/80 shadow-xs p-4 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-extrabold uppercase tracking-wider text-violet-800">
+                  Moderators List
+                </h3>
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-violet-50 text-violet-700 border border-violet-200">
+                  {moderatorBatches.length} Assigned
+                </span>
               </div>
-            );
-          })}
+              {moderatorBatches.length === 0 ? (
+                <p className="text-xs text-slate-500 font-medium">
+                  You are not assigned anything
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                  {moderatorBatches.map((mb: any) => (
+                    <div
+                      key={mb.id}
+                      className="px-3.5 py-2.5 rounded-xl bg-violet-50/60 border border-violet-200/70 text-xs"
+                    >
+                      <div className="font-bold text-slate-900">{mb.courseName}</div>
+                      <div className="text-[11px] text-violet-700 font-semibold mt-0.5">
+                        {mb.batchName} • {mb.schedule}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })()}
+
+        {/* Moderator Status Banner */}
+        {(() => {
+          const isModeratorInCourse = filteredBatches.some((b) => b.dutyRole === 'Moderator');
+          return (
+            <div
+              className={`px-4 py-3 rounded-xl border text-xs font-semibold flex items-center gap-2 ${
+                isModeratorInCourse
+                  ? 'bg-violet-50 border-violet-200 text-violet-800'
+                  : 'bg-slate-50 border-slate-200 text-slate-600'
+              }`}
+            >
+              <span>
+                {isModeratorInCourse
+                  ? 'You are a moderator for this course'
+                  : 'You are not assigned as a moderator in any of the courses'}
+              </span>
+            </div>
+          );
+        })()}
+
+        {/* Batches Table under this Course */}
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden w-full">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-gradient-to-r from-indigo-50 via-sky-50 to-violet-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                  <th className="px-4 py-3.5">Batch &amp; Course</th>
+                  <th className="px-4 py-3.5">Schedule</th>
+                  <th className="px-4 py-3.5">Your Role</th>
+                  <th className="px-4 py-3.5">Moderator</th>
+                  <th className="px-4 py-3.5">Students</th>
+                  <th className="px-4 py-3.5 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-xs">
+                {filteredBatches.map((b) => {
+                  const isCurrentlyInspecting = activeBatchDrawer?.batchId === b.batchId;
+                  const isMod = b.dutyRole === 'Moderator';
+                  return (
+                    <tr key={b.id} className={`transition-colors ${isCurrentlyInspecting ? 'bg-indigo-50/50' : 'hover:bg-slate-50/80'}`}>
+                      <td className="px-4 py-3.5">
+                        <div className="font-bold text-slate-900">{b.batchName}</div>
+                        <div className="text-[11px] text-slate-500 mt-0.5">{activeCourse.name} • <span className="font-mono">{b.sectionCode}</span></div>
+                      </td>
+                      <td className="px-4 py-3.5 text-slate-600">{b.schedule}</td>
+                      <td className="px-4 py-3.5"><span className={`px-2.5 py-1 rounded-full text-[11px] font-bold border ${b.dutyBadgeColor}`}>{b.dutyRole}</span></td>
+                      <td className="px-4 py-3.5"><span className={`px-2.5 py-1 rounded-full text-[11px] font-bold border ${isMod ? 'bg-violet-50 text-violet-700 border-violet-200' : 'bg-slate-50 text-slate-500 border-slate-200'}`}>{isMod ? 'Moderator' : 'Not Moderator'}</span></td>
+                      <td className="px-4 py-3.5 font-semibold text-slate-700">{b.studentsCount}</td>
+                      <td className="px-4 py-3.5 text-right">
+                        <div className="inline-flex flex-wrap items-center justify-end gap-2">
+                          <button onClick={() => setActiveBatchDrawer({ batchId: b.batchId, batchName: b.batchName, courseName: activeCourse.name, roleName: b.dutyRole, students: b.students })} className="px-3 py-1.5 bg-[#0052CC] hover:bg-blue-700 text-white rounded-lg text-xs font-bold transition-colors">View Students</button>
+                          <Link href="/tutor/attendance" className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg text-xs font-bold transition-colors">Attendance</Link>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
       )}
