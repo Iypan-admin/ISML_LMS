@@ -3616,7 +3616,7 @@ export class PortalsDataController {
     let unlockedSessionNumber = 999;
 
     if (userRole === 'STUDENT') {
-      const enrollments = await this.prisma.batchStudents.findMany({
+      const enrollments = await this.prisma.studentBatchEnrollments.findMany({
         where: { studentUserId: req.user?.sub },
         select: { batchId: true },
       });
