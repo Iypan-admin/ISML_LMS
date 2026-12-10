@@ -1,7 +1,8 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, Query, Sse, MessageEvent, Res, BadRequestException, ForbiddenException, NotFoundException, ServiceUnavailableException, UseGuards, Req } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Delete, Body, Param, Query, Sse, MessageEvent, Res, BadRequestException, ForbiddenException, NotFoundException, ServiceUnavailableException, UseGuards, Req, Optional } from '@nestjs/common';
 import { randomUUID, randomBytes } from 'crypto';
 import * as bcrypt from 'bcrypt';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { AiQuotaGuard } from '../common/ai-quota.guard';
 import { PrismaService } from '../prisma/prisma.service';
 import { LiveClassesController } from '../live-classes/live-classes.controller';
 import { BackendCacheService } from '../cache/backend-cache.service';
@@ -12,12 +13,32 @@ import { Subject, Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { Response } from 'express';
 import { RealtimeEventBusService } from '../common/realtime-event-bus.service';
+import { ResilienceService, fetchWithTimeout } from '../common/resilience.service';
+import { StructuredLoggerService } from '../common/structured-logger.service';
+import { RedisService } from '../common/redis.service';
+import { AiGatewayService } from '../ai/ai-gateway.service';
+import { AiFinOpsService } from '../ai/ai-finops.service';
 
 @Controller('api/portals')
 export class PortalsDataController {
-  private static eventBus = new RealtimeEventBusService();
+  private static eventBus: RealtimeEventBusService | null = null;
 
-  constructor(private prisma: PrismaService) { }
+  constructor(
+    private prisma: PrismaService,
+    @Optional() private readonly resilience?: ResilienceService,
+    @Optional() private readonly logger?: StructuredLoggerService,
+    @Optional() eventBus?: RealtimeEventBusService,
+    @Optional() redisService?: RedisService,
+    @Optional() private readonly aiGateway?: AiGatewayService,
+    @Optional() private readonly aiFinOps?: AiFinOpsService,
+  ) {
+    if (eventBus) {
+      PortalsDataController.eventBus = eventBus;
+    }
+    if (redisService) {
+      BackendCacheService.attachRedis(redisService);
+    }
+  }
 
   private getRequiredFrontendUrl(): string {
     const url = (process.env.FRONTEND_URL || process.env.NEXT_PUBLIC_APP_URL || '').trim().replace(/\/+$/, '');
@@ -35,6 +56,9 @@ export class PortalsDataController {
 
 
   public static broadcastEvent(type: string, payload?: any) {
+    if (!PortalsDataController.eventBus) {
+      PortalsDataController.eventBus = new RealtimeEventBusService();
+    }
     PortalsDataController.eventBus.publish(type, payload);
   }
 
@@ -4110,9 +4134,9 @@ export class PortalsDataController {
     return { status: 'success', data: { id: msg.id, conversationId: conv.id, messageText: msg.messageText } };
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, AiQuotaGuard)
   @Post('speaking-match')
-  async analyzeSpeakingMatch(@Body() payload: any) {
+  async analyzeSpeakingMatch(@Body() payload: any, @Req() req?: any) {
     const deepgramKey = process.env.DEEPGRAM_API_KEY;
     let referenceText = String(payload?.referenceText || '')
       .replace(/<[^>]+>/g, ' ')
@@ -4122,41 +4146,155 @@ export class PortalsDataController {
     let spokenTranscript = String(payload?.spokenTranscript || '').trim();
     const audioBase64 = String(payload?.audioBase64 || '').trim();
     const mimeType = String(payload?.mimeType || 'audio/webm').trim();
-
-    if (!referenceText && referenceAudioUrl && deepgramKey) {
-      try {
-        const refRes = await fetch('https://api.deepgram.com/v1/listen?model=nova-2&smart_format=true&detect_language=true', {
-          method: 'POST',
-          headers: {
-            Authorization: `Token ${deepgramKey}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({ url: referenceAudioUrl }),
-        });
-        if (refRes.ok) {
-          const refJson: any = await refRes.json();
-          referenceText = refJson?.results?.channels?.[0]?.alternatives?.[0]?.transcript?.trim() || '';
+    const aiContext = req?.user
+      ? {
+          tenantId: req.user?.campusId || req.user?.tenantId,
+          userId: req.user?.sub || req.user?.id,
         }
-      } catch { }
+      : undefined;
+
+    const deepgramUrl = 'https://api.deepgram.com/v1/listen?model=nova-2&smart_format=true&detect_language=true';
+    const deepgramOptions = {
+      timeoutMs: 8000,
+      maxRetries: 1,
+      failureThreshold: 5,
+      cooldownMs: 30000,
+      maxConcurrent: 15,
+    };
+
+    const callDeepgram = (init: RequestInit) =>
+      this.resilience
+        ? this.resilience.executeFetch('deepgram', deepgramUrl, init, deepgramOptions)
+        : fetchWithTimeout(deepgramUrl, init, 8000);
+
+    let referenceCacheHit = false;
+    let provider: string = 'none';
+    let failoverUsed = false;
+
+    if (!referenceText && referenceAudioUrl) {
+      if (this.aiGateway) {
+        try {
+          const refResult = await this.aiGateway.transcribeUrl(referenceAudioUrl, aiContext);
+          if (refResult.transcript) {
+            referenceText = refResult.transcript.trim();
+          }
+          if (refResult.cacheHit) {
+            referenceCacheHit = true;
+          }
+          if (refResult.failoverUsed) {
+            failoverUsed = true;
+          }
+          if (refResult.provider && refResult.provider !== 'none') {
+            provider = refResult.provider;
+          }
+        } catch (err: any) {
+          this.logger?.warn(
+            'AiGateway reference transcription failed',
+            { error: err?.message || String(err), name: err?.name },
+            'PortalsDataController',
+          );
+        }
+      } else {
+        const refCacheKey = BackendCacheService.hashKey('stt:ref', referenceAudioUrl);
+        try {
+          const cachedRef = await BackendCacheService.getDistributed<string>(refCacheKey, 300_000);
+          if (cachedRef?.value && cachedRef.value.trim()) {
+            referenceText = cachedRef.value.trim();
+            referenceCacheHit = true;
+            provider = 'cache';
+          }
+        } catch {
+          // Fall through to Deepgram if cache lookup errors unexpectedly
+        }
+
+        if (!referenceText && deepgramKey) {
+          try {
+            const refRes = await callDeepgram({
+              method: 'POST',
+              headers: {
+                Authorization: `Token ${deepgramKey}`,
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({ url: referenceAudioUrl }),
+            });
+            if (refRes.ok) {
+              const refJson: any = await refRes.json();
+              referenceText = refJson?.results?.channels?.[0]?.alternatives?.[0]?.transcript?.trim() || '';
+              if (referenceText) {
+                provider = 'deepgram';
+                await BackendCacheService.setDistributed(refCacheKey, referenceText, 86400).catch(() => {});
+              }
+            } else {
+              this.logger?.warn(
+                'Deepgram reference transcription returned non-OK status',
+                { status: refRes.status },
+                'PortalsDataController',
+              );
+            }
+          } catch (err: any) {
+            this.logger?.warn(
+              'Deepgram reference transcription failed',
+              { error: err?.message || String(err), name: err?.name },
+              'PortalsDataController',
+            );
+          }
+        }
+      }
     }
 
-    if (!spokenTranscript && audioBase64 && deepgramKey) {
-      try {
-        const cleanB64 = audioBase64.includes(',') ? audioBase64.split(',')[1] : audioBase64;
-        const audioBuf = Buffer.from(cleanB64, 'base64');
-        const sttRes = await fetch('https://api.deepgram.com/v1/listen?model=nova-2&smart_format=true&detect_language=true', {
-          method: 'POST',
-          headers: {
-            Authorization: `Token ${deepgramKey}`,
-            'Content-Type': mimeType,
-          },
-          body: audioBuf,
-        });
-        if (sttRes.ok) {
-          const sttJson: any = await sttRes.json();
-          spokenTranscript = sttJson?.results?.channels?.[0]?.alternatives?.[0]?.transcript?.trim() || '';
+    if (!spokenTranscript && audioBase64) {
+      if (this.aiGateway) {
+        try {
+          const cleanB64 = audioBase64.includes(',') ? audioBase64.split(',')[1] : audioBase64;
+          const audioBuf = Buffer.from(cleanB64, 'base64');
+          const sttResult = await this.aiGateway.transcribeBuffer(audioBuf, mimeType, aiContext);
+          spokenTranscript = sttResult.transcript?.trim() || '';
+          if (sttResult.provider && sttResult.provider !== 'none') {
+            provider = sttResult.provider;
+          }
+          if (sttResult.failoverUsed) {
+            failoverUsed = true;
+          }
+        } catch (err: any) {
+          this.logger?.warn(
+            'AiGateway spoken transcription failed',
+            { error: err?.message || String(err), name: err?.name },
+            'PortalsDataController',
+          );
         }
-      } catch { }
+      } else if (deepgramKey) {
+        try {
+          const cleanB64 = audioBase64.includes(',') ? audioBase64.split(',')[1] : audioBase64;
+          const audioBuf = Buffer.from(cleanB64, 'base64');
+          const sttRes = await callDeepgram({
+            method: 'POST',
+            headers: {
+              Authorization: `Token ${deepgramKey}`,
+              'Content-Type': mimeType,
+            },
+            body: audioBuf,
+          });
+          if (sttRes.ok) {
+            const sttJson: any = await sttRes.json();
+            spokenTranscript = sttJson?.results?.channels?.[0]?.alternatives?.[0]?.transcript?.trim() || '';
+            if (spokenTranscript) {
+              provider = 'deepgram';
+            }
+          } else {
+            this.logger?.warn(
+              'Deepgram spoken transcription returned non-OK status',
+              { status: sttRes.status },
+              'PortalsDataController',
+            );
+          }
+        } catch (err: any) {
+          this.logger?.warn(
+            'Deepgram spoken transcription failed',
+            { error: err?.message || String(err), name: err?.name },
+            'PortalsDataController',
+          );
+        }
+      }
     }
 
     if (!referenceText) {
@@ -4239,8 +4377,28 @@ export class PortalsDataController {
         matchPercent,
         spokenTranscript,
         referenceText,
+        referenceCacheHit,
+        provider,
+        failoverUsed,
         wordAnalysis,
       },
+    };
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('ai/telemetry')
+  async getAiTelemetry(@Req() req: any) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to view AI telemetry.');
+    }
+
+    return {
+      status: 'success',
+      readiness: this.aiFinOps?.getProviderReadiness(),
+      circuits: this.resilience?.getCircuitSnapshots() || [],
+      usage: await this.aiFinOps?.getSummary(),
     };
   }
 

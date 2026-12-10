@@ -100,7 +100,9 @@ export class DurableEmailQueueService implements OnModuleInit, OnModuleDestroy {
 
   async onModuleInit(): Promise<void> {
     if (process.env.VITEST && process.env.RUN_LIVE_E2E !== 'true') return;
-    await this.recoverStaleJobs(5);
+    try {
+      await this.recoverStaleJobs(5);
+    } catch {}
     this.startWorkerLoop();
   }
 

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { validateUploadedFile } from '@/lib/uploadValidator';
 
 export async function POST(request: Request) {
   try {
@@ -28,6 +29,14 @@ export async function POST(request: Request) {
     const objectPath = `${courseId}/${safeName}`;
     const buffer = await file.arrayBuffer();
 
+    const validation = validateUploadedFile(buffer, file.name, file.type);
+    if (!validation.ok) {
+      return NextResponse.json(
+        { status: 'error', message: validation.message },
+        { status: validation.status }
+      );
+    }
+
     const uploadRes = await fetch(
       `${supabaseUrl.replace(/\/+$/, '')}/storage/v1/object/${bucket}/${objectPath}`,
       {
@@ -35,7 +44,7 @@ export async function POST(request: Request) {
         headers: {
           Authorization: `Bearer ${supabaseKey}`,
           apikey: supabaseKey,
-          'Content-Type': file.type || 'application/octet-stream',
+          'Content-Type': validation.detectedType || file.type || 'application/octet-stream',
           'x-upsert': 'true',
         },
         body: buffer,

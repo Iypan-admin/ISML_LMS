@@ -121,11 +121,19 @@ export const SUPER_ADMIN_MENU_GROUPS: MenuGroup[] = [
     order: 4,
     items: [
       {
+        id: 'AI_TELEMETRY' as MenuId,
+        label: 'AI Telemetry & DLQ',
+        route: '/super-admin/ai-telemetry',
+        iconName: 'Activity',
+        order: 1,
+        requiredPermissions: [],
+      },
+      {
         id: 'SYSTEM_SETTINGS',
         label: 'Change Password',
         route: '/super-admin/change-password',
         iconName: 'Lock',
-        order: 1,
+        order: 2,
         requiredPermissions: [],
       },
     ],
