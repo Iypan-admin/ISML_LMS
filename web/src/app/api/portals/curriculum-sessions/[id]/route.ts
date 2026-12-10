@@ -1,5 +1,5 @@
-import { proxyToBackend } from '@/lib/backendProxy';
 
+import { proxyToBackend } from '@/lib/backendProxy';
 export async function PATCH(
   request: Request,
   context: { params: Promise<{ id: string }> },
