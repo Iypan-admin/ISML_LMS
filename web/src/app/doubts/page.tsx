@@ -81,23 +81,36 @@ export default function StudentDoubtsMessengerPage() {
           });
         }
         const contact = tutorMap.get(key)!;
-        contact.messages.push({
-          id: `${d.id}-q`,
-          senderRole: 'STUDENT',
-          senderName: 'You',
-          text: d.question || d.description || d.subject || '',
-          createdAt: d.createdAt || new Date().toISOString(),
-          status: d.answer || d.reply ? 'READ' : 'SENT',
-        });
-        if (d.answer || d.reply) {
-          contact.messages.push({
-            id: `${d.id}-a`,
-            senderRole: 'TUTOR',
-            senderName: tName,
-            text: d.answer || d.reply,
-            createdAt: d.updatedAt || d.createdAt || new Date().toISOString(),
-            status: 'READ',
+        if (Array.isArray(d.messages) && d.messages.length > 0) {
+          d.messages.forEach((m: any) => {
+            contact.messages.push({
+              id: m.id,
+              senderRole: m.senderRole === 'TUTOR' ? 'TUTOR' : 'STUDENT',
+              senderName: m.senderName || (m.senderRole === 'TUTOR' ? tName : 'You'),
+              text: m.text || m.messageText || '',
+              createdAt: m.createdAt || new Date().toISOString(),
+              status: 'READ',
+            });
           });
+        } else {
+          contact.messages.push({
+            id: `${d.id}-q`,
+            senderRole: 'STUDENT',
+            senderName: 'You',
+            text: d.question || d.description || d.subject || '',
+            createdAt: d.createdAt || new Date().toISOString(),
+            status: d.answer || d.reply ? 'READ' : 'SENT',
+          });
+          if (d.answer || d.reply) {
+            contact.messages.push({
+              id: `${d.id}-a`,
+              senderRole: 'TUTOR',
+              senderName: tName,
+              text: d.answer || d.reply,
+              createdAt: d.updatedAt || d.createdAt || new Date().toISOString(),
+              status: 'READ',
+            });
+          }
         }
       });
 

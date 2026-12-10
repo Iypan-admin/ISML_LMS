@@ -55,27 +55,41 @@ export default function TutorDoubtsMessengerPage() {
         }
         const thread = map.get(sId)!;
         thread.latestTicketId = t.id;
-        thread.messages.push({
-          id: `${t.id}-q`,
-          ticketId: t.id,
-          senderRole: 'STUDENT',
-          senderName: t.studentName || 'Student',
-          text: t.question || t.description || t.subject || '',
-          createdAt: t.createdAt || new Date().toISOString(),
-          status: 'READ',
-        });
-        if (Array.isArray(t.responses)) {
-          t.responses.forEach((r: any) => {
+        if (Array.isArray(t.messages) && t.messages.length > 0) {
+          t.messages.forEach((m: any) => {
             thread.messages.push({
-              id: r.id,
+              id: m.id,
               ticketId: t.id,
-              senderRole: 'TUTOR',
-              senderName: r.responderName || 'You',
-              text: r.message,
-              createdAt: r.createdAt || new Date().toISOString(),
+              senderRole: m.senderRole === 'TUTOR' ? 'TUTOR' : 'STUDENT',
+              senderName: m.senderName || (m.senderRole === 'TUTOR' ? 'You' : t.studentName || 'Student'),
+              text: m.text || m.messageText || '',
+              createdAt: m.createdAt || new Date().toISOString(),
               status: 'READ',
             });
           });
+        } else {
+          thread.messages.push({
+            id: `${t.id}-q`,
+            ticketId: t.id,
+            senderRole: 'STUDENT',
+            senderName: t.studentName || 'Student',
+            text: t.question || t.description || t.subject || '',
+            createdAt: t.createdAt || new Date().toISOString(),
+            status: 'READ',
+          });
+          if (Array.isArray(t.responses)) {
+            t.responses.forEach((r: any) => {
+              thread.messages.push({
+                id: r.id,
+                ticketId: t.id,
+                senderRole: 'TUTOR',
+                senderName: r.responderName || 'You',
+                text: r.message,
+                createdAt: r.createdAt || new Date().toISOString(),
+                status: 'READ',
+              });
+            });
+          }
         }
       });
 

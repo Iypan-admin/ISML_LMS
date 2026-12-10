@@ -3850,50 +3850,106 @@ export class PortalsDataController {
     const userRole = (req.user?.role || '').toUpperCase();
     const userId = req.user?.sub;
     const tenantId = req.user?.tenantId;
+
     const where: any = {};
     if (userRole === 'STUDENT') {
       where.studentUserId = userId;
     } else if (userRole === 'TUTOR') {
-      where.OR = [
-        { assignedAssistantUserId: userId },
-        ...(tenantId ? [{ tenantId }] : []),
-      ];
+      const tutorBatches = await this.prisma.batchTutors.findMany({
+        where: { tutorUserId: userId },
+        select: { batchId: true },
+      });
+      const batchIds = tutorBatches.map((bt) => bt.batchId).filter(Boolean);
+      if (batchIds.length > 0) {
+        where.batchId = { in: batchIds };
+      } else if (tenantId) {
+        where.tenantId = tenantId;
+      } else {
+        return { status: 'success', data: [] };
+      }
     } else if (tenantId && userRole !== 'SUPER_ADMIN') {
       where.tenantId = tenantId;
     }
 
-    const tickets = await (this.prisma as any).doubtTickets.findMany({
+    const conversations = await this.prisma.academicConversations.findMany({
       where,
       include: {
-        student: { select: { id: true, name: true, email: true } },
-        assignedAssistant: { select: { id: true, name: true, email: true } },
-        aiResponses: {
-          orderBy: { createdAt: 'asc' },
-          include: { responder: { select: { id: true, name: true, userType: true } } },
-        },
+        messages: { orderBy: { createdAt: 'asc' } },
       },
-      orderBy: { createdAt: 'desc' },
-    }).catch(() => []);
+      orderBy: { updatedAt: 'desc' },
+    });
 
-    const data = tickets.map((t: any) => ({
-      id: t.id,
-      subject: t.subject,
-      question: t.description,
-      status: t.status,
-      studentId: t.studentUserId,
-      studentName: t.student?.name || 'Student',
-      studentEmail: t.student?.email || '',
-      tutorName: t.assignedAssistant?.name || null,
-      createdAt: t.createdAt,
-      updatedAt: t.createdAt,
-      responses: (t.aiResponses || []).map((r: any) => ({
-        id: r.id,
-        message: r.message,
-        responderName: r.responder?.name || 'Tutor',
-        responderRole: r.responder?.userType || 'TUTOR',
-        createdAt: r.createdAt,
-      })),
-    }));
+    const userIds = Array.from(
+      new Set([
+        ...conversations.map((c) => c.studentUserId),
+        ...conversations.flatMap((c) => c.messages.map((m) => m.senderUserId)),
+      ].filter(Boolean)),
+    );
+    const usersList = userIds.length > 0
+      ? await this.prisma.users.findMany({
+          where: { id: { in: userIds } },
+          select: { id: true, name: true, email: true, userType: true },
+        })
+      : [];
+    const userMap = new Map(usersList.map((u) => [u.id, u]));
+
+    const batchIds = Array.from(new Set(conversations.map((c) => c.batchId).filter(Boolean)));
+    const batchTutors = batchIds.length > 0
+      ? await this.prisma.batchTutors.findMany({
+          where: { batchId: { in: batchIds } },
+          select: { batchId: true, tutorUserId: true },
+        })
+      : [];
+    const tutorUserIds = Array.from(new Set(batchTutors.map((bt) => bt.tutorUserId).filter(Boolean)));
+    const tutorUsers = tutorUserIds.length > 0
+      ? await this.prisma.users.findMany({
+          where: { id: { in: tutorUserIds } },
+          select: { id: true, name: true },
+        })
+      : [];
+    const tutorNameById = new Map(tutorUsers.map((u) => [u.id, u.name]));
+    const tutorByBatch = new Map<string, string>();
+    batchTutors.forEach((bt) => {
+      if (!tutorByBatch.has(bt.batchId)) {
+        tutorByBatch.set(bt.batchId, tutorNameById.get(bt.tutorUserId) || 'Assigned Tutor');
+      }
+    });
+
+    const data = conversations.map((c) => {
+      const stu = userMap.get(c.studentUserId);
+      const msgs = c.messages || [];
+      const firstMsg = msgs[0];
+      const tutorReplies = msgs.filter((m) => m.senderUserId !== c.studentUserId);
+      return {
+        id: c.id,
+        subject: c.title,
+        question: firstMsg?.messageText || c.title,
+        status: c.status,
+        studentId: c.studentUserId,
+        studentName: stu?.name || 'Student',
+        studentEmail: stu?.email || '',
+        tutorName: tutorByBatch.get(c.batchId) || 'Assigned Tutor',
+        createdAt: c.createdAt,
+        updatedAt: c.updatedAt,
+        messages: msgs.map((m) => {
+          const sender = userMap.get(m.senderUserId);
+          return {
+            id: m.id,
+            senderRole: m.senderUserId === c.studentUserId ? 'STUDENT' : 'TUTOR',
+            senderName: sender?.name || (m.senderUserId === c.studentUserId ? 'Student' : 'Tutor'),
+            text: m.messageText,
+            createdAt: m.createdAt,
+          };
+        }),
+        responses: tutorReplies.map((r) => ({
+          id: r.id,
+          message: r.messageText,
+          responderName: userMap.get(r.senderUserId)?.name || 'Tutor',
+          responderRole: 'TUTOR',
+          createdAt: r.createdAt,
+        })),
+      };
+    });
 
     return { status: 'success', data };
   }
@@ -3904,44 +3960,81 @@ export class PortalsDataController {
     const userRole = (req.user?.role || '').toUpperCase();
     const userId = req.user?.sub;
     const tenantId = req.user?.tenantId;
+    const text = String(payload?.answer || payload?.question || payload?.message || '').trim();
+    if (!text) throw new BadRequestException('Message cannot be empty.');
 
     if (userRole === 'TUTOR' && payload?.ticketId) {
-      const msg = String(payload?.answer || payload?.question || payload?.message || '').trim();
-      if (!msg) throw new BadRequestException('Message cannot be empty.');
-      const response = await (this.prisma as any).doubtResponses.create({
+      const conv = await this.prisma.academicConversations.findUnique({
+        where: { id: payload.ticketId },
+      });
+      if (!conv) throw new NotFoundException('Conversation not found.');
+      const msg = await this.prisma.academicChatMessages.create({
         data: {
-          ticketId: payload.ticketId,
-          responderUserId: userId,
-          message: msg,
+          conversationId: conv.id,
+          senderUserId: userId,
+          messageText: text,
         },
       });
-      await (this.prisma as any).doubtTickets.update({
-        where: { id: payload.ticketId },
-        data: { status: 'ANSWERED', assignedAssistantUserId: userId },
+      await this.prisma.academicConversations.update({
+        where: { id: conv.id },
+        data: { status: 'ANSWERED' },
       });
-      PortalsDataController.broadcastEvent('DOUBTS_UPDATED', { ticketId: payload.ticketId });
-      return { status: 'success', data: response };
+      PortalsDataController.broadcastEvent('DOUBTS_UPDATED', { conversationId: conv.id });
+      return { status: 'success', data: msg };
     }
 
-    const question = String(payload?.question || payload?.message || '').trim();
-    if (!question) throw new BadRequestException('Question cannot be empty.');
-    const ticket = await (this.prisma as any).doubtTickets.create({
-      data: {
-        tenantId: tenantId || null,
-        studentUserId: userId,
-        subject: String(payload?.subject || 'Direct Doubt').trim(),
-        description: question,
-        status: 'OPEN',
-        conversation: {
-          create: {
-            tenantId: tenantId || null,
-            title: String(payload?.subject || 'Direct Doubt').trim(),
-          },
+    // Student sending a message: reuse existing open conversation or create one for their enrolled batch
+    let conv = await this.prisma.academicConversations.findFirst({
+      where: { studentUserId: userId },
+      orderBy: { updatedAt: 'desc' },
+    });
+
+    if (!conv) {
+      const enrollment = await this.prisma.studentBatchEnrollments.findFirst({
+        where: { studentUserId: userId },
+        select: { batchId: true },
+      });
+      const batch = enrollment?.batchId
+        ? await this.prisma.batches.findUnique({
+            where: { id: enrollment.batchId },
+            select: { id: true, courseId: true, tenantId: true },
+          })
+        : await this.prisma.batches.findFirst({
+            where: tenantId ? { tenantId } : undefined,
+            select: { id: true, courseId: true, tenantId: true },
+          });
+
+      if (!batch) {
+        throw new BadRequestException('No active batch found for student chat.');
+      }
+
+      conv = await this.prisma.academicConversations.create({
+        data: {
+          tenantId: tenantId || batch.tenantId || null,
+          batchId: batch.id,
+          courseId: batch.courseId,
+          studentUserId: userId,
+          title: String(payload?.subject || 'Direct Doubt Chat').trim(),
+          status: 'OPEN',
         },
+      });
+    } else {
+      await this.prisma.academicConversations.update({
+        where: { id: conv.id },
+        data: { status: 'OPEN' },
+      });
+    }
+
+    const msg = await this.prisma.academicChatMessages.create({
+      data: {
+        conversationId: conv.id,
+        senderUserId: userId,
+        messageText: text,
       },
     });
-    PortalsDataController.broadcastEvent('DOUBTS_UPDATED', { ticketId: ticket.id });
-    return { status: 'success', data: ticket };
+
+    PortalsDataController.broadcastEvent('DOUBTS_UPDATED', { conversationId: conv.id });
+    return { status: 'success', data: { id: msg.id, conversationId: conv.id, messageText: msg.messageText } };
   }
 
   // 13. Dynamic Courses Engine (Academic Manager, Super Admin, Tutors, Students)
