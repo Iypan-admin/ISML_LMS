@@ -46,6 +46,10 @@ export default function StudentDoubtsMessengerPage() {
       fetch('/api/portals/student/learning').then((r) => (r.ok ? r.json() : null)).catch(() => null),
       fetch('/api/live-classes').then((r) => (r.ok ? r.json() : null)).catch(() => null),
     ]).then(([doubtsRes, learningRes, liveRes]) => {
+      if (!doubtsRes) {
+        setLoading(false);
+        return;
+      }
       const doubtsList = Array.isArray(doubtsRes?.data) ? doubtsRes.data : [];
       const tutorMap = new Map<string, TutorContact>();
 

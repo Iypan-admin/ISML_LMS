@@ -39,6 +39,10 @@ export default function TutorDoubtsMessengerPage() {
       .then((r) => (r.ok ? r.json() : null))
       .catch(() => null)
       .then((res) => {
+      if (!res) {
+        setLoading(false);
+        return;
+      }
       const list = Array.isArray(res?.data) ? res.data : [];
       const map = new Map<string, StudentThread>();
 

@@ -3855,11 +3855,22 @@ export class PortalsDataController {
     if (userRole === 'STUDENT') {
       where.studentUserId = userId;
     } else if (userRole === 'TUTOR') {
-      const tutorBatches = await this.prisma.batchTutors.findMany({
-        where: { tutorUserId: userId },
-        select: { batchId: true },
-      });
-      const batchIds = tutorBatches.map((bt) => bt.batchId).filter(Boolean);
+      const [tutorBatches, liveTutorClasses] = await Promise.all([
+        this.prisma.batchTutors.findMany({
+          where: { tutorUserId: userId },
+          select: { batchId: true },
+        }),
+        this.prisma.liveClasses.findMany({
+          where: { mainTutorUserId: userId },
+          select: { batchId: true },
+        }),
+      ]);
+      const batchIds = Array.from(
+        new Set([
+          ...tutorBatches.map((bt) => bt.batchId),
+          ...liveTutorClasses.map((lc) => lc.batchId),
+        ].filter(Boolean)),
+      );
       if (batchIds.length > 0 && tenantId) {
         where.OR = [{ batchId: { in: batchIds } }, { tenantId }];
       } else if (batchIds.length > 0) {
@@ -3890,30 +3901,58 @@ export class PortalsDataController {
     const usersList = userIds.length > 0
       ? await this.prisma.users.findMany({
           where: { id: { in: userIds } },
-          select: { id: true, name: true, email: true, userType: true },
+          select: { id: true, firstName: true, lastName: true, email: true, userType: true },
         })
       : [];
-    const userMap = new Map(usersList.map((u) => [u.id, u]));
+    const userMap = new Map(
+      usersList.map((u) => [
+        u.id,
+        {
+          id: u.id,
+          name: `${u.firstName || ''} ${u.lastName || ''}`.trim() || u.email,
+          email: u.email,
+          userType: u.userType,
+        },
+      ]),
+    );
 
     const batchIds = Array.from(new Set(conversations.map((c) => c.batchId).filter(Boolean)));
-    const batchTutors = batchIds.length > 0
-      ? await this.prisma.batchTutors.findMany({
-          where: { batchId: { in: batchIds } },
-          select: { batchId: true, tutorUserId: true },
-        })
-      : [];
-    const tutorUserIds = Array.from(new Set(batchTutors.map((bt) => bt.tutorUserId).filter(Boolean)));
+    const [batchTutors, liveClassesForBatches] = batchIds.length > 0
+      ? await Promise.all([
+          this.prisma.batchTutors.findMany({
+            where: { batchId: { in: batchIds } },
+            select: { batchId: true, tutorUserId: true },
+          }),
+          this.prisma.liveClasses.findMany({
+            where: { batchId: { in: batchIds } },
+            select: { batchId: true, mainTutorUserId: true },
+          }),
+        ])
+      : [[], []];
+    const tutorUserIds = Array.from(
+      new Set([
+        ...batchTutors.map((bt) => bt.tutorUserId),
+        ...liveClassesForBatches.map((lc) => lc.mainTutorUserId),
+      ].filter(Boolean)),
+    );
     const tutorUsers = tutorUserIds.length > 0
       ? await this.prisma.users.findMany({
           where: { id: { in: tutorUserIds } },
-          select: { id: true, name: true },
+          select: { id: true, firstName: true, lastName: true, email: true },
         })
       : [];
-    const tutorNameById = new Map(tutorUsers.map((u) => [u.id, u.name]));
+    const tutorNameById = new Map(
+      tutorUsers.map((u) => [u.id, `${u.firstName || ''} ${u.lastName || ''}`.trim() || u.email]),
+    );
     const tutorByBatch = new Map<string, string>();
     batchTutors.forEach((bt) => {
-      if (!tutorByBatch.has(bt.batchId)) {
-        tutorByBatch.set(bt.batchId, tutorNameById.get(bt.tutorUserId) || 'Assigned Tutor');
+      if (!tutorByBatch.has(bt.batchId) && tutorNameById.has(bt.tutorUserId)) {
+        tutorByBatch.set(bt.batchId, tutorNameById.get(bt.tutorUserId)!);
+      }
+    });
+    liveClassesForBatches.forEach((lc) => {
+      if (!tutorByBatch.has(lc.batchId) && tutorNameById.has(lc.mainTutorUserId)) {
+        tutorByBatch.set(lc.batchId, tutorNameById.get(lc.mainTutorUserId)!);
       }
     });
 
