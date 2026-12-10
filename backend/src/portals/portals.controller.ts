@@ -2927,7 +2927,7 @@ export class PortalsDataController {
     }
 
 
-    
+
     const effectiveTenantId = isGlobalRole
       ? (collegeId && collegeId !== 'ALL' ? collegeId : undefined)
       : trustedTenantId;
@@ -3902,9 +3902,9 @@ export class PortalsDataController {
     );
     const usersList = userIds.length > 0
       ? await this.prisma.users.findMany({
-          where: { id: { in: userIds } },
-          select: { id: true, firstName: true, lastName: true, email: true, userType: true },
-        })
+        where: { id: { in: userIds } },
+        select: { id: true, firstName: true, lastName: true, email: true, userType: true },
+      })
       : [];
     const userMap = new Map(
       usersList.map((u) => [
@@ -3921,15 +3921,15 @@ export class PortalsDataController {
     const batchIds = Array.from(new Set(conversations.map((c) => c.batchId).filter(Boolean)));
     const [batchTutors, liveClassesForBatches] = batchIds.length > 0
       ? await Promise.all([
-          this.prisma.batchTutors.findMany({
-            where: { batchId: { in: batchIds } },
-            select: { batchId: true, tutorUserId: true },
-          }),
-          this.prisma.liveClasses.findMany({
-            where: { batchId: { in: batchIds } },
-            select: { batchId: true, mainTutorUserId: true },
-          }),
-        ])
+        this.prisma.batchTutors.findMany({
+          where: { batchId: { in: batchIds } },
+          select: { batchId: true, tutorUserId: true },
+        }),
+        this.prisma.liveClasses.findMany({
+          where: { batchId: { in: batchIds } },
+          select: { batchId: true, mainTutorUserId: true },
+        }),
+      ])
       : [[], []];
     const tutorUserIds = Array.from(
       new Set([
@@ -3939,9 +3939,9 @@ export class PortalsDataController {
     );
     const tutorUsers = tutorUserIds.length > 0
       ? await this.prisma.users.findMany({
-          where: { id: { in: tutorUserIds } },
-          select: { id: true, firstName: true, lastName: true, email: true },
-        })
+        where: { id: { in: tutorUserIds } },
+        select: { id: true, firstName: true, lastName: true, email: true },
+      })
       : [];
     const tutorNameById = new Map(
       tutorUsers.map((u) => [u.id, `${u.firstName || ''} ${u.lastName || ''}`.trim() || u.email]),
@@ -3980,10 +3980,18 @@ export class PortalsDataController {
         })(),
         messages: msgs.map((m) => {
           const sender = userMap.get(m.senderUserId);
+          const resolvedRole =
+            m.messageType === 'TUTOR'
+              ? 'TUTOR'
+              : m.messageType === 'STUDENT'
+                ? 'STUDENT'
+                : m.senderUserId === c.studentUserId
+                  ? 'STUDENT'
+                  : 'TUTOR';
           return {
             id: m.id,
-            senderRole: m.senderUserId === c.studentUserId ? 'STUDENT' : 'TUTOR',
-            senderName: sender?.name || (m.senderUserId === c.studentUserId ? 'Student' : 'Tutor'),
+            senderRole: resolvedRole,
+            senderName: sender?.name || (resolvedRole === 'STUDENT' ? 'Student' : 'Tutor'),
             text: m.messageText,
             createdAt: m.createdAt,
           };
@@ -4031,6 +4039,7 @@ export class PortalsDataController {
         data: {
           conversationId: conv.id,
           senderUserId: userId,
+          messageType: 'TUTOR',
           messageText: text,
         },
       });
@@ -4055,13 +4064,13 @@ export class PortalsDataController {
       });
       const batch = enrollment?.batchId
         ? await this.prisma.batches.findUnique({
-            where: { id: enrollment.batchId },
-            select: { id: true, courseId: true, tenantId: true },
-          })
+          where: { id: enrollment.batchId },
+          select: { id: true, courseId: true, tenantId: true },
+        })
         : await this.prisma.batches.findFirst({
-            where: tenantId ? { tenantId } : undefined,
-            select: { id: true, courseId: true, tenantId: true },
-          });
+          where: tenantId ? { tenantId } : undefined,
+          select: { id: true, courseId: true, tenantId: true },
+        });
 
       if (!batch) {
         throw new BadRequestException('No active batch found for student chat.');
@@ -4088,6 +4097,7 @@ export class PortalsDataController {
       data: {
         conversationId: conv.id,
         senderUserId: userId,
+        messageType: 'STUDENT',
         messageText: text,
       },
     });
