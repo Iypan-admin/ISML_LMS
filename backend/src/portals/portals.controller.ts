@@ -2928,6 +2928,9 @@ export class PortalsDataController {
 
 
 
+
+
+    
     const effectiveTenantId = isGlobalRole
       ? (collegeId && collegeId !== 'ALL' ? collegeId : undefined)
       : trustedTenantId;
@@ -3976,7 +3979,7 @@ export class PortalsDataController {
         updatedAt: c.updatedAt,
         isOtherTyping: (() => {
           const ts = (PortalsDataController as any).doubtTypingMap?.get(`${c.id}:${userRole === 'STUDENT' ? 'TUTOR' : 'STUDENT'}`);
-          return Boolean(ts && Date.now() - ts < 4000);
+          return Boolean(ts && Date.now() - ts < 6000);
         })(),
         messages: msgs.map((m) => {
           const sender = userMap.get(m.senderUserId);
@@ -4024,6 +4027,7 @@ export class PortalsDataController {
         `${payload.conversationId}:${userRole === 'TUTOR' ? 'TUTOR' : 'STUDENT'}`,
         Date.now(),
       );
+      PortalsDataController.broadcastEvent('DOUBTS_UPDATED', { conversationId: payload.conversationId, typing: true });
       return { status: 'success', typing: true };
     }
 

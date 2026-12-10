@@ -150,7 +150,7 @@ export default function StudentDoubtsMessengerPage() {
     loadChats();
     const onSync = () => loadChats();
     window.addEventListener('isml:realtime-sync', onSync);
-    const poll = setInterval(loadChats, 2500);
+    const poll = setInterval(loadChats, 1500);
     return () => {
       window.removeEventListener('isml:realtime-sync', onSync);
       clearInterval(poll);
@@ -360,6 +360,15 @@ export default function StudentDoubtsMessengerPage() {
                       </div>
                     );
                   })
+                )}
+                {activeContact.isOtherTyping && (
+                  <div className="flex justify-start">
+                    <div className="bg-white border border-slate-200 rounded-2xl rounded-bl-sm px-4 py-3 shadow-2xs flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-slate-400 animate-bounce [animation-delay:-0.3s]" />
+                      <span className="w-2 h-2 rounded-full bg-slate-400 animate-bounce [animation-delay:-0.15s]" />
+                      <span className="w-2 h-2 rounded-full bg-slate-400 animate-bounce" />
+                    </div>
+                  </div>
                 )}
                 <div ref={endRef} />
               </div>
