@@ -874,7 +874,7 @@ export class PortalsDataController {
           if (c.description && c.description.startsWith('{')) {
             meta = JSON.parse(c.description);
           }
-        } catch {}
+        } catch { }
         const dDays = meta.durationDays ? Number(meta.durationDays) : null;
         return {
           id: c.id,
@@ -2990,21 +2990,21 @@ export class PortalsDataController {
       const [tutors, instRows, courseRows] = await Promise.all([
         tutorIds.length > 0
           ? this.prisma.users.findMany({
-              where: { id: { in: tutorIds } },
-              select: { id: true, firstName: true, lastName: true },
-            })
+            where: { id: { in: tutorIds } },
+            select: { id: true, firstName: true, lastName: true },
+          })
           : Promise.resolve([]),
         instIds.length > 0
           ? this.prisma.institutions.findMany({
-              where: { id: { in: instIds } },
-              select: { id: true, name: true },
-            })
+            where: { id: { in: instIds } },
+            select: { id: true, name: true },
+          })
           : Promise.resolve([]),
         courseIds.length > 0
           ? this.prisma.courses.findMany({
-              where: { id: { in: courseIds } },
-              select: { id: true, name: true, displayName: true },
-            })
+            where: { id: { in: courseIds } },
+            select: { id: true, name: true, displayName: true },
+          })
           : Promise.resolve([]),
       ]);
 
@@ -3121,7 +3121,7 @@ export class PortalsDataController {
       if (parsedDesc?.durationDays && Number(parsedDesc.durationDays) > 0) {
         durationDays = Number(parsedDesc.durationDays);
       }
-    } catch {}
+    } catch { }
 
     const pattern = await this.prisma.courseDurationPatterns.findFirst({ where: { courseId } });
 
@@ -3436,18 +3436,18 @@ export class PortalsDataController {
         ? undefined
         : userRole === 'STUDENT'
           ? {
-              batch: {
-                tenantId: jwtTenantId,
-                enrollments: { some: { studentUserId: req.user.sub, status: 'ACTIVE' } },
-              },
-            }
+            batch: {
+              tenantId: jwtTenantId,
+              enrollments: { some: { studentUserId: req.user.sub, status: 'ACTIVE' } },
+            },
+          }
           : userRole === 'TUTOR'
             ? {
-                batch: {
-                  tenantId: jwtTenantId,
-                  batchTutors: { some: { tutorUserId: req.user.sub } },
-                },
-              }
+              batch: {
+                tenantId: jwtTenantId,
+                batchTutors: { some: { tutorUserId: req.user.sub } },
+              },
+            }
             : { batch: { tenantId: jwtTenantId } };
       const recordings = await this.prisma.recordings.findMany({
         where: recordingWhere,
@@ -3616,7 +3616,7 @@ export class PortalsDataController {
     let unlockedSessionNumber = 999;
 
     if (userRole === 'STUDENT') {
-      const enrollments = await this.prisma.studentBatchEnrollments.findMany({
+      const enrollments = await this.prisma.batchStudents.findMany({
         where: { studentUserId: req.user?.sub },
         select: { batchId: true },
       });
@@ -3625,9 +3625,9 @@ export class PortalsDataController {
       );
       const enrolledBatches = enrolledBatchIds.length > 0
         ? await this.prisma.batches.findMany({
-            where: { id: { in: enrolledBatchIds } },
-            select: { courseId: true },
-          })
+          where: { id: { in: enrolledBatchIds } },
+          select: { courseId: true },
+        })
         : [];
       const enrolledCourseIds = Array.from(
         new Set(enrolledBatches.map((b) => b.courseId).filter(Boolean)),
@@ -3665,9 +3665,9 @@ export class PortalsDataController {
       );
       const assignedBatches = tutorBatchIds.length > 0
         ? await this.prisma.batches.findMany({
-            where: { id: { in: tutorBatchIds } },
-            select: { courseId: true },
-          })
+          where: { id: { in: tutorBatchIds } },
+          select: { courseId: true },
+        })
         : [];
       const assignedCourseIds = Array.from(
         new Set(assignedBatches.map((b) => b.courseId).filter(Boolean)),
@@ -3688,6 +3688,7 @@ export class PortalsDataController {
         where,
         orderBy: [{ cefrLevel: 'asc' }, { sessionNumber: 'asc' }, { createdAt: 'asc' }],
       });
+      return { status: 'success', data: rows };
       return { status: 'success', unlockedSessionNumber, data: rows };
     } catch {
       throw new ServiceUnavailableException('Unable to load curriculum sessions.');
@@ -3843,6 +3844,100 @@ export class PortalsDataController {
     }
   }
 
+  @UseGuards(JwtAuthGuard)
+  @Get('doubts')
+  async getDoubts(@Req() req: any) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const userId = req.user?.sub;
+    const tenantId = req.user?.tenantId;
+    const where: any = {};
+    if (userRole === 'STUDENT') {
+      where.studentUserId = userId;
+    } else if (userRole === 'TUTOR') {
+      where.OR = [
+        { assignedTutorUserId: userId },
+        ...(tenantId ? [{ institutionId: tenantId }] : []),
+      ];
+    } else if (tenantId && userRole !== 'SUPER_ADMIN') {
+      where.institutionId = tenantId;
+    }
+
+    const tickets = await (this.prisma as any).doubtTickets.findMany({
+      where,
+      include: {
+        student: { select: { id: true, name: true, email: true } },
+        assignedTutor: { select: { id: true, name: true, email: true } },
+        responses: {
+          orderBy: { createdAt: 'asc' },
+          include: { responder: { select: { id: true, name: true, userType: true } } },
+        },
+      },
+      orderBy: { updatedAt: 'desc' },
+    }).catch(() => []);
+
+    const data = tickets.map((t: any) => ({
+      id: t.id,
+      subject: t.subject,
+      question: t.description,
+      status: t.status,
+      studentId: t.studentUserId,
+      studentName: t.student?.name || 'Student',
+      studentEmail: t.student?.email || '',
+      tutorName: t.assignedTutor?.name || null,
+      createdAt: t.createdAt,
+      updatedAt: t.updatedAt,
+      responses: (t.responses || []).map((r: any) => ({
+        id: r.id,
+        message: r.message,
+        responderName: r.responder?.name || 'Tutor',
+        responderRole: r.responder?.userType || 'TUTOR',
+        createdAt: r.createdAt,
+      })),
+    }));
+
+    return { status: 'success', data };
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('doubts')
+  async postDoubt(@Req() req: any, @Body() payload: any) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const userId = req.user?.sub;
+    const tenantId = req.user?.tenantId;
+
+    if (userRole === 'TUTOR' && payload?.ticketId) {
+      const msg = String(payload?.answer || payload?.question || payload?.message || '').trim();
+      if (!msg) throw new BadRequestException('Message cannot be empty.');
+      const response = await (this.prisma as any).doubtResponses.create({
+        data: {
+          ticketId: payload.ticketId,
+          responderUserId: userId,
+          message: msg,
+        },
+      });
+      await (this.prisma as any).doubtTickets.update({
+        where: { id: payload.ticketId },
+        data: { status: 'ANSWERED', assignedTutorUserId: userId },
+      });
+      PortalsDataController.broadcastEvent('DOUBTS_UPDATED', { ticketId: payload.ticketId });
+      return { status: 'success', data: response };
+    }
+
+    const question = String(payload?.question || payload?.message || '').trim();
+    if (!question) throw new BadRequestException('Question cannot be empty.');
+    const ticket = await (this.prisma as any).doubtTickets.create({
+      data: {
+        institutionId: tenantId || null,
+        studentUserId: userId,
+        subject: String(payload?.subject || 'Direct Doubt').trim(),
+        description: question,
+        status: 'OPEN',
+      },
+    });
+    PortalsDataController.broadcastEvent('DOUBTS_UPDATED', { ticketId: ticket.id });
+    return { status: 'success', data: ticket };
+  }
+
   // 13. Dynamic Courses Engine (Academic Manager, Super Admin, Tutors, Students)
 
   // ==========================================================================
@@ -3906,9 +4001,9 @@ export class PortalsDataController {
       );
       const dbCourses = courseIds.length > 0
         ? await this.prisma.courses.findMany({
-            where: { id: { in: courseIds } },
-            select: { id: true, name: true, displayName: true },
-          })
+          where: { id: { in: courseIds } },
+          select: { id: true, name: true, displayName: true },
+        })
         : [];
       const courseMap = new Map<string, string>(dbCourses.map((c: any) => [c.id, c.displayName || c.name]));
       const facMap = new Map<string, any>(faculty.map((f: any) => [f.id, f]));
@@ -4660,20 +4755,20 @@ export class PortalsDataController {
       const batchIds = Array.from(new Set(enrollments.map((e: any) => e.batchId)));
       const batches = batchIds.length > 0
         ? await this.prisma.batches.findMany({
-            where: {
-              id: { in: batchIds },
-              ...(where.tenantId ? { tenantId: where.tenantId } : {}),
-            },
-            select: { id: true, name: true, courseId: true, tenantId: true },
-          })
+          where: {
+            id: { in: batchIds },
+            ...(where.tenantId ? { tenantId: where.tenantId } : {}),
+          },
+          select: { id: true, name: true, courseId: true, tenantId: true },
+        })
         : [];
 
       const courseIds = Array.from(new Set(batches.map((b: any) => b.courseId).filter(Boolean)));
       const courses = courseIds.length > 0
         ? await this.prisma.courses.findMany({
-            where: { id: { in: courseIds } },
-            select: { id: true, name: true, code: true },
-          })
+          where: { id: { in: courseIds } },
+          select: { id: true, name: true, code: true },
+        })
         : [];
 
       const batchMap = new Map<string, any>(batches.map((b: any) => [b.id, b]));

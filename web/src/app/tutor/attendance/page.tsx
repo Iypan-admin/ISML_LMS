@@ -174,22 +174,22 @@ export default function TutorAutoAttendancePage() {
           </select>
         </div>
 
-        <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs flex items-center justify-between">
+        <div className="bg-gradient-to-br from-emerald-50/80 via-white to-sky-50/70 p-4 rounded-2xl border border-emerald-200/80 shadow-xs flex items-center justify-between">
           <div>
-            <p className="text-[11px] font-bold text-slate-500 uppercase">Auto-Present</p>
-            <p className="text-2xl font-black text-[#0B2447] mt-0.5">
-              {presentCount} <span className="text-xs font-semibold text-slate-400">/ {filteredStudents.length}</span>
+            <p className="text-[11px] font-bold text-emerald-700 uppercase tracking-wider">Auto-Present (50%+)</p>
+            <p className="text-2xl font-black text-emerald-900 mt-0.5">
+              {presentCount} <span className="text-xs font-semibold text-slate-500">/ {filteredStudents.length}</span>
             </p>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+          <div className="w-11 h-11 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shadow-2xs">
             <Users className="w-5 h-5" />
           </div>
         </div>
       </div>
 
       {/* Roster Table */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
-        <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+        <div className="p-4 bg-gradient-to-r from-indigo-50/70 via-sky-50/70 to-emerald-50/70 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <Video className="w-4 h-4 text-[#0052CC]" />
             <span className="text-xs font-extrabold text-[#0B2447]">
