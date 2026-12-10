@@ -177,13 +177,20 @@ export default function TutorAssignmentsPage() {
           title: row.title || row.assignmentTitle || undefined,
           textResponse:
             row.textResponse ||
+            row.answerText ||
+            row.submittedText ||
             row.answer ||
             row.content ||
             row.submissionText ||
             undefined,
           fileUrl: row.fileUrl || row.attachmentUrl || undefined,
-          status: row.status || (row.grade ? "GRADED" : "PENDING"),
-          grade: row.grade !== undefined && row.grade !== null ? String(row.grade) : "",
+          status: row.status || (row.grade || row.score ? "GRADED" : "PENDING"),
+          grade:
+            (row.grade ?? row.score ?? row.obtainedMarks) !== undefined &&
+            (row.grade ?? row.score ?? row.obtainedMarks) !== null &&
+            Number(row.grade ?? row.score ?? row.obtainedMarks) > 0
+              ? String(row.grade ?? row.score ?? row.obtainedMarks)
+              : "",
           feedback: row.feedback || "",
           submittedAt: row.submittedAt || row.createdAt || undefined,
         }));

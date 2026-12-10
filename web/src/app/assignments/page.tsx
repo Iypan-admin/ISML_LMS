@@ -704,14 +704,20 @@ export default function StudentAssignmentsStudioPage() {
                         (activeItems[0] as any)?.fileUrl ||
                         null
                       }
-                      onResultReady={(summary) =>
+                      onResultReady={(summary, recordedAudioUrl) => {
                         setAnswers((prev) => ({
                           ...prev,
                           [labKey]: prev[labKey]?.trim()
                             ? `${prev[labKey]}\n\n${summary}`
                             : summary,
-                        }))
-                      }
+                        }));
+                        if (recordedAudioUrl) {
+                          setUploadedFiles((prev) => ({
+                            ...prev,
+                            [labKey]: recordedAudioUrl,
+                          }));
+                        }
+                      }}
                     />
                   )}
 

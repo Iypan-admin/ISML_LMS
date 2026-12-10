@@ -11,7 +11,7 @@ interface WordResult {
 interface SpeakingPronunciationLabProps {
   referenceText: string;
   referenceAudioUrl?: string | null;
-  onResultReady: (summaryText: string) => void;
+  onResultReady: (summaryText: string, recordedAudioUrl?: string | null) => void;
 }
 
 export default function SpeakingPronunciationLab({
@@ -95,23 +95,36 @@ export default function SpeakingPronunciationLab({
         reader.readAsDataURL(blob);
       });
 
-      const res = await fetch('/api/portals/speaking-match', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          audioBase64: base64,
-          mimeType,
-          referenceText: cleanRef,
-          referenceAudioUrl: referenceAudioUrl || undefined,
+      const [res, uploadRes] = await Promise.all([
+        fetch('/api/portals/speaking-match', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            audioBase64: base64,
+            mimeType,
+            referenceText: cleanRef,
+            referenceAudioUrl: referenceAudioUrl || undefined,
+          }),
         }),
-      });
+        (() => {
+          const fd = new FormData();
+          fd.append('file', blob, `speaking-${Date.now()}.webm`);
+          return fetch('/api/portals/upload', { method: 'POST', body: fd }).catch(() => null);
+        })(),
+      ]);
       const json = await res.json();
       if (!res.ok || json?.status !== 'success') {
         throw new Error(json?.message || 'Unable to analyze speech');
       }
+      let recordedAudioUrl: string | null = null;
+      if (uploadRes && uploadRes.ok) {
+        const upJson = await uploadRes.json().catch(() => null);
+        recordedAudioUrl = upJson?.url || upJson?.fileUrl || upJson?.data?.url || null;
+      }
       setResult(json.data);
       onResultReady(
         `[Pronunciation Match: ${json.data.matchPercent}%]\nTarget: "${json.data.referenceText}"\nSpoken: "${json.data.spokenTranscript || '(No speech detected)'}"`,
+        recordedAudioUrl,
       );
     } catch (err: any) {
       setErrorMsg(err?.message || 'Speech analysis failed. Please try again.');
