@@ -720,7 +720,7 @@ export class PortalsDataController {
         batchesCount,
       ] = await Promise.all([
         this.prisma.institutions.count(effectiveTenantId ? { where: { id: effectiveTenantId } } : undefined),
-        this.prisma.courses.count({ where: tenantFilter }),
+        this.prisma.courses.count({ where: { ...(tenantFilter || {}), status: 'PUBLISHED' } }),
         this.prisma.approvalRequests.count({
           where: {
             currentStatus: 'PENDING',
