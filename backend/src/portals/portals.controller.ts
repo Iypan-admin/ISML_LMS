@@ -3855,24 +3855,24 @@ export class PortalsDataController {
       where.studentUserId = userId;
     } else if (userRole === 'TUTOR') {
       where.OR = [
-        { assignedTutorUserId: userId },
-        ...(tenantId ? [{ institutionId: tenantId }] : []),
+        { assignedAssistantUserId: userId },
+        ...(tenantId ? [{ tenantId }] : []),
       ];
     } else if (tenantId && userRole !== 'SUPER_ADMIN') {
-      where.institutionId = tenantId;
+      where.tenantId = tenantId;
     }
 
     const tickets = await (this.prisma as any).doubtTickets.findMany({
       where,
       include: {
         student: { select: { id: true, name: true, email: true } },
-        assignedTutor: { select: { id: true, name: true, email: true } },
-        responses: {
+        assignedAssistant: { select: { id: true, name: true, email: true } },
+        aiResponses: {
           orderBy: { createdAt: 'asc' },
           include: { responder: { select: { id: true, name: true, userType: true } } },
         },
       },
-      orderBy: { updatedAt: 'desc' },
+      orderBy: { createdAt: 'desc' },
     }).catch(() => []);
 
     const data = tickets.map((t: any) => ({
@@ -3883,10 +3883,10 @@ export class PortalsDataController {
       studentId: t.studentUserId,
       studentName: t.student?.name || 'Student',
       studentEmail: t.student?.email || '',
-      tutorName: t.assignedTutor?.name || null,
+      tutorName: t.assignedAssistant?.name || null,
       createdAt: t.createdAt,
-      updatedAt: t.updatedAt,
-      responses: (t.responses || []).map((r: any) => ({
+      updatedAt: t.createdAt,
+      responses: (t.aiResponses || []).map((r: any) => ({
         id: r.id,
         message: r.message,
         responderName: r.responder?.name || 'Tutor',
@@ -3917,7 +3917,7 @@ export class PortalsDataController {
       });
       await (this.prisma as any).doubtTickets.update({
         where: { id: payload.ticketId },
-        data: { status: 'ANSWERED', assignedTutorUserId: userId },
+        data: { status: 'ANSWERED', assignedAssistantUserId: userId },
       });
       PortalsDataController.broadcastEvent('DOUBTS_UPDATED', { ticketId: payload.ticketId });
       return { status: 'success', data: response };
@@ -3927,16 +3927,15 @@ export class PortalsDataController {
     if (!question) throw new BadRequestException('Question cannot be empty.');
     const ticket = await (this.prisma as any).doubtTickets.create({
       data: {
-        institutionId: tenantId || null,
+        tenantId: tenantId || null,
         studentUserId: userId,
         subject: String(payload?.subject || 'Direct Doubt').trim(),
         description: question,
         status: 'OPEN',
         conversation: {
           create: {
-            institutionId: tenantId || null,
+            tenantId: tenantId || null,
             title: String(payload?.subject || 'Direct Doubt').trim(),
-            type: 'DOUBT',
           },
         },
       },
