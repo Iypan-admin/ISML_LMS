@@ -23,7 +23,7 @@ import { fastFetch } from '@/lib/fastCache';
 
 export default function CoursesPage() {
   const { showSuccess } = useToast();
-  const { selectedCollegeId, isOverall } = useCollege();
+  const { selectedCollegeId, isOverall, institutions } = useCollege();
   const [courses, setCourses] = useState<CourseSummary[]>(() => {
     if (typeof window !== 'undefined') {
       try {
@@ -86,7 +86,7 @@ export default function CoursesPage() {
             code: c.code,
             name: c.name,
             collegeId: c.collegeId || c.tenantId || '521323cd-00da-49a6-98ed-6b7918d181b4',
-            collegeName: c.collegeName || c.institutionName || c.institution?.name || (c.targetSegment === 'RETAIL' ? 'Retail / Direct B2C' : 'Unassigned'),
+            collegeName: c.collegeName || c.institutionName || c.institution?.name || institutions.find((i: any) => i.id === (c.tenantId || c.collegeId || c.institutionId))?.name || (c.targetSegment === 'RETAIL' ? 'Retail / Direct B2C' : 'Unassigned'),
             department: c.department || 'Department of Foreign Languages',
             program: c.program || `${c.durationDays || 120} Days Track`,
             semester: c.semester || 1,
