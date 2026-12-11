@@ -18,6 +18,10 @@ import {
   EmbeddingService,
 } from './embedding.service';
 import { RagService } from './rag.service';
+import {
+  DEFAULT_SEMANTIC_CACHE_TTL_SECONDS,
+  SemanticCacheService,
+} from './semantic-cache.service';
 
 function l2Norm(vec: number[]): number {
   return Math.sqrt(vec.reduce((sum, v) => sum + v * v, 0));
@@ -634,6 +638,423 @@ describe('RAG Pipeline (Chunker + EmbeddingService + RagService)', () => {
       expect(result.citations).toEqual([]);
       expect(result.contextUsedTokens).toBe(0);
       expect(result.answer.toLowerCase()).toContain('no matching');
+    });
+  });
+
+  describe('SemanticCacheService & RagService Semantic Cache', () => {
+    function makeBasisVector(cosWithAxis0: number): number[] {
+      const vec = new Array<number>(EMBEDDING_DIMENSION).fill(0);
+      vec[0] = cosWithAxis0;
+      vec[1] = Math.sqrt(Math.max(0, 1 - cosWithAxis0 * cosWithAxis0));
+      return vec;
+    }
+
+    it('initializes rag_semantic_cache DDL + HNSW cosine index and queries with strict tenant isolation & TTL', async () => {
+      const executedSql: string[] = [];
+      const queryCalls: Array<{ sql: string; params: any[] }> = [];
+      const prismaMock = {
+        $executeRawUnsafe: vi.fn(async (sql: string) => {
+          executedSql.push(sql);
+          return 1;
+        }),
+        $queryRawUnsafe: vi.fn(async (sql: string, ...params: any[]) => {
+          queryCalls.push({ sql, params });
+          return [
+            {
+              id: 'sc-1',
+              tenant_id: 'tenant-a',
+              course_id: 'fr-a1',
+              query_text: 'How to say hello?',
+              answer_text: 'Per Session 1, say Bonjour.',
+              citations: [{ chunkId: 'c1', sourceId: 'doc-1', sessionNumber: 1 }],
+              similarity: 0.96,
+              expires_at: new Date(Date.now() + 60_000).toISOString(),
+              created_at: new Date().toISOString(),
+            },
+          ];
+        }),
+      };
+
+      const cache = new SemanticCacheService(
+        prismaMock as unknown as PrismaService,
+        loggerMock as unknown as StructuredLoggerService,
+      );
+
+      const hit = await cache.lookup(makeBasisVector(1), {
+        tenantId: 'tenant-a',
+        courseId: 'fr-a1',
+      });
+
+      expect(hit).not.toBeNull();
+      expect(hit!.pgvectorActive).toBe(true);
+      expect(hit!.answer).toBe('Per Session 1, say Bonjour.');
+      expect(hit!.similarity).toBeCloseTo(0.96, 4);
+
+      const ddlSql = executedSql.join('\n');
+      expect(ddlSql).toContain('CREATE TABLE IF NOT EXISTS rag_semantic_cache');
+      expect(ddlSql).toContain('embedding vector(768)');
+      expect(ddlSql).toContain('USING hnsw (embedding vector_cosine_ops)');
+
+      expect(queryCalls).toHaveLength(1);
+      expect(queryCalls[0].sql).toContain('expires_at > NOW()');
+      expect(queryCalls[0].sql).toContain('tenant_id IS NOT DISTINCT FROM $2');
+      expect(queryCalls[0].sql).toContain('course_id IS NOT DISTINCT FROM $3');
+      expect(queryCalls[0].params[1]).toBe('tenant-a');
+      expect(queryCalls[0].params[2]).toBe('fr-a1');
+      expect(queryCalls[0].params[3]).toBe(0.92);
+    });
+
+    it('hits semantic cache when similarity >= 0.92, skips LLM call, and records $0 FinOps cost', async () => {
+      const embedderMock = {
+        embedText: vi.fn(async (text: string) => {
+          const vec = text.includes('croissant')
+            ? makeBasisVector(0.96) // cosine similarity with axis0 = 0.96 >= 0.92
+            : makeBasisVector(1);
+          return {
+            embedding: vec,
+            model: 'mock',
+            cached: false,
+            fallback: false,
+            dimensions: EMBEDDING_DIMENSION,
+          };
+        }),
+        embedBatch: vi.fn(async (texts: string[]) =>
+          texts.map(() => ({
+            embedding: makeBasisVector(1),
+            model: 'mock',
+            cached: false,
+            fallback: false,
+            dimensions: EMBEDDING_DIMENSION,
+          })),
+        ),
+      };
+
+      const aiGatewayMock = {
+        generateText: vi.fn().mockResolvedValue({
+          text: 'Per Session 3, say "Je voudrais un croissant".',
+          provider: 'gemini',
+          model: 'gemini-2.5-flash',
+          cacheHit: false,
+          failoverUsed: false,
+          inputTokens: 100,
+          outputTokens: 18,
+        }),
+      };
+
+      const semanticCache = new SemanticCacheService(undefined);
+      const finOps = new AiFinOpsService(
+        undefined,
+        loggerMock as unknown as StructuredLoggerService,
+      );
+
+      const rag = new RagService(
+        undefined,
+        embedderMock as unknown as EmbeddingService,
+        aiGatewayMock as unknown as AiGatewayService,
+        new OutputGuardrailService(),
+        loggerMock as unknown as StructuredLoggerService,
+        semanticCache,
+        finOps,
+      );
+
+      await rag.ingestDocument({
+        sourceId: 'fr-s3',
+        title: 'Bakery Ordering',
+        content: 'Session 3 covers polite bakery ordering with Je voudrais.',
+        tenantId: 'tenant-1',
+        courseId: 'fr-a1',
+        sessionNumber: 3,
+      });
+
+      // 1st query -> cache miss -> embeds once -> runs Hybrid RAG + LLM
+      const first = await rag.askWithRag('How do I order at a bakery?', {
+        tenantId: 'tenant-1',
+        userId: 'stu-1',
+        courseId: 'fr-a1',
+      });
+      expect(first.semanticCacheHit).toBe(false);
+      expect(first.contextUsedTokens).toBeGreaterThan(0);
+      expect(aiGatewayMock.generateText).toHaveBeenCalledTimes(1);
+      expect(embedderMock.embedText).toHaveBeenCalledTimes(1);
+
+      // 2nd semantically similar query (cos = 0.96 >= 0.92) -> cache hit -> LLM skipped!
+      const second = await rag.askWithRag('How do I order a croissant politely?', {
+        tenantId: 'tenant-1',
+        userId: 'stu-1',
+        courseId: 'fr-a1',
+      });
+      expect(second.semanticCacheHit).toBe(true);
+      expect(second.similarity).toBeGreaterThanOrEqual(0.92);
+      expect(second.contextUsedTokens).toBe(0);
+      expect(second.answer).toBe(first.answer);
+      expect(second.citations).toEqual(first.citations);
+      expect(aiGatewayMock.generateText).toHaveBeenCalledTimes(1);
+      expect(embedderMock.embedText).toHaveBeenCalledTimes(2);
+
+      const summary = await finOps.getSummary('tenant-1');
+      expect(summary.totalCalls).toBe(1);
+      expect(summary.cacheHits).toBe(1);
+      expect(summary.totalCostUsd).toBe(0);
+      expect(summary.byProvider.cache.costUsd).toBe(0);
+    });
+
+    it('misses semantic cache when similarity < 0.92 and invokes LLM', async () => {
+      const embedderMock = {
+        embedText: vi.fn(async (text: string) => {
+          const vec = text.includes('dissimilar')
+            ? makeBasisVector(0.85) // < 0.92 threshold
+            : makeBasisVector(1);
+          return {
+            embedding: vec,
+            model: 'mock',
+            cached: false,
+            fallback: false,
+            dimensions: EMBEDDING_DIMENSION,
+          };
+        }),
+        embedBatch: vi.fn(async (texts: string[]) =>
+          texts.map(() => ({
+            embedding: makeBasisVector(1),
+            model: 'mock',
+            cached: false,
+            fallback: false,
+            dimensions: EMBEDDING_DIMENSION,
+          })),
+        ),
+      };
+
+      const aiGatewayMock = {
+        generateText: vi
+          .fn()
+          .mockResolvedValueOnce({
+            text: 'Answer for bakery question (Session 1).',
+            provider: 'gemini',
+            model: 'gemini-2.5-flash',
+            cacheHit: false,
+            failoverUsed: false,
+            inputTokens: 90,
+            outputTokens: 15,
+          })
+          .mockResolvedValueOnce({
+            text: 'Answer for dissimilar grammar question (Session 2).',
+            provider: 'gemini',
+            model: 'gemini-2.5-flash',
+            cacheHit: false,
+            failoverUsed: false,
+            inputTokens: 95,
+            outputTokens: 16,
+          }),
+      };
+
+      const rag = new RagService(
+        undefined,
+        embedderMock as unknown as EmbeddingService,
+        aiGatewayMock as unknown as AiGatewayService,
+        new OutputGuardrailService(),
+        undefined,
+        new SemanticCacheService(undefined),
+      );
+
+      const first = await rag.askWithRag('Bakery ordering phrases', {
+        tenantId: 'tenant-1',
+        courseId: 'fr-a1',
+      });
+      expect(first.semanticCacheHit).toBe(false);
+
+      const second = await rag.askWithRag('dissimilar grammar topic', {
+        tenantId: 'tenant-1',
+        courseId: 'fr-a1',
+      });
+      expect(second.semanticCacheHit).toBe(false);
+      expect(second.answer).toContain('dissimilar grammar');
+      expect(aiGatewayMock.generateText).toHaveBeenCalledTimes(2);
+    });
+
+    it('respects TTL expiry (default 21600s = 6h and custom TTL)', async () => {
+      vi.useFakeTimers();
+      try {
+        vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+        const cache = new SemanticCacheService(undefined);
+        const vec = makeBasisVector(1);
+
+        await cache.store({
+          queryText: 'What is Session 1?',
+          embedding: vec,
+          answer: 'Greetings',
+          citations: [],
+          tenantId: 'tenant-1',
+          courseId: 'fr-a1',
+        });
+
+        // Just before 6h -> still valid
+        vi.advanceTimersByTime((DEFAULT_SEMANTIC_CACHE_TTL_SECONDS - 5) * 1000);
+        const beforeExpiry = await cache.lookup(vec, {
+          tenantId: 'tenant-1',
+          courseId: 'fr-a1',
+        });
+        expect(beforeExpiry).not.toBeNull();
+
+        // Past 6h -> expired
+        vi.advanceTimersByTime(10 * 1000);
+        const afterExpiry = await cache.lookup(vec, {
+          tenantId: 'tenant-1',
+          courseId: 'fr-a1',
+        });
+        expect(afterExpiry).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('enforces strict tenant isolation across semantic cache lookups', async () => {
+      const cache = new SemanticCacheService(undefined);
+      const vec = makeBasisVector(1);
+
+      await cache.store({
+        queryText: 'Campus grading policy',
+        embedding: vec,
+        answer: 'Tenant A confidential policy',
+        citations: [],
+        tenantId: 'tenant-a',
+        courseId: 'fr-a1',
+      });
+
+      const hitA = await cache.lookup(vec, {
+        tenantId: 'tenant-a',
+        courseId: 'fr-a1',
+      });
+      const hitB = await cache.lookup(vec, {
+        tenantId: 'tenant-b',
+        courseId: 'fr-a1',
+      });
+      const hitGlobal = await cache.lookup(vec, {
+        tenantId: undefined,
+        courseId: 'fr-a1',
+      });
+
+      expect(hitA?.answer).toBe('Tenant A confidential policy');
+      expect(hitB).toBeNull();
+      expect(hitGlobal).toBeNull();
+    });
+
+    it('invalidates scoped semantic cache entries when ingestDocument updates curriculum', async () => {
+      const embedderMock = {
+        embedText: vi.fn(async () => ({
+          embedding: makeBasisVector(1),
+          model: 'mock',
+          cached: false,
+          fallback: false,
+          dimensions: EMBEDDING_DIMENSION,
+        })),
+        embedBatch: vi.fn(async (texts: string[]) =>
+          texts.map(() => ({
+            embedding: makeBasisVector(1),
+            model: 'mock',
+            cached: false,
+            fallback: false,
+            dimensions: EMBEDDING_DIMENSION,
+          })),
+        ),
+      };
+
+      const aiGatewayMock = {
+        generateText: vi
+          .fn()
+          .mockResolvedValueOnce({
+            text: 'Old answer for tenant-1 (Session 1).',
+            provider: 'gemini',
+            model: 'gemini-2.5-flash',
+            cacheHit: false,
+            failoverUsed: false,
+            inputTokens: 80,
+            outputTokens: 12,
+          })
+          .mockResolvedValueOnce({
+            text: 'Answer for tenant-2 (Session 1).',
+            provider: 'gemini',
+            model: 'gemini-2.5-flash',
+            cacheHit: false,
+            failoverUsed: false,
+            inputTokens: 80,
+            outputTokens: 12,
+          })
+          .mockResolvedValueOnce({
+            text: 'Updated answer for tenant-1 (Session 1).',
+            provider: 'gemini',
+            model: 'gemini-2.5-flash',
+            cacheHit: false,
+            failoverUsed: false,
+            inputTokens: 85,
+            outputTokens: 14,
+          }),
+      };
+
+      const semanticCache = new SemanticCacheService(undefined);
+      const rag = new RagService(
+        undefined,
+        embedderMock as unknown as EmbeddingService,
+        aiGatewayMock as unknown as AiGatewayService,
+        new OutputGuardrailService(),
+        undefined,
+        semanticCache,
+      );
+
+      await rag.ingestDocument({
+        sourceId: 'fr-s1',
+        title: 'Session 1',
+        content: 'Bonjour means hello.',
+        tenantId: 'tenant-1',
+        courseId: 'fr-a1',
+        sessionNumber: 1,
+      });
+
+      // Populate cache for tenant-1 and tenant-2
+      const t1First = await rag.askWithRag('What does Bonjour mean?', {
+        tenantId: 'tenant-1',
+        courseId: 'fr-a1',
+      });
+      expect(t1First.semanticCacheHit).toBe(false);
+
+      const t2First = await rag.askWithRag('What does Bonjour mean?', {
+        tenantId: 'tenant-2',
+        courseId: 'fr-a1',
+      });
+      expect(t2First.semanticCacheHit).toBe(false);
+
+      // Confirm cache hit for tenant-1 before re-ingest
+      const t1Cached = await rag.askWithRag('What does Bonjour mean?', {
+        tenantId: 'tenant-1',
+        courseId: 'fr-a1',
+      });
+      expect(t1Cached.semanticCacheHit).toBe(true);
+      expect(aiGatewayMock.generateText).toHaveBeenCalledTimes(2);
+
+      // Update tenant-1 curriculum -> invalidates tenant-1 fr-a1 cache ONLY
+      await rag.ingestDocument({
+        sourceId: 'fr-s1',
+        title: 'Session 1 Updated',
+        content: 'Bonjour means good morning or hello in formal contexts.',
+        tenantId: 'tenant-1',
+        courseId: 'fr-a1',
+        sessionNumber: 1,
+      });
+
+      const t1AfterIngest = await rag.askWithRag('What does Bonjour mean?', {
+        tenantId: 'tenant-1',
+        courseId: 'fr-a1',
+      });
+      expect(t1AfterIngest.semanticCacheHit).toBe(false);
+      expect(t1AfterIngest.answer).toContain('Updated answer for tenant-1');
+      expect(aiGatewayMock.generateText).toHaveBeenCalledTimes(3);
+
+      // tenant-2 cache remains intact
+      const t2StillCached = await rag.askWithRag('What does Bonjour mean?', {
+        tenantId: 'tenant-2',
+        courseId: 'fr-a1',
+      });
+      expect(t2StillCached.semanticCacheHit).toBe(true);
+      expect(t2StillCached.answer).toContain('Answer for tenant-2');
+      expect(aiGatewayMock.generateText).toHaveBeenCalledTimes(3);
     });
   });
 });

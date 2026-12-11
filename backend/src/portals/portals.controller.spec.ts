@@ -932,7 +932,7 @@ describe('PortalsDataController - Batch A.1 RBAC & Tenant Isolation', () => {
       mockPrisma.batches = { count: vi.fn().mockResolvedValue(4) };
       const metricsRes: any = await controller.getExecutiveMetrics({ user: { role: 'COLLEGE_ADMIN', campusId: 'inst-1' } }, 'other-inst');
       expect(metricsRes.data.registeredInstitutions).toBe(1);
-      expect(mockPrisma.courses.count).toHaveBeenCalledWith({ where: { tenantId: 'inst-1' } });
+      expect(mockPrisma.courses.count).toHaveBeenCalledWith({ where: { tenantId: 'inst-1', status: 'PUBLISHED' } });
 
       await expect(controller.getInstitutions({ user: { role: 'COLLEGE_ADMIN' } })).rejects.toThrow(ForbiddenException);
       mockPrisma.institutions.findMany = vi.fn().mockResolvedValue([{ id: 'inst-1', name: 'Campus One' }]);

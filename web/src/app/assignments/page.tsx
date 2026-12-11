@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import SpeakingPronunciationLab from "@/components/assignments/SpeakingPronunciationLab";
+import { resilientFetch } from "@/lib/fastCache";
 import {
   Headphones,
   FileText,
@@ -140,6 +141,7 @@ export default function StudentAssignmentsStudioPage() {
   );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const submitIdemKeyRef = useRef<Record<string, string>>({});
 
   useEffect(() => {
     let cancelled = false;
@@ -363,7 +365,7 @@ export default function StudentAssignmentsStudioPage() {
   async function handleSubmitLab(skill: LsrwKey) {
     if (!activeSession) return;
     const key = `${activeSession.id}:${skill}`;
-    if (submittedKeys[key]) return;
+    if (submittedKeys[key] || submittingKey === key || submitIdemKeyRef.current[key]) return;
     const answerText = answers[key] ?? "";
     const fileUrl = uploadedFiles[key] ?? "";
 
@@ -375,13 +377,20 @@ export default function StudentAssignmentsStudioPage() {
       return;
     }
 
+    const idemKey = `sub-${activeSession.id}-${skill}-${Date.now()}`;
+    submitIdemKeyRef.current[key] = idemKey;
+
     try {
       setSubmittingKey(key);
       setToast(null);
-      const res = await fetch("/api/portals/assignments", {
+      const res = await resilientFetch("/api/portals/assignments", {
         method: "POST",
         credentials: "include",
-        headers: { "Content-Type": "application/json" },
+        idempotencyKey: idemKey,
+        headers: {
+          "Content-Type": "application/json",
+          "Idempotency-Key": idemKey,
+        },
         body: JSON.stringify({
           sessionId: activeSession.id,
           sessionNumber: activeSession.sessionNumber,
@@ -406,6 +415,7 @@ export default function StudentAssignmentsStudioPage() {
         message: err?.message || "Could not submit assignment.",
       });
     } finally {
+      delete submitIdemKeyRef.current[key];
       setSubmittingKey(null);
     }
   }

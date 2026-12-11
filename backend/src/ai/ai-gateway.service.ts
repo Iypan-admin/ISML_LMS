@@ -9,6 +9,9 @@ import {
 import { StructuredLoggerService } from '../common/structured-logger.service';
 import { AiFinOpsService } from './ai-finops.service';
 import { OutputGuardrailService } from './output-guardrail.service';
+import { TenantAiPolicyService } from './tenant-ai-policy.service';
+
+export type AiModelTier = 'fast' | 'balanced' | 'pro';
 
 export interface AiGatewayContext {
   tenantId?: string;
@@ -17,6 +20,7 @@ export interface AiGatewayContext {
 
 export interface AiTextGenerationOptions extends AiGatewayContext {
   model?: string;
+  tier?: AiModelTier;
   temperature?: number;
   maxOutputTokens?: number;
 }
@@ -53,6 +57,33 @@ const GATEWAY_RESILIENCE_OPTIONS: ResilienceExecuteOptions = {
   maxConcurrent: 15,
 };
 
+function resolveGeminiModelChain(options?: AiTextGenerationOptions): string[] {
+  const tier = options?.tier ?? 'balanced';
+  let baseModels: string[];
+  if (tier === 'fast') {
+    baseModels = ['gemini-2.0-flash-lite', 'gemini-2.0-flash', 'gemini-2.5-flash'];
+  } else if (tier === 'pro') {
+    baseModels = ['gemini-2.5-pro', 'gemini-2.5-flash', 'gemini-2.0-flash'];
+  } else {
+    const envModel = process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
+    baseModels = [envModel, 'gemini-2.0-flash', 'gemini-2.0-flash-lite'];
+  }
+
+  const explicitModel = options?.model?.trim();
+  const combined = explicitModel ? [explicitModel, ...baseModels] : baseModels;
+
+  const seen = new Set<string>();
+  const deduped: string[] = [];
+  for (const model of combined) {
+    const trimmed = model.trim();
+    if (trimmed && !seen.has(trimmed)) {
+      seen.add(trimmed);
+      deduped.push(trimmed);
+    }
+  }
+  return deduped;
+}
+
 function estimateTokens(text: string): number {
   const trimmed = text.trim();
   if (!trimmed) return 0;
@@ -86,6 +117,7 @@ export class AiGatewayService {
     @Optional() private readonly finOps?: AiFinOpsService,
     @Optional() private readonly logger?: StructuredLoggerService,
     @Optional() private readonly outputGuardrail?: OutputGuardrailService,
+    @Optional() private readonly tenantPolicy?: TenantAiPolicyService,
   ) {}
 
   async transcribeUrl(
@@ -283,88 +315,105 @@ export class AiGatewayService {
     systemInstruction?: string,
     context?: AiTextGenerationOptions,
   ): Promise<GenerateTextResult> {
+    const tenantId = context?.tenantId || 'public';
+    const effectiveTier =
+      (await this.tenantPolicy?.resolveAllowedTier(tenantId, context?.tier)) ??
+      context?.tier;
+    const effectiveContext: AiTextGenerationOptions | undefined =
+      effectiveTier !== undefined
+        ? { ...context, tier: effectiveTier }
+        : context;
+
     let failedProviders = 0;
     const geminiKey = process.env.GEMINI_API_KEY?.trim();
-    const geminiModel = context?.model || DEFAULT_GEMINI_MODEL;
 
     if (geminiKey) {
-      const startedAt = Date.now();
-      try {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModel)}:generateContent?key=${encodeURIComponent(geminiKey)}`;
-        const body: Record<string, any> = {
-          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      const geminiModels = resolveGeminiModelChain(effectiveContext);
+      const body: Record<string, any> = {
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      };
+      if (systemInstruction) {
+        body.systemInstruction = { parts: [{ text: systemInstruction }] };
+      }
+      if (
+        context?.temperature !== undefined ||
+        context?.maxOutputTokens !== undefined
+      ) {
+        body.generationConfig = {
+          ...(context.temperature !== undefined
+            ? { temperature: context.temperature }
+            : {}),
+          ...(context.maxOutputTokens !== undefined
+            ? { maxOutputTokens: context.maxOutputTokens }
+            : {}),
         };
-        if (systemInstruction) {
-          body.systemInstruction = { parts: [{ text: systemInstruction }] };
-        }
-        if (
-          context?.temperature !== undefined ||
-          context?.maxOutputTokens !== undefined
-        ) {
-          body.generationConfig = {
-            ...(context.temperature !== undefined
-              ? { temperature: context.temperature }
-              : {}),
-            ...(context.maxOutputTokens !== undefined
-              ? { maxOutputTokens: context.maxOutputTokens }
-              : {}),
+      }
+      const serializedBody = JSON.stringify(body);
+
+      for (const geminiModel of geminiModels) {
+        const startedAt = Date.now();
+        const failoverUsed = failedProviders > 0;
+        try {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModel)}:generateContent?key=${encodeURIComponent(geminiKey)}`;
+          const res = await this.executeProviderFetch(
+            `gemini:${geminiModel}`,
+            url,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: serializedBody,
+            },
+          );
+          const json: any = await res.json();
+          const rawText =
+            json?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
+          const inputTokens =
+            typeof json?.usageMetadata?.promptTokenCount === 'number'
+              ? json.usageMetadata.promptTokenCount
+              : estimateTokens(`${systemInstruction || ''}\n${prompt}`);
+          const outputTokens =
+            typeof json?.usageMetadata?.candidatesTokenCount === 'number'
+              ? json.usageMetadata.candidatesTokenCount
+              : estimateTokens(rawText);
+          const text = this.outputGuardrail
+            ? this.outputGuardrail.sanitizeAndValidate(rawText).safeText
+            : rawText;
+
+          this.finOps?.recordUsage({
+            provider: 'gemini',
+            model: geminiModel,
+            operation: 'llm',
+            tenantId: context?.tenantId,
+            userId: context?.userId,
+            inputTokens,
+            outputTokens,
+            latencyMs: Date.now() - startedAt,
+            cacheHit: false,
+            failoverUsed,
+            status: 'success',
+          });
+
+          return {
+            text,
+            provider: 'gemini',
+            model: geminiModel,
+            cacheHit: false,
+            failoverUsed,
+            inputTokens,
+            outputTokens,
           };
+        } catch (err: any) {
+          failedProviders += 1;
+          this.recordFailureUsage(
+            'gemini',
+            geminiModel,
+            'llm',
+            Date.now() - startedAt,
+            failoverUsed,
+            context,
+            err,
+          );
         }
-
-        const res = await this.executeProviderFetch('gemini', url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body),
-        });
-        const json: any = await res.json();
-        const rawText =
-          json?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
-        const inputTokens =
-          typeof json?.usageMetadata?.promptTokenCount === 'number'
-            ? json.usageMetadata.promptTokenCount
-            : estimateTokens(`${systemInstruction || ''}\n${prompt}`);
-        const outputTokens =
-          typeof json?.usageMetadata?.candidatesTokenCount === 'number'
-            ? json.usageMetadata.candidatesTokenCount
-            : estimateTokens(rawText);
-        const text = this.outputGuardrail
-          ? this.outputGuardrail.sanitizeAndValidate(rawText).safeText
-          : rawText;
-
-        this.finOps?.recordUsage({
-          provider: 'gemini',
-          model: geminiModel,
-          operation: 'llm',
-          tenantId: context?.tenantId,
-          userId: context?.userId,
-          inputTokens,
-          outputTokens,
-          latencyMs: Date.now() - startedAt,
-          cacheHit: false,
-          failoverUsed: false,
-          status: 'success',
-        });
-
-        return {
-          text,
-          provider: 'gemini',
-          model: geminiModel,
-          cacheHit: false,
-          failoverUsed: false,
-          inputTokens,
-          outputTokens,
-        };
-      } catch (err: any) {
-        failedProviders += 1;
-        this.recordFailureUsage(
-          'gemini',
-          geminiModel,
-          'llm',
-          Date.now() - startedAt,
-          false,
-          context,
-          err,
-        );
       }
     }
 

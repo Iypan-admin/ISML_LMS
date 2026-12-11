@@ -1,4 +1,4 @@
-import { Injectable, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
+import { Injectable, Logger, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import { randomUUID } from 'crypto';
 
@@ -37,6 +37,7 @@ export type EmailSenderFn = (job: { to: string; subject: string; html: string })
 @Injectable()
 export class DurableEmailQueueService implements OnModuleInit, OnModuleDestroy {
   private static instance: DurableEmailQueueService | null = null;
+  private readonly logger = new Logger(DurableEmailQueueService.name);
   private prisma: PrismaClient | null = null;
   private pollTimer: NodeJS.Timeout | null = null;
   private isShuttingDown = false;
@@ -109,7 +110,7 @@ export class DurableEmailQueueService implements OnModuleInit, OnModuleDestroy {
   startWorkerLoop(intervalMs = 3000): void {
     if (this.pollTimer || this.isShuttingDown) return;
     this.pollTimer = setInterval(() => {
-      void this.processAvailableBatch(5);
+      void this.processAvailableBatch(5).catch(() => {});
     }, intervalMs);
     if (typeof this.pollTimer.unref === 'function') {
       this.pollTimer.unref();
@@ -166,7 +167,7 @@ export class DurableEmailQueueService implements OnModuleInit, OnModuleDestroy {
     );
 
     if (!this.isShuttingDown && !(process.env.VITEST && process.env.RUN_LIVE_E2E === 'true')) {
-      void this.processAvailableBatch(1);
+      void this.processAvailableBatch(1).catch(() => {});
     }
     return id;
   }
@@ -175,35 +176,50 @@ export class DurableEmailQueueService implements OnModuleInit, OnModuleDestroy {
     const prisma = this.getPrisma();
     if (!prisma) return 0;
     const cutoff = new Date(Date.now() - staleMinutes * 60 * 1000);
-    const recovered = await prisma.$executeRawUnsafe(
-      `UPDATE "EmailJobs"
-       SET "status" = 'PENDING', "lockedAt" = NULL, "updatedAt" = CURRENT_TIMESTAMP
-       WHERE "status" = 'PROCESSING' AND ("lockedAt" IS NULL OR "lockedAt" < $1)`,
-      cutoff,
-    );
-    return Number(recovered) || 0;
+    try {
+      const recovered = await prisma.$executeRawUnsafe(
+        `UPDATE "EmailJobs"
+         SET "status" = 'PENDING', "lockedAt" = NULL, "updatedAt" = CURRENT_TIMESTAMP
+         WHERE "status" = 'PROCESSING' AND ("lockedAt" IS NULL OR "lockedAt" < $1)`,
+        cutoff,
+      );
+      return Number(recovered) || 0;
+    } catch (err: any) {
+      this.logger.warn(
+        `recoverStaleJobs skipped due to DB error (${err?.code || 'DB_ERROR'}): ${err?.message || err}`,
+      );
+      return 0;
+    }
   }
 
   public async claimNextJob(): Promise<EmailJobRecord | null> {
     const prisma = this.getPrisma();
     if (!prisma || this.isShuttingDown) return null;
-    const rows: EmailJobRecord[] = await prisma.$queryRawUnsafe(
-      `UPDATE "EmailJobs"
-       SET "status" = 'PROCESSING',
-           "lockedAt" = NOW(),
-           "processingStartedAt" = COALESCE("processingStartedAt", NOW()),
-           "updatedAt" = NOW()
-       WHERE "id" = (
-         SELECT "id" FROM "EmailJobs"
-         WHERE "status" = 'PENDING'
-           AND ("nextRetryAt" IS NULL OR "nextRetryAt" <= NOW())
-         ORDER BY "createdAt" ASC
-         FOR UPDATE SKIP LOCKED
-         LIMIT 1
-       )
-       RETURNING *`,
-    );
-    return rows[0] || null;
+    try {
+      const rows: EmailJobRecord[] = await prisma.$queryRawUnsafe(
+        `UPDATE "EmailJobs"
+         SET "status" = 'PROCESSING',
+             "lockedAt" = NOW(),
+             "processingStartedAt" = COALESCE("processingStartedAt", NOW()),
+             "updatedAt" = NOW()
+         WHERE "id" = (
+           SELECT "id" FROM "EmailJobs"
+           WHERE "status" = 'PENDING'
+             AND ("nextRetryAt" IS NULL OR "nextRetryAt" <= NOW())
+           ORDER BY "createdAt" ASC
+           FOR UPDATE SKIP LOCKED
+           LIMIT 1
+         )
+         RETURNING *`,
+      );
+      return rows[0] || null;
+    } catch (err: any) {
+      // Transient DB unreachable errors (e.g. P1001) must never crash background timers
+      this.logger.warn(
+        `claimNextJob skipped due to DB error (${err?.code || 'DB_ERROR'}): ${err?.message || err}`,
+      );
+      return null;
+    }
   }
 
   public async processNextJob(): Promise<'EMPTY' | 'SENT' | 'RETRY_SCHEDULED' | 'FAILED'> {
@@ -214,71 +230,86 @@ export class DurableEmailQueueService implements OnModuleInit, OnModuleDestroy {
     if (!prisma) return 'EMPTY';
 
     const res = await this.sender({ to: job.recipient, subject: job.subject, html: job.html });
-    if (res.ok) {
+    try {
+      if (res.ok) {
+        await prisma.$executeRawUnsafe(
+          `UPDATE "EmailJobs"
+           SET "status" = 'SENT', "lockedAt" = NULL, "completedAt" = NOW(), "lastError" = NULL, "updatedAt" = NOW()
+           WHERE "id" = $1`,
+          job.id,
+        );
+        return 'SENT';
+      }
+
+      const nextRetryCount = (job.retryCount || 0) + 1;
+      const maxRetries = job.maxRetries || 5;
+      const safeError = String(res.error || 'Delivery error').slice(0, 300);
+
+      if (nextRetryCount < maxRetries) {
+        const backoffSeconds = Math.pow(2, nextRetryCount) * 5;
+        await prisma.$executeRawUnsafe(
+          `UPDATE "EmailJobs"
+           SET "status" = 'PENDING',
+               "retryCount" = $2,
+               "nextRetryAt" = NOW() + ($3 * INTERVAL '1 second'),
+               "lastError" = $4,
+               "lockedAt" = NULL,
+               "updatedAt" = NOW()
+           WHERE "id" = $1`,
+          job.id,
+          nextRetryCount,
+          backoffSeconds,
+          safeError,
+        );
+        return 'RETRY_SCHEDULED';
+      }
+
       await prisma.$executeRawUnsafe(
         `UPDATE "EmailJobs"
-         SET "status" = 'SENT', "lockedAt" = NULL, "completedAt" = NOW(), "lastError" = NULL, "updatedAt" = NOW()
-         WHERE "id" = $1`,
-        job.id,
-      );
-      return 'SENT';
-    }
-
-    const nextRetryCount = (job.retryCount || 0) + 1;
-    const maxRetries = job.maxRetries || 5;
-    const safeError = String(res.error || 'Delivery error').slice(0, 300);
-
-    if (nextRetryCount < maxRetries) {
-      const backoffSeconds = Math.pow(2, nextRetryCount) * 5;
-      await prisma.$executeRawUnsafe(
-        `UPDATE "EmailJobs"
-         SET "status" = 'PENDING',
+         SET "status" = 'FAILED',
              "retryCount" = $2,
-             "nextRetryAt" = NOW() + ($3 * INTERVAL '1 second'),
-             "lastError" = $4,
+             "lastError" = $3,
              "lockedAt" = NULL,
+             "completedAt" = NOW(),
              "updatedAt" = NOW()
          WHERE "id" = $1`,
         job.id,
         nextRetryCount,
-        backoffSeconds,
         safeError,
       );
-      return 'RETRY_SCHEDULED';
+      return 'FAILED';
+    } catch (err: any) {
+      this.logger.warn(
+        `processNextJob DB update skipped (${err?.code || 'DB_ERROR'}): ${err?.message || err}`,
+      );
+      return 'EMPTY';
     }
-
-    await prisma.$executeRawUnsafe(
-      `UPDATE "EmailJobs"
-       SET "status" = 'FAILED',
-           "retryCount" = $2,
-           "lastError" = $3,
-           "lockedAt" = NULL,
-           "completedAt" = NOW(),
-           "updatedAt" = NOW()
-       WHERE "id" = $1`,
-      job.id,
-      nextRetryCount,
-      safeError,
-    );
-    return 'FAILED';
   }
 
   public async processAvailableBatch(limit = 5): Promise<number> {
     if (this.activeProcessing || this.isShuttingDown) return 0;
     let processed = 0;
     this.activeProcessing = (async () => {
-      for (let i = 0; i < limit; i++) {
-        if (this.isShuttingDown) break;
-        const outcome = await this.processNextJob();
-        if (outcome === 'EMPTY') break;
-        processed++;
-        if (outcome === 'SENT' && i + 1 < limit) {
-          await new Promise((r) => setTimeout(r, 600));
+      try {
+        for (let i = 0; i < limit; i++) {
+          if (this.isShuttingDown) break;
+          const outcome = await this.processNextJob();
+          if (outcome === 'EMPTY') break;
+          processed++;
+          if (outcome === 'SENT' && i + 1 < limit) {
+            await new Promise((r) => setTimeout(r, 600));
+          }
         }
+      } catch (err: any) {
+        this.logger.warn(
+          `processAvailableBatch stopped early due to error (${err?.code || 'DB_ERROR'}): ${err?.message || err}`,
+        );
       }
     })();
     try {
       await this.activeProcessing;
+    } catch {
+      // Never propagate background batch errors to interval timers
     } finally {
       this.activeProcessing = null;
     }

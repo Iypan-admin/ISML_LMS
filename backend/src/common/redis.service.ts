@@ -13,6 +13,17 @@ end
 return count
 `.trim();
 
+const INCREMENT_BY_WITH_TTL_LUA = `
+local delta = tonumber(ARGV[1])
+local ttl = tonumber(ARGV[2])
+local existed = redis.call('EXISTS', KEYS[1])
+local count = redis.call('INCRBY', KEYS[1], delta)
+if existed == 0 or count == delta then
+  redis.call('EXPIRE', KEYS[1], ttl)
+end
+return count
+`.trim();
+
 const SLIDING_WINDOW_LUA = `
 local key = KEYS[1]
 local now = tonumber(ARGV[1])
@@ -258,6 +269,39 @@ export class RedisService implements OnModuleDestroy {
         this.client.eval(INCREMENT_WITH_TTL_LUA, 1, key, String(effectiveTtl)),
         REDIS_OP_TIMEOUT_MS,
         'Redis incrementWithTtl timeout',
+      );
+      const count = Number(raw);
+      return Number.isFinite(count) ? count : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async incrementByWithTtl(
+    key: string,
+    delta: number,
+    ttlSeconds: number,
+  ): Promise<number | null> {
+    if (!this.client) return null;
+    if (!Number.isFinite(delta)) return null;
+
+    const effectiveDelta = Math.max(0, Math.floor(delta));
+    const effectiveTtl =
+      Number.isFinite(ttlSeconds) && ttlSeconds > 0
+        ? Math.floor(ttlSeconds)
+        : 1;
+
+    try {
+      const raw = await this.withTimeout(
+        this.client.eval(
+          INCREMENT_BY_WITH_TTL_LUA,
+          1,
+          key,
+          String(effectiveDelta),
+          String(effectiveTtl),
+        ),
+        REDIS_OP_TIMEOUT_MS,
+        'Redis incrementByWithTtl timeout',
       );
       const count = Number(raw);
       return Number.isFinite(count) ? count : null;

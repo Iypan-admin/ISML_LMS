@@ -303,6 +303,78 @@ export class AiFinOpsService {
     return this.ringBuffer.slice(-Math.max(1, limit));
   }
 
+  async getMonthlySpendUsd(tenantId: string): Promise<number> {
+    const cleanTenantId = String(tenantId || '').trim();
+    if (!cleanTenantId) {
+      return 0;
+    }
+
+    const now = new Date();
+    const monthStart = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1, 0, 0, 0, 0),
+    );
+    const nextMonthStart = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1, 0, 0, 0, 0),
+    );
+
+    if (
+      this.canUseDatabase() &&
+      typeof (this.prisma as any).$queryRawUnsafe === 'function'
+    ) {
+      try {
+        const ready = await this.ensureLedgerTable();
+        if (ready) {
+          const rows: any[] = await (this.prisma as any).$queryRawUnsafe(
+            `SELECT COALESCE(SUM(estimated_cost_usd), 0) AS total_usd
+             FROM ai_usage_ledger
+             WHERE tenant_id = $1
+               AND created_at >= $2
+               AND created_at < $3`,
+            cleanTenantId,
+            monthStart,
+            nextMonthStart,
+          );
+          const rawTotal =
+            Array.isArray(rows) && rows[0]
+              ? (rows[0].total_usd ?? rows[0].total ?? rows[0].sum ?? 0)
+              : 0;
+          const parsed = Number(rawTotal);
+          if (Number.isFinite(parsed)) {
+            return Number(parsed.toFixed(8));
+          }
+        }
+      } catch (err: any) {
+        this.logger?.warn(
+          'Failed to query monthly AI spend from ledger, falling back to memory buffer',
+          { error: err?.message || String(err), tenantId: cleanTenantId },
+          'AiFinOpsService',
+        );
+      }
+    }
+
+    const startMs = monthStart.getTime();
+    const endMs = nextMonthStart.getTime();
+    let total = 0;
+    for (const r of this.ringBuffer) {
+      if (r.tenantId !== cleanTenantId) continue;
+      const ts = Date.parse(r.createdAt);
+      if (Number.isFinite(ts) && ts >= startMs && ts < endMs) {
+        total += r.estimatedCostUsd;
+      }
+    }
+    return Number(total.toFixed(8));
+  }
+
+  private canUseDatabase(): boolean {
+    if (!this.prisma) {
+      return false;
+    }
+    if (this.prisma instanceof PrismaService && !PrismaService.isConnected) {
+      return false;
+    }
+    return typeof (this.prisma as any).$executeRawUnsafe === 'function';
+  }
+
   private resolveUnitPricing(
     provider: string,
     model: string,

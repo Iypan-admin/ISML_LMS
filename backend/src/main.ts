@@ -69,7 +69,14 @@ async function bootstrap() {
 
   const port = process.env.PORT || 4000;
   if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
-    console.warn('⚠️ Startup check: SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY is not set in environment.');
+    console.info(
+      JSON.stringify({
+        level: 'info',
+        context: 'Bootstrap',
+        message:
+          'SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY not set. Next.js /api/portals/upload handles Supabase uploads; backend vars are only needed for /api/portals/materials/* signed URLs.',
+      }),
+    );
   }
   await app.listen(port, '0.0.0.0');
   console.log(`🚀 ISML LMS Enterprise Backend running securely on port ${port}`);

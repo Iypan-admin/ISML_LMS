@@ -14,7 +14,7 @@ import {
   UserCheck,
   X,
 } from 'lucide-react';
-import { fastFetch } from '@/lib/fastCache';
+import { fastFetch, resilientFetch } from '@/lib/fastCache';
 import { useToast } from '@/context/ToastContext';
 
 interface RagCitation {
@@ -31,6 +31,7 @@ interface RagAnswerState {
   citations: RagCitation[];
   contextUsedTokens?: number;
   pgvectorActive?: boolean;
+  semanticCacheHit?: boolean;
 }
 
 function normalizeCitations(raw: any): RagCitation[] {
@@ -272,7 +273,7 @@ export default function StudentDoubtsMessengerPage() {
     setRagLoading(true);
     setRagError(null);
     try {
-      const res = await fetch('/api/portals/rag/ask', {
+      const res = await resilientFetch('/api/portals/rag/ask', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -285,6 +286,9 @@ export default function StudentDoubtsMessengerPage() {
         throw new Error(json?.message || 'Unable to query syllabus assistant right now.');
       }
       const payload = json?.data && typeof json.data === 'object' ? json.data : json;
+      const semanticCacheHit = Boolean(
+        payload?.semanticCacheHit ?? payload?.cacheHit ?? json?.semanticCacheHit ?? json?.cacheHit,
+      );
       setRagResult({
         question: q,
         answer: String(payload?.answer || 'No grounded answer returned.'),
@@ -293,6 +297,7 @@ export default function StudentDoubtsMessengerPage() {
           typeof payload?.contextUsedTokens === 'number' ? payload.contextUsedTokens : undefined,
         pgvectorActive:
           typeof payload?.pgvectorActive === 'boolean' ? payload.pgvectorActive : undefined,
+        semanticCacheHit,
       });
     } catch (err: any) {
       const msg = err?.message || 'Unable to query syllabus assistant right now.';
@@ -601,15 +606,22 @@ export default function StudentDoubtsMessengerPage() {
               {ragResult && (
                 <>
                   <div className="p-3.5 rounded-2xl bg-blue-50/60 border border-blue-100 space-y-2.5">
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#0052CC]">
                         Syllabus Answer
                       </span>
-                      {typeof ragResult.contextUsedTokens === 'number' && (
-                        <span className="text-[10px] text-slate-500">
-                          {ragResult.contextUsedTokens} tokens
-                        </span>
-                      )}
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {ragResult.semanticCacheHit && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold">
+                            Semantic Cache • Instant (₹0)
+                          </span>
+                        )}
+                        {typeof ragResult.contextUsedTokens === 'number' && (
+                          <span className="text-[10px] text-slate-500">
+                            {ragResult.contextUsedTokens} tokens
+                          </span>
+                        )}
+                      </div>
                     </div>
                     <p className="text-xs text-slate-800 leading-relaxed whitespace-pre-wrap">
                       {ragResult.answer}

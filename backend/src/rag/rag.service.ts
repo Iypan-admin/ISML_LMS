@@ -1,9 +1,11 @@
 import * as crypto from 'crypto';
-import { Injectable, Optional } from '@nestjs/common';
+import { forwardRef, Inject, Injectable, Optional } from '@nestjs/common';
+import { AiFinOpsService } from '../ai/ai-finops.service';
 import { AiGatewayService } from '../ai/ai-gateway.service';
 import { OutputGuardrailService } from '../ai/output-guardrail.service';
 import { StructuredLoggerService } from '../common/structured-logger.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { RagEvalService } from './rag-eval.service';
 import {
   cleanCurriculumText,
   estimateTokenCount,
@@ -14,6 +16,11 @@ import {
   EmbeddingService,
   normalizeVector,
 } from './embedding.service';
+import {
+  SemanticCacheService,
+  cosineSimilarity,
+  toPgVectorLiteral,
+} from './semantic-cache.service';
 
 const RRF_K = 60;
 const RRF_VECTOR_WEIGHT = 0.7;
@@ -54,6 +61,7 @@ export interface RetrieveContextFilters {
   sessionNumber?: number | null;
   skillType?: string | null;
   topK?: number;
+  queryEmbedding?: number[];
 }
 
 export interface RetrievedChunk {
@@ -107,6 +115,8 @@ export interface AskWithRagResult {
   pgvectorActive: boolean;
   provider?: string;
   model?: string;
+  semanticCacheHit?: boolean;
+  similarity?: number;
 }
 
 export interface RagStatsResult {
@@ -131,32 +141,6 @@ interface StoredMemoryChunk {
   metadata: Record<string, any>;
   embedding: number[];
   updatedAt: Date;
-}
-
-function toPgVectorLiteral(vec: number[]): string {
-  const safe = new Array<number>(EMBEDDING_DIMENSION).fill(0);
-  for (let i = 0; i < Math.min(EMBEDDING_DIMENSION, vec.length); i++) {
-    safe[i] = Number.isFinite(vec[i]) ? Number(vec[i].toFixed(8)) : 0;
-  }
-  return `[${safe.join(',')}]`;
-}
-
-function cosineSimilarity(a: number[], b: number[]): number {
-  const len = Math.min(a.length, b.length);
-  if (len === 0) return 0;
-
-  let dot = 0;
-  let normA = 0;
-  let normB = 0;
-  for (let i = 0; i < len; i++) {
-    const va = a[i] || 0;
-    const vb = b[i] || 0;
-    dot += va * vb;
-    normA += va * va;
-    normB += vb * vb;
-  }
-  if (normA <= 0 || normB <= 0) return 0;
-  return dot / (Math.sqrt(normA) * Math.sqrt(normB));
 }
 
 function tokenizeForLexical(text: string): string[] {
@@ -236,6 +220,11 @@ export class RagService {
     @Optional() private readonly aiGateway?: AiGatewayService,
     @Optional() private readonly outputGuardrail?: OutputGuardrailService,
     @Optional() private readonly logger?: StructuredLoggerService,
+    @Optional() private readonly semanticCache?: SemanticCacheService,
+    @Optional() private readonly finOps?: AiFinOpsService,
+    @Optional()
+    @Inject(forwardRef(() => RagEvalService))
+    private readonly ragEval?: RagEvalService,
   ) {}
 
   private getEmbedder(): EmbeddingService {
@@ -353,6 +342,21 @@ export class RagService {
       } catch (err: any) {
         this.logger?.warn(
           'Failed deleting prior pgvector chunks; falling back to memory mirror',
+          { sourceId, error: err?.message || String(err) },
+          'RagService',
+        );
+      }
+    }
+
+    if (this.semanticCache) {
+      try {
+        await this.semanticCache.invalidateByScope(
+          input.tenantId ?? undefined,
+          input.courseId ?? undefined,
+        );
+      } catch (err: any) {
+        this.logger?.warn(
+          'Failed invalidating semantic cache during document ingestion',
           { sourceId, error: err?.message || String(err) },
           'RagService',
         );
@@ -606,10 +610,14 @@ export class RagService {
     }
 
     const topK = Math.max(1, Math.min(20, Math.floor(filters?.topK ?? 5)));
-    const { embedding: queryEmbedding } = await this.getEmbedder().embedText(
-      cleanQuery,
-      { tenantId: filters?.tenantId ?? undefined },
-    );
+    const queryEmbedding =
+      filters?.queryEmbedding && filters.queryEmbedding.length > 0
+        ? filters.queryEmbedding
+        : (
+            await this.getEmbedder().embedText(cleanQuery, {
+              tenantId: filters?.tenantId ?? undefined,
+            })
+          ).embedding;
 
     if (
       pgReady &&
@@ -658,12 +666,61 @@ export class RagService {
     question: string,
     options?: AskWithRagOptions,
   ): Promise<AskWithRagResult> {
+    const startedAt = Date.now();
     const cleanQuestion = cleanCurriculumText(String(question || ''));
+    const embedResult = cleanQuestion
+      ? await this.getEmbedder().embedText(cleanQuestion, {
+          tenantId: options?.tenantId,
+          userId: options?.userId,
+        })
+      : null;
+
+    if (embedResult && this.semanticCache) {
+      try {
+        const cacheHit = await this.semanticCache.lookup(embedResult.embedding, {
+          tenantId: options?.tenantId,
+          courseId: options?.courseId,
+        });
+        if (cacheHit) {
+          this.finOps?.recordUsage({
+            provider: 'cache',
+            model: 'semantic-cache',
+            operation: 'llm',
+            tenantId: options?.tenantId,
+            userId: options?.userId,
+            latencyMs: Date.now() - startedAt,
+            cacheHit: true,
+            failoverUsed: false,
+            status: 'success',
+          });
+          return {
+            answer: cacheHit.answer,
+            citations: Array.isArray(cacheHit.citations)
+              ? cacheHit.citations
+              : [],
+            contextUsedTokens: 0,
+            pgvectorActive: cacheHit.pgvectorActive || this.pgvectorActive,
+            provider: 'cache',
+            model: 'semantic-cache',
+            semanticCacheHit: true,
+            similarity: cacheHit.similarity,
+          };
+        }
+      } catch (err: any) {
+        this.logger?.warn(
+          'Semantic cache lookup failed; falling through to Hybrid RAG',
+          { error: err?.message || String(err) },
+          'RagService',
+        );
+      }
+    }
+
     const retrieval = await this.retrieveContext(cleanQuestion, {
       tenantId: options?.tenantId,
       courseId: options?.courseId,
       sessionNumber: options?.sessionNumber,
       topK: options?.topK ?? 5,
+      queryEmbedding: embedResult?.embedding,
     });
 
     const citations: RagCitation[] = retrieval.chunks.map((chunk) => ({
@@ -744,6 +801,37 @@ export class RagService {
 
     await this.logRagQuery(cleanQuestion, retrieval.chunks, options);
 
+    if (this.semanticCache && embedResult && cleanQuestion && answer) {
+      try {
+        await this.semanticCache.store({
+          queryText: cleanQuestion,
+          embedding: embedResult.embedding,
+          answer,
+          citations,
+          tenantId: options?.tenantId ?? null,
+          courseId: options?.courseId ?? null,
+        });
+      } catch (err: any) {
+        this.logger?.warn(
+          'Failed storing semantic cache entry',
+          { error: err?.message || String(err) },
+          'RagService',
+        );
+      }
+    }
+
+    if (provider !== 'none' && options?.tenantId !== '__golden_eval__') {
+      void this.ragEval
+        ?.maybeSampleLiveTurn({
+          question: cleanQuestion,
+          answer,
+          contextText: retrieval.contextText,
+          tenantId: options?.tenantId ?? null,
+          courseId: options?.courseId ?? null,
+        })
+        ?.catch(() => {});
+    }
+
     return {
       answer,
       citations,
@@ -751,6 +839,7 @@ export class RagService {
       pgvectorActive: retrieval.pgvectorActive,
       provider,
       model,
+      semanticCacheHit: false,
     };
   }
 

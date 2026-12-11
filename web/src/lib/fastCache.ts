@@ -3,7 +3,7 @@
 // Instantly serves cached responses (0ms) on page navigation or refresh,
 // and background revalidates or updates via SSE Webhook push.
 // ============================================================================
-import { getTabToken } from '@/lib/tabSession';
+import { getTabToken, getTabUser } from '@/lib/tabSession';
 
 type CacheEntry<T = any> = {
   data: T;
@@ -67,24 +67,108 @@ class ClientFastCache {
 
 export const fastCache = new ClientFastCache();
 
-// 🚀 Preload all critical portal endpoints in background on first load
-export function prefetchAllPortalData() {
-  if (typeof window === 'undefined') return;
+const ADMIN_PREFETCH_ENDPOINTS = [
+  '/api/live-classes',
+  '/api/portals/batches',
+  '/api/portals/courses',
+  '/api/portals/faculty',
+  '/api/portals/approvals',
+  '/api/portals/institutions',
+  '/api/portals/users',
+  '/api/portals/students',
+  '/api/portals/assignments',
+];
 
-  const endpoints = [
+const ROLE_PREFETCH_ENDPOINTS: Record<string, string[]> = {
+  STUDENT: ['/api/live-classes', '/api/portals/assignments'],
+  PARENT: ['/api/live-classes'],
+  TUTOR: [
     '/api/live-classes',
     '/api/portals/batches',
     '/api/portals/courses',
     '/api/portals/faculty',
-    '/api/portals/approvals',
-    '/api/portals/institutions',
-    '/api/portals/users',
     '/api/portals/students',
     '/api/portals/assignments',
-  ];
+  ],
+  FACULTY: [
+    '/api/live-classes',
+    '/api/portals/batches',
+    '/api/portals/courses',
+    '/api/portals/faculty',
+    '/api/portals/students',
+    '/api/portals/assignments',
+  ],
+  FINANCE: [
+    '/api/live-classes',
+    '/api/portals/batches',
+    '/api/portals/courses',
+    '/api/portals/institutions',
+    '/api/portals/students',
+  ],
+  SALES: [
+    '/api/live-classes',
+    '/api/portals/batches',
+    '/api/portals/courses',
+    '/api/portals/institutions',
+    '/api/portals/students',
+  ],
+  SUPER_ADMIN: ADMIN_PREFETCH_ENDPOINTS,
+  ADMIN_HEAD: ADMIN_PREFETCH_ENDPOINTS,
+  ACADEMIC_MANAGER: ADMIN_PREFETCH_ENDPOINTS,
+  COLLEGE_ADMIN: ADMIN_PREFETCH_ENDPOINTS,
+  SCHOOL_ADMIN: ADMIN_PREFETCH_ENDPOINTS,
+};
 
-  const token = typeof window !== 'undefined' ? (getTabToken() || localStorage.getItem('token') || '') : '';
+function parseRoleFromStoredUser(raw: string | null): string {
+  if (!raw) return '';
+  try {
+    const parsed = JSON.parse(raw);
+    const candidate = parsed?.role ?? parsed?.userType ?? parsed?.roleCode ?? '';
+    return String(candidate || '').trim().toUpperCase();
+  } catch {
+    return raw.trim().toUpperCase();
+  }
+}
+
+function resolveActiveUserRole(token: string): string {
+  const tabUser = getTabUser();
+  const tabRole = String(tabUser?.role ?? tabUser?.userType ?? tabUser?.roleCode ?? '').trim().toUpperCase();
+  if (tabRole) return tabRole;
+
+  try {
+    const fromUser = parseRoleFromStoredUser(localStorage.getItem('user'));
+    if (fromUser) return fromUser;
+
+    const fromIsmlUser = parseRoleFromStoredUser(localStorage.getItem('isml_user'));
+    if (fromIsmlUser) return fromIsmlUser;
+
+    const fromIsmlRole = localStorage.getItem('isml_role');
+    if (fromIsmlRole) return fromIsmlRole.trim().toUpperCase();
+  } catch {}
+
+  if (token && token.split('.').length === 3) {
+    try {
+      const base64Url = token.split('.')[1];
+      const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+      const payload = JSON.parse(atob(base64));
+      const jwtRole = String(payload?.role ?? payload?.userType ?? '').trim().toUpperCase();
+      if (jwtRole) return jwtRole;
+    } catch {}
+  }
+
+  return '';
+}
+
+// 🚀 Preload role-appropriate portal endpoints in background on first load
+export function prefetchAllPortalData() {
+  if (typeof window === 'undefined') return;
+
+  const token = getTabToken() || localStorage.getItem('token') || '';
   if (!token) return;
+
+  const role = resolveActiveUserRole(token);
+  const endpoints = ROLE_PREFETCH_ENDPOINTS[role] || [];
+  if (endpoints.length === 0) return;
 
   endpoints.forEach((url) => {
     if (!fastCache.get(url)) {
@@ -96,6 +180,85 @@ export function prefetchAllPortalData() {
         .catch(() => {});
     }
   });
+}
+
+export interface ResilientFetchOptions extends RequestInit {
+  idempotencyKey?: string;
+}
+
+const MAX_RETRY_AFTER_MS = 2000;
+const DEFAULT_RETRY_DELAY_MS = 500;
+const RETRYABLE_STATUS_CODES = new Set([429, 503]);
+
+function generateRequestId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `req-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function parseRetryAfterMs(headerValue: string | null): number {
+  if (!headerValue) return DEFAULT_RETRY_DELAY_MS;
+  const trimmed = headerValue.trim();
+  const seconds = Number(trimmed);
+  if (Number.isFinite(seconds)) {
+    return Math.min(MAX_RETRY_AFTER_MS, Math.max(0, Math.round(seconds * 1000)));
+  }
+  const targetMs = Date.parse(trimmed);
+  if (Number.isFinite(targetMs)) {
+    return Math.min(MAX_RETRY_AFTER_MS, Math.max(0, targetMs - Date.now()));
+  }
+  return DEFAULT_RETRY_DELAY_MS;
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Resilient fetch helper:
+ * - Generates an X-Request-Id header automatically if absent.
+ * - Attaches optional Idempotency-Key header for safe mutation retries.
+ * - Performs at most 1 bounded retry on HTTP 429/503 honoring Retry-After up to 2s
+ *   (and 1 retry on transient network errors when idempotent or GET/HEAD).
+ */
+export async function resilientFetch(
+  url: string,
+  options: ResilientFetchOptions = {}
+): Promise<Response> {
+  const { idempotencyKey, headers: rawHeaders, ...fetchOptions } = options;
+  const headers = new Headers(rawHeaders);
+
+  if (!headers.has('X-Request-Id')) {
+    headers.set('X-Request-Id', generateRequestId());
+  }
+  if (idempotencyKey && !headers.has('Idempotency-Key')) {
+    headers.set('Idempotency-Key', idempotencyKey);
+  }
+
+  const method = String(fetchOptions.method || 'GET').toUpperCase();
+  const isSafeToRetryNetworkError = Boolean(idempotencyKey) || method === 'GET' || method === 'HEAD';
+  const requestInit: RequestInit = { ...fetchOptions, headers };
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch(url, requestInit);
+      if (attempt === 0 && RETRYABLE_STATUS_CODES.has(res.status) && !fetchOptions.signal?.aborted) {
+        const delayMs = parseRetryAfterMs(res.headers.get('Retry-After'));
+        await sleep(delayMs);
+        continue;
+      }
+      return res;
+    } catch (err) {
+      if (attempt === 0 && isSafeToRetryNetworkError && !fetchOptions.signal?.aborted) {
+        await sleep(DEFAULT_RETRY_DELAY_MS);
+        continue;
+      }
+      throw err;
+    }
+  }
+
+  return fetch(url, requestInit);
 }
 
 /**

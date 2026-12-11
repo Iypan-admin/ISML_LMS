@@ -30,6 +30,7 @@ describe('AiGatewayService & AiFinOpsService', () => {
     process.env = { ...originalEnv };
     delete process.env.DEEPGRAM_API_KEY;
     delete process.env.GEMINI_API_KEY;
+    delete process.env.GEMINI_MODEL;
     delete process.env.OPENAI_API_KEY;
 
     BackendCacheService.invalidate();
@@ -395,15 +396,213 @@ describe('AiGatewayService & AiFinOpsService', () => {
       expect(summary.totalCostUsd).toBeGreaterThan(0);
     });
 
+    it('fails over across Gemini models (gemini-2.5-flash 503 -> gemini-2.0-flash 200) with failoverUsed: true', async () => {
+      process.env.GEMINI_API_KEY = 'gem-key-123';
+
+      const fetchSpy = vi
+        .spyOn(globalThis, 'fetch')
+        // gemini-2.5-flash fails twice (1 initial + 1 retry)
+        .mockResolvedValueOnce(new Response('gemini 2.5 flash overloaded', { status: 503 }))
+        .mockResolvedValueOnce(new Response('gemini 2.5 flash overloaded', { status: 503 }))
+        // gemini-2.0-flash succeeds
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              candidates: [
+                { content: { parts: [{ text: 'Fallback Gemini response' }] } },
+              ],
+              usageMetadata: {
+                promptTokenCount: 250,
+                candidatesTokenCount: 80,
+              },
+            }),
+            { status: 200 },
+          ),
+        );
+
+      const result = await gateway.generateText(
+        'Explain subjunctive mood',
+        'You are a French tutor.',
+        { tenantId: 'inst-06b', userId: 'stu-89' },
+      );
+
+      expect(result).toEqual({
+        text: 'Fallback Gemini response',
+        provider: 'gemini',
+        model: 'gemini-2.0-flash',
+        cacheHit: false,
+        failoverUsed: true,
+        inputTokens: 250,
+        outputTokens: 80,
+      });
+      expect(fetchSpy).toHaveBeenCalledTimes(3);
+      expect(String(fetchSpy.mock.calls[0][0])).toContain(
+        '/models/gemini-2.5-flash:generateContent',
+      );
+      expect(String(fetchSpy.mock.calls[2][0])).toContain(
+        '/models/gemini-2.0-flash:generateContent',
+      );
+
+      const summary = await finOps.getSummary('inst-06b');
+      expect(summary.totalCalls).toBe(2);
+      expect(summary.errorCalls).toBe(1);
+      expect(summary.failoverCalls).toBe(1);
+      expect(summary.byProvider.gemini.calls).toBe(2);
+      expect(summary.byProvider.gemini.errorCalls).toBe(1);
+    });
+
+    it('uses per-model circuit breakers so tripping gemini-2.5-flash skips straight to gemini-2.0-flash', async () => {
+      process.env.GEMINI_API_KEY = 'gem-key-123';
+
+      // Trip only gemini:gemini-2.5-flash circuit breaker (failureThreshold = 5)
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+        new Response('gemini 2.5 flash down', { status: 503 }),
+      );
+      for (let i = 0; i < 5; i++) {
+        await expect(
+          resilience.executeFetch(
+            'gemini:gemini-2.5-flash',
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
+            { method: 'POST' },
+            { maxRetries: 0, failureThreshold: 5, cooldownMs: 30_000 },
+          ),
+        ).rejects.toThrow();
+      }
+
+      const snapshot25 = resilience
+        .getCircuitSnapshots()
+        .find((s) => s.provider === 'gemini:gemini-2.5-flash');
+      expect(snapshot25?.state).toBe('OPEN');
+
+      vi.restoreAllMocks();
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            candidates: [
+              { content: { parts: [{ text: 'Circuit failover works!' }] } },
+            ],
+            usageMetadata: { promptTokenCount: 100, candidatesTokenCount: 40 },
+          }),
+          { status: 200 },
+        ),
+      );
+
+      const result = await gateway.generateText('Hello', undefined, {
+        tenantId: 'inst-cb',
+      });
+
+      expect(result).toEqual({
+        text: 'Circuit failover works!',
+        provider: 'gemini',
+        model: 'gemini-2.0-flash',
+        cacheHit: false,
+        failoverUsed: true,
+        inputTokens: 100,
+        outputTokens: 40,
+      });
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      expect(String(fetchSpy.mock.calls[0][0])).toContain(
+        '/models/gemini-2.0-flash:generateContent',
+      );
+    });
+
+    it('selects gemini-2.0-flash-lite first when tier is "fast"', async () => {
+      process.env.GEMINI_API_KEY = 'gem-key-123';
+
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            candidates: [
+              { content: { parts: [{ text: 'Fast tier reply' }] } },
+            ],
+            usageMetadata: { promptTokenCount: 50, candidatesTokenCount: 20 },
+          }),
+          { status: 200 },
+        ),
+      );
+
+      const result = await gateway.generateText(
+        'Quick check',
+        'Be brief.',
+        { tenantId: 'inst-fast', tier: 'fast' },
+      );
+
+      expect(result).toEqual({
+        text: 'Fast tier reply',
+        provider: 'gemini',
+        model: 'gemini-2.0-flash-lite',
+        cacheHit: false,
+        failoverUsed: false,
+        inputTokens: 50,
+        outputTokens: 20,
+      });
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      expect(String(fetchSpy.mock.calls[0][0])).toContain(
+        '/models/gemini-2.0-flash-lite:generateContent',
+      );
+    });
+
+    it('selects gemini-2.5-pro first when tier is "pro" and deduplicates GEMINI_MODEL in balanced tier', async () => {
+      process.env.GEMINI_API_KEY = 'gem-key-123';
+
+      const fetchSpy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              candidates: [{ content: { parts: [{ text: 'Pro tier reply' }] } }],
+              usageMetadata: { promptTokenCount: 60, candidatesTokenCount: 30 },
+            }),
+            { status: 200 },
+          ),
+        )
+        // Balanced with GEMINI_MODEL=gemini-2.0-flash deduplicated: [gemini-2.0-flash, gemini-2.0-flash-lite]
+        .mockResolvedValueOnce(new Response('2.0 flash down', { status: 429 }))
+        .mockResolvedValueOnce(new Response('2.0 flash down', { status: 429 }))
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              candidates: [{ content: { parts: [{ text: 'Deduped lite reply' }] } }],
+              usageMetadata: { promptTokenCount: 40, candidatesTokenCount: 15 },
+            }),
+            { status: 200 },
+          ),
+        );
+
+      const proResult = await gateway.generateText('Deep essay feedback', undefined, {
+        tier: 'pro',
+      });
+      expect(proResult.model).toBe('gemini-2.5-pro');
+      expect(proResult.failoverUsed).toBe(false);
+      expect(String(fetchSpy.mock.calls[0][0])).toContain(
+        '/models/gemini-2.5-pro:generateContent',
+      );
+
+      process.env.GEMINI_MODEL = 'gemini-2.0-flash';
+      const dedupResult = await gateway.generateText('Dedupe check');
+      expect(dedupResult.model).toBe('gemini-2.0-flash-lite');
+      expect(dedupResult.failoverUsed).toBe(true);
+      expect(String(fetchSpy.mock.calls[1][0])).toContain(
+        '/models/gemini-2.0-flash:generateContent',
+      );
+      expect(String(fetchSpy.mock.calls[3][0])).toContain(
+        '/models/gemini-2.0-flash-lite:generateContent',
+      );
+    });
+
     it('fails over from Gemini to OpenAI gpt-4o-mini on upstream error', async () => {
       process.env.GEMINI_API_KEY = 'gem-key-123';
       process.env.OPENAI_API_KEY = 'sk-openai-123';
 
       const fetchSpy = vi
         .spyOn(globalThis, 'fetch')
-        // Gemini fails twice (1 initial + 1 retry)
-        .mockResolvedValueOnce(new Response('gemini overloaded', { status: 503 }))
-        .mockResolvedValueOnce(new Response('gemini overloaded', { status: 503 }))
+        // All 3 balanced Gemini models fail twice each (1 initial + 1 retry)
+        .mockResolvedValueOnce(new Response('gemini 2.5 flash overloaded', { status: 503 }))
+        .mockResolvedValueOnce(new Response('gemini 2.5 flash overloaded', { status: 503 }))
+        .mockResolvedValueOnce(new Response('gemini 2.0 flash overloaded', { status: 503 }))
+        .mockResolvedValueOnce(new Response('gemini 2.0 flash overloaded', { status: 503 }))
+        .mockResolvedValueOnce(new Response('gemini 2.0 flash lite overloaded', { status: 503 }))
+        .mockResolvedValueOnce(new Response('gemini 2.0 flash lite overloaded', { status: 503 }))
         // OpenAI succeeds
         .mockResolvedValueOnce(
           new Response(
@@ -432,16 +631,16 @@ describe('AiGatewayService & AiFinOpsService', () => {
         inputTokens: 400,
         outputTokens: 100,
       });
-      expect(fetchSpy).toHaveBeenCalledTimes(3);
-      expect(String(fetchSpy.mock.calls[2][0])).toBe(
+      expect(fetchSpy).toHaveBeenCalledTimes(7);
+      expect(String(fetchSpy.mock.calls[6][0])).toBe(
         'https://api.openai.com/v1/chat/completions',
       );
 
       const summary = await finOps.getSummary('inst-07');
-      expect(summary.totalCalls).toBe(2);
-      expect(summary.errorCalls).toBe(1);
-      expect(summary.failoverCalls).toBe(1);
-      expect(summary.byProvider.gemini.errorCalls).toBe(1);
+      expect(summary.totalCalls).toBe(4);
+      expect(summary.errorCalls).toBe(3);
+      expect(summary.failoverCalls).toBe(3);
+      expect(summary.byProvider.gemini.errorCalls).toBe(3);
       expect(summary.byProvider.openai.calls).toBe(1);
       expect(summary.byProvider.openai.costUsd).toBeGreaterThan(0);
     });

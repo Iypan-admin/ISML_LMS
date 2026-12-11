@@ -7,6 +7,9 @@ import { StructuredLoggerService } from './structured-logger.service';
 interface MockRequestOptions {
   ip?: string;
   tenantId?: string;
+  body?: any;
+  file?: { size?: number; buffer?: Buffer };
+  files?: any;
   user?: {
     sub?: string;
     id?: string;
@@ -21,6 +24,9 @@ function createMockContext(reqOpts: MockRequestOptions = {}) {
   const req = {
     ip: reqOpts.ip ?? '127.0.0.1',
     tenantId: reqOpts.tenantId,
+    body: reqOpts.body,
+    file: reqOpts.file,
+    files: reqOpts.files,
     user: reqOpts.user,
   };
   const res = {
@@ -92,6 +98,86 @@ describe('RedisService.incrementWithTtl', () => {
   });
 });
 
+describe('RedisService.incrementByWithTtl', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('returns null when Redis client is not configured', async () => {
+    const service = new RedisService();
+    const result = await service.incrementByWithTtl(
+      'aitpm:u:t1:u1:100',
+      500,
+      60,
+    );
+    expect(result).toBeNull();
+  });
+
+  it('returns null when delta is not finite', async () => {
+    const service = new RedisService();
+    const evalMock = vi.fn();
+    (service as any).client = { eval: evalMock };
+
+    const result = await service.incrementByWithTtl(
+      'aitpm:u:t1:u1:100',
+      Number.NaN,
+      60,
+    );
+    expect(result).toBeNull();
+    expect(evalMock).not.toHaveBeenCalled();
+  });
+
+  it('executes atomic Lua INCRBY + EXPIRE script and returns updated total', async () => {
+    const service = new RedisService();
+    const evalMock = vi.fn().mockResolvedValue(420);
+    (service as any).client = { eval: evalMock };
+
+    const result = await service.incrementByWithTtl(
+      'aitpm:u:t1:u1:100',
+      420,
+      60,
+    );
+
+    expect(result).toBe(420);
+    expect(evalMock).toHaveBeenCalledTimes(1);
+    const [script, numKeys, key, deltaArg, ttlArg] = evalMock.mock.calls[0];
+    expect(script).toContain("redis.call('INCRBY'");
+    expect(script).toContain("redis.call('EXPIRE'");
+    expect(numKeys).toBe(1);
+    expect(key).toBe('aitpm:u:t1:u1:100');
+    expect(deltaArg).toBe('420');
+    expect(ttlArg).toBe('60');
+  });
+
+  it('returns null when Redis eval rejects', async () => {
+    const service = new RedisService();
+    (service as any).client = {
+      eval: vi.fn().mockRejectedValue(new Error('READONLY')),
+    };
+
+    const result = await service.incrementByWithTtl(
+      'aitpm:u:t1:u1:100',
+      250,
+      60,
+    );
+    expect(result).toBeNull();
+  });
+
+  it('returns null when Redis eval times out after 800ms', async () => {
+    vi.useFakeTimers();
+    const service = new RedisService();
+    (service as any).client = {
+      eval: vi.fn(() => new Promise(() => {})),
+    };
+
+    const promise = service.incrementByWithTtl('aitpm:u:t1:u1:100', 250, 60);
+    await vi.advanceTimersByTimeAsync(850);
+
+    await expect(promise).resolves.toBeNull();
+  });
+});
+
 describe('RedisService.setNxEx', () => {
   afterEach(() => {
     vi.useRealTimers();
@@ -152,10 +238,14 @@ describe('RedisService.setNxEx', () => {
 describe('AiQuotaGuard', () => {
   const originalUserLimit = process.env.AI_DAILY_USER_LIMIT;
   const originalTenantLimit = process.env.AI_DAILY_TENANT_LIMIT;
+  const originalUserTpmLimit = process.env.AI_TPM_USER_LIMIT;
+  const originalTenantTpmLimit = process.env.AI_TPM_TENANT_LIMIT;
 
   beforeEach(() => {
     delete process.env.AI_DAILY_USER_LIMIT;
     delete process.env.AI_DAILY_TENANT_LIMIT;
+    delete process.env.AI_TPM_USER_LIMIT;
+    delete process.env.AI_TPM_TENANT_LIMIT;
   });
 
   afterEach(() => {
@@ -170,6 +260,16 @@ describe('AiQuotaGuard', () => {
       delete process.env.AI_DAILY_TENANT_LIMIT;
     } else {
       process.env.AI_DAILY_TENANT_LIMIT = originalTenantLimit;
+    }
+    if (originalUserTpmLimit === undefined) {
+      delete process.env.AI_TPM_USER_LIMIT;
+    } else {
+      process.env.AI_TPM_USER_LIMIT = originalUserTpmLimit;
+    }
+    if (originalTenantTpmLimit === undefined) {
+      delete process.env.AI_TPM_TENANT_LIMIT;
+    } else {
+      process.env.AI_TPM_TENANT_LIMIT = originalTenantTpmLimit;
     }
   });
 
@@ -377,5 +477,192 @@ describe('AiQuotaGuard', () => {
     await expect(guard.canActivate(r3.context)).rejects.toMatchObject({
       status: HttpStatus.TOO_MANY_REQUESTS,
     });
+  });
+
+  it('enforces Redis TPM limits with token estimation and sets TPM headers', async () => {
+    vi.useFakeTimers();
+    const now = new Date('2026-12-10T18:45:00.000Z');
+    vi.setSystemTime(now);
+    const minuteBucket = Math.floor(now.getTime() / 60_000);
+
+    process.env.AI_TPM_USER_LIMIT = '2000';
+    process.env.AI_TPM_TENANT_LIMIT = '10000';
+
+    const incrementWithTtl = vi.fn().mockResolvedValue(1);
+    const incrementByWithTtl = vi
+      .fn()
+      .mockResolvedValueOnce(500)
+      .mockResolvedValueOnce(1500);
+
+    const redisService = {
+      incrementWithTtl,
+      incrementByWithTtl,
+    } as unknown as RedisService;
+    const logger = { warn: vi.fn() } as unknown as StructuredLoggerService;
+    const guard = new AiQuotaGuard(redisService, logger);
+
+    // 800 chars + 200 bytes file = 1000 -> Math.ceil(1000/4) + 250 = 500 tokens
+    const { context, headersSent } = createMockContext({
+      user: { sub: 'student-tpm-1', tenantId: 'campus-a' },
+      body: { question: 'a'.repeat(800) },
+      file: { size: 200 },
+    });
+
+    await expect(guard.canActivate(context)).resolves.toBe(true);
+
+    expect(incrementByWithTtl).toHaveBeenCalledWith(
+      `aitpm:u:campus-a:student-tpm-1:${minuteBucket}`,
+      500,
+      60,
+    );
+    expect(incrementByWithTtl).toHaveBeenCalledWith(
+      `aitpm:t:campus-a:${minuteBucket}`,
+      500,
+      60,
+    );
+    expect(headersSent['X-AI-TPM-Limit']).toBe('2000');
+    expect(headersSent['X-AI-TPM-Remaining']).toBe('1500');
+    expect(logger.warn).not.toHaveBeenCalled();
+  });
+
+  it('throws 429 and sets TPM remaining to 0 when user TPM exceeds limit in Redis', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-10T18:45:00.000Z'));
+
+    process.env.AI_TPM_USER_LIMIT = '1000';
+    process.env.AI_TPM_TENANT_LIMIT = '50000';
+
+    const redisService = {
+      incrementWithTtl: vi.fn().mockResolvedValue(1),
+      incrementByWithTtl: vi
+        .fn()
+        .mockResolvedValueOnce(1250) // user TPM > 1000
+        .mockResolvedValueOnce(1250), // tenant TPM <= 50000
+    } as unknown as RedisService;
+    const logger = { warn: vi.fn() } as unknown as StructuredLoggerService;
+    const guard = new AiQuotaGuard(redisService, logger);
+
+    const { context, headersSent } = createMockContext({
+      user: { sub: 'student-tpm-2', tenantId: 'campus-a' },
+      body: { prompt: 'x'.repeat(4000) },
+    });
+
+    let caught: unknown;
+    try {
+      await guard.canActivate(context);
+    } catch (err) {
+      caught = err;
+    }
+
+    expect(caught).toBeInstanceOf(HttpException);
+    expect((caught as HttpException).getStatus()).toBe(
+      HttpStatus.TOO_MANY_REQUESTS,
+    );
+    expect((caught as HttpException).getResponse()).toBe(
+      'AI token rate limit exceeded. Please try again in a minute.',
+    );
+    expect(headersSent['X-AI-TPM-Limit']).toBe('1000');
+    expect(headersSent['X-AI-TPM-Remaining']).toBe('0');
+    expect(logger.warn).toHaveBeenCalledWith(
+      'AI TPM quota exceeded',
+      expect.objectContaining({
+        tenantId: 'campus-a',
+        userId: 'student-tpm-2',
+        userTokens: 1250,
+        userTpmLimit: 1000,
+        exceededScope: 'user',
+      }),
+      'AiQuotaGuard',
+    );
+  });
+
+  it('throws 429 when tenant TPM exceeds limit in Redis even if user is below user TPM cap', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-10T18:45:00.000Z'));
+
+    process.env.AI_TPM_USER_LIMIT = '12000';
+    process.env.AI_TPM_TENANT_LIMIT = '2000';
+
+    const redisService = {
+      incrementWithTtl: vi.fn().mockResolvedValue(1),
+      incrementByWithTtl: vi
+        .fn()
+        .mockResolvedValueOnce(500) // user TPM <= 12000
+        .mockResolvedValueOnce(2100), // tenant TPM > 2000
+    } as unknown as RedisService;
+    const logger = { warn: vi.fn() } as unknown as StructuredLoggerService;
+    const guard = new AiQuotaGuard(redisService, logger);
+
+    const { context, headersSent } = createMockContext({
+      user: { sub: 'student-tpm-3', tenantId: 'campus-b' },
+      body: { text: 'Bonjour' },
+    });
+
+    await expect(guard.canActivate(context)).rejects.toMatchObject({
+      status: HttpStatus.TOO_MANY_REQUESTS,
+    });
+    expect(headersSent['X-AI-TPM-Limit']).toBe('2000');
+    expect(headersSent['X-AI-TPM-Remaining']).toBe('0');
+    expect(logger.warn).toHaveBeenCalledWith(
+      'AI TPM quota exceeded',
+      expect.objectContaining({
+        tenantId: 'campus-b',
+        exceededScope: 'tenant',
+      }),
+      'AiQuotaGuard',
+    );
+  });
+
+  it('falls back to in-memory TPM counter when Redis fails and resets on next minute', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-10T18:45:10.000Z'));
+
+    process.env.AI_TPM_USER_LIMIT = '700';
+    process.env.AI_TPM_TENANT_LIMIT = '5000';
+
+    const redisService = {
+      incrementWithTtl: vi.fn().mockResolvedValue(null),
+      incrementByWithTtl: vi
+        .fn()
+        .mockRejectedValueOnce(new Error('Redis timeout'))
+        .mockResolvedValue(null),
+    } as unknown as RedisService;
+    const logger = { warn: vi.fn() } as unknown as StructuredLoggerService;
+    const guard = new AiQuotaGuard(redisService, logger);
+
+    // 400 chars -> 100 + 250 = 350 tokens
+    const r1 = createMockContext({
+      user: { sub: 'student-tpm-4', tenantId: 'campus-c' },
+      body: { text: 'a'.repeat(400) },
+    });
+    await expect(guard.canActivate(r1.context)).resolves.toBe(true);
+    expect(r1.headersSent['X-AI-TPM-Limit']).toBe('700');
+    expect(r1.headersSent['X-AI-TPM-Remaining']).toBe('350');
+
+    // Second 350 tokens -> total 700 (allowed, remaining 0)
+    const r2 = createMockContext({
+      user: { sub: 'student-tpm-4', tenantId: 'campus-c' },
+      body: { text: 'a'.repeat(400) },
+    });
+    await expect(guard.canActivate(r2.context)).resolves.toBe(true);
+    expect(r2.headersSent['X-AI-TPM-Remaining']).toBe('0');
+
+    // Third request in same minute -> exceeds 700
+    const r3 = createMockContext({
+      user: { sub: 'student-tpm-4', tenantId: 'campus-c' },
+      body: { text: 'a'.repeat(400) },
+    });
+    await expect(guard.canActivate(r3.context)).rejects.toMatchObject({
+      status: HttpStatus.TOO_MANY_REQUESTS,
+    });
+
+    // Advance into next minute bucket -> resets TPM counter
+    vi.setSystemTime(new Date('2026-12-10T18:46:10.000Z'));
+    const nextMin = createMockContext({
+      user: { sub: 'student-tpm-4', tenantId: 'campus-c' },
+      body: { text: 'a'.repeat(400) },
+    });
+    await expect(guard.canActivate(nextMin.context)).resolves.toBe(true);
+    expect(nextMin.headersSent['X-AI-TPM-Remaining']).toBe('350');
   });
 });

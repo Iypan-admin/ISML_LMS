@@ -1,4 +1,5 @@
 import { Injectable, Optional } from '@nestjs/common';
+import { AlertingService } from './alerting.service';
 import { RedisService } from './redis.service';
 import { StructuredLoggerService } from './structured-logger.service';
 
@@ -346,6 +347,7 @@ export class ResilienceService {
   constructor(
     @Optional() private readonly redisService?: RedisService,
     @Optional() private readonly logger?: StructuredLoggerService,
+    @Optional() private readonly alerting?: AlertingService,
   ) {}
 
   async execute<T>(
@@ -625,6 +627,7 @@ export class ResilienceService {
     wasHalfOpenProbe: boolean,
   ): void {
     if (wasHalfOpenProbe || entry.state === 'HALF_OPEN') {
+      const wasOpen = entry.state === 'OPEN';
       entry.state = 'OPEN';
       entry.failures = Math.max(entry.failures + 1, failureThreshold);
       entry.openedAt = Date.now();
@@ -635,6 +638,9 @@ export class ResilienceService {
         'ResilienceService',
       );
       this.syncCircuitStateToRedis(provider, entry, cooldownMs);
+      if (!wasOpen) {
+        this.emitCircuitOpenAlert(provider, entry.failures, cooldownMs);
+      }
       return;
     }
 
@@ -653,7 +659,27 @@ export class ResilienceService {
         'ResilienceService',
       );
       this.syncCircuitStateToRedis(provider, entry, cooldownMs);
+      this.emitCircuitOpenAlert(provider, entry.failures, cooldownMs);
     }
+  }
+
+  private emitCircuitOpenAlert(
+    provider: string,
+    failures: number,
+    cooldownMs: number,
+  ): void {
+    if (!this.alerting) {
+      return;
+    }
+    void Promise.resolve(
+      this.alerting.emitAlert({
+        severity: 'CRITICAL',
+        code: 'CIRCUIT_OPEN',
+        source: provider,
+        message: `Circuit breaker opened for ${provider}`,
+        metadata: { failures, cooldownMs },
+      }),
+    ).catch(() => {});
   }
 
   private syncCircuitStateToRedis(

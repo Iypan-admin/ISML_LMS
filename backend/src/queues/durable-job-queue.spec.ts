@@ -1,5 +1,6 @@
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { RealtimeEventBusService } from '../common/realtime-event-bus.service';
 import { DurableJobQueueService } from './durable-job-queue.service';
 import { QueuesController } from './queues.controller';
 
@@ -222,6 +223,84 @@ describe('DurableJobQueueService', () => {
     expect(stats.pending).toBe(1);
     await dbQueue.onModuleDestroy();
   });
+
+  it('emits JOB_COMPLETED SSE event via RealtimeEventBusService when a job succeeds', async () => {
+    const eventBus = new RealtimeEventBusService();
+    const published: Array<{ type: string; payload?: any }> = [];
+    const sub = eventBus.stream().subscribe((evt) => {
+      published.push({ type: evt.type, payload: evt.payload });
+    });
+
+    const busQueue = new DurableJobQueueService(undefined, mockLogger as any, eventBus);
+    busQueue.registerHandler('rag_ingest', async () => {});
+
+    const job = await busQueue.enqueue({
+      jobType: 'rag_ingest',
+      payload: { sourceId: 'doc-async-1', content: 'French grammar' },
+      tenantId: 'tenant-sse',
+      idempotencyKey: 'rag-doc-async-1',
+    });
+
+    const res = await busQueue.processDueJobs(10);
+    expect(res.completed).toBe(1);
+    expect(published).toEqual([
+      {
+        type: 'JOB_COMPLETED',
+        payload: {
+          jobId: job.id,
+          jobType: 'rag_ingest',
+          tenantId: 'tenant-sse',
+          idempotencyKey: 'rag-doc-async-1',
+        },
+      },
+    ]);
+
+    sub.unsubscribe();
+    eventBus.onModuleDestroy();
+    await busQueue.onModuleDestroy();
+  });
+
+  it('emits JOB_DEAD_LETTER SSE event only when a job exhausts maxRetries and moves to DEAD_LETTER', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
+
+    const eventBus = new RealtimeEventBusService();
+    const publishSpy = vi.spyOn(eventBus, 'publish');
+
+    const busQueue = new DurableJobQueueService(undefined, mockLogger as any, eventBus);
+    busQueue.registerHandler('ai_eval', async () => {
+      throw new Error('upstream timeout');
+    });
+
+    const job = await busQueue.enqueue({
+      jobType: 'ai_eval',
+      payload: { submissionId: 'sub-dlq' },
+      tenantId: 'tenant-dlq',
+      maxRetries: 2,
+    });
+
+    // First failure -> retry scheduled, no DEAD_LETTER event yet
+    const r1 = await busQueue.processDueJobs(10);
+    expect(r1.retried).toBe(1);
+    expect(publishSpy).not.toHaveBeenCalled();
+
+    // Advance past 2^1 * 5s = 10s backoff -> second failure -> DEAD_LETTER event emitted
+    await vi.advanceTimersByTimeAsync(10000);
+    const r2 = await busQueue.processDueJobs(10);
+    expect(r2.deadLettered).toBe(1);
+    expect(publishSpy).toHaveBeenCalledTimes(1);
+    expect(publishSpy).toHaveBeenCalledWith('JOB_DEAD_LETTER', {
+      jobId: job.id,
+      jobType: 'ai_eval',
+      tenantId: 'tenant-dlq',
+      retryCount: 2,
+      maxRetries: 2,
+      error: 'upstream timeout',
+    });
+
+    eventBus.onModuleDestroy();
+    await busQueue.onModuleDestroy();
+  });
 });
 
 describe('QueuesController', () => {
@@ -279,5 +358,110 @@ describe('QueuesController', () => {
     await expect(
       controller.replayDeadLetter({ user: { role: 'SUPER_ADMIN' } }, 'missing-job-id'),
     ).rejects.toBeInstanceOf(NotFoundException);
+  });
+});
+
+describe('DurableJobQueueService BullMQ adapter', () => {
+  it('delegates registerHandler, enqueue, and getStats to BullMqQueueService when active', async () => {
+    const fakeRecord = {
+      id: 'bull-job-1',
+      jobType: 'ai_eval' as const,
+      payload: { submissionId: 'sub-99' },
+      tenantId: 'tenant-1',
+      idempotencyKey: null,
+      status: 'PENDING' as const,
+      retryCount: 0,
+      maxRetries: 3,
+      nextRetryAt: new Date(),
+      lastError: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      completedAt: null,
+    };
+
+    const mockBullMq = {
+      isActive: vi.fn().mockReturnValue(true),
+      registerHandler: vi.fn(),
+      enqueue: vi.fn().mockResolvedValue(fakeRecord),
+      getStats: vi.fn().mockResolvedValue({
+        pending: 2,
+        processing: 1,
+        completed: 5,
+        deadLetter: 0,
+        total: 8,
+      }),
+    };
+
+    const queue = new DurableJobQueueService(
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      mockBullMq as any,
+    );
+
+    const handler = vi.fn();
+    queue.registerHandler('ai_eval', handler);
+    expect(mockBullMq.registerHandler).toHaveBeenCalledWith('ai_eval', handler);
+
+    const enqueued = await queue.enqueue({
+      jobType: 'ai_eval',
+      payload: { submissionId: 'sub-99' },
+      tenantId: 'tenant-1',
+    });
+    expect(enqueued).toBe(fakeRecord);
+    expect(mockBullMq.enqueue).toHaveBeenCalledTimes(1);
+
+    const stats = await queue.getStats();
+    expect(stats).toEqual({
+      pending: 2,
+      processing: 1,
+      completed: 5,
+      deadLetter: 0,
+      total: 8,
+    });
+    expect(mockBullMq.getStats).toHaveBeenCalledTimes(1);
+
+    await queue.onModuleDestroy();
+  });
+
+  it('falls back to DB/in-memory queue when BullMqQueueService is inactive', async () => {
+    const mockBullMq = {
+      isActive: vi.fn().mockReturnValue(false),
+      registerHandler: vi.fn(),
+      enqueue: vi.fn(),
+      getStats: vi.fn(),
+    };
+
+    const queue = new DurableJobQueueService(
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      mockBullMq as any,
+    );
+
+    const received: any[] = [];
+    queue.registerHandler('ai_eval', async (job) => {
+      received.push(job.payload);
+    });
+    expect(mockBullMq.registerHandler).not.toHaveBeenCalled();
+
+    const enqueued = await queue.enqueue({
+      jobType: 'ai_eval',
+      payload: { submissionId: 'sub-fallback' },
+    });
+    expect(enqueued.id).toMatch(/^job-/);
+    expect(mockBullMq.enqueue).not.toHaveBeenCalled();
+
+    const result = await queue.processDueJobs(10);
+    expect(result.completed).toBe(1);
+    expect(received).toEqual([{ submissionId: 'sub-fallback' }]);
+
+    const stats = await queue.getStats();
+    expect(stats.completed).toBe(1);
+    expect(mockBullMq.getStats).not.toHaveBeenCalled();
+
+    await queue.onModuleDestroy();
   });
 });

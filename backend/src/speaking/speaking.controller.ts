@@ -1,3 +1,4 @@
+
 import {
   Controller,
   Get,
@@ -8,8 +9,10 @@ import {
   Headers,
   HttpCode,
   HttpStatus,
+  UseGuards,
 } from '@nestjs/common';
 import { SpeakingService } from './speaking.service';
+import { PromptInjectionGuard } from '../common/prompt-injection.guard';
 import { StartSpeakingSessionDto } from './dto/start-speaking-session.dto';
 import { EndSpeakingSessionDto } from './dto/end-speaking-session.dto';
 import { SpeakingEvaluationWebhookDto } from './dto/speaking-evaluation-webhook.dto';
@@ -40,6 +43,7 @@ export class SpeakingController {
    */
   @Post('session/:sessionId/turn')
   @HttpCode(HttpStatus.OK)
+  @UseGuards(PromptInjectionGuard)
   async processTurn(
     @Param('sessionId') sessionId: string,
     @Body() dto: ProcessSpeakingTurnDto,

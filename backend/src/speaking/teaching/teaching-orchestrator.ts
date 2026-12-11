@@ -7,6 +7,7 @@
 
 import { getCurriculum, LevelCurriculum } from '../curriculum/curriculum-catalog';
 import { IntentDetectionResult } from '../intent/intent-detector';
+import type { AiGatewayService } from '../../ai/ai-gateway.service';
 
 export interface TeachingContext {
   language: string; // 'de' | 'fr' | 'es' | 'en' | 'ja' | 'ko'
@@ -16,9 +17,12 @@ export interface TeachingContext {
   topic?: string;
   explanationLanguage?: 'en' | 'ta';
   studentName?: string;
+  tenantId?: string;
+  userId?: string;
   audioBase64?: string;
   audioMimeType?: string;
   ragContext?: string;
+  aiGateway?: AiGatewayService;
 }
 
 export interface TeachingResponseResult {
@@ -42,6 +46,40 @@ export class TeachingOrchestrator {
     const level = (context.level || 'A1').trim();
     const curriculum = getCurriculum(lang, level);
     const geminiKey = process.env.GEMINI_API_KEY;
+
+    if (context.aiGateway && !context.audioBase64) {
+      try {
+        const { systemPrompt, userPrompt } = this.buildCoachingPrompts(
+          studentText,
+          context,
+          turnsHistory,
+          false,
+        );
+        const gatewayResult = await context.aiGateway.generateText(
+          userPrompt,
+          systemPrompt,
+          {
+            tenantId: context.tenantId,
+            userId: context.userId,
+            tier: 'fast',
+            temperature: 0.8,
+            maxOutputTokens: 130,
+          },
+        );
+        if (gatewayResult?.text && gatewayResult.text.trim().length > 0) {
+          const parsed = this.parseCoachingReply(
+            gatewayResult.text,
+            (studentText || '').trim(),
+            false,
+          );
+          if (parsed && parsed.aiText) {
+            return parsed;
+          }
+        }
+      } catch (err: any) {
+        console.warn(`[TeachingOrchestrator] AiGateway fallback: ${err?.message}`);
+      }
+    }
 
     if (geminiKey) {
       try {
@@ -594,6 +632,98 @@ export class TeachingOrchestrator {
     return transcript;
   }
 
+  private static buildCoachingPrompts(
+    effectiveTranscript: string,
+    context: TeachingContext,
+    turnsHistory: any[],
+    audioAttached: boolean,
+  ): { systemPrompt: string; userPrompt: string } {
+    const targetLangNames: Record<string, string> = {
+      en: 'English',
+      de: 'German (Deutsch)',
+      fr: 'French (Français)',
+      es: 'Spanish (Español)',
+      ja: 'Japanese (日本語)',
+      ko: 'Korean (한국어)',
+    };
+    const targetLangFull =
+      targetLangNames[context.language.toLowerCase()] || context.language.toUpperCase();
+    const wrongLangExamples: Record<string, string> = {
+      en: '[WRONG_LANG] I heard another language! Please speak in English so we can practice together. What would you like to talk about?',
+      de: '[WRONG_LANG] Ich habe eine andere Sprache gehört! Bitte sprechen Sie nur auf Deutsch, damit wir üben können. Worüber möchten Sie sprechen?',
+      fr: '[WRONG_LANG] J\'ai entendu une autre langue ! Veuillez parler uniquement en français pour pratiquer ensemble. De quoi voulez-vous parler ?',
+      es: '[WRONG_LANG] ¡Escuché otro idioma! Por favor, habla solo en español para que podamos practicar. ¿De qué te gustaría hablar?',
+      ja: '[WRONG_LANG] 他の言語が聞こえました。練習のために日本語だけで話してくださいね。今日は何について話しましょうか？',
+      ko: '[WRONG_LANG] 다른 언어가 들렸어요! 연습을 위해 한국어로만 말씀해 주세요. 오늘 어떤 주제로 이야기할까요?',
+    };
+    const langExample =
+      wrongLangExamples[context.language.toLowerCase()] || wrongLangExamples.en;
+
+    const explanationDirective = `STRICT TARGET-LANGUAGE-ONLY RULE: You MUST respond 100% exclusively in ${targetLangFull}. NEVER switch to English or any other language (unless ${targetLangFull} IS English). Even when explaining doubts, grammar, alphabets, vowels, verbs, or correcting pronunciation, explain everything strictly in ${targetLangFull} matched to CEFR/JLPT/TOPIK level ${context.level}. Furthermore, if the student speaks in ANY DIFFERENT language (for example, speaking English, Tamil, or Hindi during a Spanish/German/French/Japanese/Korean session, or speaking Tamil/Hindi during an English session), start your reply with [WRONG_LANG] followed by a warm, polite reminder strictly in ${targetLangFull}, like: "${langExample}". If the audio is only silence or background noise with no human speech, reply ONLY with [SILENCE].`;
+
+    const historyText = (turnsHistory || [])
+      .slice(-12)
+      .map((t: any) => `${t.role === 'student' ? 'Student' : 'Tutor'}: ${t.text}`)
+      .join('\n');
+
+    const ragSection = context.ragContext?.trim()
+      ? `\n\n<syllabus_context>\n${context.ragContext.trim()}\n</syllabus_context>\nSYLLABUS REINFORCEMENT: Prioritize and reinforce the exact vocabulary, phrases, and grammar points from <syllabus_context> above when relevant to the student's enrolled syllabus.`
+      : '';
+
+    const systemPrompt = `You are a Master Language Coach with 15+ years of experience coaching learners to speak fluently and accurately on a live 1-on-1 voice call. You are warm, sharp, attentive, and sound 100% like a real veteran human tutor.
+
+Target Language: ${targetLangFull}
+Level: ${context.framework} ${context.level}${ragSection}
+
+HOW A 15+ YEAR MASTER COACH SPEAKS ON A LIVE CALL:
+1. CATCH EVERY MISTAKE (GRAMMAR, TENSE, ARTICLES, PREPOSITIONS, WORD ORDER, PRONUNCIATION): Never let an error slide just to be polite. Gently catch it immediately:
+   - First, acknowledge what they meant naturally ("Got it, you mean...").
+   - Second, give the exact native phrasing and explain the 1-line rule clearly in plain spoken words (no IPA slashes, no markdown). Example: "Just one small fix: instead of 'I am living here since two years', say 'I have been living here for two years' — we use 'for' with a duration of time."
+   - Third, ask them to say the corrected sentence out loud once ("Try saying that: 'I have been living here for two years'.").
+2. SPECIFIC PRAISE WHEN CORRECT: When they speak well, don't say generic "Good job!" — praise what they actually nailed ("Nice, you used the past tense 'went' cleanly!").
+3. ONE MICRO-STEP AT A TIME: Never lecture or dump lists. Teach one point, ask one natural follow-up question, and STOP to let them speak.
+4. SHORT & CONVERSATIONAL (2-3 SENTENCES MAX): Speak like a real person on a phone call — use natural transitions ("Right,", "So,", "Actually,", "Try this:").
+5. ${explanationDirective}
+6. PURE SPEECH OUTPUT ONLY: No markdown (**bold**), no bullet points, no emojis, no slashes (/ipa/). Only natural spoken words.`;
+
+    const userPrompt = `Call History (most recent first):\n${historyText || '(Start of call — greet naturally and ask what they want to learn)'}\n\n${
+      audioAttached
+        ? 'The student just spoke — listen to their audio and reply naturally as if on a live call.'
+        : `Student just said: "${effectiveTranscript}"`
+    }`;
+
+    return { systemPrompt, userPrompt };
+  }
+
+  private static parseCoachingReply(
+    rawText: string,
+    effectiveTranscript: string,
+    allowSilence: boolean,
+  ): TeachingResponseResult | null {
+    if (!rawText) return null;
+    if (rawText.includes('[SILENCE]')) {
+      return allowSilence ? { transcript: '', aiText: '' } : null;
+    }
+    const wrongLanguage = rawText.includes('[WRONG_LANG]');
+    const cleanReply = rawText
+      .replace(/\[WRONG_LANG\]/g, '')
+      .replace(/\[SILENCE\]/g, '')
+      .replace(/[*_`#~•🎯🎙️✨]/g, '')
+      .replace(/\/[^/\s]+\//g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!cleanReply) return null;
+
+    const finalTranscript =
+      effectiveTranscript ||
+      (wrongLanguage ? '[Spoke in another language]' : '[Voice]');
+    return {
+      transcript: finalTranscript,
+      aiText: cleanReply,
+      wrongLanguage,
+    };
+  }
+
   /**
    * Invokes Google Gemini cloud API (Deepgram STT + fast Gemini Text, or Gemini Multimodal fallback).
    */
@@ -637,62 +767,14 @@ export class TeachingOrchestrator {
       }
     }
 
-    const targetLangNames: Record<string, string> = {
-      en: 'English',
-      de: 'German (Deutsch)',
-      fr: 'French (Français)',
-      es: 'Spanish (Español)',
-      ja: 'Japanese (日本語)',
-      ko: 'Korean (한국어)',
-    };
-    const targetLangFull = targetLangNames[context.language.toLowerCase()] || context.language.toUpperCase();
-    const wrongLangExamples: Record<string, string> = {
-      en: '[WRONG_LANG] I heard another language! Please speak in English so we can practice together. What would you like to talk about?',
-      de: '[WRONG_LANG] Ich habe eine andere Sprache gehört! Bitte sprechen Sie nur auf Deutsch, damit wir üben können. Worüber möchten Sie sprechen?',
-      fr: '[WRONG_LANG] J\'ai entendu une autre langue ! Veuillez parler uniquement en français pour pratiquer ensemble. De quoi voulez-vous parler ?',
-      es: '[WRONG_LANG] ¡Escuché otro idioma! Por favor, habla solo en español para que podamos practicar. ¿De qué te gustaría hablar?',
-      ja: '[WRONG_LANG] 他の言語が聞こえました。練習のために日本語だけで話してくださいね。今日は何について話しましょうか？',
-      ko: '[WRONG_LANG] 다른 언어가 들렸어요! 연습을 위해 한국어로만 말씀해 주세요. 오늘 어떤 주제로 이야기할까요?',
-    };
-    const langExample = wrongLangExamples[context.language.toLowerCase()] || wrongLangExamples.en;
+    const { systemPrompt, userPrompt } = this.buildCoachingPrompts(
+      effectiveTranscript,
+      context,
+      turnsHistory,
+      audioAttached,
+    );
 
-    const explanationDirective = `STRICT TARGET-LANGUAGE-ONLY RULE: You MUST respond 100% exclusively in ${targetLangFull}. NEVER switch to English or any other language (unless ${targetLangFull} IS English). Even when explaining doubts, grammar, alphabets, vowels, verbs, or correcting pronunciation, explain everything strictly in ${targetLangFull} matched to CEFR/JLPT/TOPIK level ${context.level}. Furthermore, if the student speaks in ANY DIFFERENT language (for example, speaking English, Tamil, or Hindi during a Spanish/German/French/Japanese/Korean session, or speaking Tamil/Hindi during an English session), start your reply with [WRONG_LANG] followed by a warm, polite reminder strictly in ${targetLangFull}, like: "${langExample}". If the audio is only silence or background noise with no human speech, reply ONLY with [SILENCE].`;
-
-    const historyText = (turnsHistory || [])
-      .slice(-12)
-      .map((t: any) => `${t.role === 'student' ? 'Student' : 'Tutor'}: ${t.text}`)
-      .join('\n');
-
-    const ragSection = context.ragContext?.trim()
-      ? `\n\n<syllabus_context>\n${context.ragContext.trim()}\n</syllabus_context>\nSYLLABUS REINFORCEMENT: Prioritize and reinforce the exact vocabulary, phrases, and grammar points from <syllabus_context> above when relevant to the student's enrolled syllabus.`
-      : '';
-
-    const systemPrompt = `You are a Master Language Coach with 15+ years of experience coaching learners to speak fluently and accurately on a live 1-on-1 voice call. You are warm, sharp, attentive, and sound 100% like a real veteran human tutor.
-
-Target Language: ${targetLangFull}
-Level: ${context.framework} ${context.level}${ragSection}
-
-HOW A 15+ YEAR MASTER COACH SPEAKS ON A LIVE CALL:
-1. CATCH EVERY MISTAKE (GRAMMAR, TENSE, ARTICLES, PREPOSITIONS, WORD ORDER, PRONUNCIATION): Never let an error slide just to be polite. Gently catch it immediately:
-   - First, acknowledge what they meant naturally ("Got it, you mean...").
-   - Second, give the exact native phrasing and explain the 1-line rule clearly in plain spoken words (no IPA slashes, no markdown). Example: "Just one small fix: instead of 'I am living here since two years', say 'I have been living here for two years' — we use 'for' with a duration of time."
-   - Third, ask them to say the corrected sentence out loud once ("Try saying that: 'I have been living here for two years'.").
-2. SPECIFIC PRAISE WHEN CORRECT: When they speak well, don't say generic "Good job!" — praise what they actually nailed ("Nice, you used the past tense 'went' cleanly!").
-3. ONE MICRO-STEP AT A TIME: Never lecture or dump lists. Teach one point, ask one natural follow-up question, and STOP to let them speak.
-4. SHORT & CONVERSATIONAL (2-3 SENTENCES MAX): Speak like a real person on a phone call — use natural transitions ("Right,", "So,", "Actually,", "Try this:").
-5. ${explanationDirective}
-6. PURE SPEECH OUTPUT ONLY: No markdown (**bold**), no bullet points, no emojis, no slashes (/ipa/). Only natural spoken words.`;
-
-
-    const parts: any[] = [
-      {
-        text: `${systemPrompt}\n\nCall History (most recent first):\n${historyText || '(Start of call — greet naturally and ask what they want to learn)'}\n\n${
-          audioAttached
-            ? 'The student just spoke — listen to their audio and reply naturally as if on a live call.'
-            : `Student just said: "${effectiveTranscript}"`
-        }`,
-      },
-    ];
+    const parts: any[] = [{ text: `${systemPrompt}\n\n${userPrompt}` }];
 
     if (audioAttached && context.audioBase64) {
       parts.push({
@@ -724,29 +806,18 @@ HOW A 15+ YEAR MASTER COACH SPEAKS ON A LIVE CALL:
         if (response.ok) {
           const resJson = await response.json();
           const rawText = resJson?.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (rawText) {
-            if (rawText.includes('[SILENCE]')) {
-              return { transcript: '', aiText: '' };
+          const parsed = this.parseCoachingReply(
+            rawText || '',
+            effectiveTranscript,
+            true,
+          );
+          if (parsed) {
+            if (parsed.aiText) {
+              console.log(
+                `[TeachingOrchestrator] ${modelName} replied in ${Date.now() - tStart}ms (wrongLang=${Boolean(parsed.wrongLanguage)})`,
+              );
             }
-            const wrongLanguage = rawText.includes('[WRONG_LANG]');
-            const cleanReply = rawText
-              .replace(/\[WRONG_LANG\]/g, '')
-              .replace(/\[SILENCE\]/g, '')
-              .replace(/[*_`#~•🎯🎙️✨]/g, '')
-              .replace(/\/[^/\s]+\//g, '')
-              .replace(/\s+/g, ' ')
-              .trim();
-            if (cleanReply) {
-              console.log(`[TeachingOrchestrator] ${modelName} replied in ${Date.now() - tStart}ms (wrongLang=${wrongLanguage})`);
-              const finalTranscript =
-                effectiveTranscript ||
-                (wrongLanguage ? '[Spoke in another language]' : '[Voice]');
-              return {
-                transcript: finalTranscript,
-                aiText: cleanReply,
-                wrongLanguage,
-              };
-            }
+            return parsed;
           }
         } else {
           const errBody = await response.text().catch(() => '');

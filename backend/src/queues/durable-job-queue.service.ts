@@ -2,8 +2,16 @@ import { Injectable, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/com
 import { randomUUID } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { StructuredLoggerService } from '../common/structured-logger.service';
+import { RealtimeEventBusService } from '../common/realtime-event-bus.service';
+import { AlertingService } from '../common/alerting.service';
+import { BullMqQueueService } from './bullmq-queue.service';
 
-export type DurableJobType = 'ai_eval' | 'stt_batch' | 'pdf_cert' | 'webhook_retry';
+export type DurableJobType =
+  | 'ai_eval'
+  | 'stt_batch'
+  | 'pdf_cert'
+  | 'webhook_retry'
+  | 'rag_ingest';
 
 export type DurableJobStatus = 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'DEAD_LETTER';
 
@@ -64,13 +72,19 @@ export class DurableJobQueueService implements OnModuleInit, OnModuleDestroy {
   constructor(
     @Optional() private readonly prisma?: PrismaService,
     @Optional() private readonly logger?: StructuredLoggerService,
+    @Optional() private readonly eventBus?: RealtimeEventBusService,
+    @Optional() private readonly alerting?: AlertingService,
+    @Optional() private readonly bullMq?: BullMqQueueService,
   ) {}
 
   async onModuleInit(): Promise<void> {
     if (process.env.VITEST && process.env.RUN_LIVE_E2E !== 'true') {
       return;
     }
-    this.startWorkerLoop();
+    if (this.bullMq?.isActive()) {
+      return;
+    }
+    this.startWorkerLoop(4000);
   }
 
   async onModuleDestroy(): Promise<void> {
@@ -84,20 +98,70 @@ export class DurableJobQueueService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  startWorkerLoop(intervalMs = 5000): void {
+  startWorkerLoop(intervalMs = 4000): void {
     if (this.pollTimer || this.isShuttingDown) return;
     this.pollTimer = setInterval(() => {
-      if (this.activeProcessing) return;
-      this.activeProcessing = this.processDueJobs(10).finally(() => {
-        this.activeProcessing = null;
-      });
+      if (this.activeProcessing || this.isShuttingDown) return;
+      this.activeProcessing = this.processDueJobs(10)
+        .catch((err) => {
+          this.logger?.warn('DurableJobQueueService worker tick failed', {
+            error: err instanceof Error ? err.message : String(err),
+          });
+          return { processed: 0, completed: 0, retried: 0, deadLettered: 0 };
+        })
+        .finally(() => {
+          this.activeProcessing = null;
+        });
     }, intervalMs);
     if (typeof this.pollTimer.unref === 'function') {
       this.pollTimer.unref();
     }
   }
 
+  private publishJobEvent(
+    type: 'JOB_COMPLETED' | 'JOB_DEAD_LETTER',
+    payload: Record<string, any>,
+  ): void {
+    try {
+      this.eventBus?.publish(type, payload);
+    } catch {
+      // Never allow SSE bus failures to break job execution
+    }
+  }
+
+  private emitDeadLetterAlert(
+    job: DurableJobRecord,
+    retryCount: number,
+    errorMessage: string,
+  ): void {
+    if (!this.alerting) {
+      return;
+    }
+    try {
+      void Promise.resolve(
+        this.alerting.emitAlert({
+          severity: 'CRITICAL',
+          code: 'JOB_DEAD_LETTER',
+          source: job.jobType,
+          message: `Durable job ${job.id} (${job.jobType}) moved to dead-letter queue after ${retryCount} attempts: ${errorMessage}`,
+          metadata: {
+            jobId: job.id,
+            retryCount,
+            maxRetries: job.maxRetries,
+            tenantId: job.tenantId,
+          },
+        }),
+      ).catch(() => {});
+    } catch {
+      // Never allow alerting failures to break job queue processing
+    }
+  }
+
   registerHandler(jobType: DurableJobType, fn: DurableJobHandler): void {
+    if (this.bullMq?.isActive()) {
+      this.bullMq.registerHandler(jobType, fn);
+      return;
+    }
     this.handlers.set(jobType, fn);
   }
 
@@ -183,6 +247,9 @@ export class DurableJobQueueService implements OnModuleInit, OnModuleDestroy {
   }
 
   async enqueue(input: EnqueueJobInput): Promise<DurableJobRecord> {
+    if (this.bullMq?.isActive()) {
+      return this.bullMq.enqueue(input);
+    }
     const maxRetries = Math.max(1, input.maxRetries ?? 3);
     const idempotencyKey = input.idempotencyKey ?? null;
     const tenantId = input.tenantId ?? null;
@@ -279,7 +346,16 @@ export class DurableJobQueueService implements OnModuleInit, OnModuleDestroy {
       deadLettered: 0,
     };
 
-    const jobs = await this.claimDueJobs(limit);
+    let jobs: DurableJobRecord[] = [];
+    try {
+      jobs = await this.claimDueJobs(limit);
+    } catch (err) {
+      this.logger?.warn('DurableJobQueueService processDueJobs claim failed', {
+        error: err instanceof Error ? err.message : String(err),
+      });
+      return result;
+    }
+
     for (const job of jobs) {
       result.processed += 1;
       const handler = this.handlers.get(job.jobType);
@@ -290,6 +366,12 @@ export class DurableJobQueueService implements OnModuleInit, OnModuleDestroy {
         await handler(job);
         await this.markCompleted(job.id);
         result.completed += 1;
+        this.publishJobEvent('JOB_COMPLETED', {
+          jobId: job.id,
+          jobType: job.jobType,
+          tenantId: job.tenantId,
+          idempotencyKey: job.idempotencyKey,
+        });
       } catch (err) {
         const errorMessage = err instanceof Error ? err.message : String(err);
         const nextRetryCount = job.retryCount + 1;
@@ -303,6 +385,15 @@ export class DurableJobQueueService implements OnModuleInit, OnModuleDestroy {
             maxRetries: job.maxRetries,
             error: errorMessage,
           });
+          this.publishJobEvent('JOB_DEAD_LETTER', {
+            jobId: job.id,
+            jobType: job.jobType,
+            tenantId: job.tenantId,
+            retryCount: nextRetryCount,
+            maxRetries: job.maxRetries,
+            error: errorMessage,
+          });
+          this.emitDeadLetterAlert(job, nextRetryCount, errorMessage);
         } else {
           const backoffMs = Math.pow(2, nextRetryCount) * 5000;
           const nextRetryAt = new Date(Date.now() + backoffMs);
@@ -529,6 +620,9 @@ export class DurableJobQueueService implements OnModuleInit, OnModuleDestroy {
   }
 
   async getStats(): Promise<QueueStats> {
+    if (this.bullMq?.isActive()) {
+      return this.bullMq.getStats();
+    }
     if (await this.ensureTable()) {
       try {
         const rows: any[] = await (this.prisma as any).$queryRawUnsafe(

@@ -10,25 +10,146 @@ import { IntentDetector } from './intent/intent-detector';
 import { TeachingOrchestrator } from './teaching/teaching-orchestrator';
 import { getCurriculum } from './curriculum/curriculum-catalog';
 import { RagService } from '../rag/rag.service';
+import { RedisService } from '../common/redis.service';
+import { AiGatewayService } from '../ai/ai-gateway.service';
+import { StructuredLoggerService } from '../common/structured-logger.service';
+
+const SPK_SESSION_REDIS_TTL_SECONDS = 1800;
+const SPK_REDIS_TIMEOUT_MS = 500;
 
 @Injectable()
 export class SpeakingService {
   private readonly logger = new Logger(SpeakingService.name);
   private readonly sessionCache = new Map<string, any>();
 
-  private readonly livekitUrl =
-    process.env.LIVEKIT_URL || 'wss://neet-n80sqwyo.livekit.cloud';
-  private readonly livekitApiKey =
-    process.env.LIVEKIT_API_KEY || 'APIue9mKvNgPwnd';
-  private readonly livekitApiSecret =
-    process.env.LIVEKIT_API_SECRET ||
-    'ccvA1VrAeyhqmYove8uC1HhWlfcqYkKMys1c9ze9hodC';
+  private readonly livekitUrl = process.env.LIVEKIT_URL || '';
+  private readonly livekitApiKey = process.env.LIVEKIT_API_KEY || '';
+  private readonly livekitApiSecret = process.env.LIVEKIT_API_SECRET || '';
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
     @Optional() private readonly ragService?: RagService,
+    @Optional() private readonly redisService?: RedisService,
+    @Optional() private readonly aiGateway?: AiGatewayService,
+    @Optional() private readonly structuredLogger?: StructuredLoggerService,
   ) {}
+
+  private logWarn(message: string, meta?: Record<string, any>): void {
+    this.logger.warn(message);
+    if (this.structuredLogger) {
+      this.structuredLogger.warn(message, meta ?? {}, SpeakingService.name);
+    }
+  }
+
+  private async withRedisTimeout<T>(promise: Promise<T>, fallback: T): Promise<T> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([
+        promise,
+        new Promise<T>((resolve) => {
+          timer = setTimeout(() => resolve(fallback), SPK_REDIS_TIMEOUT_MS);
+        }),
+      ]);
+    } catch {
+      return fallback;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  private async persistSessionState(session: any): Promise<void> {
+    if (!session) return;
+    if (session.id) this.sessionCache.set(session.id, session);
+    if (session.roomName) this.sessionCache.set(session.roomName, session);
+
+    if (!this.redisService) return;
+    try {
+      const serialized = JSON.stringify(session);
+      const writes: Promise<void>[] = [];
+      if (session.id) {
+        writes.push(
+          this.redisService.set(
+            `spk:session:${session.id}`,
+            serialized,
+            SPK_SESSION_REDIS_TTL_SECONDS,
+          ),
+        );
+      }
+      if (session.roomName && session.roomName !== session.id) {
+        writes.push(
+          this.redisService.set(
+            `spk:session:${session.roomName}`,
+            serialized,
+            SPK_SESSION_REDIS_TTL_SECONDS,
+          ),
+        );
+      }
+      await this.withRedisTimeout(Promise.all(writes), undefined);
+    } catch (err: any) {
+      this.logWarn(`Failed to persist speaking session to Redis: ${err?.message}`, {
+        sessionId: session.id,
+      });
+    }
+  }
+
+  private async restoreSessionState(sessionId: string): Promise<any | null> {
+    const cached = this.sessionCache.get(sessionId);
+    if (cached) return cached;
+
+    if (this.redisService) {
+      try {
+        const raw = await this.withRedisTimeout(
+          this.redisService.get(`spk:session:${sessionId}`),
+          null,
+        );
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            if (parsed.id) this.sessionCache.set(parsed.id, parsed);
+            if (parsed.roomName) this.sessionCache.set(parsed.roomName, parsed);
+            return parsed;
+          }
+        }
+      } catch (err: any) {
+        this.logWarn(`Redis speaking session restore fallback for ${sessionId}: ${err?.message}`);
+      }
+    }
+
+    try {
+      const session = await (this.prisma as any).speakingPracticeSessions.findFirst({
+        where: {
+          OR: [{ id: sessionId }, { roomName: sessionId }],
+        },
+      });
+      if (session) {
+        await this.persistSessionState(session);
+        return session;
+      }
+    } catch (err: any) {
+      this.logWarn(`DB session lookup fallback for ${sessionId}: ${err?.message}`);
+    }
+
+    return null;
+  }
+
+  private async clearSessionState(session: any, fallbackId?: string): Promise<void> {
+    const keys = new Set<string>();
+    if (session?.id) keys.add(session.id);
+    if (session?.roomName) keys.add(session.roomName);
+    if (fallbackId) keys.add(fallbackId);
+
+    for (const key of keys) {
+      this.sessionCache.delete(key);
+    }
+
+    if (this.redisService && keys.size > 0) {
+      await this.withRedisTimeout(
+        Promise.all(Array.from(keys).map((key) => this.redisService!.del(`spk:session:${key}`))),
+        undefined,
+      );
+    }
+  }
 
   /**
    * Decodes and validates JWT authorization token if present on request.
@@ -120,23 +241,48 @@ export class SpeakingService {
       max_duration_seconds: maxDurationSeconds,
     };
 
-    // Generate LiveKit token for the student
-    const at = new AccessToken(this.livekitApiKey, this.livekitApiSecret, {
-      identity: cleanStudentId,
-      name: dto.studentName || 'Student Learner',
-      metadata: JSON.stringify(participantMetadata),
-      ttl: '1h',
-    });
+    // Generate LiveKit token for the student (graceful degraded mode if credentials are missing)
+    const hasLivekitConfig = Boolean(
+      this.livekitUrl && this.livekitApiKey && this.livekitApiSecret,
+    );
+    const isTestEnv = Boolean(process.env.VITEST || process.env.NODE_ENV === 'test');
+    let token = '';
+    let effectiveLivekitUrl = this.livekitUrl;
+    let degraded = false;
+    let warning: string | undefined;
 
-    at.addGrant({
-      room: roomName,
-      roomJoin: true,
-      canPublish: true,
-      canSubscribe: true,
-      canPublishData: true,
-    });
+    if (hasLivekitConfig) {
+      const at = new AccessToken(this.livekitApiKey, this.livekitApiSecret, {
+        identity: cleanStudentId,
+        name: dto.studentName || 'Student Learner',
+        metadata: JSON.stringify(participantMetadata),
+        ttl: '1h',
+      });
 
-    const token = await at.toJwt();
+      at.addGrant({
+        room: roomName,
+        roomJoin: true,
+        canPublish: true,
+        canSubscribe: true,
+        canPublishData: true,
+      });
+
+      token = await at.toJwt();
+    } else {
+      degraded = true;
+      warning = 'LiveKit credentials are not configured; running in degraded text-only mode.';
+      if (isTestEnv) {
+        token = 'degraded-test-token';
+        effectiveLivekitUrl = this.livekitUrl || 'wss://degraded-test.livekit.cloud';
+      }
+      this.logWarn(warning, {
+        sessionId: cleanSessionId,
+        tenantId: cleanTenantId,
+        hasUrl: Boolean(this.livekitUrl),
+        hasApiKey: Boolean(this.livekitApiKey),
+        hasApiSecret: Boolean(this.livekitApiSecret),
+      });
+    }
 
     // Persist session to PostgreSQL
     let dbSession: any = null;
@@ -176,8 +322,7 @@ export class SpeakingService {
       };
     }
 
-    this.sessionCache.set(cleanSessionId, dbSession);
-    this.sessionCache.set(roomName, dbSession);
+    await this.persistSessionState(dbSession);
 
     return {
       status: 'success',
@@ -185,7 +330,8 @@ export class SpeakingService {
         sessionId: cleanSessionId,
         roomName,
         token,
-        livekitUrl: this.livekitUrl,
+        livekitUrl: effectiveLivekitUrl,
+        ...(degraded ? { degraded: true, warning } : {}),
         language,
         framework,
         proficiencyLevel,
@@ -207,22 +353,7 @@ export class SpeakingService {
    * 4. Returns the AI response text so the frontend can display it and speak it aloud.
    */
   async processTurn(sessionId: string, dto: ProcessSpeakingTurnDto, authHeader?: string) {
-    let session = this.sessionCache.get(sessionId);
-    if (!session) {
-      try {
-        session = await (this.prisma as any).speakingPracticeSessions.findFirst({
-          where: {
-            OR: [{ id: sessionId }, { roomName: sessionId }],
-          },
-        });
-        if (session) {
-          this.sessionCache.set(session.id, session);
-          if (session.roomName) this.sessionCache.set(session.roomName, session);
-        }
-      } catch (err: any) {
-        this.logger.warn(`DB session lookup fallback for ${sessionId}: ${err?.message}`);
-      }
-    }
+    const session = await this.restoreSessionState(sessionId);
 
     const language = (session?.language || 'en').toLowerCase();
     const level = (session?.proficiencyLevel || 'A1').toUpperCase();
@@ -234,7 +365,10 @@ export class SpeakingService {
     if (!studentText && !hasAudio) {
       return {
         status: 'error',
-        message: 'Speech text or audio is empty',
+        message:
+          dto.audioBase64 !== undefined
+            ? 'Speech text or audio is empty'
+            : 'Speech text is empty',
       };
     }
 
@@ -300,7 +434,9 @@ export class SpeakingService {
       }
     }
 
-    // 2. Generate Pedagogical AI Coach Response (supports raw audio + text via Gemini)
+    const recentTurns = this.compactTurnContext(turns, existingPayload);
+
+    // 2. Generate Pedagogical AI Coach Response (supports raw audio + text via AiGateway/Gemini)
     const teachingRes = await TeachingOrchestrator.generateTeachingTurn(
       studentText,
       intentResult,
@@ -312,11 +448,14 @@ export class SpeakingService {
         topic,
         explanationLanguage: effectiveExplanationLang,
         studentName: session?.studentUserId,
+        tenantId: session?.tenantId,
+        userId: session?.studentUserId,
         audioBase64: dto.audioBase64,
         audioMimeType: dto.audioMimeType,
         ragContext,
+        aiGateway: this.aiGateway,
       },
-      turns,
+      recentTurns,
     );
 
     if (hasAudio && (!teachingRes.transcript || !teachingRes.transcript.trim())) {
@@ -397,8 +536,7 @@ export class SpeakingService {
       session.overallScorePct = overall;
       session.aiFeedbackText = feedbackText;
       session.evaluationPayload = existingPayload;
-      this.sessionCache.set(session.id, session);
-      if (session.roomName) this.sessionCache.set(session.roomName, session);
+      await this.persistSessionState(session);
 
       // Persist asynchronously in background so voice response returns immediately
       if ((this.prisma as any).speakingPracticeSessions) {
@@ -621,6 +759,82 @@ Coaching Rules:
   }
 
   /**
+   * Summarizes older conversation turns into a bounded <= 600-char rolling digest.
+   */
+  private summarizeOlderTurns(olderTurns: any[]): string {
+    const MAX_SUMMARY_CHARS = 600;
+    const intents = Array.from(
+      new Set(
+        olderTurns
+          .map((t) => (typeof t?.intent === 'string' ? t.intent.trim() : ''))
+          .filter(Boolean),
+      ),
+    );
+    const header = `Earlier (${olderTurns.length} turns${
+      intents.length > 0 ? `; intents: ${intents.slice(0, 4).join(', ')}` : ''
+    }): `;
+
+    const snippets: string[] = [];
+    for (const turn of olderTurns) {
+      const speaker = turn?.role === 'student' ? 'S' : 'T';
+      const cleanText = String(turn?.text || '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 72);
+      if (cleanText) {
+        snippets.push(`${speaker}: ${cleanText}`);
+      }
+    }
+
+    if (snippets.length === 0) {
+      return header.trim().slice(0, MAX_SUMMARY_CHARS);
+    }
+
+    const selected: string[] = [];
+    let remaining = MAX_SUMMARY_CHARS - header.length;
+    for (let i = snippets.length - 1; i >= 0; i--) {
+      const piece = snippets[i];
+      const cost = piece.length + (selected.length > 0 ? 3 : 0);
+      if (cost > remaining) break;
+      selected.unshift(piece);
+      remaining -= cost;
+    }
+
+    const body =
+      selected.length > 0
+        ? selected.join(' | ')
+        : snippets[snippets.length - 1].slice(
+            0,
+            Math.max(0, MAX_SUMMARY_CHARS - header.length),
+          );
+    const full = `${header}${body}`;
+    return full.length > MAX_SUMMARY_CHARS
+      ? `${full.slice(0, MAX_SUMMARY_CHARS - 3)}...`
+      : full;
+  }
+
+  /**
+   * Compacts conversation history when turns exceed 8 entries so LLM context stays bounded.
+   */
+  private compactTurnContext(turns: any[], existingPayload: any): any[] {
+    if (!Array.isArray(turns) || turns.length <= 8) {
+      return turns;
+    }
+    const recentTurns = turns.slice(-6);
+    const olderTurns = turns.slice(0, turns.length - 6);
+    const summary = this.summarizeOlderTurns(olderTurns);
+    existingPayload.rollingSummary = summary;
+    const rollingSummaryTurn = summary
+      ? {
+          role: 'system',
+          text: summary,
+          isSummary: true,
+        }
+      : null;
+    return rollingSummaryTurn ? [rollingSummaryTurn, ...recentTurns] : recentTurns;
+  }
+
+  /**
    * Generates summary feedback text for the completed session.
    */
   private generateSessionFeedback(language: string, level: string, totalTurns: number): string {
@@ -671,6 +885,7 @@ Coaching Rules:
             updatedAt: endedAt,
           },
         });
+        await this.clearSessionState(session, sessionId);
         return { status: 'success', data: updated };
       }
     } catch (err: any) {
@@ -733,6 +948,7 @@ Coaching Rules:
         where: { id: session.id },
         data: dataToUpdate,
       });
+      await this.clearSessionState(session, sessionId);
       this.logger.log(`Saved evaluation for session ${session.id} — Overall: ${overall}%`);
       return { status: 'success', data: updated };
     } else {

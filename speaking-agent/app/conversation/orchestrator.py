@@ -7,9 +7,8 @@ streaming support, bounded conversation memory, and prompt injection defense.
 import asyncio
 import time
 import logging
-from typing import Tuple, Optional, AsyncIterator, List, Dict
+from typing import Tuple, Optional, AsyncIterator, List, Dict, Sequence, Any
 from app.core.exceptions import LLMError, TTSError
-from app.core.retry import async_retry_with_backoff
 from app.security.validation import (
     sanitize_input_prompt,
     detect_prompt_injection,
@@ -18,10 +17,13 @@ from app.security.validation import (
 from app.conversation.state import ConversationSession
 from app.providers.llm.base import BaseLLMProvider
 from app.providers.tts.base import BaseTTSProvider
+from app.providers.tts.tts_cache import TtsPhraseCache
 from app.providers.stt.base import BaseSTTProvider
 from app.providers.tts.stream_buffer import buffer_token_stream_to_sentences
+from app.providers.resilient_router import CircuitState, ResilientProviderRouter
 from app.core.models import TranscriptionResult
 from app.observability.metrics import metrics
+from app.observability.tracer import async_span
 from app.rag.retriever import RagSyllabusRetriever
 
 logger = logging.getLogger("speaking-agent.orchestrator")
@@ -35,10 +37,23 @@ class ConversationOrchestrator:
         llm_provider: BaseLLMProvider,
         tts_provider: BaseTTSProvider,
         rag_retriever: Optional[RagSyllabusRetriever] = None,
+        llm_fallbacks: Optional[Sequence[BaseLLMProvider]] = None,
+        tts_fallbacks: Optional[Sequence[BaseTTSProvider]] = None,
+        tts_cache: Optional[TtsPhraseCache] = None,
     ):
         self.llm = llm_provider
         self.tts = tts_provider
         self.rag_retriever = rag_retriever if rag_retriever is not None else RagSyllabusRetriever()
+        self.llm_fallbacks: List[BaseLLMProvider] = list(llm_fallbacks) if llm_fallbacks else []
+        self.tts_fallbacks: List[BaseTTSProvider] = list(tts_fallbacks) if tts_fallbacks else []
+        self.tts_cache: TtsPhraseCache = tts_cache if tts_cache is not None else TtsPhraseCache()
+
+        self._llm_router = ResilientProviderRouter(
+            providers=[llm_provider, *self.llm_fallbacks],
+        )
+        self._tts_router = ResilientProviderRouter(
+            providers=[tts_provider, *self.tts_fallbacks],
+        )
 
     async def process_student_audio(
         self,
@@ -94,45 +109,57 @@ class ConversationOrchestrator:
         session.add_turn("student", clean_text, duration=audio_duration_seconds)
         metrics.record_turn()
 
-        # Non-blocking syllabus RAG retrieval (strict 1.5s guard)
-        rag_context = await self._fetch_rag_context(session, clean_text)
+        async with async_span(
+            "orchestrator.process_student_speech",
+            session_id=session.session_id,
+        ):
+            # Non-blocking syllabus RAG retrieval (strict 1.5s guard)
+            rag_context = await self._fetch_rag_context(session, clean_text)
 
-        # Step 1: Query LLM with bounded sliding window and rolling summary
-        t0 = time.perf_counter()
-        try:
-            ai_text = await self._generate_ai_response(session, rag_context=rag_context)
-        except Exception as e:
-            metrics.record_error("LLM")
-            logger.error(f"Error generating LLM response for session '{session.session_id}': {e}")
-            raise LLMError(f"LLM generation failed: {e}", provider_name=self.llm.name) from e
+            # Step 1: Query LLM with bounded sliding window and rolling summary
+            t0 = time.perf_counter()
+            try:
+                async with async_span(
+                    "llm_ttft",
+                    session_id=session.session_id,
+                    provider=self.llm.name,
+                ):
+                    ai_text = await self._generate_ai_response(session, rag_context=rag_context)
+            except Exception as e:
+                metrics.record_error("LLM")
+                logger.error(f"Error generating LLM response for session '{session.session_id}': {e}")
+                raise LLMError(f"LLM generation failed: {e}", provider_name=self.llm.name) from e
 
-        llm_latency_ms = (time.perf_counter() - t0) * 1000
-        metrics.record_latency("llm_ttft", llm_latency_ms)
+            llm_latency_ms = (time.perf_counter() - t0) * 1000
 
-        # Step 2: Synthesize TTS Audio
-        t1 = time.perf_counter()
-        try:
-            ai_audio = await self._synthesize_audio(ai_text)
-        except Exception as e:
-            metrics.record_error("TTS")
-            logger.error(f"Error synthesizing TTS for session '{session.session_id}': {e}")
-            raise TTSError(f"TTS synthesis failed: {e}", provider_name=self.tts.name) from e
+            # Step 2: Synthesize TTS Audio
+            t1 = time.perf_counter()
+            try:
+                async with async_span(
+                    "tts",
+                    session_id=session.session_id,
+                    provider=self.tts.name,
+                ):
+                    ai_audio = await self._synthesize_audio(ai_text)
+            except Exception as e:
+                metrics.record_error("TTS")
+                logger.error(f"Error synthesizing TTS for session '{session.session_id}': {e}")
+                raise TTSError(f"TTS synthesis failed: {e}", provider_name=self.tts.name) from e
 
-        tts_latency_ms = (time.perf_counter() - t1) * 1000
-        metrics.record_latency("tts", tts_latency_ms)
+            tts_latency_ms = (time.perf_counter() - t1) * 1000
 
-        # Record agent turn
-        session.add_turn(
-            "agent",
-            ai_text,
-            latency_ms=round(llm_latency_ms + tts_latency_ms, 1),
-        )
+            # Record agent turn
+            session.add_turn(
+                "agent",
+                ai_text,
+                latency_ms=round(llm_latency_ms + tts_latency_ms, 1),
+            )
 
-        logger.info(
-            f"Turn complete for session '{session.session_id}' | "
-            f"LLM: {llm_latency_ms:.1f}ms | TTS: {tts_latency_ms:.1f}ms | Words: {len(ai_text.split())}"
-        )
-        return ai_text, ai_audio
+            logger.info(
+                f"Turn complete for session '{session.session_id}' | "
+                f"LLM: {llm_latency_ms:.1f}ms | TTS: {tts_latency_ms:.1f}ms | Words: {len(ai_text.split())}"
+            )
+            return ai_text, ai_audio
 
     async def stream_student_speech(
         self,
@@ -164,29 +191,39 @@ class ConversationOrchestrator:
         t0 = time.perf_counter()
         ttft_recorded = False
 
-        try:
-            async for token in self.llm.stream_response(messages=context_messages):
-                if not ttft_recorded:
-                    ttft_ms = (time.perf_counter() - t0) * 1000
-                    metrics.record_latency("llm_ttft", ttft_ms)
-                    ttft_recorded = True
+        async with async_span(
+            "orchestrator.stream_student_speech",
+            session_id=session.session_id,
+            provider=self.llm.name,
+        ):
+            try:
+                async with async_span(
+                    "llm.stream",
+                    session_id=session.session_id,
+                    provider=self.llm.name,
+                ):
+                    async for token in self.llm.stream_response(messages=context_messages):
+                        if not ttft_recorded:
+                            ttft_ms = (time.perf_counter() - t0) * 1000
+                            metrics.record_latency("llm_ttft", ttft_ms)
+                            ttft_recorded = True
 
-                accumulated_text.append(token)
-                yield token
+                        accumulated_text.append(token)
+                        yield token
 
-        except Exception as e:
-            metrics.record_error("LLM")
-            logger.error(f"Error during LLM streaming for session '{session.session_id}': {e}")
-            raise LLMError(f"LLM streaming failed: {e}", provider_name=self.llm.name) from e
+            except Exception as e:
+                metrics.record_error("LLM")
+                logger.error(f"Error during LLM streaming for session '{session.session_id}': {e}")
+                raise LLMError(f"LLM streaming failed: {e}", provider_name=self.llm.name) from e
 
-        total_ai_text = "".join(accumulated_text).strip()
-        total_latency_ms = (time.perf_counter() - t0) * 1000
+            total_ai_text = "".join(accumulated_text).strip()
+            total_latency_ms = (time.perf_counter() - t0) * 1000
 
-        session.add_turn(
-            "agent",
-            total_ai_text,
-            latency_ms=round(total_latency_ms, 1),
-        )
+            session.add_turn(
+                "agent",
+                total_ai_text,
+                latency_ms=round(total_latency_ms, 1),
+            )
 
     async def stream_student_speech_audio(
         self,
@@ -312,18 +349,62 @@ class ConversationOrchestrator:
 
         return secured_messages
 
-    @async_retry_with_backoff(max_retries=2, initial_delay=0.3)
+    @staticmethod
+    def _tts_key_parts(provider: Any, text: str) -> Tuple[str, str, str, str]:
+        name = getattr(provider, "name", None) or "tts"
+        voice = getattr(provider, "voice", None) or "default"
+        language = getattr(provider, "language", None) or "default"
+        if hasattr(language, "value"):
+            language = language.value
+        return (str(name), str(voice), str(language), text)
+
+    def _select_active_tts_provider(self) -> Any:
+        states = self._tts_router.get_circuit_states()
+        for name, provider in self._tts_router.providers:
+            if states.get(name) != CircuitState.OPEN:
+                return provider
+        return self.tts
+
+    def _get_tts_provider_by_name(self, name: Optional[str]) -> Any:
+        if name:
+            for prov_name, provider in self._tts_router.providers:
+                if prov_name == name:
+                    return provider
+        return self.tts
+
     async def _generate_ai_response(
         self,
         session: ConversationSession,
         rag_context: str = "",
     ) -> str:
         messages = self._build_context_messages(session, rag_context=rag_context)
-        return await self.llm.generate_response(
-            messages=messages,
-            system_prompt=None,  # System prompt is already structured inside context messages
+        return await self._llm_router.execute(
+            lambda provider: provider.generate_response(
+                messages=messages,
+                system_prompt=None,  # System prompt is already structured inside context messages
+            )
         )
 
-    @async_retry_with_backoff(max_retries=2, initial_delay=0.3)
     async def _synthesize_audio(self, text: str) -> bytes:
-        return await self.tts.synthesize(text)
+        use_cache = (
+            self.tts_cache is not None
+            and isinstance(text, str)
+            and bool(text.strip())
+            and len(text) <= 220
+        )
+
+        if use_cache:
+            target_provider = self._select_active_tts_provider()
+            cached = self.tts_cache.get_audio(self._tts_key_parts(target_provider, text))
+            if cached is not None:
+                return cached
+
+        audio_bytes = await self._tts_router.execute(
+            lambda provider: provider.synthesize(text)
+        )
+
+        if use_cache and audio_bytes:
+            used_provider = self._get_tts_provider_by_name(self._tts_router.last_provider_name)
+            self.tts_cache.put_audio(self._tts_key_parts(used_provider, text), audio_bytes)
+
+        return audio_bytes
