@@ -18,6 +18,7 @@ import { StructuredLoggerService } from '../common/structured-logger.service';
 import { RedisService } from '../common/redis.service';
 import { AiGatewayService } from '../ai/ai-gateway.service';
 import { AiFinOpsService } from '../ai/ai-finops.service';
+import { RagService } from '../rag/rag.service';
 
 @Controller('api/portals')
 export class PortalsDataController {
@@ -31,6 +32,7 @@ export class PortalsDataController {
     @Optional() redisService?: RedisService,
     @Optional() private readonly aiGateway?: AiGatewayService,
     @Optional() private readonly aiFinOps?: AiFinOpsService,
+    @Optional() private readonly ragService?: RagService,
   ) {
     if (eventBus) {
       PortalsDataController.eventBus = eventBus;
@@ -3780,6 +3782,28 @@ export class PortalsDataController {
           isActive: true,
         },
       });
+      void this.ragService
+        ?.ingestDocument({
+          sourceId: `curriculum-session:${created.id}`,
+          title: created.sessionTitle || `Session ${created.sessionNumber}`,
+          content:
+            [created.content, created.speakingPrompt]
+              .filter((p) => typeof p === 'string' && p.trim().length > 0)
+              .join('\n\n') || created.sessionTitle,
+          tenantId: created.tenantId ?? null,
+          courseId: created.courseId ?? null,
+          sessionNumber:
+            typeof created.sessionNumber === 'number'
+              ? created.sessionNumber
+              : null,
+          skillType: created.skillType ?? null,
+          sourceType: 'CURRICULUM_SESSION',
+          metadata: {
+            cefrLevel: created.cefrLevel ?? null,
+            curriculumSessionId: created.id,
+          },
+        })
+        .catch(() => {});
       return { status: 'success', data: created };
     } catch {
       throw new ServiceUnavailableException('Unable to create curriculum session.');
@@ -3848,6 +3872,30 @@ export class PortalsDataController {
         where: { id },
         data,
       });
+      if (updated && updated.isActive !== false) {
+        void this.ragService
+          ?.ingestDocument({
+            sourceId: `curriculum-session:${updated.id}`,
+            title: updated.sessionTitle || `Session ${updated.sessionNumber}`,
+            content:
+              [updated.content, updated.speakingPrompt]
+                .filter((p) => typeof p === 'string' && p.trim().length > 0)
+                .join('\n\n') || updated.sessionTitle,
+            tenantId: updated.tenantId ?? null,
+            courseId: updated.courseId ?? null,
+            sessionNumber:
+              typeof updated.sessionNumber === 'number'
+                ? updated.sessionNumber
+                : null,
+            skillType: updated.skillType ?? null,
+            sourceType: 'CURRICULUM_SESSION',
+            metadata: {
+              cefrLevel: updated.cefrLevel ?? null,
+              curriculumSessionId: updated.id,
+            },
+          })
+          .catch(() => {});
+      }
       return { status: 'success', data: updated };
     } catch {
       throw new NotFoundException('Curriculum session not found or unable to update.');
@@ -4371,6 +4419,43 @@ export class PortalsDataController {
     const total = rawRefWords.length || 1;
     const matchPercent = Math.min(100, Math.round((matchedScore / total) * 100));
 
+    let ragTips: Array<{
+      title: string | null;
+      sessionNumber: number | null;
+      excerpt: string;
+      score: number;
+    }> = [];
+    if (this.ragService && (referenceText || spokenTranscript)) {
+      let ragTimer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        const ragRes = await Promise.race([
+          this.ragService.retrieveContext(referenceText || spokenTranscript, {
+            tenantId: aiContext?.tenantId,
+            courseId: payload?.courseId ? String(payload.courseId) : undefined,
+            topK: 2,
+          }),
+          new Promise<null>((resolve) => {
+            ragTimer = setTimeout(() => resolve(null), 1000);
+          }),
+        ]);
+        if (ragRes?.chunks?.length) {
+          ragTips = ragRes.chunks.map((c) => ({
+            title: c.title ?? null,
+            sessionNumber: c.sessionNumber ?? null,
+            excerpt:
+              c.chunkText.length > 220
+                ? `${c.chunkText.slice(0, 217).trimEnd()}...`
+                : c.chunkText,
+            score: Number(c.score.toFixed(4)),
+          }));
+        }
+      } catch {
+        // Non-blocking: pronunciation analysis succeeds even if RAG retrieval fails
+      } finally {
+        if (ragTimer) clearTimeout(ragTimer);
+      }
+    }
+
     return {
       status: 'success',
       data: {
@@ -4381,6 +4466,7 @@ export class PortalsDataController {
         provider,
         failoverUsed,
         wordAnalysis,
+        ragTips,
       },
     };
   }

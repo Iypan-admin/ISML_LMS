@@ -1,4 +1,4 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { JwtService } from '@nestjs/jwt';
 import { AccessToken } from 'livekit-server-sdk';
@@ -9,6 +9,7 @@ import { ProcessSpeakingTurnDto } from './dto/process-speaking-turn.dto';
 import { IntentDetector } from './intent/intent-detector';
 import { TeachingOrchestrator } from './teaching/teaching-orchestrator';
 import { getCurriculum } from './curriculum/curriculum-catalog';
+import { RagService } from '../rag/rag.service';
 
 @Injectable()
 export class SpeakingService {
@@ -26,6 +27,7 @@ export class SpeakingService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
+    @Optional() private readonly ragService?: RagService,
   ) {}
 
   /**
@@ -270,6 +272,34 @@ export class SpeakingService {
       intentResult.preferredExplanationLanguage ||
       'en';
 
+    // 1.5 Non-blocking syllabus RAG retrieval (1500ms guard so voice turns never lag)
+    let ragContext: string | undefined;
+    if (this.ragService) {
+      const ragQuery = studentText || topic || language;
+      if (ragQuery) {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        try {
+          const ragRes = await Promise.race([
+            this.ragService.retrieveContext(ragQuery, {
+              tenantId: session?.tenantId,
+              courseId: session?.courseId,
+              topK: 3,
+            }),
+            new Promise<null>((resolve) => {
+              timer = setTimeout(() => resolve(null), 1500);
+            }),
+          ]);
+          if (ragRes?.contextText?.trim()) {
+            ragContext = ragRes.contextText.trim();
+          }
+        } catch (err: any) {
+          this.logger.warn(`Non-blocking RAG retrieval skipped: ${err?.message}`);
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
+      }
+    }
+
     // 2. Generate Pedagogical AI Coach Response (supports raw audio + text via Gemini)
     const teachingRes = await TeachingOrchestrator.generateTeachingTurn(
       studentText,
@@ -284,6 +314,7 @@ export class SpeakingService {
         studentName: session?.studentUserId,
         audioBase64: dto.audioBase64,
         audioMimeType: dto.audioMimeType,
+        ragContext,
       },
       turns,
     );

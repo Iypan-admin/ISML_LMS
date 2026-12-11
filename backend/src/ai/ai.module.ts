@@ -8,15 +8,20 @@ import { QueuesController } from '../queues/queues.controller';
 import { AiFinOpsService } from './ai-finops.service';
 import { AiGatewayService } from './ai-gateway.service';
 import { OutputGuardrailService } from './output-guardrail.service';
+import { EmbeddingService } from '../rag/embedding.service';
+import { RagService } from '../rag/rag.service';
+import { RagController } from '../rag/rag.controller';
 
 @Global()
 @Module({
   imports: [PrismaModule],
-  controllers: [QueuesController],
+  controllers: [QueuesController, RagController],
   providers: [
     AiFinOpsService,
     AiGatewayService,
     OutputGuardrailService,
+    EmbeddingService,
+    RagService,
     DurableJobQueueService,
     ResilienceService,
     StructuredLoggerService,
@@ -26,6 +31,8 @@ import { OutputGuardrailService } from './output-guardrail.service';
     AiFinOpsService,
     AiGatewayService,
     OutputGuardrailService,
+    EmbeddingService,
+    RagService,
     DurableJobQueueService,
     ResilienceService,
     StructuredLoggerService,

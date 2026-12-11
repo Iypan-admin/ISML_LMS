@@ -18,6 +18,7 @@ export interface TeachingContext {
   studentName?: string;
   audioBase64?: string;
   audioMimeType?: string;
+  ragContext?: string;
 }
 
 export interface TeachingResponseResult {
@@ -133,6 +134,39 @@ export class TeachingOrchestrator {
     turnsHistory: any[] = [],
   ): string {
     const isTamil = context.explanationLanguage === 'ta' || intentResult.preferredExplanationLanguage === 'ta';
+    const baseReply = this.generateIntentReplyFromCurriculum(
+      studentText,
+      intentResult,
+      context,
+      curriculum,
+      turnsHistory,
+      isTamil,
+    );
+    return this.appendSyllabusContext(baseReply, context.ragContext, isTamil);
+  }
+
+  private static appendSyllabusContext(
+    baseReply: string,
+    ragContext?: string,
+    isTamil: boolean = false,
+  ): string {
+    const trimmed = (ragContext || '').trim();
+    if (!trimmed) return baseReply;
+    const excerpt = trimmed.replace(/\s+/g, ' ').slice(0, 220);
+    if (isTamil) {
+      return `${baseReply}\n\nபாடத்திட்ட குறிப்பு (Syllabus Note): ${excerpt}`;
+    }
+    return `${baseReply}\n\nSyllabus Note: ${excerpt}`;
+  }
+
+  private static generateIntentReplyFromCurriculum(
+    studentText: string,
+    intentResult: IntentDetectionResult,
+    context: TeachingContext,
+    curriculum: LevelCurriculum | null,
+    turnsHistory: any[] = [],
+    isTamil: boolean = false,
+  ): string {
     const lang = context.language.toLowerCase();
     const level = context.level;
     const lower = studentText.toLowerCase();
@@ -629,10 +663,14 @@ export class TeachingOrchestrator {
       .map((t: any) => `${t.role === 'student' ? 'Student' : 'Tutor'}: ${t.text}`)
       .join('\n');
 
+    const ragSection = context.ragContext?.trim()
+      ? `\n\n<syllabus_context>\n${context.ragContext.trim()}\n</syllabus_context>\nSYLLABUS REINFORCEMENT: Prioritize and reinforce the exact vocabulary, phrases, and grammar points from <syllabus_context> above when relevant to the student's enrolled syllabus.`
+      : '';
+
     const systemPrompt = `You are a Master Language Coach with 15+ years of experience coaching learners to speak fluently and accurately on a live 1-on-1 voice call. You are warm, sharp, attentive, and sound 100% like a real veteran human tutor.
 
 Target Language: ${targetLangFull}
-Level: ${context.framework} ${context.level}
+Level: ${context.framework} ${context.level}${ragSection}
 
 HOW A 15+ YEAR MASTER COACH SPEAKS ON A LIVE CALL:
 1. CATCH EVERY MISTAKE (GRAMMAR, TENSE, ARTICLES, PREPOSITIONS, WORD ORDER, PRONUNCIATION): Never let an error slide just to be polite. Gently catch it immediately:

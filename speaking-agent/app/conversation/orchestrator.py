@@ -4,6 +4,7 @@ Connects STT transcriptions to LLM responses and TTS synthesis with observabilit
 streaming support, bounded conversation memory, and prompt injection defense.
 """
 
+import asyncio
 import time
 import logging
 from typing import Tuple, Optional, AsyncIterator, List, Dict
@@ -21,6 +22,7 @@ from app.providers.stt.base import BaseSTTProvider
 from app.providers.tts.stream_buffer import buffer_token_stream_to_sentences
 from app.core.models import TranscriptionResult
 from app.observability.metrics import metrics
+from app.rag.retriever import RagSyllabusRetriever
 
 logger = logging.getLogger("speaking-agent.orchestrator")
 
@@ -28,9 +30,15 @@ logger = logging.getLogger("speaking-agent.orchestrator")
 class ConversationOrchestrator:
     """Coordinates conversational turn processing between STT, LLM and TTS."""
 
-    def __init__(self, llm_provider: BaseLLMProvider, tts_provider: BaseTTSProvider):
+    def __init__(
+        self,
+        llm_provider: BaseLLMProvider,
+        tts_provider: BaseTTSProvider,
+        rag_retriever: Optional[RagSyllabusRetriever] = None,
+    ):
         self.llm = llm_provider
         self.tts = tts_provider
+        self.rag_retriever = rag_retriever if rag_retriever is not None else RagSyllabusRetriever()
 
     async def process_student_audio(
         self,
@@ -86,10 +94,13 @@ class ConversationOrchestrator:
         session.add_turn("student", clean_text, duration=audio_duration_seconds)
         metrics.record_turn()
 
+        # Non-blocking syllabus RAG retrieval (strict 1.5s guard)
+        rag_context = await self._fetch_rag_context(session, clean_text)
+
         # Step 1: Query LLM with bounded sliding window and rolling summary
         t0 = time.perf_counter()
         try:
-            ai_text = await self._generate_ai_response(session)
+            ai_text = await self._generate_ai_response(session, rag_context=rag_context)
         except Exception as e:
             metrics.record_error("LLM")
             logger.error(f"Error generating LLM response for session '{session.session_id}': {e}")
@@ -146,7 +157,8 @@ class ConversationOrchestrator:
         session.add_turn("student", clean_text, duration=audio_duration_seconds)
         metrics.record_turn()
 
-        context_messages = self._build_context_messages(session)
+        rag_context = await self._fetch_rag_context(session, clean_text)
+        context_messages = self._build_context_messages(session, rag_context=rag_context)
         accumulated_text = []
 
         t0 = time.perf_counter()
@@ -200,7 +212,8 @@ class ConversationOrchestrator:
         session.add_turn("student", clean_text, duration=audio_duration_seconds)
         metrics.record_turn()
 
-        context_messages = self._build_context_messages(session)
+        rag_context = await self._fetch_rag_context(session, clean_text)
+        context_messages = self._build_context_messages(session, rag_context=rag_context)
         accumulated_text: List[str] = []
 
         t0 = time.perf_counter()
@@ -239,7 +252,37 @@ class ConversationOrchestrator:
             latency_ms=round(total_latency_ms, 1),
         )
 
-    def _build_context_messages(self, session: ConversationSession) -> List[Dict[str, str]]:
+    async def _fetch_rag_context(self, session: ConversationSession, query: str) -> str:
+        """
+        Fetches syllabus context non-blockingly with a strict 1.5s timeout guard.
+        Never raises or blocks a live voice turn.
+        """
+        if not self.rag_retriever or not query or not query.strip():
+            return ""
+        try:
+            tenant_id = getattr(session.metadata, "tenant_id", None)
+            course_id = getattr(session.metadata, "course_id", None)
+            result = await asyncio.wait_for(
+                self.rag_retriever.retrieve(
+                    query=query,
+                    tenant_id=tenant_id,
+                    course_id=course_id,
+                ),
+                timeout=1.5,
+            )
+            return result.strip() if isinstance(result, str) else ""
+        except asyncio.TimeoutError:
+            logger.warning(f"RAG context fetch timed out (>1.5s) for session '{session.session_id}'")
+            return ""
+        except Exception as exc:
+            logger.warning(f"RAG context fetch skipped for session '{session.session_id}': {exc}")
+            return ""
+
+    def _build_context_messages(
+        self,
+        session: ConversationSession,
+        rag_context: str = "",
+    ) -> List[Dict[str, str]]:
         """
         Constructs context messages using bounded sliding window and rolling summary.
         Enforces XML delimiter isolation on student turns to prevent prompt injection.
@@ -257,11 +300,25 @@ class ConversationOrchestrator:
             else:
                 secured_messages.append({"role": role, "content": content})
 
+        if rag_context and rag_context.strip():
+            syllabus_block = f"[Syllabus Reference]\n{rag_context.strip()}"
+            if secured_messages and secured_messages[0]["role"] == "system":
+                secured_messages[0] = {
+                    "role": "system",
+                    "content": f"{syllabus_block}\n\n{secured_messages[0]['content']}",
+                }
+            else:
+                secured_messages.insert(0, {"role": "system", "content": syllabus_block})
+
         return secured_messages
 
     @async_retry_with_backoff(max_retries=2, initial_delay=0.3)
-    async def _generate_ai_response(self, session: ConversationSession) -> str:
-        messages = self._build_context_messages(session)
+    async def _generate_ai_response(
+        self,
+        session: ConversationSession,
+        rag_context: str = "",
+    ) -> str:
+        messages = self._build_context_messages(session, rag_context=rag_context)
         return await self.llm.generate_response(
             messages=messages,
             system_prompt=None,  # System prompt is already structured inside context messages

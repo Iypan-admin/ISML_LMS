@@ -2,15 +2,56 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  BookOpen,
   Check,
   CheckCheck,
+  Copy,
+  Loader2,
   MessageSquare,
   Search,
   Send,
+  Sparkles,
   UserCheck,
+  X,
 } from 'lucide-react';
 import { fastFetch } from '@/lib/fastCache';
 import { useToast } from '@/context/ToastContext';
+
+interface RagCitation {
+  id: string;
+  sessionNumber?: number | null;
+  title?: string;
+  similarity?: number | null;
+  excerpt?: string;
+}
+
+interface RagAnswerState {
+  question: string;
+  answer: string;
+  citations: RagCitation[];
+  contextUsedTokens?: number;
+  pgvectorActive?: boolean;
+}
+
+function normalizeCitations(raw: any): RagCitation[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.map((c: any, idx: number) => {
+    const rawScore = c?.similarity ?? c?.score ?? c?.rrfScore ?? c?.vectorScore ?? null;
+    const numScore = typeof rawScore === 'number' && Number.isFinite(rawScore) ? rawScore : null;
+    const rawSession = c?.sessionNumber ?? c?.session_number ?? null;
+    const numSession = typeof rawSession === 'number' && Number.isFinite(rawSession) ? rawSession : null;
+    return {
+      id: String(c?.chunkId || c?.id || (c?.sourceId ? `${c.sourceId}-${idx}` : `cit-${idx}`)),
+      sessionNumber: numSession,
+      title: typeof c?.title === 'string' && c.title.trim() ? c.title.trim() : undefined,
+      similarity: numScore,
+      excerpt:
+        typeof (c?.excerpt || c?.snippet || c?.chunkText) === 'string'
+          ? String(c?.excerpt || c?.snippet || c?.chunkText).trim()
+          : undefined,
+    };
+  });
+}
 
 interface ChatMessage {
   id: string;
@@ -32,7 +73,7 @@ interface TutorContact {
 }
 
 export default function StudentDoubtsMessengerPage() {
-  const { showError } = useToast();
+  const { showError, showSuccess } = useToast();
   const [contacts, setContacts] = useState<TutorContact[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeId, setActiveId] = useState<string>('');
@@ -40,6 +81,12 @@ export default function StudentDoubtsMessengerPage() {
   const [composer, setComposer] = useState('');
   const [isSending, setIsSending] = useState(false);
   const [isTyping, setIsTyping] = useState(false);
+  const [studentCourseId, setStudentCourseId] = useState<string | undefined>(undefined);
+  const [isRagOpen, setIsRagOpen] = useState(false);
+  const [ragQuestion, setRagQuestion] = useState('');
+  const [ragLoading, setRagLoading] = useState(false);
+  const [ragError, setRagError] = useState<string | null>(null);
+  const [ragResult, setRagResult] = useState<RagAnswerState | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
 
   const loadChats = () => {
@@ -57,6 +104,10 @@ export default function StudentDoubtsMessengerPage() {
 
       // Seed assigned batch tutor(s) from student learning context or live classes
       const learningData = learningRes?.data || learningRes || {};
+      const resolvedCourseId = learningData?.courseId || learningData?.course?.id;
+      if (typeof resolvedCourseId === 'string' && resolvedCourseId.trim()) {
+        setStudentCourseId(resolvedCourseId.trim());
+      }
       const liveList = Array.isArray(liveRes?.data) ? liveRes.data : [];
       const liveTutor = liveList.find((lc: any) => lc.tutorName)?.tutorName;
       const assignedTutor = learningData?.tutorName || learningData?.facultyName || learningData?.batch?.tutorName || learningData?.batches?.[0]?.tutorName || liveTutor;
@@ -214,6 +265,57 @@ export default function StudentDoubtsMessengerPage() {
     }
   };
 
+  const handleAskRag = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const q = ragQuestion.trim();
+    if (!q || ragLoading) return;
+    setRagLoading(true);
+    setRagError(null);
+    try {
+      const res = await fetch('/api/portals/rag/ask', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          question: q,
+          ...(studentCourseId ? { courseId: studentCourseId } : {}),
+        }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(json?.message || 'Unable to query syllabus assistant right now.');
+      }
+      const payload = json?.data && typeof json.data === 'object' ? json.data : json;
+      setRagResult({
+        question: q,
+        answer: String(payload?.answer || 'No grounded answer returned.'),
+        citations: normalizeCitations(payload?.citations),
+        contextUsedTokens:
+          typeof payload?.contextUsedTokens === 'number' ? payload.contextUsedTokens : undefined,
+        pgvectorActive:
+          typeof payload?.pgvectorActive === 'boolean' ? payload.pgvectorActive : undefined,
+      });
+    } catch (err: any) {
+      const msg = err?.message || 'Unable to query syllabus assistant right now.';
+      setRagError(msg);
+      showError(msg);
+    } finally {
+      setRagLoading(false);
+    }
+  };
+
+  const handleCopyRagToTutorChat = () => {
+    if (!ragResult) return;
+    const sessionRefs = ragResult.citations
+      .map((c) => (c.sessionNumber != null ? `Session ${c.sessionNumber}` : c.title))
+      .filter(Boolean)
+      .slice(0, 3)
+      .join(', ');
+    const snippet = ragResult.answer.length > 240 ? `${ragResult.answer.slice(0, 240)}...` : ragResult.answer;
+    const formatted = `[Syllabus Question]: ${ragResult.question}\n[AI Guide${sessionRefs ? ` (${sessionRefs})` : ''}]: ${snippet}\n\nCould you clarify this further?`;
+    setComposer(formatted);
+    showSuccess('Copied to tutor chat composer.');
+  };
+
   return (
     <div className="w-full h-[calc(100vh-5.5rem)] flex flex-col bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
       {/* Top Bar (Pure White Facebook Messenger Header) */}
@@ -227,13 +329,27 @@ export default function StudentDoubtsMessengerPage() {
             <p className="text-[11px] text-slate-500">1-on-1 chat with your batch tutor</p>
           </div>
         </div>
-        <span className="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-700">
-          ● Live
-        </span>
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setIsRagOpen((prev) => !prev)}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition-colors ${
+              isRagOpen
+                ? 'bg-[#0052CC] text-white border-[#0052CC] shadow-xs'
+                : 'bg-blue-50 text-[#0052CC] border-blue-200 hover:bg-blue-100'
+            }`}
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>AI Syllabus Guide (RAG)</span>
+          </button>
+          <span className="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-700">
+            ● Live
+          </span>
+        </div>
       </div>
 
       {/* Messenger Split Body */}
-      <div className="flex-1 flex min-h-0">
+      <div className="flex-1 flex min-h-0 relative">
         {/* Left Tutor Contact List */}
         <div className="w-full sm:w-72 lg:w-80 border-r border-slate-200 flex flex-col bg-slate-50/50 shrink-0">
           <div className="p-3 border-b border-slate-200 bg-white">
@@ -410,6 +526,153 @@ export default function StudentDoubtsMessengerPage() {
             </>
           )}
         </div>
+
+        {/* Toggleable AI Syllabus Assistant (RAG) Right Panel */}
+        {isRagOpen && (
+          <aside className="absolute inset-y-0 right-0 z-20 lg:static w-full sm:w-96 border-l border-slate-200 bg-white flex flex-col shadow-lg lg:shadow-none shrink-0">
+            <div className="px-4 py-3 border-b border-slate-200 bg-gradient-to-r from-blue-50/80 to-indigo-50/60 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="w-7 h-7 rounded-lg bg-[#0052CC] text-white flex items-center justify-center shrink-0">
+                  <BookOpen className="w-3.5 h-3.5" />
+                </div>
+                <div className="min-w-0">
+                  <h2 className="text-xs font-extrabold text-slate-900 truncate">
+                    AI Syllabus Assistant (RAG)
+                  </h2>
+                  <p className="text-[10px] text-slate-500 truncate">
+                    Instant answers grounded in course sessions
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsRagOpen(false)}
+                aria-label="Close AI Syllabus Guide"
+                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-white/80 transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleAskRag} className="p-3.5 border-b border-slate-200 space-y-2.5 bg-slate-50/50">
+              <textarea
+                rows={3}
+                value={ragQuestion}
+                onChange={(e) => setRagQuestion(e.target.value)}
+                placeholder="Ask a question about grammar, vocabulary, or any lesson..."
+                className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-[#0052CC] resize-none"
+              />
+              <button
+                type="submit"
+                disabled={!ragQuestion.trim() || ragLoading}
+                className="w-full py-2 px-3 bg-[#0052CC] hover:bg-blue-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+              >
+                {ragLoading ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Searching Syllabus...</span>
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>Ask Syllabus Guide</span>
+                  </>
+                )}
+              </button>
+            </form>
+
+            <div className="flex-1 overflow-y-auto p-4 space-y-4">
+              {ragError && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">
+                  {ragError}
+                </div>
+              )}
+
+              {!ragResult && !ragLoading && !ragError && (
+                <div className="h-full flex flex-col items-center justify-center text-center text-slate-400 px-3 py-8">
+                  <BookOpen className="w-8 h-8 mb-2 text-blue-200" />
+                  <p className="text-xs font-bold text-slate-600">Grounded Syllabus Help</p>
+                  <p className="text-[11px] mt-1 leading-relaxed">
+                    Get instant explanations backed by your course sessions, or copy the answer to your human tutor chat.
+                  </p>
+                </div>
+              )}
+
+              {ragResult && (
+                <>
+                  <div className="p-3.5 rounded-2xl bg-blue-50/60 border border-blue-100 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#0052CC]">
+                        Syllabus Answer
+                      </span>
+                      {typeof ragResult.contextUsedTokens === 'number' && (
+                        <span className="text-[10px] text-slate-500">
+                          {ragResult.contextUsedTokens} tokens
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-slate-800 leading-relaxed whitespace-pre-wrap">
+                      {ragResult.answer}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={handleCopyRagToTutorChat}
+                      className="w-full py-2 px-3 bg-white hover:bg-slate-50 border border-blue-200 text-[#0052CC] rounded-xl text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors"
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                      <span>Copy to Tutor Chat</span>
+                    </button>
+                  </div>
+
+                  <div className="space-y-2">
+                    <h3 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                      Session Citations ({ragResult.citations.length})
+                    </h3>
+                    {ragResult.citations.length === 0 ? (
+                      <p className="text-[11px] text-slate-400">
+                        No direct curriculum session chunks matched this query.
+                      </p>
+                    ) : (
+                      ragResult.citations.map((c) => {
+                        const pct =
+                          c.similarity != null
+                            ? c.similarity <= 1
+                              ? Math.round(c.similarity * 100)
+                              : Math.round(c.similarity)
+                            : null;
+                        return (
+                          <div
+                            key={c.id}
+                            className="p-3 rounded-xl border border-slate-200 bg-slate-50/60 space-y-1"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="px-2 py-0.5 rounded-md bg-blue-100 text-[#0052CC] text-[10px] font-bold">
+                                {c.sessionNumber != null ? `Session ${c.sessionNumber}` : 'Syllabus'}
+                              </span>
+                              {pct != null && (
+                                <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-md">
+                                  {pct}% match
+                                </span>
+                              )}
+                            </div>
+                            {c.title && (
+                              <p className="text-[11px] font-bold text-slate-800">{c.title}</p>
+                            )}
+                            {c.excerpt && (
+                              <p className="text-[11px] text-slate-600 line-clamp-3 leading-relaxed">
+                                {c.excerpt}
+                              </p>
+                            )}
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+          </aside>
+        )}
       </div>
     </div>
   );
