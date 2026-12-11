@@ -36,59 +36,64 @@ export class BullMqQueueService implements OnModuleInit, OnModuleDestroy {
 
     const connection = this.buildConnectionOptions(redisUrl);
     const concurrency = Math.max(1, Number(process.env.BULLMQ_CONCURRENCY || 5));
+    const workerEnabled = process.env.BULLMQ_WORKER_ENABLED !== 'false';
 
     this.queue = new Queue(QUEUE_NAME, { connection });
-    this.worker = new Worker(
-      QUEUE_NAME,
-      async (job: Job) => {
-        const jobType = job.name as DurableJobType;
-        const handler = this.handlers.get(jobType);
-        if (!handler) {
-          throw new Error(`No handler registered for jobType=${jobType}`);
+
+    if (workerEnabled) {
+      this.worker = new Worker(
+        QUEUE_NAME,
+        async (job: Job) => {
+          const jobType = job.name as DurableJobType;
+          const handler = this.handlers.get(jobType);
+          if (!handler) {
+            throw new Error(`No handler registered for jobType=${jobType}`);
+          }
+
+          const record: DurableJobRecord = {
+            id: String(job.id ?? `job-${randomUUID()}`),
+            jobType,
+            payload: (job.data?.payload ?? job.data ?? {}) as Record<string, any>,
+            tenantId: job.data?.tenantId ?? null,
+            idempotencyKey: job.data?.idempotencyKey ?? null,
+            status: 'PROCESSING',
+            retryCount: job.attemptsMade ?? 0,
+            maxRetries: job.opts?.attempts ?? 3,
+            nextRetryAt: new Date(),
+            lastError: null,
+            createdAt: new Date(job.timestamp ?? Date.now()),
+            updatedAt: new Date(),
+            completedAt: null,
+          };
+
+          await handler(record);
+        },
+        {
+          connection,
+          concurrency,
+        },
+      );
+
+      this.worker.on('failed', (job, err) => {
+        if (!job) return;
+        const maxAttempts = job.opts?.attempts ?? 3;
+        if (job.attemptsMade >= maxAttempts) {
+          const errorMessage = err instanceof Error ? err.message : String(err);
+          this.logger?.error('BullMQ job moved to dead-letter', errorMessage, {
+            jobId: job.id,
+            jobType: job.name,
+            attemptsMade: job.attemptsMade,
+            maxAttempts,
+          });
+          this.emitDeadLetterAlert(job, errorMessage, maxAttempts);
         }
-
-        const record: DurableJobRecord = {
-          id: String(job.id ?? `job-${randomUUID()}`),
-          jobType,
-          payload: (job.data?.payload ?? job.data ?? {}) as Record<string, any>,
-          tenantId: job.data?.tenantId ?? null,
-          idempotencyKey: job.data?.idempotencyKey ?? null,
-          status: 'PROCESSING',
-          retryCount: job.attemptsMade ?? 0,
-          maxRetries: job.opts?.attempts ?? 3,
-          nextRetryAt: new Date(),
-          lastError: null,
-          createdAt: new Date(job.timestamp ?? Date.now()),
-          updatedAt: new Date(),
-          completedAt: null,
-        };
-
-        await handler(record);
-      },
-      {
-        connection,
-        concurrency,
-      },
-    );
-
-    this.worker.on('failed', (job, err) => {
-      if (!job) return;
-      const maxAttempts = job.opts?.attempts ?? 3;
-      if (job.attemptsMade >= maxAttempts) {
-        const errorMessage = err instanceof Error ? err.message : String(err);
-        this.logger?.error('BullMQ job moved to dead-letter', errorMessage, {
-          jobId: job.id,
-          jobType: job.name,
-          attemptsMade: job.attemptsMade,
-          maxAttempts,
-        });
-        this.emitDeadLetterAlert(job, errorMessage, maxAttempts);
-      }
-    });
+      });
+    }
 
     this.logger?.log('BullMqQueueService initialized', {
       queue: QUEUE_NAME,
       concurrency,
+      workerEnabled,
     });
   }
 
@@ -104,7 +109,7 @@ export class BullMqQueueService implements OnModuleInit, OnModuleDestroy {
   }
 
   isActive(): boolean {
-    return Boolean(this.queue && this.worker);
+    return Boolean(this.queue);
   }
 
   registerHandler(jobType: DurableJobType, fn: DurableJobHandler): void {
