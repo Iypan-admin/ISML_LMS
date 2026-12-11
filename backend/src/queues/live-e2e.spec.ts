@@ -72,16 +72,15 @@ describe.skipIf(!RUN_LIVE)('Live E2E & Chaos Tests (Redis + BullMQ + AI Resilien
     expect(bullMqService.isActive()).toBe(true);
 
     let processedPayload: Record<string, unknown> | null = null;
-    bullMqService.registerHandler('ai_generation', async (job) => {
+    bullMqService.registerHandler('ai_eval', async (job) => {
       processedPayload = job.payload;
-      return { ok: true, echo: job.payload.probe };
     });
 
     const probeId = `live-probe-${Date.now()}`;
     const record = await bullMqService.enqueue({
-      jobType: 'ai_generation',
+      jobType: 'ai_eval',
       payload: { probe: probeId },
-      maxAttempts: 2,
+      maxRetries: 2,
     });
 
     expect(record.id).toBeTruthy();
