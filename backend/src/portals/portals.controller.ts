@@ -6248,6 +6248,101 @@ export class PortalsDataController {
       expiresIn: 900,
     };
   }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('tts-listening')
+  async generateTtsListening(@Req() req: any, @Body() body: { text?: string; voice?: string; language?: string }) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'TUTOR'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to generate TTS audio.');
+    }
+
+    const text = String(body?.text || '').trim();
+    if (!text) {
+      throw new BadRequestException('text is required.');
+    }
+
+    const languageVoiceMap: Record<string, string> = {
+      english: 'en-IN-PrabhatNeural',
+      en: 'en-IN-PrabhatNeural',
+      french: 'fr-FR-HenriNeural',
+      fr: 'fr-FR-HenriNeural',
+      german: 'de-DE-ConradNeural',
+      de: 'de-DE-ConradNeural',
+      spanish: 'es-ES-AlvaroNeural',
+      es: 'es-ES-AlvaroNeural',
+      japanese: 'ja-JP-KeitaNeural',
+      ja: 'ja-JP-KeitaNeural',
+      korean: 'ko-KR-InJoonNeural',
+      ko: 'ko-KR-InJoonNeural',
+    };
+    const langKey = String(body?.language || '').trim().toLowerCase();
+    const selectedVoice = String(body?.voice || '').trim() || languageVoiceMap[langKey] || 'en-IN-PrabhatNeural';
+
+    const { MsEdgeTTS, OUTPUT_FORMAT } = await import('msedge-tts');
+    const tts = new MsEdgeTTS();
+    await tts.setMetadata(selectedVoice, OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3);
+    const { audioStream } = tts.toStream(text, { rate: '-12%' });
+
+    const audioBuffer = await new Promise<Buffer>((resolve, reject) => {
+      const chunks: Buffer[] = [];
+      audioStream.on('data', (chunk: Buffer) => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
+      audioStream.on('end', () => resolve(Buffer.concat(chunks)));
+      audioStream.on('error', (err: Error) => reject(err));
+    });
+
+    const fileName = `tts-listening/${Date.now()}.mp3`;
+    const supabaseUrl = process.env.SUPABASE_URL?.replace(/\/+$/, '');
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!supabaseUrl || !serviceKey) {
+      return {
+        status: 'success',
+        audioUrl: `data:audio/mpeg;base64,${audioBuffer.toString('base64')}`,
+        fileName,
+      };
+    }
+
+    const bucket = process.env.SUPABASE_MATERIALS_BUCKET || 'recordings';
+
+    const uploadRes = await fetch(`${supabaseUrl}/storage/v1/object/${bucket}/${fileName}`, {
+      method: 'POST',
+      headers: {
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+        'Content-Type': 'audio/mpeg',
+      },
+      body: new Uint8Array(audioBuffer),
+    });
+
+    if (!uploadRes.ok) {
+      throw new ServiceUnavailableException('Failed to upload TTS audio to Supabase Storage.');
+    }
+
+    const signRes = await fetch(`${supabaseUrl}/storage/v1/object/sign/${bucket}/${fileName}`, {
+      method: 'POST',
+      headers: {
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ expiresIn: 86400 }),
+    });
+
+    let audioUrl = `${supabaseUrl}/storage/v1/object/public/${bucket}/${fileName}`;
+    if (signRes.ok) {
+      const signData: any = await signRes.json();
+      if (signData?.signedURL) {
+        audioUrl = `${supabaseUrl}/storage/v1${signData.signedURL}`;
+      }
+    }
+
+    return {
+      status: 'success',
+      audioUrl,
+      fileName,
+    };
+  }
 }
 
 
