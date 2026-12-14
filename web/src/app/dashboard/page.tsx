@@ -21,7 +21,9 @@ import {
   Gift,
   X,
   CreditCard,
-  MessageSquare
+  MessageSquare,
+  Briefcase,
+  Calendar
 } from 'lucide-react';
 const currentStudent = {
   id: '',
@@ -34,6 +36,7 @@ const currentStudent = {
   batchName: '',
 };
 import { fastFetch } from '@/lib/fastCache';
+import AttendancePage from '../attendance/page';
 
 export default function DashboardPage() {
   const [studentInfo, setStudentInfo] = useState({
@@ -52,6 +55,12 @@ export default function DashboardPage() {
   const [activeBatch, setActiveBatch] = useState<any>(null);
   const [batchesList, setBatchesList] = useState<any[]>([]);
   const [recordings, setRecordings] = useState<any[]>([]);
+  const [calendarEvents, setCalendarEvents] = useState<any[]>([]);
+  const [liveClassesList, setLiveClassesList] = useState<any[]>([]);
+  const [attendanceRecords, setAttendanceRecords] = useState<any[]>([]);
+  const [examsCount, setExamsCount] = useState<number>(0);
+  const [certificatesCount, setCertificatesCount] = useState<number>(0);
+  const [calendarMonthOffset, setCalendarMonthOffset] = useState<number>(0);
   const [isClassLive, setIsClassLive] = useState<boolean>(false);
   const [liveSession, setLiveSession] = useState<any>(null);
   const [showTrialBanner, setShowTrialBanner] = useState<boolean>(true);
@@ -72,12 +81,40 @@ export default function DashboardPage() {
       const stored = localStorage.getItem('isml_user');
       if (stored) {
         currentUser = JSON.parse(stored);
-        if (currentUser.role === 'STUDENT' || (!currentUser.role && currentUser.rollNo)) {
+        if (currentUser?.name) {
+          studentName = currentUser.name;
+          setStudentInfo((prev) => ({
+            ...prev,
+            id: currentUser.rollNo || currentUser.studentId || currentUser.id || prev.id,
+            name: currentUser.name,
+            collegeName: currentUser.collegeName || currentUser.tenantName || prev.collegeName,
+            courseName: currentUser.enrolledCourseName || currentUser.courseName || prev.courseName,
+            batchName: currentUser.batchName || prev.batchName,
+            currentLevel: currentUser.currentLevel || currentUser.subLevel || prev.currentLevel,
+            avatarUrl: currentUser.avatarUrl || prev.avatarUrl,
+          }));
+        }
+        if (currentUser?.role === 'STUDENT' || (!currentUser?.role && currentUser?.rollNo)) {
           studentIdentifier = currentUser.rollNo || currentUser.studentId || currentUser.id || 'AMER-2026-001';
-          studentName = currentUser.name || 'Muthu Pandian';
         }
       }
     } catch { }
+
+    fastFetch('/api/portals/student/profile', (json) => {
+      const profile = json?.data || json?.user || json;
+      if (profile && (profile.name || profile.studentId || profile.id)) {
+        setStudentInfo((prev) => ({
+          ...prev,
+          id: profile.studentId || profile.id || prev.id,
+          name: profile.name || prev.name,
+          collegeName: profile.tenantName || profile.collegeName || prev.collegeName,
+          courseName: profile.enrolledCourseName || profile.programName || profile.courseName || prev.courseName,
+          batchName: profile.batchName || prev.batchName,
+          currentLevel: profile.currentLevel || profile.subLevel || prev.currentLevel,
+          avatarUrl: profile.avatarUrl || prev.avatarUrl,
+        }));
+      }
+    });
 
     // 2. Fetch all real students from DB to get verified live KPI metrics
     fastFetch('/api/portals/students', (json) => {
@@ -223,76 +260,66 @@ export default function DashboardPage() {
       }
     });
 
-    // 3. Fetch real class recordings
+    // 3. Fetch real class recordings & academic calendar events
     fastFetch('/api/portals/recordings', (json) => {
       const list = Array.isArray(json?.data) ? json.data : (Array.isArray(json) ? json : []);
       setRecordings(list);
     });
+    fastFetch('/api/portals/calendar', (json) => {
+      const list = Array.isArray(json?.data) ? json.data : (Array.isArray(json) ? json : []);
+      setCalendarEvents(list);
+    });
+    fastFetch('/api/live-classes', (json) => {
+      const list = Array.isArray(json?.data) ? json.data : (Array.isArray(json) ? json : []);
+      setLiveClassesList(list);
+    });
+    fastFetch('/api/portals/attendance', (json) => {
+      const list = Array.isArray(json?.data) ? json.data : (Array.isArray(json) ? json : []);
+      setAttendanceRecords(list);
+    });
+    fastFetch('/api/portals/assessments', (json) => {
+      const list = Array.isArray(json?.data) ? json.data : (Array.isArray(json) ? json : []);
+      const pending = list.filter((a: any) => !['COMPLETED', 'GRADED', 'SUBMITTED'].includes(String(a.status || '').toUpperCase()));
+      setExamsCount(pending.length);
+    });
+    fastFetch('/api/portals/certificates', (json) => {
+      const list = Array.isArray(json?.data) ? json.data : (Array.isArray(json) ? json : []);
+      setCertificatesCount(list.length);
+    });
   }, []);
 
-  const firstName = (studentInfo.name || 'Student').split(' ')[0];
+  const displayName = (studentInfo.name && studentInfo.name.trim()) || 'Student';
+  const firstName = displayName.split(' ')[0];
+  const avatarInitial = displayName.charAt(0).toUpperCase();
+  const hour = new Date().getHours();
+  const timeGreeting = hour < 12 ? 'Good Morning' : hour < 17 ? 'Good Afternoon' : 'Good Evening';
   const cleanCourseName =
     studentInfo.courseName && !studentInfo.courseName.toLowerCase().includes('sample')
       ? studentInfo.courseName
-      : 'language';
+      : 'Language Program';
+  const activeBatchLabel = liveSession?.batchName || activeBatch?.name || studentInfo.batchName;
 
   return (
-    <div className="-m-4 sm:-m-6 min-h-[calc(100dvh-4rem)] bg-[#F7F6FB] text-slate-900 p-2.5 sm:p-3 pb-24 font-sans">
-      <div className="w-full space-y-5">
-        {/* ─── 1. 10 HRS FREE PASS MARQUEE BANNER ─── */}
-        {showTrialBanner && (
-          <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#0B2447] via-[#0052CC] to-[#1E3A8A] text-white shadow-md border border-blue-400/30 p-2.5 sm:p-3 flex items-center justify-between gap-2.5">
-            <div className="flex items-center gap-2.5 min-w-0 flex-1">
-              <span className="shrink-0 px-2.5 py-1 rounded-xl bg-cyan-400/20 text-cyan-300 border border-cyan-400/30 text-[10px] sm:text-[11px] font-black uppercase tracking-wider flex items-center gap-1.5">
-                <Gift className="w-3.5 h-3.5 text-cyan-300" />
-                <span>10 HRS FREE PASS</span>
-              </span>
-              <div className="overflow-hidden flex-1 relative h-5 sm:h-6 flex items-center">
-                <div className="animate-marquee text-xs font-semibold text-white tracking-wide flex items-center gap-8 whitespace-nowrap">
-                  <span>🎉 Welcome New Learner! You have <strong>10 Hours of Free Live Webinar & Studio Access</strong> — Zero payment required.</span>
-                  <span className="text-cyan-300/60">•</span>
-                  <span>⚡ Free Live Pass Remaining: <strong>{Math.floor(remainingFreeMins / 60)} Hours {remainingFreeMins % 60} Mins</strong> (out of 10.0 Hours full pass).</span>
-                  <span className="text-cyan-300/60">•</span>
-                  <span>🎓 Certified Native Faculty • Interactive Whiteboard • Doubt Clearance completely unlocked.</span>
-                </div>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => setShowTrialBanner(false)}
-              className="shrink-0 p-1.5 text-slate-300 hover:text-white hover:bg-white/10 rounded-xl transition cursor-pointer"
-              title="Dismiss Announcement"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        )}
-
-        {/* ─── 2. WELCOME PROFILE BAR (Responsive) ─── */}
-        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
-          <div className="flex items-center gap-3.5 min-w-0">
-            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white font-black text-base flex items-center justify-center shrink-0 shadow-sm">
-              {firstName.charAt(0).toUpperCase()}
-            </div>
-            <div className="min-w-0 space-y-0.5">
-              <div className="flex items-center gap-2">
-                <h1 className="text-base sm:text-lg font-black text-slate-900 tracking-tight truncate">
-                  Welcome, {studentInfo.name || firstName}!
-                </h1>
-                <span className="px-2 py-0.5 rounded-md text-[10px] font-black bg-blue-50 text-[#0052CC] border border-blue-200 shrink-0">
-                  {studentInfo.currentLevel || 'A1'}
-                </span>
-              </div>
-              <p className="text-xs text-slate-500 font-medium truncate flex items-center gap-1.5">
-                <span className="font-bold text-slate-700 truncate">{studentInfo.collegeName}</span>
-                <span className="text-slate-300">•</span>
-                <span className="text-[#0052CC] font-bold truncate">{cleanCourseName === 'language' ? (studentInfo.courseName || 'Language Program') : cleanCourseName}</span>
-              </p>
-            </div>
+    <div className="-m-4 sm:-m-6 min-h-[calc(100dvh-4rem)] bg-slate-50/70 text-slate-900 px-3 sm:px-6 py-4 sm:py-5 pb-24 font-sans">
+      <div className="w-full max-w-7xl mx-auto space-y-5">
+        {/* ─── 2. COMPACT ROYAL-NAVY HERO BANNER ─── */}
+        <div className="rounded-2xl bg-gradient-to-r from-[#071730] via-[#0B2447] to-[#0044AA] text-white px-4 py-4 sm:px-6 sm:py-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
+          <div className="min-w-0 space-y-1">
+            <h1 className="text-lg sm:text-xl font-black tracking-tight text-white truncate">
+              {timeGreeting}, {displayName}
+            </h1>
+            <p className="text-xs text-blue-100/80 leading-relaxed">
+              {studentInfo.collegeName ? `${studentInfo.collegeName} • ` : ''}Your daily hub for lessons, LSRW practice, live classes, and tutor support.
+            </p>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-          </div>
+          <Link
+            href={isClassLive ? '/live-classes' : '/student/curriculum'}
+            className="w-full sm:w-auto shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#F4003B] hover:bg-[#D90035] text-white text-xs font-bold shadow-sm transition active:scale-[0.98]"
+          >
+            <BookOpen className="w-4 h-4" />
+            <span>{isClassLive ? 'Join Live Class →' : 'Continue Learning →'}</span>
+          </Link>
         </div>
 
         {/* ─── 3. LIVE NOW BANNER (Responsive) ─── */}
@@ -349,45 +376,117 @@ export default function DashboardPage() {
 
               <div className="grid grid-cols-2 gap-3.5">
                 {/* Tile 1: Overall Progress */}
-                <div className="rounded-3xl bg-[#FAF5EB] p-4 flex flex-col justify-between min-h-[140px]">
+                <div className="rounded-3xl bg-amber-50/60 border border-amber-200/60 p-4 flex flex-col justify-between min-h-[140px]">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold text-amber-800/70">Completion</span>
-                    <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-200/70 text-amber-900">
+                    <span className="text-[11px] font-bold text-amber-800/80">Completion</span>
+                    <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 tabular-nums">
                       {studentInfo.overallProgress}%
                     </span>
                   </div>
                   <div className="my-2">
-                    <div className="text-2xl font-black text-slate-900">{studentInfo.overallProgress}%</div>
+                    <div className="text-2xl font-black text-slate-900 tabular-nums">{studentInfo.overallProgress}%</div>
                     <div className="text-[11px] text-slate-500 font-medium">Course Goal</div>
                   </div>
                   <div className="w-full h-2 rounded-full bg-amber-200/60 overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-amber-500"
+                      className="h-full rounded-full bg-amber-500 transition-all duration-500"
                       style={{ width: `${studentInfo.overallProgress}%` }}
                     />
                   </div>
                 </div>
 
                 {/* Tile 2: Attendance */}
-                <div className="rounded-3xl bg-[#EAFBF3] p-4 flex flex-col justify-between min-h-[140px]">
+                <div className="rounded-3xl bg-emerald-50/60 border border-emerald-200/60 p-4 flex flex-col justify-between min-h-[140px]">
                   <div className="flex items-center justify-between">
                     <CalendarCheck className="w-4 h-4 text-emerald-700" />
                     <span className="text-[10px] font-bold text-emerald-700">Live</span>
                   </div>
                   <div>
-                    <div className="text-2xl font-black text-slate-900">{studentInfo.overallAttendance}%</div>
-                    <div className="text-[11px] text-slate-600 font-medium">Attendance</div>
+                    <div className="text-2xl font-black text-slate-900 tabular-nums">{studentInfo.overallAttendance}%</div>
+                    <div className="text-[11px] text-slate-600 font-medium">Live Attendance</div>
                   </div>
                   <div className="w-10 h-10 rounded-full border-4 border-emerald-500/80 border-t-emerald-200 self-end" />
                 </div>
               </div>
             </div>
 
-            {/* TWO CLEAN LISTS: BATCHES & LEARNING QUESTS */}
+            {/* CORE LEARNING HUB (2x2 mobile / 4-col desktop, no cramped scrollbar) */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-extrabold text-slate-800 tracking-tight">Core Learning Hub</h2>
+              </div>
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <Link
+                  href="/student/curriculum"
+                  className="group rounded-2xl bg-indigo-50/70 hover:bg-indigo-50 active:scale-[0.98] border border-indigo-200/70 p-4 flex flex-col justify-between gap-3 transition-all"
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-2xs group-hover:scale-105 transition-transform">
+                      <BookOpen className="w-5 h-5" />
+                    </div>
+                    <ArrowRight className="w-4 h-4 text-indigo-600/70 group-hover:translate-x-0.5 transition-transform" />
+                  </div>
+                  <div>
+                    <p className="text-xs sm:text-sm font-extrabold text-slate-900 leading-snug">My Curriculum</p>
+                    <p className="text-[11px] text-slate-600 truncate mt-0.5">Lessons & study roadmap</p>
+                  </div>
+                </Link>
+
+                <Link
+                  href="/assignments"
+                  className="group rounded-2xl bg-amber-50/70 hover:bg-amber-50 active:scale-[0.98] border border-amber-200/70 p-4 flex flex-col justify-between gap-3 transition-all"
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shadow-2xs group-hover:scale-105 transition-transform">
+                      <Layers className="w-5 h-5" />
+                    </div>
+                    <ArrowRight className="w-4 h-4 text-amber-600/70 group-hover:translate-x-0.5 transition-transform" />
+                  </div>
+                  <div>
+                    <p className="text-xs sm:text-sm font-extrabold text-slate-900 leading-snug">LSRW Assignments</p>
+                    <p className="text-[11px] text-slate-600 truncate mt-0.5">Daily practice & tasks</p>
+                  </div>
+                </Link>
+
+                <Link
+                  href="/speaking-practice"
+                  className="group rounded-2xl bg-sky-50/70 hover:bg-sky-50 active:scale-[0.98] border border-sky-200/70 p-4 flex flex-col justify-between gap-3 transition-all"
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="w-10 h-10 rounded-xl bg-sky-500 text-white flex items-center justify-center shadow-2xs group-hover:scale-105 transition-transform">
+                      <Mic className="w-5 h-5" />
+                    </div>
+                    <ArrowRight className="w-4 h-4 text-sky-600/70 group-hover:translate-x-0.5 transition-transform" />
+                  </div>
+                  <div>
+                    <p className="text-xs sm:text-sm font-extrabold text-slate-900 leading-snug">AI Speaking Agent</p>
+                    <p className="text-[11px] text-slate-600 truncate mt-0.5">1-on-1 live voice practice</p>
+                  </div>
+                </Link>
+
+                <Link
+                  href="/doubts"
+                  className="group rounded-2xl bg-rose-50/70 hover:bg-rose-50 active:scale-[0.98] border border-rose-200/70 p-4 flex flex-col justify-between gap-3 transition-all"
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="w-10 h-10 rounded-xl bg-rose-500 text-white flex items-center justify-center shadow-2xs group-hover:scale-105 transition-transform">
+                      <MessageSquare className="w-5 h-5" />
+                    </div>
+                    <ArrowRight className="w-4 h-4 text-rose-600/70 group-hover:translate-x-0.5 transition-transform" />
+                  </div>
+                  <div>
+                    <p className="text-xs sm:text-sm font-extrabold text-slate-900 leading-snug">Doubt Support</p>
+                    <p className="text-[11px] text-slate-600 truncate mt-0.5">Ask mentors & clear doubts</p>
+                  </div>
+                </Link>
+              </div>
+            </div>
+
+            {/* BATCHES & QUICK RESOURCES */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               {/* Courses & Batches */}
               {batchesList.length > 0 && (
-              <div className="rounded-3xl bg-white p-5 shadow-2xs space-y-4">
+              <div className="rounded-3xl bg-white border border-slate-200/70 p-5 shadow-2xs space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-extrabold text-slate-800">Batches</h3>
                   <Link href="/learning" className="text-xs font-bold text-indigo-600 hover:underline">
@@ -428,174 +527,52 @@ export default function DashboardPage() {
               </div>
               )}
 
-              {/* Learning Quests / Courses */}
-              <div className="rounded-3xl bg-white p-5 shadow-2xs space-y-4">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-extrabold text-slate-800">Learning Quests</h3>
-                  <Link href="/learning" className="text-xs font-bold text-indigo-600 hover:underline">
-                    Explore
-                  </Link>
-                </div>
-                <div className="space-y-2.5 max-h-[260px] overflow-y-auto pr-1 scrollbar-thin">
-                  <Link
-                    href="/speaking-practice"
-                    className="flex items-center justify-between p-3 rounded-2xl bg-cyan-50/70 hover:bg-cyan-50 transition"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-xl bg-cyan-500 text-white flex items-center justify-center shrink-0">
-                        <Mic className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <p className="text-xs font-extrabold text-slate-900">AI Voice Coach</p>
-                        <p className="text-[11px] text-slate-500">1-on-1 live speaking practice</p>
-                      </div>
-                    </div>
-                    <ArrowRight className="w-4 h-4 text-cyan-700 shrink-0" />
-                  </Link>
-
-                  <Link
-                    href="/doubts"
-                    className="flex items-center justify-between p-3 rounded-2xl bg-rose-50/70 hover:bg-rose-50 transition"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-xl bg-rose-500 text-white flex items-center justify-center shrink-0">
-                        <MessageSquare className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <p className="text-xs font-extrabold text-slate-900">Doubt Support</p>
-                        <p className="text-[11px] text-slate-500">Ask mentors & clear doubts</p>
-                      </div>
-                    </div>
-                    <ArrowRight className="w-4 h-4 text-rose-700 shrink-0" />
-                  </Link>
-
-                  <Link
-                    href="/assignments"
-                    className="flex items-center justify-between p-3 rounded-2xl bg-amber-50/70 hover:bg-amber-50 transition"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">
-                        <Layers className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <p className="text-xs font-extrabold text-slate-900">Assignments</p>
-                        <p className="text-[11px] text-slate-500">Complete daily practice tasks</p>
-                      </div>
-                    </div>
-                    <ArrowRight className="w-4 h-4 text-amber-700 shrink-0" />
-                  </Link>
-
-                  <Link
-                    href="/learning"
-                    className="flex items-center justify-between p-3 rounded-2xl bg-indigo-50/70 hover:bg-indigo-50 transition"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
-                        <BookOpen className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <p className="text-xs font-extrabold text-slate-900">My Learning</p>
-                        <p className="text-[11px] text-slate-500">Lessons & study materials</p>
-                      </div>
-                    </div>
-                    <ArrowRight className="w-4 h-4 text-indigo-700 shrink-0" />
-                  </Link>
-
-                  <Link
-                    href="/exams"
-                    className="flex items-center justify-between p-3 rounded-2xl bg-emerald-50/70 hover:bg-emerald-50 transition"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
-                        <GraduationCap className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <p className="text-xs font-extrabold text-slate-900">Exams & Tests</p>
-                        <p className="text-[11px] text-slate-500">Assessments & mock exams</p>
-                      </div>
-                    </div>
-                    <ArrowRight className="w-4 h-4 text-emerald-700 shrink-0" />
-                  </Link>
-
-                  <Link
-                    href="/recordings"
-                    className="flex items-center justify-between p-3 rounded-2xl bg-sky-50/70 hover:bg-sky-50 transition"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="relative w-9 h-9 rounded-xl bg-sky-600 text-white flex items-center justify-center shrink-0">
-                        <Film className="w-4 h-4" />
-                        {recordings.length > 0 && (
-                          <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center ring-2 ring-white">
-                            {recordings.length > 9 ? '9+' : recordings.length}
-                          </span>
-                        )}
-                      </div>
-                      <div>
-                        <p className="text-xs font-extrabold text-slate-900">Class Recordings</p>
-                        <p className="text-[11px] text-slate-500">Rewatch past live sessions</p>
-                      </div>
-                    </div>
-                    <ArrowRight className="w-4 h-4 text-sky-700 shrink-0" />
-                  </Link>
-
-                  <Link
-                    href="/attendance"
-                    className="flex items-center justify-between p-3 rounded-2xl bg-teal-50/70 hover:bg-teal-50 transition"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-xl bg-teal-600 text-white flex items-center justify-center shrink-0">
-                        <CalendarCheck className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <p className="text-xs font-extrabold text-slate-900">Attendance</p>
-                        <p className="text-[11px] text-slate-500">Track your class presence</p>
-                      </div>
-                    </div>
-                    <ArrowRight className="w-4 h-4 text-teal-700 shrink-0" />
-                  </Link>
-
-                  <Link
-                    href="/certificate"
-                    className="flex items-center justify-between p-3 rounded-2xl bg-fuchsia-50/70 hover:bg-fuchsia-50 transition"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-xl bg-fuchsia-600 text-white flex items-center justify-center shrink-0">
-                        <Award className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <p className="text-xs font-extrabold text-slate-900">Digital Certificate</p>
-                        <p className="text-[11px] text-slate-500">View & download credentials</p>
-                      </div>
-                    </div>
-                    <ArrowRight className="w-4 h-4 text-fuchsia-700 shrink-0" />
-                  </Link>
-                </div>
-              </div>
+              {/* Quick Resources */}
             </div>
           </div>
 
-          {/* RIGHT 4 COLS: SCHEDULED (DYNAMIC FULL MONTH) & UPCOMING */}
+          {/* RIGHT 4 COLS: SCHEDULED (DYNAMIC FULL MONTH) */}
           <div className="lg:col-span-4 space-y-5">
             {(() => {
               const now = new Date();
-              const year = now.getFullYear();
-              const month = now.getMonth();
-              const todayDate = now.getDate();
+              const viewDate = new Date(now.getFullYear(), now.getMonth() + calendarMonthOffset, 1);
+              const year = viewDate.getFullYear();
+              const month = viewDate.getMonth();
+              const isCurrentMonth = year === now.getFullYear() && month === now.getMonth();
+              const todayDate = isCurrentMonth ? now.getDate() : -1;
               const firstDayOfMonth = new Date(year, month, 1).getDay();
               const daysInMonth = new Date(year, month + 1, 0).getDate();
-              const monthLabel = now.toLocaleString('en-US', { month: 'long', year: 'numeric' });
+              const monthLabel = viewDate.toLocaleString('en-US', { month: 'long', year: 'numeric' });
               const batchTiming = activeBatch?.batchTiming || activeBatch?.schedule || activeBatch?.timing || 'Scheduled';
 
               return (
-                <div className="rounded-3xl bg-white p-5 shadow-2xs space-y-4">
-                  <div className="flex items-center justify-between">
+                <div className="rounded-3xl bg-white border border-slate-200/70 p-5 shadow-2xs space-y-4">
+                  <div className="flex items-center justify-between gap-2">
                     <div>
                       <h3 className="text-sm font-extrabold text-slate-800">Scheduled</h3>
-                      <p className="text-[11px] font-semibold text-slate-400">{monthLabel}</p>
+                      <div className="flex items-center gap-1.5 mt-0.5">
+                        <button
+                          type="button"
+                          onClick={() => setCalendarMonthOffset((m) => m - 1)}
+                          className="px-1.5 py-0.5 rounded-md hover:bg-slate-100 text-slate-500 hover:text-slate-800 text-xs font-bold transition cursor-pointer"
+                          aria-label="Previous month"
+                        >
+                          ‹
+                        </button>
+                        <p className="text-[11px] font-bold text-slate-600 min-w-[95px] text-center">{monthLabel}</p>
+                        <button
+                          type="button"
+                          onClick={() => setCalendarMonthOffset((m) => m + 1)}
+                          className="px-1.5 py-0.5 rounded-md hover:bg-slate-100 text-slate-500 hover:text-slate-800 text-xs font-bold transition cursor-pointer"
+                          aria-label="Next month"
+                        >
+                          ›
+                        </button>
+                      </div>
                     </div>
                     <Link
                       href="/live-classes"
-                      className="px-3 py-1 rounded-full bg-indigo-50 hover:bg-indigo-100 text-indigo-600 text-[11px] font-bold transition"
+                      className="px-3 py-1 rounded-full bg-indigo-50 hover:bg-indigo-100 text-indigo-600 text-[11px] font-bold transition shrink-0"
                     >
                       View all
                     </Link>
@@ -611,35 +588,114 @@ export default function DashboardPage() {
                     {Array.from({ length: daysInMonth }, (_, i) => {
                       const day = i + 1;
                       const isToday = day === todayDate;
-                      const weekday = new Date(year, month, day).getDay();
-                      const hasClass = weekday >= 1 && weekday <= 5; // Mon-Fri live class indicator
-                      return (
-                        <div
-                          key={day}
-                          className={`relative py-1.5 rounded-full text-xs flex flex-col items-center justify-center ${isToday
-                            ? 'bg-slate-900 text-white font-extrabold shadow-xs'
-                            : hasClass
-                              ? 'text-slate-700 font-semibold hover:bg-indigo-50'
-                              : 'text-slate-400'
-                            }`}
-                        >
-                          <span>{day}</span>
-                          {hasClass && (
+                      const toYmd = (val: any) => {
+                        if (!val) return '';
+                        const raw = String(val).trim();
+                        if (/^\d{4}-\d{2}-\d{2}/.test(raw)) return raw.slice(0, 10);
+                        const dt = new Date(raw);
+                        if (isNaN(dt.getTime())) return '';
+                        return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+                      };
+
+                      const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                      const dayEvent = calendarEvents.find((ev: any) => toYmd(ev.date || ev.startDate) === dateStr);
+                      const evType = String(dayEvent?.type || dayEvent?.category || '').toUpperCase();
+                      const isExam = evType.includes('EXAM') || evType.includes('TEST');
+
+                      const todayYmd = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+                      const liveDate = liveSession?.scheduledStartTime || liveSession?.scheduledAt || liveSession?.date || liveSession?.startTime;
+                      const isLiveDate = Boolean(liveDate && toYmd(liveDate) === dateStr);
+
+                      const matchedClasses = liveClassesList.filter((lc: any) => {
+                        const d = lc.scheduledStartTime || lc.scheduledAt || lc.startTime || lc.date || lc.createdAt;
+                        return toYmd(d) === dateStr;
+                      });
+                      const hasCompletedAttendance = attendanceRecords.some((ar: any) => {
+                        const d = ar.date || ar.sessionDate || ar.createdAt;
+                        return toYmd(d) === dateStr;
+                      });
+                      const hasCompletedRecording = recordings.some((rec: any) => {
+                        const d = rec.date || rec.recordedAt || rec.scheduledStartTime || rec.scheduledAt || rec.createdAt;
+                        return toYmd(d) === dateStr;
+                      });
+
+                      const isCompletedClass =
+                        hasCompletedAttendance ||
+                        hasCompletedRecording ||
+                        matchedClasses.some((lc: any) => {
+                          const st = String(lc.status || '').toUpperCase();
+                          return ['COMPLETED', 'ENDED', 'FINISHED'].includes(st) || dateStr < todayYmd;
+                        });
+                      const isLiveOrUpcoming =
+                        dateStr >= todayYmd &&
+                        (isLiveDate ||
+                          matchedClasses.some((lc: any) => {
+                            const st = String(lc.status || '').toUpperCase();
+                            return st === 'LIVE' || !['COMPLETED', 'ENDED', 'FINISHED'].includes(st);
+                          }) ||
+                          evType.includes('CLASS') ||
+                          evType.includes('LIVE') ||
+                          evType.includes('SESSION'));
+
+                      const cellClass = isToday
+                        ? 'bg-indigo-600 text-white font-black shadow-sm ring-2 ring-indigo-200'
+                        : isLiveOrUpcoming
+                          ? 'bg-emerald-50 text-emerald-700 font-bold border border-emerald-200/70 hover:bg-emerald-100/80'
+                          : isCompletedClass
+                            ? 'bg-rose-50 text-rose-700 font-bold border border-rose-200/70 hover:bg-rose-100/80'
+                            : isExam
+                              ? 'bg-amber-50 text-amber-700 font-bold border border-amber-200/70'
+                              : 'bg-white text-slate-600 hover:bg-slate-50';
+
+                      const inner = (
+                        <>
+                          <span className="tabular-nums">{day}</span>
+                          {(isLiveOrUpcoming || isCompletedClass || isExam) && (
                             <span
-                              className={`w-1 h-1 rounded-full mt-0.5 ${isToday ? 'bg-cyan-400' : 'bg-indigo-400'
-                                }`}
+                              className={`w-1 h-1 rounded-full mt-0.5 ${
+                                isToday ? 'bg-white' : isLiveOrUpcoming ? 'bg-emerald-500' : isCompletedClass ? 'bg-rose-500' : 'bg-amber-500'
+                              }`}
                             />
                           )}
+                        </>
+                      );
+
+                      return isLiveOrUpcoming || isCompletedClass || isToday ? (
+                        <Link
+                          key={day}
+                          href="/live-classes"
+                          title={dayEvent?.title || (isLiveOrUpcoming ? 'Live / Upcoming Class' : isCompletedClass ? 'Completed Class' : 'Today')}
+                          className={`relative py-1.5 rounded-xl text-xs flex flex-col items-center justify-center transition ${cellClass}`}
+                        >
+                          {inner}
+                        </Link>
+                      ) : (
+                        <div
+                          key={day}
+                          title={dayEvent?.title}
+                          className={`relative py-1.5 rounded-xl text-xs flex flex-col items-center justify-center ${cellClass}`}
+                        >
+                          {inner}
                         </div>
                       );
                     })}
                   </div>
 
-                  {/* Class Timing Indicator Bar */}
-                  <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px]">
-                    <div className="flex items-center gap-1.5 text-slate-600 font-semibold">
-                      <span className="w-2 h-2 rounded-full bg-indigo-500" />
-                      <span>Live Class</span>
+                  {/* Dynamic Color Legend */}
+                  <div className="pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    <div className="flex items-center gap-3">
+                      <span className="inline-flex items-center gap-1.5 text-emerald-700 font-semibold">
+                        <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                        Live / Upcoming
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 text-rose-600 font-semibold">
+                        <span className="w-2 h-2 rounded-full bg-rose-500" />
+                        Completed
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 text-amber-700 font-semibold">
+                        <span className="w-2 h-2 rounded-full bg-amber-500" />
+                        Exam
+                      </span>
                     </div>
                     <span className="font-bold text-indigo-600">{batchTiming}</span>
                   </div>
@@ -647,32 +703,116 @@ export default function DashboardPage() {
               );
             })()}
 
-            <div className="rounded-3xl bg-white p-5 shadow-2xs space-y-3">
-              <h3 className="text-sm font-extrabold text-slate-800">Upcoming</h3>
-              <div className="space-y-2.5">
-                <div className="p-3 rounded-2xl bg-[#EAFBF3] flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-xl bg-emerald-500 text-white flex items-center justify-center shrink-0">
-                    <Video className="w-4 h-4" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-xs font-extrabold text-slate-900 truncate">
-                      {activeBatch?.name || 'Live Language Studio'}
-                    </p>
-                    <p className="text-[11px] text-slate-600">Today • Interactive Session</p>
-                  </div>
-                </div>
-                <div className="p-3 rounded-2xl bg-[#F9EEFA] flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-xl bg-fuchsia-500 text-white flex items-center justify-center shrink-0">
-                    <Mic className="w-4 h-4" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-xs font-extrabold text-slate-900 truncate">Daily Speaking Streak</p>
-                    <p className="text-[11px] text-slate-600">5 mins with AI Voice Coach</p>
-                  </div>
-                </div>
-              </div>
-            </div>
           </div>
+        </div>
+
+        {/* ─── MORE RESOURCES (FULL WIDTH) ─── */}
+        <div className="rounded-3xl bg-white border border-slate-200/70 p-5 shadow-2xs space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-extrabold text-slate-800">More Resources</h3>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+            <Link
+              href="/live-classes"
+              className="flex items-center gap-2.5 p-3 rounded-2xl bg-emerald-50/60 hover:bg-emerald-50 border border-emerald-200/60 transition"
+            >
+              <div className="relative w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                <Video className="w-4 h-4" />
+                {(() => {
+                  const todayStr = new Date().toISOString().slice(0, 10);
+                  const liveCount = liveClassesList.filter((lc: any) => {
+                    const st = String(lc.status || '').toUpperCase();
+                    const d = String(lc.scheduledStartTime || lc.scheduledAt || lc.date || '').slice(0, 10);
+                    return st === 'LIVE' || (!['COMPLETED', 'ENDED', 'FINISHED'].includes(st) && d >= todayStr);
+                  }).length;
+                  return liveCount > 0 ? (
+                    <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center ring-2 ring-white">
+                      {liveCount > 9 ? '9+' : liveCount}
+                    </span>
+                  ) : null;
+                })()}
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-extrabold text-slate-900 truncate">Live Classes</p>
+                <p className="text-[10px] text-slate-500 truncate">Join live sessions</p>
+              </div>
+            </Link>
+
+            <Link
+              href="/live-classes#my-recordings"
+              className="flex items-center gap-2.5 p-3 rounded-2xl bg-sky-50/60 hover:bg-sky-50 border border-sky-200/60 transition"
+            >
+              <div className="relative w-8 h-8 rounded-xl bg-sky-600 text-white flex items-center justify-center shrink-0">
+                <Film className="w-4 h-4" />
+                {recordings.length > 0 && (
+                  <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center ring-2 ring-white">
+                    {recordings.length > 9 ? '9+' : recordings.length}
+                  </span>
+                )}
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-extrabold text-slate-900 truncate">Recordings</p>
+                <p className="text-[10px] text-slate-500 truncate">Past classes</p>
+              </div>
+            </Link>
+
+            <Link
+              href="/exams"
+              className="flex items-center gap-2.5 p-3 rounded-2xl bg-amber-50/60 hover:bg-amber-50 border border-amber-200/60 transition"
+            >
+              <div className="relative w-8 h-8 rounded-xl bg-amber-600 text-white flex items-center justify-center shrink-0">
+                <GraduationCap className="w-4 h-4" />
+                {examsCount > 0 && (
+                  <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center ring-2 ring-white">
+                    {examsCount > 9 ? '9+' : examsCount}
+                  </span>
+                )}
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-extrabold text-slate-900 truncate">Exams</p>
+                <p className="text-[10px] text-slate-500 truncate">Mock tests</p>
+              </div>
+            </Link>
+
+            <Link
+              href="/student/career"
+              className="relative flex items-center gap-2.5 p-3 rounded-2xl bg-violet-50/60 hover:bg-violet-50 border border-violet-200/60 transition"
+            >
+              <span className="absolute -top-1.5 right-2 px-1.5 py-0.5 rounded-full bg-indigo-600 text-white text-[9px] font-black tracking-wide">
+                FREE
+              </span>
+              <div className="w-8 h-8 rounded-xl bg-violet-600 text-white flex items-center justify-center shrink-0">
+                <Briefcase className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-extrabold text-slate-900 truncate">Career Portal</p>
+                <p className="text-[10px] text-slate-500 truncate">Jobs &amp; internships</p>
+              </div>
+            </Link>
+
+            <Link
+              href="/certificate"
+              className="flex items-center gap-2.5 p-3 rounded-2xl bg-rose-50/60 hover:bg-rose-50 border border-rose-200/60 transition"
+            >
+              <div className="relative w-8 h-8 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0">
+                <Award className="w-4 h-4" />
+                {certificatesCount > 0 && (
+                  <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-indigo-600 text-white text-[9px] font-black flex items-center justify-center ring-2 ring-white">
+                    {certificatesCount > 9 ? '9+' : certificatesCount}
+                  </span>
+                )}
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-extrabold text-slate-900 truncate">Certificate</p>
+                <p className="text-[10px] text-slate-500 truncate">Credentials</p>
+              </div>
+            </Link>
+          </div>
+        </div>
+
+        {/* ─── RESULTS & ANALYTICS SECTION (Embedded from /attendance) ─── */}
+        <div className="pt-4 border-t border-slate-200/80">
+          <AttendancePage />
         </div>
       </div>
     </div>

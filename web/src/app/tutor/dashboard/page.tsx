@@ -196,6 +196,10 @@ export default function MasterTutorDashboardPage() {
   const [pendingAssignmentsCount, setPendingAssignmentsCount] = useState(0);
   const [curriculumSessions, setCurriculumSessions] = useState<any[]>([]);
   const [curriculumLoading, setCurriculumLoading] = useState(true);
+  const [calendarEvents, setCalendarEvents] = useState<any[]>([]);
+  const [liveClassesList, setLiveClassesList] = useState<any[]>([]);
+  const [attendanceRecords, setAttendanceRecords] = useState<any[]>([]);
+  const [calendarMonthOffset, setCalendarMonthOffset] = useState<number>(0);
 
   useEffect(() => {
     fetch('/api/portals/assignments')
@@ -215,6 +219,30 @@ export default function MasterTutorDashboardPage() {
       })
       .catch(() => {})
       .finally(() => setCurriculumLoading(false));
+
+    fetch('/api/live-classes')
+      .then(r => r.json())
+      .then(d => {
+        const list = Array.isArray(d?.data) ? d.data : Array.isArray(d?.classes) ? d.classes : Array.isArray(d) ? d : [];
+        setLiveClassesList(list);
+      })
+      .catch(() => {});
+
+    fetch('/api/portals/calendar')
+      .then(r => r.json())
+      .then(d => {
+        const list = Array.isArray(d?.data) ? d.data : Array.isArray(d?.events) ? d.events : Array.isArray(d) ? d : [];
+        setCalendarEvents(list);
+      })
+      .catch(() => {});
+
+    fetch('/api/portals/attendance')
+      .then(r => r.json())
+      .then(d => {
+        const list = Array.isArray(d?.data) ? d.data : Array.isArray(d?.records) ? d.records : Array.isArray(d) ? d : [];
+        setAttendanceRecords(list);
+      })
+      .catch(() => {});
   }, []);
 
   const handleStartClass = (batchName: string, subjectName: string, tutorRole: string = 'LEAD_TRAINER') => {
@@ -245,109 +273,125 @@ export default function MasterTutorDashboardPage() {
     );
   }
 
-  const firstName = (currentFaculty?.name || 'Tutor').split(' ')[0];
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = now.getMonth();
-  const todayDate = now.getDate();
-  const firstDayOfMonth = new Date(year, month, 1).getDay();
-  const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const monthLabel = now.toLocaleString('en-US', { month: 'long', year: 'numeric' });
+  const tutorName = currentFaculty?.name || 'Tutor';
+  const hour = new Date().getHours();
+  const timeGreeting = hour < 12 ? 'Good Morning' : hour < 17 ? 'Good Afternoon' : 'Good Evening';
+  const allocStudents = myAllocations.reduce((sum: number, a: any) => sum + (Number(a.studentCount ?? a.enrolledStudentsCount ?? a._count?.enrollments) || 0), 0);
+  const liveBatchStudentMap = new Map<string, number>();
+  liveClassesList.forEach((lc: any) => {
+    const key = String(lc.batchId || lc.batchName || '');
+    const cnt = Number(lc.enrolledStudentsCount ?? lc.studentCount ?? lc.batch?._count?.enrollments ?? 0);
+    if (key && cnt > (liveBatchStudentMap.get(key) || 0)) {
+      liveBatchStudentMap.set(key, cnt);
+    }
+  });
+  const totalStudentsCount = allocStudents > 0
+    ? allocStudents
+    : Array.from(liveBatchStudentMap.values()).reduce((s, n) => s + n, 0);
 
   return (
     <div className="-m-4 sm:-m-6 min-h-[calc(100dvh-4rem)] bg-[#F7F6FB] text-slate-900 px-3.5 py-4 pb-24 sm:p-6 lg:p-8 font-sans">
       <div className="max-w-7xl mx-auto space-y-5">
-        {/* ─── 1. WELCOME TUTOR BAR ─── */}
-        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
-          <div className="flex items-center gap-3.5 min-w-0">
-            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white font-black text-base flex items-center justify-center shrink-0 shadow-sm">
-              {firstName.charAt(0).toUpperCase()}
-            </div>
-            <div className="min-w-0 space-y-0.5">
-              <div className="flex items-center gap-2">
-                <h1 className="text-base sm:text-lg font-black text-slate-900 tracking-tight truncate">
-                  Welcome, {currentFaculty?.name || firstName}!
-                </h1>
-                <span className="px-2 py-0.5 rounded-md text-[10px] font-black bg-indigo-50 text-indigo-700 border border-indigo-200 shrink-0">
-                  FACULTY
-                </span>
-              </div>
-              <p className="text-xs text-slate-500 font-medium truncate">
-                {myAllocations.length} Assigned Batches • {leadBatches.length} Lead Cohorts
-              </p>
-              {(() => {
-                const primaryAlloc: any = myAllocations[0];
-                const firstSession: any = curriculumSessions[0];
-                const course = primaryAlloc?.courseName || primaryAlloc?.subjectName || firstSession?.courseName || firstSession?.course || 'Assigned Course';
-                const language = primaryAlloc?.language || firstSession?.language || 'Language';
-                const level = primaryAlloc?.level || firstSession?.level || 'Level';
-                return (
-                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                    <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
-                      Course: {course}
-                    </span>
-                    <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                      Language: {language}
-                    </span>
-                    <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
-                      Level: {level}
-                    </span>
-                  </div>
-                );
-              })()}
-            </div>
+        {/* ─── 1. COMPACT ROYAL-NAVY HERO BANNER ─── */}
+        <div className="rounded-2xl bg-gradient-to-r from-[#071730] via-[#0B2447] to-[#0044AA] text-white px-4 py-4 sm:px-6 sm:py-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
+          <div className="min-w-0 space-y-1">
+            <h1 className="text-base sm:text-xl font-black tracking-tight truncate">
+              {timeGreeting}, {tutorName}
+            </h1>
+            <p className="text-xs sm:text-sm text-blue-100/90 font-medium truncate">
+              {myAllocations.length} Assigned Batches • {leadBatches.length} Lead Cohorts • {pendingAssignmentsCount} Pending Grading
+            </p>
           </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <Link
-              href="/tutor/live-classes"
-              className="flex-1 sm:flex-none justify-center px-4 py-2 bg-[#0052CC] hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-xs flex items-center gap-1.5 transition"
-            >
-              <Video className="w-3.5 h-3.5" />
-              <span>Live Studio</span>
-            </Link>
-            <Link
-              href="/tutor/doubts"
-              className="flex-1 sm:flex-none justify-center px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl flex items-center gap-1.5 transition"
-            >
-              <MessageSquare className="w-3.5 h-3.5 text-indigo-600" />
-              <span>Doubts</span>
-            </Link>
-          </div>
+          <Link
+            href="/tutor/live-classes"
+            className="shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#F4003B] hover:bg-[#d90035] text-white text-xs sm:text-sm font-extrabold shadow-sm transition"
+          >
+            <span>Live Studio →</span>
+          </Link>
         </div>
 
         {/* ─── 2. MAIN 12-COL WORKSPACE ─── */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* LEFT 8 COLS */}
           <div className="lg:col-span-8 space-y-6">
-            {/* PASTEL OVERVIEW TILES */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-              <div className="rounded-3xl bg-[#FAF5EB] p-4 flex flex-col justify-between min-h-[120px]">
-                <span className="text-[11px] font-bold text-amber-800/70">Lead Batches</span>
-                <div className="text-2xl font-black text-slate-900">{leadBatches.length}</div>
-                <span className="text-[11px] text-slate-500 font-medium">Primary Host</span>
+            {/* MILD-PASTEL KPI STRIP */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="rounded-3xl bg-[#FAF5EB] p-4 flex flex-col justify-between min-h-[110px]">
+                <span className="text-[11px] font-bold text-amber-800/70">Assigned Batches</span>
+                <div className="text-2xl font-black text-slate-900 tabular-nums">{myAllocations.length}</div>
+                <span className="text-[11px] text-slate-500 font-medium">{leadBatches.length} Lead</span>
               </div>
-              <div className="rounded-3xl bg-[#EAFBF3] p-4 flex flex-col justify-between min-h-[120px]">
-                <span className="text-[11px] font-bold text-emerald-800/70">Total Cohorts</span>
-                <div className="text-2xl font-black text-slate-900">{myAllocations.length}</div>
-                <span className="text-[11px] text-slate-500 font-medium">Active</span>
+              <div className="rounded-3xl bg-[#EAFBF3] p-4 flex flex-col justify-between min-h-[110px]">
+                <span className="text-[11px] font-bold text-emerald-800/70">Total Students</span>
+                <div className="text-2xl font-black text-slate-900 tabular-nums">{totalStudentsCount}</div>
+                <span className="text-[11px] text-slate-500 font-medium">Enrolled</span>
               </div>
-              <div className="rounded-3xl bg-[#F9EEFA] p-4 flex flex-col justify-between min-h-[120px]">
-                <span className="text-[11px] font-bold text-fuchsia-800/70">Assignments</span>
-                <div className="text-2xl font-black text-slate-900">{pendingAssignmentsCount}</div>
-                <span className="text-[11px] text-slate-500 font-medium">Published</span>
+              <div className="rounded-3xl bg-[#F9EEFA] p-4 flex flex-col justify-between min-h-[110px]">
+                <span className="text-[11px] font-bold text-fuchsia-800/70">Pending Grading</span>
+                <div className="text-2xl font-black text-slate-900 tabular-nums">{pendingAssignmentsCount}</div>
+                <span className="text-[11px] text-slate-500 font-medium">Assignments</span>
               </div>
-              <div className="rounded-3xl bg-[#EEF4FF] p-4 flex flex-col justify-between min-h-[120px]">
-                <span className="text-[11px] font-bold text-blue-800/70">Doubts</span>
-                <div className="text-2xl font-black text-slate-900">{pendingDoubtsCount}</div>
-                <span className="text-[11px] text-slate-500 font-medium">Pending</span>
+              <div className="rounded-3xl bg-[#EEF4FF] p-4 flex flex-col justify-between min-h-[110px]">
+                <span className="text-[11px] font-bold text-blue-800/70">Live Sessions</span>
+                <div className="text-2xl font-black text-slate-900 tabular-nums">{liveClassesList.length}</div>
+                <span className="text-[11px] text-slate-500 font-medium">Scheduled</span>
               </div>
             </div>
 
-            {/* ASSIGNED BATCHES + QUICK TOOLS */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              {/* Assigned Batches */}
-              <div className="rounded-3xl bg-white p-5 shadow-2xs space-y-4">
+            {/* CORE TEACHING HUB */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <Link
+                href="/tutor/live-classes"
+                className="rounded-2xl bg-sky-50 hover:bg-sky-100/80 border border-sky-200/70 p-4 flex flex-col justify-between gap-3 transition group"
+              >
+                <div className="w-9 h-9 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center">
+                  <Video className="w-4 h-4" />
+                </div>
+                <div>
+                  <div className="text-xs font-extrabold text-slate-900 group-hover:text-sky-800">Live Webinar Studio</div>
+                  <div className="text-[11px] text-slate-500 font-medium mt-0.5">Host & stream</div>
+                </div>
+              </Link>
+              <Link
+                href="/tutor/attendance"
+                className="rounded-2xl bg-emerald-50 hover:bg-emerald-100/80 border border-emerald-200/70 p-4 flex flex-col justify-between gap-3 transition group"
+              >
+                <div className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                  <CheckSquare className="w-4 h-4" />
+                </div>
+                <div>
+                  <div className="text-xs font-extrabold text-slate-900 group-hover:text-emerald-800">Attendance Marking</div>
+                  <div className="text-[11px] text-slate-500 font-medium mt-0.5">Daily roll call</div>
+                </div>
+              </Link>
+              <Link
+                href="/tutor/assignments"
+                className="rounded-2xl bg-amber-50 hover:bg-amber-100/80 border border-amber-200/70 p-4 flex flex-col justify-between gap-3 transition group"
+              >
+                <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center">
+                  <ClipboardList className="w-4 h-4" />
+                </div>
+                <div>
+                  <div className="text-xs font-extrabold text-slate-900 group-hover:text-amber-800">Assignments & Grading</div>
+                  <div className="text-[11px] text-slate-500 font-medium mt-0.5">Review work</div>
+                </div>
+              </Link>
+              <Link
+                href="/tutor/doubts"
+                className="rounded-2xl bg-rose-50 hover:bg-rose-100/80 border border-rose-200/70 p-4 flex flex-col justify-between gap-3 transition group"
+              >
+                <div className="w-9 h-9 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center">
+                  <MessageSquare className="w-4 h-4" />
+                </div>
+                <div>
+                  <div className="text-xs font-extrabold text-slate-900 group-hover:text-rose-800">Doubt Clearance Desk</div>
+                  <div className="text-[11px] text-slate-500 font-medium mt-0.5">Answer queries</div>
+                </div>
+              </Link>
+            </div>
+
+            {/* ASSIGNED BATCHES */}
+            <div className="rounded-3xl bg-white p-5 shadow-2xs space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-extrabold text-slate-800">Courses & Batches</h3>
                   <Link href="/tutor/batches" className="text-xs font-bold text-indigo-600 hover:underline">
@@ -357,7 +401,7 @@ export default function MasterTutorDashboardPage() {
                 {filteredAllocations.length === 0 ? (
                   <p className="text-xs text-slate-400 py-6 text-center">No batches assigned yet.</p>
                 ) : (
-                  <div className="space-y-2.5 max-h-[260px] overflow-y-auto pr-1">
+                  <div className="space-y-2.5">
                     {filteredAllocations.slice(0, 5).map((alloc: any, idx: number) => {
                       const slot = getSlotTimingStatus(alloc.scheduleSlots);
                       const canHost = canStartLiveClassForBatch(alloc.batchId);
@@ -400,207 +444,231 @@ export default function MasterTutorDashboardPage() {
                   </div>
                 )}
               </div>
-
-              {/* Faculty Quick Tools */}
-              <div className="rounded-3xl bg-white p-5 shadow-2xs space-y-4">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-extrabold text-slate-800">Faculty Console</h3>
-                  <Link href="/tutor/batches" className="text-xs font-bold text-indigo-600 hover:underline">
-                    All tools
-                  </Link>
-                </div>
-                <div className="space-y-2.5 max-h-[260px] overflow-y-auto pr-1">
-                  <Link href="/tutor/live-classes" className="flex items-center justify-between p-3 rounded-2xl bg-rose-50/70 hover:bg-rose-50 transition">
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0">
-                        <Video className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <p className="text-xs font-extrabold text-slate-900">Live Classes</p>
-                        <p className="text-[11px] text-slate-500">Host & manage studio sessions</p>
-                      </div>
-                    </div>
-                    <ArrowRight className="w-4 h-4 text-rose-700 shrink-0" />
-                  </Link>
-
-                  <Link href="/tutor/attendance" className="flex items-center justify-between p-3 rounded-2xl bg-emerald-50/70 hover:bg-emerald-50 transition">
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
-                        <CheckSquare className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <p className="text-xs font-extrabold text-slate-900">Attendance</p>
-                        <p className="text-[11px] text-slate-500">Mark student presence</p>
-                      </div>
-                    </div>
-                    <ArrowRight className="w-4 h-4 text-emerald-700 shrink-0" />
-                  </Link>
-
-                  <Link href="/tutor/assignments" className="flex items-center justify-between p-3 rounded-2xl bg-amber-50/70 hover:bg-amber-50 transition">
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">
-                        <ClipboardList className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <p className="text-xs font-extrabold text-slate-900">Assignments</p>
-                        <p className="text-[11px] text-slate-500">Review & grade submissions</p>
-                      </div>
-                    </div>
-                    <ArrowRight className="w-4 h-4 text-amber-700 shrink-0" />
-                  </Link>
-
-                  <Link href="/tutor/curriculum" className="flex items-center justify-between p-3 rounded-2xl bg-cyan-50/70 hover:bg-cyan-50 transition">
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-xl bg-cyan-600 text-white flex items-center justify-center shrink-0">
-                        <BookOpen className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <p className="text-xs font-extrabold text-slate-900">Courses & Curriculum</p>
-                        <p className="text-[11px] text-slate-500">Syllabus & teaching modules</p>
-                      </div>
-                    </div>
-                    <ArrowRight className="w-4 h-4 text-cyan-700 shrink-0" />
-                  </Link>
-
-                  <Link href="/tutor/doubts" className="flex items-center justify-between p-3 rounded-2xl bg-indigo-50/70 hover:bg-indigo-50 transition">
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
-                        <MessageSquare className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <p className="text-xs font-extrabold text-slate-900">Doubt Support</p>
-                        <p className="text-[11px] text-slate-500">Reply to student questions</p>
-                      </div>
-                    </div>
-                    <ArrowRight className="w-4 h-4 text-indigo-700 shrink-0" />
-                  </Link>
-                </div>
-              </div>
-            </div>
-
-            {/* SESSION-BASED LSRW CURRICULUM PREVIEW */}
-            <div className="rounded-3xl bg-white p-5 shadow-2xs space-y-4">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <BookOpen className="w-4 h-4 text-cyan-600" />
-                  <h3 className="text-sm font-extrabold text-slate-800">Session-based LSRW Curriculum</h3>
-                </div>
-                <Link href="/tutor/curriculum" className="text-xs font-bold text-indigo-600 hover:underline">
-                  Full syllabus
-                </Link>
-              </div>
-              {curriculumLoading ? (
-                <p className="text-xs text-slate-400 py-4 text-center">Loading curriculum sessions...</p>
-              ) : curriculumSessions.length === 0 ? (
-                <p className="text-xs text-slate-400 py-4 text-center">No curriculum sessions available yet.</p>
-              ) : (
-                <div className="space-y-3 max-h-[340px] overflow-y-auto pr-1">
-                  {curriculumSessions.slice(0, 6).map((session: any, idx: number) => {
-                    const sessionNum = session.sessionNumber ?? session.session_number ?? idx + 1;
-                    const title = session.title || session.topic || `Session ${sessionNum}`;
-                    const course = session.courseName || session.course || 'Course';
-                    const language = session.language || '';
-                    const level = session.level || '';
-                    const lsrw = session.lsrw || session.lsrwContent || {};
-                    const listening = lsrw.listening || session.listening;
-                    const speaking = lsrw.speaking || session.speaking;
-                    const reading = lsrw.reading || session.reading;
-                    const writing = lsrw.writing || session.writing;
-
-                    return (
-                      <div key={session.id || idx} className="p-3.5 rounded-2xl border border-slate-100 bg-slate-50/60 space-y-2">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-2 min-w-0">
-                            <span className="px-2 py-0.5 rounded-md text-[10px] font-black bg-cyan-100 text-cyan-800 shrink-0">
-                              Session {sessionNum}
-                            </span>
-                            <p className="text-xs font-extrabold text-slate-900 truncate">{title}</p>
-                          </div>
-                          <div className="flex items-center gap-1.5 text-[10px] font-bold text-slate-500 shrink-0">
-                            <span>{course}</span>
-                            {language && <span>• {language}</span>}
-                            {level && <span>• {level}</span>}
-                          </div>
-                        </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
-                          {listening && (
-                            <div className="px-2.5 py-1.5 rounded-xl bg-white border border-slate-100 text-slate-700">
-                              <span className="font-bold text-blue-700">L: </span>{listening}
-                            </div>
-                          )}
-                          {speaking && (
-                            <div className="px-2.5 py-1.5 rounded-xl bg-white border border-slate-100 text-slate-700">
-                              <span className="font-bold text-emerald-700">S: </span>{speaking}
-                            </div>
-                          )}
-                          {reading && (
-                            <div className="px-2.5 py-1.5 rounded-xl bg-white border border-slate-100 text-slate-700">
-                              <span className="font-bold text-amber-700">R: </span>{reading}
-                            </div>
-                          )}
-                          {writing && (
-                            <div className="px-2.5 py-1.5 rounded-xl bg-white border border-slate-100 text-slate-700">
-                              <span className="font-bold text-fuchsia-700">W: </span>{writing}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
           </div>
 
-          {/* RIGHT 4 COLS: SCHEDULED CALENDAR */}
+          {/* RIGHT 4 COLS: DYNAMIC COLOR-CODED CALENDAR */}
           <div className="lg:col-span-4 space-y-5">
-            <div className="rounded-3xl bg-white p-5 shadow-2xs space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="text-sm font-extrabold text-slate-800">Scheduled</h3>
-                  <p className="text-[11px] font-semibold text-slate-400">{monthLabel}</p>
-                </div>
-                <Link
-                  href="/tutor/live-classes"
-                  className="px-3 py-1 rounded-full bg-indigo-50 hover:bg-indigo-100 text-indigo-600 text-[11px] font-bold transition"
-                >
-                  View all
-                </Link>
-              </div>
-              <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-bold text-slate-400">
-                {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => (
-                  <div key={i} className="py-1">{d}</div>
-                ))}
-                {Array.from({ length: firstDayOfMonth }, (_, i) => (
-                  <div key={`empty-${i}`} />
-                ))}
-                {Array.from({ length: daysInMonth }, (_, i) => {
-                  const day = i + 1;
-                  const isToday = day === todayDate;
-                  const weekday = new Date(year, month, day).getDay();
-                  const hasClass = weekday >= 1 && weekday <= 5;
-                  return (
-                    <div
-                      key={day}
-                      className={`relative py-1.5 rounded-full text-xs flex flex-col items-center justify-center ${
-                        isToday
-                          ? 'bg-slate-900 text-white font-extrabold shadow-xs'
-                          : hasClass
-                          ? 'text-slate-700 font-semibold hover:bg-indigo-50'
-                          : 'text-slate-400'
-                      }`}
-                    >
-                      <span>{day}</span>
-                      {hasClass && (
-                        <span className={`w-1 h-1 rounded-full mt-0.5 ${isToday ? 'bg-cyan-400' : 'bg-indigo-400'}`} />
-                      )}
+            {(() => {
+              const now = new Date();
+              const viewDate = new Date(now.getFullYear(), now.getMonth() + calendarMonthOffset, 1);
+              const year = viewDate.getFullYear();
+              const month = viewDate.getMonth();
+              const isCurrentMonth = year === now.getFullYear() && month === now.getMonth();
+              const todayDate = isCurrentMonth ? now.getDate() : -1;
+              const firstDayOfMonth = new Date(year, month, 1).getDay();
+              const daysInMonth = new Date(year, month + 1, 0).getDate();
+              const monthLabel = viewDate.toLocaleString('en-US', { month: 'long', year: 'numeric' });
+
+              return (
+                <div className="rounded-3xl bg-white border border-slate-200/70 p-5 shadow-2xs space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-extrabold text-slate-800">Scheduled</h3>
+                      <div className="flex items-center gap-1.5 mt-0.5">
+                        <button
+                          type="button"
+                          onClick={() => setCalendarMonthOffset((m) => m - 1)}
+                          className="px-1.5 py-0.5 rounded-md hover:bg-slate-100 text-slate-500 hover:text-slate-800 text-xs font-bold transition cursor-pointer"
+                          aria-label="Previous month"
+                        >
+                          ‹
+                        </button>
+                        <p className="text-[11px] font-bold text-slate-600 min-w-[95px] text-center">{monthLabel}</p>
+                        <button
+                          type="button"
+                          onClick={() => setCalendarMonthOffset((m) => m + 1)}
+                          className="px-1.5 py-0.5 rounded-md hover:bg-slate-100 text-slate-500 hover:text-slate-800 text-xs font-bold transition cursor-pointer"
+                          aria-label="Next month"
+                        >
+                          ›
+                        </button>
+                      </div>
                     </div>
-                  );
-                })}
-              </div>
-            </div>
+                    <Link
+                      href="/tutor/live-classes"
+                      className="px-3 py-1 rounded-full bg-indigo-50 hover:bg-indigo-100 text-indigo-600 text-[11px] font-bold transition shrink-0"
+                    >
+                      View all
+                    </Link>
+                  </div>
+
+                  <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-bold text-slate-400">
+                    {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => (
+                      <div key={i} className="py-1">{d}</div>
+                    ))}
+                    {Array.from({ length: firstDayOfMonth }, (_, i) => (
+                      <div key={`empty-${i}`} />
+                    ))}
+                    {Array.from({ length: daysInMonth }, (_, i) => {
+                      const day = i + 1;
+                      const isToday = day === todayDate;
+                      const toYmd = (val: any) => {
+                        if (!val) return '';
+                        const raw = String(val).trim();
+                        if (/^\d{4}-\d{2}-\d{2}/.test(raw)) return raw.slice(0, 10);
+                        const dt = new Date(raw);
+                        if (isNaN(dt.getTime())) return '';
+                        return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+                      };
+
+                      const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                      const dayEvent = calendarEvents.find((ev: any) => toYmd(ev.date || ev.startDate) === dateStr);
+                      const evType = String(dayEvent?.type || dayEvent?.category || '').toUpperCase();
+                      const isExam = evType.includes('EXAM') || evType.includes('TEST');
+
+                      const todayYmd = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+                      const matchedClasses = liveClassesList.filter((lc: any) => {
+                        const d = lc.scheduledStartTime || lc.scheduledAt || lc.startTime || lc.date || lc.createdAt;
+                        return toYmd(d) === dateStr;
+                      });
+                      const hasCompletedAttendance = attendanceRecords.some((ar: any) => {
+                        const d = ar.date || ar.sessionDate || ar.createdAt;
+                        return toYmd(d) === dateStr;
+                      });
+
+                      const isCompletedClass =
+                        hasCompletedAttendance ||
+                        matchedClasses.some((lc: any) => {
+                          const st = String(lc.status || '').toUpperCase();
+                          return ['COMPLETED', 'ENDED', 'FINISHED'].includes(st) || dateStr < todayYmd;
+                        });
+                      const isLiveOrUpcoming =
+                        dateStr >= todayYmd &&
+                        (matchedClasses.some((lc: any) => {
+                          const st = String(lc.status || '').toUpperCase();
+                          return st === 'LIVE' || !['COMPLETED', 'ENDED', 'FINISHED'].includes(st);
+                        }) ||
+                          evType.includes('CLASS') ||
+                          evType.includes('LIVE') ||
+                          evType.includes('SESSION'));
+
+                      const cellClass = isToday
+                        ? 'bg-indigo-600 text-white font-black shadow-sm ring-2 ring-indigo-200'
+                        : isLiveOrUpcoming
+                          ? 'bg-emerald-50 text-emerald-700 font-bold border border-emerald-200/70 hover:bg-emerald-100/80'
+                          : isCompletedClass
+                            ? 'bg-rose-50 text-rose-700 font-bold border border-rose-200/70 hover:bg-rose-100/80'
+                            : isExam
+                              ? 'bg-amber-50 text-amber-700 font-bold border border-amber-200/70'
+                              : 'bg-white text-slate-600 hover:bg-slate-50';
+
+                      const inner = (
+                        <>
+                          <span className="tabular-nums">{day}</span>
+                          {(isLiveOrUpcoming || isCompletedClass || isExam) && (
+                            <span
+                              className={`w-1 h-1 rounded-full mt-0.5 ${
+                                isToday ? 'bg-white' : isLiveOrUpcoming ? 'bg-emerald-500' : isCompletedClass ? 'bg-rose-500' : 'bg-amber-500'
+                              }`}
+                            />
+                          )}
+                        </>
+                      );
+
+                      return isLiveOrUpcoming || isCompletedClass || isToday ? (
+                        <Link
+                          key={day}
+                          href="/tutor/live-classes"
+                          title={dayEvent?.title || (isLiveOrUpcoming ? 'Live / Upcoming Class' : isCompletedClass ? 'Completed Class' : 'Today')}
+                          className={`relative py-1.5 rounded-xl text-xs flex flex-col items-center justify-center transition ${cellClass}`}
+                        >
+                          {inner}
+                        </Link>
+                      ) : (
+                        <div
+                          key={day}
+                          title={dayEvent?.title}
+                          className={`relative py-1.5 rounded-xl text-xs flex flex-col items-center justify-center ${cellClass}`}
+                        >
+                          {inner}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* 3-ITEM LEGEND */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-[10px] font-bold text-slate-500">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                      Live / Upcoming
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-rose-500" />
+                      Completed
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-amber-500" />
+                      Exam
+                    </span>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         </div>
+
+        {/* ─── 3. MORE TEACHING TOOLS (FULL WIDTH) ─── */}
+        <div className="rounded-3xl bg-white p-5 shadow-2xs space-y-3.5">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-extrabold text-slate-800">More Teaching Tools</h3>
+            <Link href="/tutor/batches" className="text-xs font-bold text-indigo-600 hover:underline">
+              All tools
+            </Link>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            <Link href="/tutor/live-classes" className="flex items-center gap-3 p-3 rounded-2xl bg-emerald-50/70 hover:bg-emerald-50 border border-emerald-100/80 transition">
+              <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                <Video className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-extrabold text-slate-900 truncate">Live Classes</p>
+                <p className="text-[11px] text-slate-500 truncate">Host studio sessions</p>
+              </div>
+            </Link>
+
+            <Link href="/tutor/attendance" className="flex items-center gap-3 p-3 rounded-2xl bg-sky-50/70 hover:bg-sky-50 border border-sky-100/80 transition">
+              <div className="w-9 h-9 rounded-xl bg-sky-600 text-white flex items-center justify-center shrink-0">
+                <CheckSquare className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-extrabold text-slate-900 truncate">Attendance</p>
+                <p className="text-[11px] text-slate-500 truncate">Mark student presence</p>
+              </div>
+            </Link>
+
+            <Link href="/tutor/assignments" className="flex items-center gap-3 p-3 rounded-2xl bg-amber-50/70 hover:bg-amber-50 border border-amber-100/80 transition">
+              <div className="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">
+                <ClipboardList className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-extrabold text-slate-900 truncate">Assignments</p>
+                <p className="text-[11px] text-slate-500 truncate">Grade submissions</p>
+              </div>
+            </Link>
+
+            <Link href="/tutor/curriculum" className="flex items-center gap-3 p-3 rounded-2xl bg-violet-50/70 hover:bg-violet-50 border border-violet-100/80 transition">
+              <div className="w-9 h-9 rounded-xl bg-violet-600 text-white flex items-center justify-center shrink-0">
+                <BookOpen className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-extrabold text-slate-900 truncate">Curriculum</p>
+                <p className="text-[11px] text-slate-500 truncate">Syllabus & modules</p>
+              </div>
+            </Link>
+
+            <Link href="/tutor/doubts" className="flex items-center gap-3 p-3 rounded-2xl bg-rose-50/70 hover:bg-rose-50 border border-rose-100/80 transition">
+              <div className="w-9 h-9 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0">
+                <MessageSquare className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-extrabold text-slate-900 truncate">Doubt Support</p>
+                <p className="text-[11px] text-slate-500 truncate">Reply to students</p>
+              </div>
+            </Link>
+          </div>
+        </div>
+
       </div>
     </div>
   );

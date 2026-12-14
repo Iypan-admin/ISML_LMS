@@ -29,6 +29,7 @@ export default function TutorDoubtsMessengerPage() {
   const [threads, setThreads] = useState<StudentThread[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeStudentId, setActiveStudentId] = useState<string>('');
+  const [mobileShowChat, setMobileShowChat] = useState(false);
   const [search, setSearch] = useState('');
   const [composer, setComposer] = useState('');
   const [isSending, setIsSending] = useState(false);
@@ -204,7 +205,7 @@ export default function TutorDoubtsMessengerPage() {
       {/* Messenger Split Body */}
       <div className="flex-1 flex min-h-0">
         {/* Left Student List */}
-        <div className="w-full sm:w-72 lg:w-80 border-r border-slate-200 flex flex-col bg-slate-50/50 shrink-0">
+        <div className={`${mobileShowChat ? 'hidden sm:flex' : 'flex'} w-full sm:w-72 lg:w-80 border-r border-slate-200 flex-col bg-slate-50/50 shrink-0`}>
           <div className="p-3 border-b border-slate-200 bg-white">
             <div className="relative">
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -232,7 +233,7 @@ export default function TutorDoubtsMessengerPage() {
                 return (
                   <button
                     key={th.studentId}
-                    onClick={() => setActiveStudentId(th.studentId)}
+                    onClick={() => { setActiveStudentId(th.studentId); setMobileShowChat(true); }}
                     className={`w-full text-left p-3.5 transition-colors flex items-start gap-3 ${
                       isActive ? 'bg-blue-50/80 border-l-4 border-l-[#0084FF]' : 'hover:bg-white'
                     }`}
@@ -257,7 +258,7 @@ export default function TutorDoubtsMessengerPage() {
         </div>
 
         {/* Right 1-on-1 Chat Window */}
-        <div className="flex-1 flex flex-col bg-[#F0F4F8] min-w-0">
+        <div className={`${mobileShowChat ? 'flex' : 'hidden sm:flex'} flex-1 flex-col bg-[#F0F4F8] min-w-0`}>
           {!activeThread ? (
             <div className="flex-1 flex flex-col items-center justify-center text-center p-6 text-slate-400">
               <MessageSquare className="w-10 h-10 mb-2 text-slate-300" />
@@ -267,6 +268,14 @@ export default function TutorDoubtsMessengerPage() {
             <>
               <div className="px-5 py-3 bg-white border-b border-slate-200 flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setMobileShowChat(false)}
+                    className="sm:hidden p-1.5 -ml-1 rounded-lg text-slate-600 hover:bg-slate-100"
+                    aria-label="Back to students"
+                  >
+                    ←
+                  </button>
                   <div className="w-8 h-8 rounded-full bg-[#0084FF] text-white font-bold text-xs flex items-center justify-center">
                     <User className="w-4 h-4" />
                   </div>

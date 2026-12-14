@@ -92,8 +92,13 @@ interface CourseItem {
   status?: string;
   tenantId?: string | null;
   collegeId?: string | null;
+  totalSessions?: number | null;
+  sessionsCount?: number | null;
+  batches?: Array<{ id?: string; name?: string; totalSessions?: number | null; sessionsCount?: number | null }> | null;
   language?: { name?: string | null; code?: string | null } | null;
 }
+
+type BuilderTab = 'PLANNER' | 'LSRW' | 'RESOURCES';
 
 const LSRW_KINDS: LsrwSkillType[] = ['LISTENING', 'READING', 'WRITING', 'SPEAKING'];
 
@@ -486,21 +491,36 @@ export default function AcademicManagerCurriculumPage() {
   const [conceptDbId, setConceptDbId] = useState<string | undefined>(undefined);
   const [deletedLsrwIds, setDeletedLsrwIds] = useState<string[]>([]);
   const [previewMode, setPreviewMode] = useState<boolean>(false);
+  const [activeTab, setActiveTab] = useState<BuilderTab>('PLANNER');
+  const [manualSessionTarget, setManualSessionTarget] = useState<number>(0);
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [savedToast, setSavedToast] = useState('');
   const [draftSavedAt, setDraftSavedAt] = useState<string>('');
   const [extraSessionNumbers, setExtraSessionNumbers] = useState<number[]>([]);
+  useEffect(() => {
+    if (!selectedCourseId || !selectedLevel) {
+      setManualSessionTarget(0);
+      return;
+    }
+    try {
+      const saved = localStorage.getItem(`isml_session_target_${selectedCourseId}_${selectedLevel}`);
+      setManualSessionTarget(saved ? Math.max(1, Number(saved) || 0) : 0);
+    } catch {
+      setManualSessionTarget(0);
+    }
+  }, [selectedCourseId, selectedLevel]);
+
+  const [syllabusOverview, setSyllabusOverview] = useState<string>('');
+  const [syllabusModules, setSyllabusModules] = useState<Array<{ id: string; title: string; subTopics: string[] }>>([]);
+  const [syllabusSaved, setSyllabusSaved] = useState<boolean>(false);
   const hydratedRef = useRef<boolean>(false);
 
   useEffect(() => {
     fastFetch('/api/portals/courses', (json) => {
       if (json?.status === 'success' && Array.isArray(json.data)) {
         setCourses(json.data);
-        if (json.data.length > 0 && !selectedCourseId) {
-          setSelectedCourseId(json.data[0].id);
-        }
       }
       setLoading(false);
     });
@@ -515,7 +535,7 @@ export default function AcademicManagerCurriculumPage() {
   }, [courses, isOverall, selectedCollegeId]);
 
   const activeCourse = useMemo(
-    () => filteredCourses.find((c) => c.id === selectedCourseId) || filteredCourses[0] || null,
+    () => (selectedCourseId ? filteredCourses.find((c) => c.id === selectedCourseId) || null : null),
     [filteredCourses, selectedCourseId]
   );
 
@@ -558,10 +578,99 @@ export default function AcademicManagerCurriculumPage() {
     ? `isml_curriculum_draft_${activeCourse.id}_${selectedLevel}`
     : '';
 
+  const syllabusStorageKey = activeCourse?.id
+    ? `isml_syllabus_${activeCourse.id}_${selectedLevel}`
+    : '';
+
+  const syllabusModulesStorageKey = activeCourse?.id
+    ? `isml_syllabus_modules_${activeCourse.id}_${selectedLevel}`
+    : '';
+
+  useEffect(() => {
+    if (!syllabusStorageKey) {
+      setSyllabusOverview('');
+      return;
+    }
+    try {
+      const saved = localStorage.getItem(syllabusStorageKey);
+      setSyllabusOverview(saved ?? '');
+    } catch {
+      setSyllabusOverview('');
+    }
+  }, [syllabusStorageKey]);
+
+  useEffect(() => {
+    if (!syllabusModulesStorageKey) {
+      setSyllabusModules([]);
+      return;
+    }
+    try {
+      const saved = localStorage.getItem(syllabusModulesStorageKey);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setSyllabusModules(parsed);
+          return;
+        }
+      }
+      if (levelSessions.length > 0) {
+        const fromDb = levelSessions.map((s: any, idx: number) => {
+          let subTopics: string[] = [];
+          try {
+            const c = typeof s.content === 'string' && s.content.trim().startsWith('{') ? JSON.parse(s.content) : null;
+            if (Array.isArray(c?.subTopics)) subTopics = c.subTopics.map(String);
+          } catch {}
+          return {
+            id: s.id || `mod-${idx + 1}`,
+            title: s.sessionTitle || s.title || `Module ${idx + 1}`,
+            subTopics,
+          };
+        });
+        setSyllabusModules(fromDb);
+      } else {
+        setSyllabusModules([]);
+      }
+    } catch {
+      setSyllabusModules([]);
+    }
+  }, [syllabusModulesStorageKey]);
+
+  const handleSaveSyllabus = () => {
+    if (!syllabusStorageKey && !syllabusModulesStorageKey) return;
+    try {
+      if (syllabusStorageKey) {
+        localStorage.setItem(syllabusStorageKey, syllabusOverview);
+      }
+      if (syllabusModulesStorageKey) {
+        localStorage.setItem(syllabusModulesStorageKey, JSON.stringify(syllabusModules));
+      }
+      setSyllabusSaved(true);
+      setTimeout(() => setSyllabusSaved(false), 2000);
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const detectedTotalSessions = useMemo(() => {
+    const raw =
+      activeCourse?.totalSessions ??
+      activeCourse?.sessionsCount ??
+      activeCourse?.batches?.find((b) => (b.totalSessions ?? b.sessionsCount ?? 0) > 0)?.totalSessions ??
+      activeCourse?.batches?.find((b) => (b.sessionsCount ?? 0) > 0)?.sessionsCount ??
+      0;
+    return Math.max(0, Number(raw) || 0, manualSessionTarget);
+  }, [activeCourse, manualSessionTarget]);
+
   const sessionNumbers = useMemo(() => {
+    if (manualSessionTarget > 0) {
+      return Array.from({ length: manualSessionTarget }, (_, i) => i + 1);
+    }
     const set = new Set<number>(levelSessions.map((s) => s.sessionNumber));
     set.add(1);
     set.add(activeSessionNumber);
+    for (let i = 1; i <= detectedTotalSessions; i += 1) {
+      set.add(i);
+    }
     for (const n of extraSessionNumbers) set.add(n);
     if (draftStorageKey) {
       try {
@@ -576,7 +685,7 @@ export default function AcademicManagerCurriculumPage() {
       } catch {}
     }
     return Array.from(set).sort((a, b) => a - b);
-  }, [levelSessions, activeSessionNumber, extraSessionNumbers, draftStorageKey]);
+  }, [levelSessions, activeSessionNumber, detectedTotalSessions, extraSessionNumbers, draftStorageKey]);
 
   // Hydrate blocks for active (level, sessionNumber) — prefer localStorage draft if present
   useEffect(() => {
@@ -928,119 +1037,193 @@ export default function AcademicManagerCurriculumPage() {
   };
 
   return (
-    <div className="bg-[#F7F6FB] -m-4 sm:-m-6 p-4 sm:p-5 min-h-screen space-y-4 pb-16 font-sans">
-      {/* 1. Top Studio Header */}
-      <header className="bg-white px-4 py-3 rounded-2xl border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3 flex-wrap">
+    <div className="bg-[#F8FAFC] -m-4 sm:m-0 w-[calc(100%+2rem)] sm:w-full min-h-screen space-y-3 pb-20 font-sans">
+      {/* 1. Compact Royal-Navy Header */}
+      <header className="bg-gradient-to-r from-[#071730] via-[#0B2447] to-[#0044AA] text-white px-4 py-3.5 sm:rounded-2xl shadow-sm space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <BookOpen className="w-5 h-5 text-[#0052CC]" />
-            <span className="text-sm font-black text-[#0B2447]">Curriculum Studio</span>
+            <BookOpen className="w-4 h-4 text-sky-300" />
+            <span className="text-sm font-black tracking-tight">Curriculum Builder</span>
+            {detectedTotalSessions > 0 && (
+              <span className="px-2 py-0.5 rounded-full bg-white/15 text-[10px] font-bold text-sky-100">
+                {detectedTotalSessions} Sessions Synced
+              </span>
+            )}
           </div>
-          {!loading && filteredCourses.length > 0 && (
-            <>
-              <select
-                value={activeCourse?.id || ''}
-                onChange={(e) => setSelectedCourseId(e.target.value)}
-                className="w-full sm:w-auto px-3 py-1.5 rounded-xl border border-slate-300 bg-slate-50 text-xs font-bold text-[#0B2447] focus:outline-none focus:border-[#0052CC]"
-              >
-                {filteredCourses.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.code} — {c.name}
-                  </option>
-                ))}
-              </select>
-              <select
-                value={selectedLevel}
-                onChange={(e) => {
-                  setSelectedLevel(e.target.value);
-                  setActiveSessionNumber(1);
-                }}
-                className="px-3 py-1.5 rounded-xl border border-slate-300 bg-slate-50 text-xs font-extrabold text-[#0052CC] focus:outline-none focus:border-[#0052CC]"
-              >
-                <option value="">Select Your Level</option>
-                <optgroup label="English / French / German / Spanish">
-                  <option value="A1">Level A1 — Beginner</option>
-                  <option value="A2">Level A2 — Elementary</option>
-                  <option value="B1">Level B1 — Intermediate</option>
-                  <option value="B2">Level B2 — Upper Intermediate</option>
-                  <option value="C1">Level C1 — Advanced</option>
-                  <option value="C2">Level C2 — Mastery</option>
-                </optgroup>
-                <optgroup label="Japanese (JLPT)">
-                  <option value="N5">Japanese N5 — Beginner</option>
-                  <option value="N4">Japanese N4 — Elementary</option>
-                  <option value="N3">Japanese N3 — Intermediate</option>
-                  <option value="N2">Japanese N2 — Pre-Advanced</option>
-                  <option value="N1">Japanese N1 — Advanced</option>
-                </optgroup>
-                <optgroup label="Korean (TOPIK)">
-                  <option value="TOPIK 1">Korean TOPIK 1 — Beginner</option>
-                  <option value="TOPIK 2">Korean TOPIK 2 — Elementary</option>
-                  <option value="TOPIK 3">Korean TOPIK 3 — Intermediate</option>
-                  <option value="TOPIK 4">Korean TOPIK 4 — Upper Intermediate</option>
-                  <option value="TOPIK 5">Korean TOPIK 5 — Advanced</option>
-                  <option value="TOPIK 6">Korean TOPIK 6 — Mastery</option>
-                </optgroup>
-              </select>
+          <div className="flex items-center gap-2 flex-wrap">
+            {draftSavedAt && !savedToast && (
+              <span className="text-[11px] font-semibold text-sky-200/80">
+                Draft ({draftSavedAt})
+              </span>
+            )}
+            {savedToast && (
+              <span className="px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-300/40 text-emerald-100 text-xs font-bold flex items-center gap-1">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                {savedToast}
+              </span>
+            )}
+            {errorMsg && <span className="text-xs font-bold text-rose-200">{errorMsg}</span>}
+            <button
+              type="button"
+              onClick={() => setPreviewMode(!previewMode)}
+              className={`px-2.5 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1 cursor-pointer transition ${
+                previewMode
+                  ? 'bg-white text-[#0B2447] border-white'
+                  : 'bg-white/10 text-white border-white/20 hover:bg-white/20'
+              }`}
+            >
+              {previewMode ? <Edit3 className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+              <span className="hidden sm:inline">{previewMode ? 'Editor' : 'Preview'}</span>
+            </button>
+            <button
+              type="button"
+              disabled={submitting || !activeCourse}
+              onClick={() => saveCurrentSession(false)}
+              className="px-3 py-1.5 rounded-xl bg-white text-[#0044AA] hover:bg-sky-50 disabled:opacity-60 text-xs font-extrabold cursor-pointer shadow-xs"
+            >
+              {submitting ? 'Saving...' : 'Save Session'}
+            </button>
+          </div>
+        </div>
+
+        {!loading && filteredCourses.length > 0 && (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <select
+              value={selectedCourseId}
+              onChange={(e) => {
+                setSelectedCourseId(e.target.value);
+                setSelectedLevel('');
+              }}
+              className="w-full px-3 py-1.5 rounded-xl border border-white/30 bg-white text-xs font-bold text-slate-900 shadow-xs focus:outline-none focus:ring-2 focus:ring-sky-300"
+            >
+              <option value="">Select Your Course</option>
+              {filteredCourses.map((c) => (
+                <option key={c.id} value={c.id} className="text-slate-900">
+                  {c.code} — {c.name}
+                </option>
+              ))}
+            </select>
+            <select
+              value={selectedLevel}
+              disabled={!selectedCourseId}
+              onChange={(e) => {
+                setSelectedLevel(e.target.value);
+                setActiveSessionNumber(1);
+              }}
+              className="w-full px-3 py-1.5 rounded-xl border border-white/30 bg-white disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed text-xs font-extrabold text-slate-900 shadow-xs focus:outline-none focus:ring-2 focus:ring-sky-300"
+            >
+              <option value="" className="text-slate-900">Select Your Level</option>
+              <optgroup label="English / French / German / Spanish" className="text-slate-900">
+                <option value="A1">Level A1 — Beginner</option>
+                <option value="A2">Level A2 — Elementary</option>
+                <option value="B1">Level B1 — Intermediate</option>
+                <option value="B2">Level B2 — Upper Intermediate</option>
+                <option value="C1">Level C1 — Advanced</option>
+                <option value="C2">Level C2 — Mastery</option>
+              </optgroup>
+              <optgroup label="Japanese (JLPT)" className="text-slate-900">
+                <option value="N5">Japanese N5 — Beginner</option>
+                <option value="N4">Japanese N4 — Elementary</option>
+                <option value="N3">Japanese N3 — Intermediate</option>
+                <option value="N2">Japanese N2 — Pre-Advanced</option>
+                <option value="N1">Japanese N1 — Advanced</option>
+              </optgroup>
+              <optgroup label="Korean (TOPIK)" className="text-slate-900">
+                <option value="TOPIK 1">Korean TOPIK 1 — Beginner</option>
+                <option value="TOPIK 2">Korean TOPIK 2 — Elementary</option>
+                <option value="TOPIK 3">Korean TOPIK 3 — Intermediate</option>
+                <option value="TOPIK 4">Korean TOPIK 4 — Upper Intermediate</option>
+                <option value="TOPIK 5">Korean TOPIK 5 — Advanced</option>
+                <option value="TOPIK 6">Korean TOPIK 6 — Mastery</option>
+              </optgroup>
+            </select>
+            <div className="flex items-center gap-1.5">
               <select
                 value={activeSessionNumber}
                 onChange={(e) => setActiveSessionNumber(Number(e.target.value))}
-                disabled={sessionsLoading}
-                className="px-3 py-1.5 rounded-xl border border-slate-300 bg-slate-50 text-xs font-extrabold text-[#0B2447] focus:outline-none focus:border-[#0052CC]"
+                disabled={sessionsLoading || !selectedCourseId || !selectedLevel}
+                className="flex-1 px-3 py-1.5 rounded-xl border border-white/30 bg-white disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed text-xs font-extrabold text-slate-900 shadow-xs focus:outline-none focus:ring-2 focus:ring-sky-300"
               >
                 {sessionNumbers.map((num) => (
-                  <option key={num} value={num}>
+                  <option key={num} value={num} className="text-slate-900">
                     Session {num}
                   </option>
                 ))}
               </select>
-              <button
-                type="button"
-                onClick={handleAddSession}
-                className="px-2.5 py-1.5 rounded-xl border border-dashed border-[#0052CC] bg-blue-50/60 hover:bg-blue-100 text-[#0052CC] text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Add Session</span>
-              </button>
-            </>
-          )}
-        </div>
-
-        <div className="flex items-center gap-2 flex-wrap">
-          {draftSavedAt && !savedToast && (
-            <span className="text-[11px] font-semibold text-slate-400">
-              Draft auto-saved ({draftSavedAt})
-            </span>
-          )}
-          {savedToast && (
-            <span className="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold flex items-center gap-1">
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              {savedToast}
-            </span>
-          )}
-          {errorMsg && <span className="text-xs font-bold text-rose-600">{errorMsg}</span>}
-          <button
-            type="button"
-            onClick={() => setPreviewMode(!previewMode)}
-            className={`px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 cursor-pointer transition ${
-              previewMode
-                ? 'bg-[#0B2447] text-white border-[#0B2447]'
-                : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
-            }`}
-          >
-            {previewMode ? <Edit3 className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-            <span>{previewMode ? 'Back to Editor' : 'Preview Session'}</span>
-          </button>
-          <button
-            type="button"
-            disabled={submitting || !activeCourse}
-            onClick={() => saveCurrentSession(false)}
-            className="px-3.5 py-1.5 rounded-xl bg-[#0052CC] hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-extrabold cursor-pointer shadow-xs"
-          >
-            {submitting ? 'Saving...' : 'Save Session'}
-          </button>
-        </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-bold text-sky-100 whitespace-nowrap">Sessions:</span>
+              <input
+                type="number"
+                min={1}
+                max={100}
+                value={manualSessionTarget || detectedTotalSessions || sessionNumbers.length}
+                onChange={(e) => {
+                  const val = Math.max(1, Math.min(100, Number(e.target.value) || 1));
+                  setManualSessionTarget(val);
+                  if (activeCourse?.id && selectedLevel) {
+                    try { localStorage.setItem(`isml_session_target_${activeCourse.id}_${selectedLevel}`, String(val)); } catch {}
+                  }
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    e.currentTarget.blur();
+                    saveCurrentSession(false);
+                  }
+                }}
+                placeholder="Sessions"
+                disabled={!selectedCourseId || !selectedLevel}
+                className="w-20 px-2.5 py-1.5 rounded-xl border border-white/30 bg-white disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed text-xs font-extrabold text-slate-900 text-center shadow-xs focus:outline-none focus:ring-2 focus:ring-sky-300"
+              />
+            </div>
+          </div>
+        )}
       </header>
+
+      {/* 2. Mobile-First 3-Tab Switcher */}
+      {!loading && filteredCourses.length > 0 && (
+        <div className="px-3 sm:px-0">
+          <div className="grid grid-cols-3 gap-1.5 p-1 bg-white rounded-2xl border border-slate-200/80 shadow-xs">
+            <button
+              type="button"
+              onClick={() => setActiveTab('LSRW')}
+              className={`py-2 px-1.5 rounded-xl text-[11px] sm:text-xs font-extrabold transition cursor-pointer flex items-center justify-center gap-1 whitespace-nowrap ${
+                activeTab === 'LSRW'
+                  ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                  : 'text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              <Headphones className="w-3.5 h-3.5 shrink-0" />
+              <span>Syllabus</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('PLANNER')}
+              className={`py-2 px-1.5 rounded-xl text-[11px] sm:text-xs font-extrabold transition cursor-pointer flex items-center justify-center gap-1 whitespace-nowrap ${
+                activeTab === 'PLANNER'
+                  ? 'bg-[#EBF2FF] text-[#0044AA] border border-blue-200'
+                  : 'text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              <Layers className="w-3.5 h-3.5 shrink-0" />
+              <span>Planner</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('RESOURCES')}
+              className={`py-2 px-1.5 rounded-xl text-[11px] sm:text-xs font-extrabold transition cursor-pointer flex items-center justify-center gap-1 whitespace-nowrap ${
+                activeTab === 'RESOURCES'
+                  ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                  : 'text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              <FileAudio className="w-3.5 h-3.5 shrink-0" />
+              <span>Resources</span>
+            </button>
+          </div>
+        </div>
+      )}
 
       {loading ? (
         <div className="bg-white p-8 rounded-2xl border border-slate-200 text-center text-xs font-semibold text-slate-500">
@@ -1050,9 +1233,22 @@ export default function AcademicManagerCurriculumPage() {
         <div className="bg-white p-8 rounded-2xl border border-slate-200 text-center text-xs font-semibold text-slate-500">
           No published courses found for this campus scope.
         </div>
+      ) : !selectedCourseId || !selectedLevel ? (
+        <div className="mx-3 sm:mx-0 bg-white p-8 rounded-2xl border border-blue-200/80 text-center space-y-2 shadow-xs">
+          <p className="text-sm font-extrabold text-[#0B2447]">
+            {!selectedCourseId ? 'Select Your Course to Continue' : 'Select Your Level to Continue'}
+          </p>
+          <p className="text-xs text-slate-500">
+            {!selectedCourseId
+              ? 'Please choose a course from "Select Your Course" above first, then select a level.'
+              : 'Please choose a level from "Select Your Level" above to access Syllabus, Session Planner, and Other Resources.'}
+          </p>
+        </div>
       ) : (
-        <div className="space-y-6">
-          {/* Part 1: Full-Width Block Builder Canvas + Right + Blocks Palette */}
+        <div className="space-y-4 px-3 sm:px-0">
+          {/* Tab 1: Session Planner */}
+          {activeTab === 'PLANNER' && (
+          <>
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
             {/* Center Canvas (Full 9 cols) */}
             <main className="lg:col-span-9 space-y-4">
@@ -1375,18 +1571,61 @@ export default function AcademicManagerCurriculumPage() {
                 </div>
               </div>
             ))}
+
+            <div className="space-y-1.5 pt-2 border-t border-slate-100">
+              <p className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">LSRW &amp; Session Files</p>
+              <a
+                href="#planner-lsrw-section"
+                className="w-full px-3 py-2 rounded-xl border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100/70 text-indigo-800 text-xs font-bold flex items-center justify-between transition"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <Headphones className="w-3.5 h-3.5" />
+                  <span>LSRW Practice</span>
+                </span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </a>
+              <label className="w-full px-3 py-2 rounded-xl border border-dashed border-amber-300 bg-amber-50/60 hover:bg-amber-100/60 text-amber-900 text-xs font-bold flex items-center justify-between cursor-pointer transition">
+                <span className="inline-flex items-center gap-2">
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>Upload PDF / File</span>
+                </span>
+                <Plus className="w-3.5 h-3.5" />
+                <input
+                  type="file"
+                  accept="application/pdf,.ppt,.pptx,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,audio/*,video/*,image/*"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    const fd = new FormData();
+                    fd.append('file', file);
+                    try {
+                      const res = await fetch('/api/portals/upload', { method: 'POST', body: fd, credentials: 'include' });
+                      const data = await res.json();
+                      const url = data?.url || data?.data?.url || '';
+                      if (url) {
+                        addBlock('AUDIO_PDF');
+                      }
+                    } catch {
+                      // ignore upload error
+                    }
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+            </div>
           </aside>
         </div>
 
-        {/* Part 2: Dedicated 4-Card LSRW Practice Section */}
-        <section className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 space-y-4">
+        {/* Per-Session LSRW Editor (moved into Session Planner) */}
+        <section id="planner-lsrw-section" className="scroll-mt-20 bg-white rounded-2xl border border-slate-200/80 shadow-xs p-4 sm:p-5 space-y-4">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div>
               <h2 className="text-sm font-black text-[#0B2447] uppercase tracking-wider">
-                Part 2 — LSRW Practice &amp; Application
+                LSRW Practice &amp; Application — Session {activeSessionNumber}
               </h2>
               <p className="text-xs text-slate-500">
-                Add multiple Listening, Reading, Writing &amp; Speaking practices for Session {activeSessionNumber}.
+                Add Listening, Speaking, Reading &amp; Writing practices for Session {activeSessionNumber}.
               </p>
             </div>
           </div>
@@ -1402,116 +1641,140 @@ export default function AcademicManagerCurriculumPage() {
                 <div key={sk} className={`rounded-2xl border p-4 space-y-3 ${meta.cardClass}`}>
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <span
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-extrabold ${meta.badgeClass}`}
-                      >
-                        <Icon className="w-3.5 h-3.5" />
-                        <span>{meta.label}</span>
-                      </span>
-                      {populatedCount > 0 && (
-                        <span className="text-[10px] font-extrabold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">
-                          {populatedCount} Ready
-                        </span>
-                      )}
+                      <Icon className="w-4 h-4" />
+                      <div>
+                        <p className="text-xs font-black uppercase tracking-wider">{meta.label}</p>
+                        <p className="text-[11px] opacity-80">
+                          {populatedCount} {populatedCount === 1 ? 'task' : 'tasks'}
+                        </p>
+                      </div>
                     </div>
                     {!previewMode && (
                       <button
                         type="button"
                         onClick={() => addLsrwItem(sk)}
-                        className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:border-[#0052CC] text-[#0052CC] text-[11px] font-bold flex items-center gap-1 cursor-pointer transition"
+                        className="px-2.5 py-1 rounded-lg bg-white/90 hover:bg-white border border-current/20 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
                       >
                         <Plus className="w-3 h-3" />
-                        <span>Add {meta.label} Practice</span>
+                        <span>Add</span>
                       </button>
                     )}
                   </div>
 
                   <div className="space-y-3">
                     {items.map((draft, idx) => (
-                      <div key={draft.localKey} className="p-3 rounded-xl bg-white border border-slate-200 space-y-2.5">
-                        <div className="flex items-center justify-between">
-                          <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                      <div
+                        key={draft.localKey}
+                        className="rounded-xl bg-white/90 border border-slate-200/90 p-3 space-y-2.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-extrabold text-slate-500 uppercase">
                             {meta.label} #{idx + 1}
                           </span>
                           {!previewMode && (items.length > 1 || isLsrwPopulated(draft) || draft.dbId) && (
                             <button
                               type="button"
                               onClick={() => removeLsrwItem(sk, draft.localKey)}
-                              className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
-                              title="Remove item"
+                              className="text-rose-600 hover:text-rose-700 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
                             >
-                              <Trash2 className="w-3.5 h-3.5" />
+                              <Trash2 className="w-3 h-3" />
+                              <span>Remove</span>
                             </button>
                           )}
                         </div>
 
                         {previewMode ? (
-                          <div className="space-y-2">
-                            {draft.content && (
+                          <div className="space-y-2 text-xs text-slate-700">
+                            {draft.content ? (
                               <div
-                                className="text-xs text-slate-800 [&_h1]:text-base [&_h1]:font-black [&_h2]:text-sm [&_h2]:font-extrabold [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5"
+                                className="prose prose-xs max-w-none"
                                 dangerouslySetInnerHTML={{ __html: draft.content }}
                               />
+                            ) : (
+                              <p className="text-slate-400 italic">No instructions added.</p>
                             )}
-                            {draft.speakingPrompt && (
-                              <div className="p-2 rounded-lg bg-violet-50 border border-violet-200 text-xs text-violet-900">
-                                <strong>AI Speaking Prompt:</strong> {draft.speakingPrompt}
-                              </div>
+                            {draft.fileUrl && (
+                              <a
+                                href={draft.fileUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1 text-[#0052CC] font-bold underline"
+                              >
+                                <FileAudio className="w-3 h-3" />
+                                <span>{draft.fileName || 'Attachment'}</span>
+                              </a>
                             )}
-                            <div className="flex items-center gap-3 flex-wrap">
-                              {draft.fileUrl && renderSmartFilePreview(draft.fileUrl, draft.fileName)}
-                              {draft.assignmentLink && (
-                                <a
-                                  href={draft.assignmentLink}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 text-[#0052CC] text-xs font-bold"
-                                >
-                                  <span>Open Assignment</span>
-                                  <ExternalLink className="w-3 h-3" />
-                                </a>
-                              )}
-                            </div>
+                            {draft.assignmentLink && (
+                              <p className="text-[11px] text-slate-600">
+                                Link: <span className="font-semibold">{draft.assignmentLink}</span>
+                              </p>
+                            )}
+                            {sk === 'SPEAKING' && draft.speakingPrompt && (
+                              <p className="text-[11px] text-violet-800 bg-violet-50 rounded-lg p-2">
+                                AI Prompt: {draft.speakingPrompt}
+                              </p>
+                            )}
                           </div>
                         ) : (
                           <>
-                            <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/50 p-2.5">
-                              {draft.fileUrl ? (
-                                renderSmartFilePreview(draft.fileUrl, draft.fileName, () =>
-                                  updateLsrwItem(sk, draft.localKey, { fileName: '', fileUrl: '' })
-                                )
-                              ) : (
-                                <label className="flex items-center justify-between gap-2 cursor-pointer text-xs text-slate-600">
-                                  <span className="truncate font-medium">
-                                    {draft.uploading
-                                      ? `Uploading ${draft.fileName}...`
-                                      : `Drop or click to upload ${meta.label} file (Audio, Video, PDF, Docs, Image)`}
-                                  </span>
-                                  <Upload className="w-4 h-4 text-[#0052CC] shrink-0" />
-                                  <input
-                                    type="file"
-                                    accept={ACCEPTED_MEDIA_DOCS}
-                                    className="hidden"
-                                    onChange={(e) => {
-                                      const f = e.target.files?.[0];
-                                      if (f) handleLsrwFileUpload(sk, draft.localKey, f);
-                                    }}
-                                  />
-                                </label>
-                              )}
-                            </div>
+                            {(sk === 'LISTENING' || sk === 'READING') && (
+                              <div className="flex items-center gap-2 flex-wrap">
+                                {draft.fileUrl ? (
+                                  <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-slate-100 text-[11px] font-semibold text-slate-700">
+                                    <FileAudio className="w-3 h-3" />
+                                    <span className="truncate max-w-[180px]">{draft.fileName || 'Uploaded file'}</span>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        updateLsrwItem(sk, draft.localKey, { fileName: '', fileUrl: '' })
+                                      }
+                                      className="text-rose-600 hover:text-rose-700 cursor-pointer"
+                                    >
+                                      <X className="w-3 h-3" />
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <label className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-[11px] font-bold text-slate-700 inline-flex items-center gap-1.5 cursor-pointer">
+                                    <Upload className="w-3 h-3" />
+                                    <span>
+                                      {draft.uploading
+                                        ? 'Uploading...'
+                                        : sk === 'LISTENING'
+                                          ? 'Upload Audio'
+                                          : 'Upload Reading PDF/Doc'}
+                                    </span>
+                                    <input
+                                      type="file"
+                                      accept={sk === 'LISTENING' ? 'audio/*' : '.pdf,.doc,.docx,image/*'}
+                                      className="hidden"
+                                      disabled={draft.uploading}
+                                      onChange={(e) => {
+                                        const f = e.target.files?.[0];
+                                        if (f) handleLsrwFileUpload(sk, draft.localKey, f);
+                                      }}
+                                    />
+                                  </label>
+                                )}
+                              </div>
+                            )}
 
                             <RichTextEditor
                               value={draft.content}
                               onChange={(html) => updateLsrwItem(sk, draft.localKey, { content: html })}
-                              placeholder={`Add ${meta.label.toLowerCase()} instructions, transcript, or passage...`}
+                              placeholder={
+                                sk === 'LISTENING'
+                                  ? 'Listening instructions / transcript...'
+                                  : sk === 'READING'
+                                    ? 'Reading passage or comprehension questions...'
+                                    : sk === 'WRITING'
+                                      ? 'Writing prompt & rubric...'
+                                      : 'Speaking exercise instructions...'
+                              }
                             />
 
                             <div>
                               <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                                {sk === 'WRITING'
-                                  ? 'Student Submission / Assignment Link'
-                                  : 'Assignment Link (Optional)'}
+                                Assignment / Practice Link (optional)
                               </label>
                               <input
                                 type="url"
@@ -1549,8 +1812,306 @@ export default function AcademicManagerCurriculumPage() {
             })}
           </div>
         </section>
+          </>
+          )}
 
-        {/* Bottom Action Bar */}
+        {/* Tab 2: Overall Level Syllabus Blueprint Editor */}
+        {activeTab === 'LSRW' && (
+        <section className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-4 sm:p-5 space-y-4">
+          <div className="rounded-xl border border-slate-200/90 bg-slate-50/70 p-4 space-y-1">
+            <h2 className="text-sm sm:text-base font-black text-[#0B2447]">
+              {activeCourse?.name || 'Course'} — {selectedLevel || 'Level'} Overall Syllabus
+            </h2>
+            <p className="text-xs text-slate-600">
+              Maintain the overall level syllabus blueprint (units, grammar, vocabulary, and learning outcomes).
+            </p>
+          </div>
+
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-blue-300 bg-blue-50/40 p-3">
+              <div className="min-w-0">
+                <p className="text-xs font-extrabold text-[#0B2447]">Upload Syllabus PDF (Optional)</p>
+                <p className="text-[11px] text-slate-500">Attach a PDF directly instead of typing manually.</p>
+              </div>
+              <label className="px-3 py-1.5 rounded-xl bg-white border border-blue-200 hover:bg-blue-50 text-[#0052CC] text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shrink-0">
+                <Upload className="w-3.5 h-3.5" />
+                <span>Upload PDF</span>
+                <input
+                  type="file"
+                  accept="application/pdf"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    const fd = new FormData();
+                    fd.append('file', file);
+                    try {
+                      const res = await fetch('/api/portals/upload', { method: 'POST', body: fd, credentials: 'include' });
+                      const data = await res.json();
+                      const url = data?.url || data?.data?.url || '';
+                      if (url) {
+                        setSyllabusOverview((prev) => `${prev ? prev + '\n\n' : ''}Syllabus PDF: ${file.name} (${url})`);
+                      }
+                    } catch {
+                      // ignore upload error
+                    }
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+            </div>
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <p className="text-xs font-extrabold text-[#0B2447]">
+                Syllabus Modules ({syllabusModules.length})
+              </p>
+              <button
+                type="button"
+                onClick={() =>
+                  setSyllabusModules((prev) => [
+                    ...prev,
+                    { id: `mod-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, title: '', subTopics: [''] },
+                  ])
+                }
+                className="px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 hover:bg-blue-100 text-[#0052CC] text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 transition"
+              >
+                <span>+ Add Module</span>
+              </button>
+            </div>
+
+            {syllabusModules.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-6 text-center text-xs text-slate-500">
+                No modules added yet. Click <span className="font-bold text-[#0052CC]">+ Add Module</span> to start building the syllabus.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {syllabusModules.map((mod, modIdx) => {
+                  const pastelAccents = [
+                    'bg-blue-50/40 border-blue-200/80',
+                    'bg-emerald-50/40 border-emerald-200/80',
+                    'bg-violet-50/40 border-violet-200/80',
+                    'bg-amber-50/40 border-amber-200/80',
+                  ];
+                  const accentClass = pastelAccents[modIdx % pastelAccents.length];
+                  return (
+                    <div key={mod.id} className={`rounded-xl border p-3.5 sm:p-4 space-y-3 ${accentClass}`}>
+                      <div className="flex items-center gap-2">
+                        <span className="text-[11px] font-black uppercase tracking-wider text-slate-500 shrink-0">
+                          Module {modIdx + 1}
+                        </span>
+                        <input
+                          type="text"
+                          value={mod.title}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setSyllabusModules((prev) =>
+                              prev.map((m) => (m.id === mod.id ? { ...m, title: val } : m))
+                            );
+                          }}
+                          placeholder="Module Title (e.g., Greetings & Introductions)"
+                          className="flex-1 min-w-0 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs sm:text-sm font-bold text-[#0B2447] focus:outline-none focus:border-[#0052CC]"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSyllabusModules((prev) => prev.filter((m) => m.id !== mod.id))
+                          }
+                          title="Remove Module"
+                          className="px-2 py-1.5 rounded-lg border border-rose-200 bg-white hover:bg-rose-50 text-rose-600 text-xs font-bold cursor-pointer shrink-0"
+                        >
+                          Remove
+                        </button>
+                      </div>
+
+                      <div className="space-y-2 pl-2 border-l-2 border-slate-200/80">
+                        {mod.subTopics.map((topic, topicIdx) => (
+                          <div key={topicIdx} className="flex items-center gap-2">
+                            <input
+                              type="text"
+                              value={topic}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setSyllabusModules((prev) =>
+                                  prev.map((m) =>
+                                    m.id === mod.id
+                                      ? {
+                                          ...m,
+                                          subTopics: m.subTopics.map((t, i) => (i === topicIdx ? val : t)),
+                                        }
+                                      : m
+                                  )
+                                );
+                              }}
+                              placeholder={`Sub-topic ${topicIdx + 1}`}
+                              className="flex-1 min-w-0 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:border-[#0052CC]"
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setSyllabusModules((prev) =>
+                                  prev.map((m) =>
+                                    m.id === mod.id
+                                      ? { ...m, subTopics: m.subTopics.filter((_, i) => i !== topicIdx) }
+                                      : m
+                                  )
+                                )
+                              }
+                              title="Remove Sub-Topic"
+                              className="px-2 py-1 rounded-lg border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-200 text-slate-500 hover:text-rose-600 text-xs font-bold cursor-pointer shrink-0"
+                            >
+                              ×
+                            </button>
+                          </div>
+                        ))}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSyllabusModules((prev) =>
+                              prev.map((m) =>
+                                m.id === mod.id ? { ...m, subTopics: [...m.subTopics, ''] } : m
+                              )
+                            )
+                          }
+                          className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-[#0052CC] text-[11px] font-bold cursor-pointer inline-flex items-center gap-1"
+                        >
+                          <span>+ Add Sub-Topic</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="flex items-center gap-3 pt-1">
+              <button
+                type="button"
+                onClick={handleSaveSyllabus}
+                disabled={!activeCourse}
+                className="px-4 py-2 rounded-xl bg-[#0052CC] hover:bg-[#0044AA] disabled:opacity-50 text-white text-xs font-bold cursor-pointer transition"
+              >
+                Save Syllabus
+              </button>
+              {syllabusSaved && (
+                <span className="text-xs font-bold text-emerald-600">
+                  Saved!
+                </span>
+              )}
+            </div>
+          </div>
+        </section>
+        )}
+        {/* Tab 3: Other Resources */}
+        {activeTab === 'RESOURCES' && (
+          <section className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-4 sm:p-5 space-y-4">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div>
+                <h2 className="text-sm font-black text-[#0B2447] uppercase tracking-wider">
+                  Other Resources — Session {activeSessionNumber}
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Upload PDFs, audio, video, or external links so they appear in Student&apos;s Other Resources &amp; View Materials.
+                </p>
+              </div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => addBlock('PDF_AUDIO')}
+                  className="px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer hover:bg-amber-100"
+                >
+                  <FileAudio className="w-3.5 h-3.5" />
+                  <span>+ PDF / Audio</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => addBlock('VIDEO')}
+                  className="px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer hover:bg-rose-100"
+                >
+                  <Video className="w-3.5 h-3.5" />
+                  <span>+ Video</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => addBlock('IMAGE')}
+                  className="px-3 py-1.5 rounded-xl bg-sky-50 border border-sky-200 text-sky-800 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer hover:bg-sky-100"
+                >
+                  <ImageIcon className="w-3.5 h-3.5" />
+                  <span>+ Image</span>
+                </button>
+              </div>
+            </div>
+
+            {blocks.filter((b) => b.kind === 'PDF_AUDIO' || b.kind === 'VIDEO' || b.kind === 'IMAGE').length === 0 ? (
+              <div className="p-6 rounded-xl border border-dashed border-slate-200 text-center text-xs text-slate-500">
+                No media or resource attachments yet for Session {activeSessionNumber}. Use the buttons above to attach PDFs, audio, video, or images.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {blocks
+                  .filter((b) => b.kind === 'PDF_AUDIO' || b.kind === 'VIDEO' || b.kind === 'IMAGE')
+                  .map((blk) => {
+                    const meta = getBlockMeta(blk.kind);
+                    const Icon = meta.icon;
+                    return (
+                      <div key={blk.localKey} className={`rounded-2xl border p-4 space-y-3 ${meta.cardClass}`}>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className={`px-2.5 py-0.5 rounded-md text-[10px] font-extrabold inline-flex items-center gap-1 ${meta.badgeClass}`}>
+                            <Icon className="w-3 h-3" />
+                            <span>{meta.label}</span>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => deleteBlock(blk.localKey)}
+                            className="p-1.5 rounded-lg border border-rose-200 bg-white text-rose-600 hover:bg-rose-50 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                        <input
+                          type="text"
+                          value={blk.title}
+                          onChange={(e) => updateBlock(blk.localKey, { title: e.target.value })}
+                          placeholder="Resource title..."
+                          className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-[#0B2447] focus:outline-none focus:border-[#0052CC]"
+                        />
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <label className="flex items-center justify-center gap-2 px-3 py-2 rounded-xl border border-dashed border-slate-300 bg-white text-xs font-bold text-slate-700 cursor-pointer hover:bg-slate-50">
+                            <Upload className="w-3.5 h-3.5 text-[#0052CC]" />
+                            <span>{blk.uploading ? 'Uploading...' : blk.fileName || 'Upload File (PDF / Audio / Image)'}</span>
+                            <input
+                              type="file"
+                              className="hidden"
+                              onChange={(e) => {
+                                const f = e.target.files?.[0];
+                                if (f) handleFileUpload(blk.localKey, f);
+                              }}
+                            />
+                          </label>
+                          <input
+                            type="url"
+                            value={blk.videoUrl || blk.assignmentLink}
+                            onChange={(e) =>
+                              updateBlock(
+                                blk.localKey,
+                                blk.kind === 'VIDEO'
+                                  ? { videoUrl: e.target.value }
+                                  : { assignmentLink: e.target.value }
+                              )
+                            }
+                            placeholder={blk.kind === 'VIDEO' ? 'Video URL (YouTube / Vimeo / MP4)...' : 'External Resource Link...'}
+                            className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:border-[#0052CC]"
+                          />
+                        </div>
+                        {blk.fileUrl && renderSmartFilePreview(blk.fileUrl, blk.fileName, () => updateBlock(blk.localKey, { fileUrl: '', fileName: '' }))}
+                      </div>
+                    );
+                  })}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* Bottom Action Bar (Session Planner & Other Resources only) */}
+        {activeTab !== 'LSRW' && (
         <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs px-5 py-3.5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
           <button
             type="button"
@@ -1581,6 +2142,7 @@ export default function AcademicManagerCurriculumPage() {
             </button>
           </div>
         </div>
+        )}
       </div>
       )}
     </div>

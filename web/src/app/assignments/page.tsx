@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import SpeakingPronunciationLab from "@/components/assignments/SpeakingPronunciationLab";
-import { resilientFetch } from "@/lib/fastCache";
+import { fastFetch, resilientFetch } from "@/lib/fastCache";
 import {
   Headphones,
   FileText,
@@ -146,24 +146,15 @@ export default function StudentAssignmentsStudioPage() {
   useEffect(() => {
     let cancelled = false;
 
-    async function loadSessions() {
-      try {
-        setLoading(true);
-        setError(null);
-        const [res, subRes] = await Promise.all([
-          fetch("/api/portals/curriculum-sessions", {
-            credentials: "include",
-          }),
-          fetch("/api/portals/assignments", {
-            credentials: "include",
-          }).catch(() => null),
-        ]);
-        if (!res.ok) {
-          throw new Error(`Failed to load curriculum sessions (${res.status})`);
-        }
-        const json = await res.json();
-        const subJson = subRes && subRes.ok ? await subRes.json().catch(() => null) : null;
-        if (cancelled) return;
+    let hasHydrated = false;
+    let latestSessionsJson: any = null;
+    let latestSubJson: any = null;
+
+    const applyPayload = (json: any, subJson: any) => {
+      if (cancelled || !json) return;
+      hasHydrated = true;
+      setLoading(false);
+      setError(null);
 
         const payload = json?.data ?? json ?? {};
         const rawRows: any[] = Array.isArray(payload)
@@ -287,20 +278,30 @@ export default function StudentAssignmentsStudioPage() {
           setAnswers((prev) => ({ ...nextAnswers, ...prev }));
           setUploadedFiles((prev) => ({ ...nextFiles, ...prev }));
         }
-      } catch (err: any) {
-        if (!cancelled) {
-          setError(err?.message || "Unable to load LSRW assignments.");
-        }
-      } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
-      }
-    }
+      };
 
-    loadSessions();
+    fastFetch("/api/portals/curriculum-sessions", (json) => {
+      latestSessionsJson = json;
+      applyPayload(latestSessionsJson, latestSubJson);
+    });
+
+    fastFetch("/api/portals/assignments", (subJson) => {
+      latestSubJson = subJson;
+      if (latestSessionsJson) {
+        applyPayload(latestSessionsJson, latestSubJson);
+      }
+    });
+
+    // Fallback: if neither cache nor fastFetch resolved within 10s, stop spinner
+    const timeout = setTimeout(() => {
+      if (!cancelled && !hasHydrated) {
+        setLoading(false);
+      }
+    }, 10000);
+
     return () => {
       cancelled = true;
+      clearTimeout(timeout);
     };
   }, []);
 

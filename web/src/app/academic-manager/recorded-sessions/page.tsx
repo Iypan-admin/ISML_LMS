@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import Breadcrumbs from '@/components/common/Breadcrumbs';
 import CollegeFilterBar from '@/components/common/CollegeFilterBar';
+import RecordingPlayerModal from '@/components/live/RecordingPlayerModal';
 import { useToast } from '@/context/ToastContext';
 import { useCollege } from '@/context/CollegeContext';
 
@@ -52,6 +53,32 @@ export default function AcademicManagerRecordedSessionsPage() {
   const { showSuccess } = useToast();
   const { isSchoolMode, selectedCollegeId, isOverall } = useCollege();
   const [sessions, setSessions] = useState<RecordedSession[]>([]);
+  const [studyMaterials, setStudyMaterials] = useState<Array<{ title: string; type: string; url: string; sessionNumber: number; level: string }>>([]);
+
+  useEffect(() => {
+    fetch('/api/portals/curriculum-sessions', { credentials: 'include' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        const rows = Array.isArray(json?.data) ? json.data : [];
+        const mats: Array<{ title: string; type: string; url: string; sessionNumber: number; level: string }> = [];
+        rows.forEach((row: any) => {
+          let parsed: any = null;
+          try { parsed = typeof row.content === 'string' && row.content.trim().startsWith('{') ? JSON.parse(row.content) : null; } catch {}
+          const url = row.fileUrl || parsed?.mediaUrl || '';
+          if (url) {
+            mats.push({
+              title: parsed?.downloadLabel || row.sessionTitle || `Session ${row.sessionNumber} Material`,
+              type: parsed?.mediaType || (url.toLowerCase().endsWith('.ppt') || url.toLowerCase().endsWith('.pptx') ? 'PPT' : 'PDF'),
+              url,
+              sessionNumber: row.sessionNumber || 1,
+              level: row.cefrLevel || 'A1',
+            });
+          }
+        });
+        setStudyMaterials(mats);
+      })
+      .catch(() => {});
+  }, []);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedBatchFilter, setSelectedBatchFilter] = useState<string>('ALL');
   const [activeTab, setActiveTab] = useState<'RECORDINGS' | 'MATERIALS'>('RECORDINGS');
@@ -251,125 +278,106 @@ export default function AcademicManagerRecordedSessionsPage() {
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {filteredSessions.map((session) => (
-              <div
-                key={session.id}
-                className="bg-white rounded-2xl border border-slate-200 hover:border-purple-300 hover:shadow-md transition-all flex flex-col justify-between overflow-hidden"
-              >
-                {/* Video Card Top: Thumbnail */}
-                <div>
-                  <div
-                    onClick={() => handleOpenVideo(session)}
-                    className="relative aspect-video bg-slate-900 cursor-pointer group flex items-center justify-center overflow-hidden"
-                  >
-                    <div className="text-center p-3">
-                      <div className="w-12 h-12 rounded-full bg-white/10 group-hover:bg-purple-600 text-white flex items-center justify-center mx-auto mb-2 transition-all group-hover:scale-110 shadow-lg">
-                        <Play className="w-5 h-5 fill-current ml-0.5" />
-                      </div>
-                      <span className="text-xs font-bold text-slate-200 line-clamp-1">
-                        {session.sessionTitle}
-                      </span>
-                    </div>
-
-                    {/* Duration badge */}
-                    <div className="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-black/70 text-white flex items-center gap-1 backdrop-blur-xs">
-                      <Clock className="w-3 h-3 text-purple-300" />
-                      <span>{session.durationMins} Mins</span>
-                    </div>
-
-                    {/* Resolution badge */}
-                    <div className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded text-[10px] font-bold bg-purple-600/90 text-white">
-                      {session.fileResolution}
-                    </div>
-                  </div>
-
-                  {/* Body Info */}
-                  <div className="p-4 space-y-3">
-                    {/* Date and Batch */}
-                    <div className="flex items-center justify-between gap-1 text-[11px] pb-2 border-b border-slate-100">
-                      <div className="flex items-center gap-1 text-slate-700 font-bold">
-                        <CalendarIcon className="w-3.5 h-3.5 text-purple-600" />
-                        <span>{session.recordedDay}, {session.recordedDate}</span>
-                      </div>
-                      <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
-                        {session.batchName}
-                      </span>
-                    </div>
-
-                    {/* Title */}
-                    <div>
-                      <h3 className="text-sm font-bold text-[#0B2447] leading-snug line-clamp-1">
-                        {session.sessionTitle}
-                      </h3>
-                      <p className="text-xs text-slate-500 mt-0.5 line-clamp-1">
-                        {session.campusName}
-                      </p>
-                    </div>
-
-                    {/* Tutor & Views */}
-                    <div className="flex items-center justify-between text-xs pt-1">
-                      <div className="flex items-center gap-1.5">
-                        <div className="w-5 h-5 rounded-full bg-purple-100 text-purple-700 font-bold flex items-center justify-center text-[10px]">
-                          {session.instructorName.slice(0, 2).toUpperCase()}
-                        </div>
-                        <span className="font-semibold text-slate-800">{session.instructorName}</span>
-                      </div>
-                      <span className="text-[11px] text-slate-500 font-medium">
-                        {session.viewsCount} {session.viewsCount === 1 ? 'view' : 'views'}
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+            {/* Mobile Compact List */}
+            <div className="sm:hidden divide-y divide-slate-100">
+              {filteredSessions.map((session) => (
+                <div
+                  key={session.id}
+                  className="p-4 flex items-center justify-between gap-3 hover:bg-slate-50/70 transition-colors"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <span className="inline-block px-2 py-0.5 rounded-lg text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                      {session.batchName}
+                    </span>
+                    <h3 className="text-sm font-bold text-[#0B2447] truncate">
+                      {session.sessionTitle}
+                    </h3>
+                    <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
+                      <CalendarIcon className="w-3 h-3 text-purple-600 shrink-0" />
+                      <span>
+                        {session.recordedDay}, {session.recordedDate}
                       </span>
                     </div>
                   </div>
-                </div>
-
-                {/* Footer Action */}
-                <div className="p-3 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
-                  <span className="text-[11px] font-semibold text-slate-500">
-                    Recorded Class
-                  </span>
                   <button
                     onClick={() => handleOpenVideo(session)}
-                    className="px-3.5 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors shadow-2xs"
+                    className="shrink-0 px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors shadow-2xs"
                   >
                     <Play className="w-3.5 h-3.5 fill-current" />
-                    <span>Watch Recording</span>
+                    <span>View Recording</span>
                   </button>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden sm:block overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                    <th className="py-3 px-4">Batch / Course</th>
+                    <th className="py-3 px-4">Topic</th>
+                    <th className="py-3 px-4">Date &amp; Time</th>
+                    <th className="py-3 px-4 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-xs">
+                  {filteredSessions.map((session) => (
+                    <tr
+                      key={session.id}
+                      className="hover:bg-slate-50/70 transition-colors"
+                    >
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        <span className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                          {session.batchName}
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <div className="font-bold text-[#0B2447] line-clamp-1">
+                          {session.sessionTitle}
+                        </div>
+                        <div className="text-[11px] text-slate-500 mt-0.5">
+                          {session.instructorName}
+                        </div>
+                      </td>
+                      <td className="py-3.5 px-4 whitespace-nowrap text-slate-700 font-medium">
+                        <div className="flex items-center gap-1.5">
+                          <CalendarIcon className="w-3.5 h-3.5 text-purple-600" />
+                          <span>
+                            {session.recordedDay}, {session.recordedDate}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-slate-400 mt-0.5 flex items-center gap-1">
+                          <Clock className="w-3 h-3" />
+                          <span>{session.durationMins} Mins</span>
+                        </div>
+                      </td>
+                      <td className="py-3.5 px-4 whitespace-nowrap text-right">
+                        <button
+                          onClick={() => handleOpenVideo(session)}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold cursor-pointer transition-colors shadow-2xs"
+                        >
+                          <Play className="w-3.5 h-3.5 fill-current" />
+                          <span>View Recording</span>
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         )
       ) : (
-        /* STUDY MATERIALS VIEW */
+        /* STUDY MATERIALS VIEW (Real DB Data) */
+        studyMaterials.length === 0 ? (
+          <div className="bg-white p-10 rounded-2xl border border-slate-200 text-center text-xs text-slate-500">
+            No study materials uploaded in Curriculum yet.
+          </div>
+        ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {(
-            [
-              {
-                title: 'Sample Course — Unit 1 Grammar & Vocabulary Notes.pdf',
-                type: 'PDF',
-                size: '2.4 MB',
-                batchName: 'Morning Batch',
-              },
-              {
-                title: 'Sample Course — Interactive Dialogue Slides.pptx',
-                type: 'PPT',
-                size: '5.1 MB',
-                batchName: 'Evening Batch',
-              },
-              {
-                title: 'Sample Course — Practice Exercises & Worksheets.pdf',
-                type: 'PDF',
-                size: '1.8 MB',
-                batchName: 'Morning Batch',
-              },
-            ] as Array<{
-              title: string;
-              type: 'PDF' | 'PPT';
-              size: string;
-              batchName: string;
-              instructorName?: string;
-            }>
-          ).map((item, idx) => (
+          {studyMaterials.map((item, idx) => (
             <div
               key={idx}
               className="p-4 bg-white rounded-2xl border border-slate-200 hover:border-emerald-300 hover:shadow-md transition-all flex flex-col justify-between space-y-3"
@@ -380,87 +388,35 @@ export default function AcademicManagerRecordedSessionsPage() {
                     {item.type} DOCUMENT
                   </span>
                   <span className="text-[10px] font-bold text-slate-500 font-mono">
-                    {item.size}
+                    {item.level} • Session {item.sessionNumber}
                   </span>
                 </div>
-
-                <h4 className="text-xs font-bold text-[#0B2447] leading-snug line-clamp-2">
-                  {item.title}
-                </h4>
-
-                <p className="text-[11px] text-slate-500 mt-1">
-                  Batch: <strong className="text-slate-700">{item.batchName}</strong> • Tutor: {item.instructorName || 'Unassigned'}
-                </p>
+                <h4 className="text-sm font-bold text-slate-900 line-clamp-2">{item.title}</h4>
               </div>
-
-              <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
-                <span className="text-[10px] text-slate-400">Class Resource</span>
-                <button
-                  onClick={() => {
-                    setReaderZoom(100);
-                    setPreviewMaterial({
-                      title: item.title,
-                      type: item.type,
-                      size: item.size,
-                      courseName: 'Sample Course',
-                      batchName: item.batchName,
-                      instructorName: item.instructorName || 'Unassigned',
-                      date: '13 Nov 2026',
-                    });
-                  }}
-                  className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors shadow-2xs"
-                >
-                  <Eye className="w-3.5 h-3.5" />
-                  <span>View Material</span>
-                </button>
-              </div>
+              <a
+                href={item.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition"
+              >
+                <Eye className="w-3.5 h-3.5" />
+                <span>View Material</span>
+              </a>
             </div>
           ))}
         </div>
+        )
       )}
 
       {/* Video Playback Modal */}
       {previewSession && (
-        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-[120] flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl w-full max-w-3xl overflow-hidden shadow-2xl border border-slate-200 space-y-4 p-5 font-sans">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div>
-                <span className="text-[10px] font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded border border-purple-200">
-                  {previewSession.batchName}
-                </span>
-                <h3 className="text-sm font-bold text-[#0B2447] mt-1">{previewSession.sessionTitle}</h3>
-              </div>
-              <button
-                onClick={() => setPreviewSession(null)}
-                className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="aspect-video bg-black rounded-xl overflow-hidden shadow-inner flex items-center justify-center">
-              {previewSession.videoUrl ? (
-                <video
-                  src={previewSession.videoUrl}
-                  controls
-                  autoPlay
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <div className="text-center p-4 text-slate-300">
-                  <Play className="w-10 h-10 mx-auto text-purple-500 mb-2 opacity-80" />
-                  <p className="text-xs font-bold text-slate-200">Recording is being archived</p>
-                  <p className="text-[11px] text-slate-400 mt-0.5">Video playback will be available shortly.</p>
-                </div>
-              )}
-            </div>
-
-            <div className="flex items-center justify-between text-xs text-slate-500 pt-2 border-t border-slate-100">
-              <span>Tutor: <strong>{previewSession.instructorName}</strong></span>
-              <span>Duration: <strong>{previewSession.durationMins} Mins</strong></span>
-            </div>
-          </div>
-        </div>
+        <RecordingPlayerModal
+          isOpen={!!previewSession}
+          onClose={() => setPreviewSession(null)}
+          title={previewSession.sessionTitle}
+          subtitle={`${previewSession.batchName} • ${previewSession.instructorName}`}
+          videoUrl={previewSession.videoUrl}
+        />
       )}
 
       {/* Document Reader Modal */}

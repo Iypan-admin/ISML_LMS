@@ -109,13 +109,7 @@ export const ACADEMIC_MANAGER_NAV_SECTIONS: AcademicMenuSection[] = [
         iconName: 'FileVideo',
         description: 'Pre-recorded lectures, video catalogs & playback access',
       },
-      {
-        id: 'AM_ASSIGNMENTS',
-        label: 'Assignments',
-        route: '/academic-manager/assignments',
-        iconName: 'ClipboardList',
-        description: 'Course assignments, task submissions & deadlines',
-      },
+
       {
         id: 'AM_RESULTS',
         label: 'Results & Progress',
@@ -133,7 +127,7 @@ export const ACADEMIC_MANAGER_NAV_SECTIONS: AcademicMenuSection[] = [
     ],
   },
   {
-    title: 'Scheduling & Attendance',
+    title: 'Attendance',
     items: [
       {
         id: 'AM_ATTENDANCE_SESSIONS',

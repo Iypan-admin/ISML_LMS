@@ -9,8 +9,6 @@ import {
   BookOpen,
   Video,
   PlaySquare,
-  Film,
-  Calendar,
   Headphones,
   FileCheck2,
   GraduationCap,
@@ -46,9 +44,7 @@ const studentNavGroups = [
     items: [
       { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
       { name: 'My Curriculum', href: '/student/curriculum', icon: BookOpen },
-      { name: 'Live Classes', href: '/live-classes', icon: Video, badge: 'LIVE' },
-      { name: 'Class Recordings', href: '/recordings', icon: Film },
-      { name: 'Academic Calendar', href: '/student/calendar', icon: Calendar },
+      { name: 'Live Classes & Recordings', href: '/live-classes', icon: Video, badge: 'LIVE' },
     ],
   },
   {
@@ -63,7 +59,6 @@ const studentNavGroups = [
   {
     groupTitle: 'Records & Credentials',
     items: [
-      { name: 'Results & Analytics', href: '/attendance', icon: BarChart3 },
       { name: 'Certificate', href: '/certificate', icon: Award },
       { name: 'Career Portal', href: '/student/career', icon: Briefcase, badge: 'FREE' },
     ],

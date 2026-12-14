@@ -1,7 +1,11 @@
 "use client";
 
+import { fastFetch } from '@/lib/fastCache';
+
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
+import RecordingPlayerModal from '@/components/live/RecordingPlayerModal';
 import {
   Video,
   Clock,
@@ -33,6 +37,8 @@ import {
   Radio,
   Building2,
   Sparkles,
+  BookOpen,
+  ExternalLink,
 } from 'lucide-react';
 import type { LiveClass } from '@/mock/liveClasses';
 const currentStudent = {
@@ -52,14 +58,25 @@ const mockParticipants: any[] = [];
 
 export default function LiveClassesPage() {
   const [mounted, setMounted] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [activeTab, setActiveTab] = useState<'LIVE_NOW' | 'TODAY' | 'UPCOMING' | 'COMPLETED'>('LIVE_NOW');
   const [activeRoom, setActiveRoom] = useState<LiveClass | null>(null);
 
   // Calendar & Timetable Views State
   const [viewMode, setViewMode] = useState<'CALENDAR' | 'LIST'>('CALENDAR');
   const [currentCalendarMonth, setCurrentCalendarMonth] = useState<Date>(new Date());
-  const [selectedCalendarDate, setSelectedCalendarDate] = useState<string>('ALL');
+  const [selectedCalendarDate, setSelectedCalendarDate] = useState<string>(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  });
   const [searchQuery, setSearchQuery] = useState('');
+
+  // My Recordings State
+  const [recordingsList, setRecordingsList] = useState<any[]>([]);
+  const [recordingsLoading, setRecordingsLoading] = useState(false);
+  const [recSearch, setRecSearch] = useState('');
+  const [recSessionFilter, setRecSessionFilter] = useState<string>('ALL');
+  const [activeRecording, setActiveRecording] = useState<{ title: string; subtitle?: string; url: string } | null>(null);
 
   // Studio Drawer State
   const [rightDrawerTab, setRightDrawerTab] = useState<'CHAT' | 'PEOPLE' | 'POLLS'>('CHAT');
@@ -86,6 +103,100 @@ export default function LiveClassesPage() {
     collegeName: '',
     batchName: '',
   });
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadRecordings = async () => {
+      // Instant 0ms cache hydration
+      let hasCachedRecs = false;
+      try {
+        const cached = localStorage.getItem('isml_recordings_cache');
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (Array.isArray(parsed)) {
+            setRecordingsList(parsed);
+            setRecordingsLoading(false);
+            hasCachedRecs = true;
+          }
+        }
+      } catch {}
+
+      if (!hasCachedRecs) {
+        setRecordingsLoading(true);
+      }
+      try {
+        const token = typeof window !== 'undefined' ? (localStorage.getItem('isml_token') || localStorage.getItem('token') || '') : '';
+        const res = await fetch('/api/portals/recordings', {
+          credentials: 'include',
+          cache: 'no-store',
+          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const list = Array.isArray(data)
+            ? data
+            : Array.isArray(data?.recordings)
+              ? data.recordings
+              : Array.isArray(data?.data)
+                ? data.data
+                : [];
+          if (!cancelled) {
+            setRecordingsList(list);
+            try { localStorage.setItem('isml_recordings_cache', JSON.stringify(list)); } catch {}
+          }
+        }
+      } catch {
+        // ignore network errors
+      } finally {
+        if (!cancelled) setRecordingsLoading(false);
+      }
+    };
+    loadRecordings();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const recordingSessions = useMemo(() => {
+    const set = new Set<string>();
+    recordingsList.forEach((rec) => {
+      const label =
+        rec.session ||
+        rec.sessionName ||
+        rec.sessionLabel ||
+        (rec.sessionNumber ? `Session ${rec.sessionNumber}` : '');
+      if (label) set.add(String(label));
+    });
+    return Array.from(set);
+  }, [recordingsList]);
+
+  const filteredRecordings = useMemo(() => {
+    const q = recSearch.trim().toLowerCase();
+    return recordingsList.filter((rec) => {
+      const sessionLabel = String(
+        rec.session ||
+          rec.sessionName ||
+          rec.sessionLabel ||
+          (rec.sessionNumber ? `Session ${rec.sessionNumber}` : '')
+      );
+      if (recSessionFilter !== 'ALL' && sessionLabel !== recSessionFilter) {
+        return false;
+      }
+      if (!q) return true;
+      const title = String(rec.topic || rec.title || rec.subject || '').toLowerCase();
+      const tutor = String(rec.tutorName || rec.tutor || '').toLowerCase();
+      return (
+        sessionLabel.toLowerCase().includes(q) ||
+        title.includes(q) ||
+        tutor.includes(q)
+      );
+    });
+  }, [recordingsList, recSearch, recSessionFilter]);
+
+  useEffect(() => {
+    const timer = setInterval(() => setNowMs(Date.now()), 15000);
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     try {
@@ -193,6 +304,8 @@ export default function LiveClassesPage() {
   }, [activeRoom]);
 
   const [classesList, setClassesList] = useState<LiveClass[]>([]);
+  const [calendarEvents, setCalendarEvents] = useState<any[]>([]);
+  const [attendanceRecords, setAttendanceRecords] = useState<any[]>([]);
   // Waiting Room state for Student
   const [waitingRoomStatus, setWaitingRoomStatus] = useState<'IDLE' | 'WAITING' | 'ADMITTED' | 'DECLINED'>('IDLE');
   const [requestingClass, setRequestingClass] = useState<LiveClass | null>(null);
@@ -382,6 +495,24 @@ export default function LiveClassesPage() {
           }
           setClassesList(mapped);
         }
+      })
+      .catch(() => { });
+
+    fetch('/api/portals/calendar')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (!json) return;
+        const list = json.events || json.data || json.items || (Array.isArray(json) ? json : []);
+        if (Array.isArray(list)) setCalendarEvents(list);
+      })
+      .catch(() => { });
+
+    fetch('/api/portals/attendance')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (!json) return;
+        const list = json.records || json.attendance || json.data || json.items || (Array.isArray(json) ? json : []);
+        if (Array.isArray(list)) setAttendanceRecords(list);
       })
       .catch(() => { });
   }, []);
@@ -717,142 +848,173 @@ export default function LiveClassesPage() {
   const toLocalDateStr = (d: Date) =>
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-  // Group classes by Date string for calendar view
-  const groupedClassesByDate = useMemo(() => {
-    const map = new Map<string, { dateStr: string; dayName: string; formattedDate: string; isToday: boolean; items: LiveClass[] }>();
+  const toYmd = (val: string | Date | undefined | null): string => {
+    if (!val) return '';
+    if (typeof val === 'string' && /^\d{4}-\d{2}-\d{2}/.test(val)) {
+      return val.slice(0, 10);
+    }
+    const d = val instanceof Date ? val : new Date(val);
+    if (isNaN(d.getTime())) return '';
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
 
-    classesList.forEach((cls) => {
-      // cls.date is e.g. "Dec 2, 2026"
-      const d = new Date(cls.date);
-      const isValid = !isNaN(d.getTime());
-      const dateKey = isValid ? toLocalDateStr(d) : cls.date;
-      const dayName = isValid ? d.toLocaleDateString('en-US', { weekday: 'long' }) : 'Scheduled Day';
-      const formattedDate = isValid ? d.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' }) : cls.date;
-      const isToday = isValid ? d.toDateString() === new Date().toDateString() : cls.status === 'TODAY' || cls.status === 'LIVE_NOW';
+  type UnifiedCalendarEvent = {
+    id: string;
+    title: string;
+    subtitle: string;
+    timeSlot: string;
+    dateYmd: string;
+    category: 'LIVE_UPCOMING' | 'COMPLETED' | 'EXAM' | 'ACADEMIC' | 'ATTENDANCE';
+    status?: string;
+    liveClass?: LiveClass;
+  };
 
-      if (!map.has(dateKey)) {
-        map.set(dateKey, {
-          dateStr: dateKey,
-          dayName,
-          formattedDate,
-          isToday,
-          items: [],
-        });
-      }
-      map.get(dateKey)!.items.push(cls);
+  const eventsByDate: Record<string, UnifiedCalendarEvent[]> = {};
+  const pushEvent = (ymd: string, ev: UnifiedCalendarEvent) => {
+    if (!ymd) return;
+    if (!eventsByDate[ymd]) eventsByDate[ymd] = [];
+    eventsByDate[ymd].push(ev);
+  };
+
+  classesList.forEach((cls) => {
+    const ymd = toYmd((cls as any).scheduledStartTime || (cls as any).scheduledAt || (cls as any).startTime || cls.date || (cls as any).createdAt);
+    const isCompleted = cls.status === 'COMPLETED';
+    pushEvent(ymd, {
+      id: `cls-${cls.id}`,
+      title: cls.topic || 'Live Class',
+      subtitle: `${cls.moduleName || 'Course'} • ${cls.tutorName || 'Faculty'}`,
+      timeSlot: cls.timeSlot || '',
+      dateYmd: ymd,
+      category: isCompleted ? 'COMPLETED' : 'LIVE_UPCOMING',
+      status: cls.status,
+      liveClass: cls,
     });
+  });
 
-    return Array.from(map.values()).sort((a, b) => a.dateStr.localeCompare(b.dateStr));
-  }, [classesList]);
+  calendarEvents.forEach((ev, idx) => {
+    const ymd = toYmd(ev.scheduledStartTime || ev.scheduledAt || ev.startTime || ev.date || ev.createdAt);
+    const rawType = String(ev.type || ev.category || ev.eventType || '').toUpperCase();
+    const isExam = rawType.includes('EXAM') || rawType.includes('TEST') || rawType.includes('QUIZ');
+    pushEvent(ymd, {
+      id: `cal-${ev.id || idx}`,
+      title: ev.title || ev.name || ev.topic || 'Academic Event',
+      subtitle: ev.description || ev.courseName || ev.type || 'Academic Event',
+      timeSlot: ev.timeSlot || ev.time || '',
+      dateYmd: ymd,
+      category: isExam ? 'EXAM' : 'ACADEMIC',
+      status: ev.status,
+    });
+  });
+
+  attendanceRecords.forEach((rec, idx) => {
+    const ymd = toYmd(rec.scheduledStartTime || rec.scheduledAt || rec.startTime || rec.date || rec.createdAt);
+    const attStatus = String(rec.status || 'PRESENT').toUpperCase();
+    pushEvent(ymd, {
+      id: `att-${rec.id || idx}`,
+      title: rec.sessionTitle || rec.topic || rec.courseName || 'Attendance Logged',
+      subtitle: `Attendance: ${attStatus}`,
+      timeSlot: rec.timeSlot || '',
+      dateYmd: ymd,
+      category: 'ATTENDANCE',
+      status: attStatus,
+    });
+  });
+
+  const getClassWindowMs = (cls: LiveClass) => {
+    const raw = cls as any;
+    const startRaw = raw.scheduledStartTime || raw.scheduledAt || raw.startTime;
+    const endRaw = raw.scheduledEndTime || raw.endTime;
+    const startMs = startRaw ? new Date(startRaw).getTime() : NaN;
+    const endMs = endRaw
+      ? new Date(endRaw).getTime()
+      : !Number.isNaN(startMs)
+      ? startMs + 60 * 60 * 1000
+      : NaN;
+    return { startMs, endMs };
+  };
+
+  const isClassJoinableNow = (cls: LiveClass): boolean => {
+    const { startMs, endMs } = getClassWindowMs(cls);
+    const hasEnd = !Number.isNaN(endMs);
+    if (hasEnd && nowMs > endMs) return false;
+    if (cls.status === 'LIVE_NOW') return true;
+    if (!Number.isNaN(startMs) && hasEnd) {
+      return nowMs >= startMs && nowMs <= endMs;
+    }
+    return false;
+  };
+
+  const getDisabledJoinLabel = (cls: LiveClass): string => {
+    const { startMs, endMs } = getClassWindowMs(cls);
+    if (!Number.isNaN(endMs) && nowMs > endMs) return 'Ended';
+    if (!Number.isNaN(startMs) && nowMs < startMs) return 'Starts Soon';
+    return 'Join Now';
+  };
+
+  const upcomingAndLiveClasses = classesList.filter(
+    (c) => c.status === 'LIVE_NOW' || c.status === 'TODAY' || c.status === 'UPCOMING'
+  );
+  const liveNowClass = classesList.find(isClassJoinableNow) || null;
 
   // Calendar Month Matrix Generation (Weeks x 7 Days)
-  const calendarMonthDays = useMemo(() => {
-    const year = currentCalendarMonth.getFullYear();
-    const month = currentCalendarMonth.getMonth();
+  const calYear = currentCalendarMonth.getFullYear();
+  const calMonth = currentCalendarMonth.getMonth();
+  const firstDayIndex = new Date(calYear, calMonth, 1).getDay();
+  const daysInCurrentMonth = new Date(calYear, calMonth + 1, 0).getDate();
+  const daysInPrevMonth = new Date(calYear, calMonth, 0).getDate();
+  const todayYmd = toYmd(new Date());
 
-    const firstDayIndex = new Date(year, month, 1).getDay(); // 0 is Sunday
-    const daysInCurrentMonth = new Date(year, month + 1, 0).getDate();
-    const daysInPrevMonth = new Date(year, month, 0).getDate();
+  const calendarMonthDays: Array<{
+    date: Date;
+    dateStr: string;
+    dayNumber: number;
+    isCurrentMonth: boolean;
+    isToday: boolean;
+    events: UnifiedCalendarEvent[];
+  }> = [];
 
-    const calendarCells: Array<{
-      date: Date;
-      dateStr: string;
-      dayNumber: number;
-      isCurrentMonth: boolean;
-      isToday: boolean;
-      classes: LiveClass[];
-    }> = [];
+  for (let i = firstDayIndex - 1; i >= 0; i--) {
+    const dayNum = daysInPrevMonth - i;
+    const d = new Date(calYear, calMonth - 1, dayNum);
+    const dateStr = toYmd(d);
+    calendarMonthDays.push({
+      date: d,
+      dateStr,
+      dayNumber: dayNum,
+      isCurrentMonth: false,
+      isToday: false,
+      events: eventsByDate[dateStr] || [],
+    });
+  }
 
-    // Leading days from previous month
-    for (let i = firstDayIndex - 1; i >= 0; i--) {
-      const dayNum = daysInPrevMonth - i;
-      const d = new Date(year, month - 1, dayNum);
-      const dateStr = toLocalDateStr(d);
-      calendarCells.push({
+  for (let dayNum = 1; dayNum <= daysInCurrentMonth; dayNum++) {
+    const d = new Date(calYear, calMonth, dayNum);
+    const dateStr = toYmd(d);
+    calendarMonthDays.push({
+      date: d,
+      dateStr,
+      dayNumber: dayNum,
+      isCurrentMonth: true,
+      isToday: dateStr === todayYmd,
+      events: eventsByDate[dateStr] || [],
+    });
+  }
+
+  const remainingCells = 7 - (calendarMonthDays.length % 7);
+  if (remainingCells < 7) {
+    for (let dayNum = 1; dayNum <= remainingCells; dayNum++) {
+      const d = new Date(calYear, calMonth + 1, dayNum);
+      const dateStr = toYmd(d);
+      calendarMonthDays.push({
         date: d,
         dateStr,
         dayNumber: dayNum,
         isCurrentMonth: false,
         isToday: false,
-        classes: [],
+        events: eventsByDate[dateStr] || [],
       });
     }
-
-    // Days in current month
-    const todayStr = toLocalDateStr(new Date());
-    for (let dayNum = 1; dayNum <= daysInCurrentMonth; dayNum++) {
-      const d = new Date(year, month, dayNum);
-      const dateStr = toLocalDateStr(d);
-
-      // Match classes for this date
-      const matchingClasses = classesList.filter((c) => {
-        const cDate = new Date(c.date);
-        if (!isNaN(cDate.getTime())) {
-          return toLocalDateStr(cDate) === dateStr;
-        }
-        return false;
-      });
-
-      calendarCells.push({
-        date: d,
-        dateStr,
-        dayNumber: dayNum,
-        isCurrentMonth: true,
-        isToday: dateStr === todayStr,
-        classes: matchingClasses,
-      });
-    }
-
-    // Trailing days to fill the final week grid up to multiple of 7
-    const remaining = 7 - (calendarCells.length % 7);
-    if (remaining < 7) {
-      for (let dayNum = 1; dayNum <= remaining; dayNum++) {
-        const d = new Date(year, month + 1, dayNum);
-        const dateStr = toLocalDateStr(d);
-        calendarCells.push({
-          date: d,
-          dateStr,
-          dayNumber: dayNum,
-          isCurrentMonth: false,
-          isToday: false,
-          classes: [],
-        });
-      }
-    }
-
-    return calendarCells;
-  }, [currentCalendarMonth, classesList]);
-
-  // Selected date cell for detail inspection
-  const [activeDateModal, setActiveDateModal] = useState<{
-    dateStr: string;
-    classes: LiveClass[];
-  } | null>(null);
-
-  // Selected date items filtered by search
-  const displayedCalendarGroups = useMemo(() => {
-    let groups = groupedClassesByDate;
-    if (selectedCalendarDate !== 'ALL') {
-      groups = groups.filter((g) => g.dateStr === selectedCalendarDate);
-    }
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase().trim();
-      groups = groups
-        .map((g) => ({
-          ...g,
-          items: g.items.filter(
-            (it) =>
-              it.topic.toLowerCase().includes(q) ||
-              it.moduleName.toLowerCase().includes(q) ||
-              it.batchName.toLowerCase().includes(q) ||
-              it.tutorName.toLowerCase().includes(q) ||
-              it.timeSlot.toLowerCase().includes(q)
-          ),
-        }))
-        .filter((g) => g.items.length > 0);
-    }
-    return groups;
-  }, [groupedClassesByDate, selectedCalendarDate, searchQuery]);
+  }
 
   // Prevent SSR hydration mismatch before browser mounted
   if (!mounted) {
@@ -1264,579 +1426,596 @@ export default function LiveClassesPage() {
   }
 
   return (
-    <div className="space-y-6 pb-8 font-sans">
-      {/* ─── RUNNING THEME BANNER: 10 HOURS FREE ACCESS UNLOCKED ─── */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#0B2447] via-[#0052CC] to-[#1E3A8A] text-white shadow-md border border-blue-400/30 p-2.5 sm:p-3 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5 min-w-0 flex-1">
-          <span className="shrink-0 px-2.5 py-1 rounded-xl bg-cyan-400/20 text-cyan-300 border border-cyan-400/30 text-[11px] font-black uppercase tracking-wider flex items-center gap-1.5 shadow-sm">
-            <span>🎁</span>
-            <span>10 HRS FREE PASS</span>
-          </span>
-
-          <div className="overflow-hidden flex-1 relative h-6 flex items-center">
-            <div className="animate-marquee text-xs font-semibold text-white tracking-wide flex items-center gap-8">
-              <span>🚀 <strong>10 Hours of Free Live Webinar Access Active!</strong> Attend interactive classes, ask doubts, and use whiteboard with Zero upfront fee.</span>
-              <span className="text-cyan-300/60">•</span>
-              <span>⚡ Free Live Pass Remaining: <strong>9 Hours 15 Mins</strong>. Direct access unlocked for all new learners!</span>
-              <span className="text-cyan-300/60">•</span>
-              <span>🎓 Certified Native Faculty • Interactive Whiteboard • Zero Payment Barrier.</span>
-            </div>
+    <div className="w-full space-y-5 pb-10 font-sans">
+      {/* Top Royal-Navy Header */}
+      <div className="bg-gradient-to-r from-[#071730] via-[#0B2447] to-[#0044AA] text-white rounded-2xl p-4 sm:p-6 shadow-md border border-blue-400/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-1 min-w-0">
+          <div className="flex items-center gap-2 text-xs font-mono text-sky-300">
+            <ShieldCheck className="w-4 h-4 text-sky-300 shrink-0" />
+            <span className="truncate">
+              {activeStudent.batchName ? `Enrolled Batch • ${activeStudent.batchName}` : "Live Classes & Academic Calendar"}
+            </span>
           </div>
-        </div>
-      </div>
-
-      {/* Page Header & View Switcher */}
-      <div className="bg-gradient-to-r from-blue-50 via-indigo-50 to-sky-50 text-slate-900 p-4 sm:p-6 rounded-2xl shadow-xs border border-blue-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2 text-xs font-mono text-[#0052CC]">
-            <ShieldCheck className="w-4 h-4 text-[#0052CC]" />
-            <span>Enrolled Batch Schedule • {activeStudent.batchName}</span>
-          </div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-[#0B2447]">Live Webinar Timetable & Studio</h1>
-          <p className="text-xs text-slate-600">
-            Interactive responsive calendar & timetable view of your scheduled live classes with expert faculty.
+          <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white">
+            Dynamic Live Classes &amp; Events Calendar
+          </h1>
+          <p className="text-xs text-slate-300">
+            Real-time schedule of live classes, academic events, exams, and attendance.
           </p>
         </div>
 
-        {/* View Switcher: Calendar Timetable vs Classic Cards */}
-        <div className="flex items-center gap-2">
-          <div className="bg-white/90 backdrop-blur-xs p-1 rounded-xl flex items-center border border-blue-200 shadow-2xs text-xs font-bold">
+        <div className="flex items-center gap-2.5 shrink-0">
+          {liveNowClass && (
             <button
-              onClick={() => setViewMode('CALENDAR')}
-              className={`px-3.5 py-1.5 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${viewMode === 'CALENDAR'
-                  ? 'bg-[#0052CC] text-white shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-                }`}
+              onClick={() => handleStudentJoinClick(liveNowClass)}
+              className="bg-[#F4003B] hover:bg-[#D90035] text-white px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 inline-flex items-center gap-2 cursor-pointer transition-colors shadow-sm"
             >
-              <Calendar className="w-3.5 h-3.5" />
-              <span>Calendar View</span>
+              <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
+              <Video className="w-3.5 h-3.5" />
+              <span>Join Now</span>
             </button>
-            <button
-              onClick={() => setViewMode('LIST')}
-              className={`px-3.5 py-1.5 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${viewMode === 'LIST'
-                  ? 'bg-[#0052CC] text-white shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-                }`}
-            >
-              <LayoutGrid className="w-3.5 h-3.5" />
-              <span>Status Tabs</span>
-            </button>
-          </div>
+          )}
         </div>
       </div>
 
-      {/* ─── VIEW 1: FULL MONTH CALENDAR & TIMETABLE MATRIX ─── */}
-      {viewMode === 'CALENDAR' && (
-        <div className="space-y-6">
-          {/* Calendar Control Toolbar */}
-          <div className="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-2xl bg-blue-50 text-blue-700 border border-blue-200 flex items-center justify-center font-black shrink-0 shadow-2xs">
-                <CalendarDays className="w-5 h-5 text-blue-600" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="text-lg font-black text-slate-900 tracking-tight">
-                    {monthName}
-                  </h3>
-                  <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 uppercase tracking-wider">
-                    Monthly Timetable Grid
-                  </span>
-                </div>
-                <p className="text-xs text-slate-500 font-medium">
-                  Click any calendar date box to view or launch live classroom sessions
-                </p>
-              </div>
+      {/* Main Grid: Calendar Card + Selected Date Schedule */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* Calendar Card */}
+        <div className="lg:col-span-7 bg-gradient-to-br from-white via-indigo-50/35 to-sky-50/45 rounded-2xl border border-indigo-200/70 shadow-xs p-3 sm:p-5 space-y-4">
+          {/* Month Navigation */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <CalendarDays className="w-5 h-5 text-indigo-600" />
+              <h2 className="text-base sm:text-lg font-extrabold text-slate-900">
+                {currentCalendarMonth.toLocaleDateString("en-US", { month: "long", year: "numeric" })}
+              </h2>
             </div>
-
-            <div className="flex items-center gap-2.5 flex-wrap">
-              {/* Quick Search */}
-              <div className="relative min-w-[220px]">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  placeholder="Filter topic, tutor or slot..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#0052CC] text-slate-900 font-medium"
-                />
-              </div>
-
-              {/* Month Navigation */}
-              <div className="flex items-center border border-slate-200 rounded-xl bg-slate-50 p-0.5 shadow-2xs">
-                <button
-                  type="button"
-                  onClick={handlePrevMonth}
-                  className="p-1.5 rounded-lg hover:bg-white text-slate-700 hover:text-slate-900 transition-colors cursor-pointer"
-                  title="Previous Month"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCurrentCalendarMonth(new Date())}
-                  className="px-3 py-1 text-xs font-bold text-[#0052CC] hover:bg-white rounded-lg transition-colors cursor-pointer"
-                >
-                  Today
-                </button>
-                <button
-                  type="button"
-                  onClick={handleNextMonth}
-                  className="p-1.5 rounded-lg hover:bg-white text-slate-700 hover:text-slate-900 transition-colors cursor-pointer"
-                  title="Next Month"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                onClick={() => setCurrentCalendarMonth(new Date(calYear, calMonth - 1, 1))}
+                className="p-1.5 rounded-lg border border-indigo-200/80 bg-white hover:bg-indigo-50 text-slate-700 cursor-pointer"
+                aria-label="Previous month"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <button
+                onClick={() => {
+                  const now = new Date();
+                  setCurrentCalendarMonth(now);
+                  setSelectedCalendarDate(toYmd(now));
+                }}
+                className="px-2.5 py-1 rounded-lg border border-indigo-200/80 bg-white hover:bg-indigo-50 text-xs font-bold text-indigo-700 cursor-pointer"
+              >
+                Today
+              </button>
+              <button
+                onClick={() => setCurrentCalendarMonth(new Date(calYear, calMonth + 1, 1))}
+                className="p-1.5 rounded-lg border border-indigo-200/80 bg-white hover:bg-indigo-50 text-slate-700 cursor-pointer"
+                aria-label="Next month"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
             </div>
           </div>
 
-          {/* 📅 FULL RESPONSIVE CALENDAR MONTH GRID 📅 */}
-          <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden">
-            {/* Weekday Column Headers */}
-            <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50/80 text-center text-xs font-black tracking-wider text-slate-700 uppercase">
-              {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => (
-                <div key={day} className="py-3 px-2 border-r last:border-r-0 border-slate-200/80">
-                  {day}
-                </div>
-              ))}
-            </div>
+          {/* Mild Color Legend */}
+          <div className="flex flex-wrap items-center gap-3 text-[11px] font-semibold text-slate-600">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" /> Live / Upcoming
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-rose-400" /> Completed
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-amber-400" /> Exam
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-sky-400" /> Academic / Webinar
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-indigo-500" /> Today / Selected
+            </span>
+          </div>
 
-            {/* Days Cells (Weeks Rows) */}
-            <div className="grid grid-cols-7 divide-x divide-y divide-slate-200">
-              {calendarMonthDays.map((cell, idx) => {
-                const hasLive = cell.classes.some((c) => c.status === 'LIVE_NOW');
-                const hasClasses = cell.classes.length > 0;
+          {/* Weekday Headers */}
+          <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+            {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
+              <div key={d} className="py-1">{d}</div>
+            ))}
+          </div>
+
+          {/* Calendar Grid */}
+          <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
+            {calendarMonthDays.map((cell) => {
+              const isSelected = selectedCalendarDate === cell.dateStr;
+              const primaryEv =
+                cell.events.find((e) => e.category === "LIVE_UPCOMING") ||
+                cell.events.find((e) => e.category === "EXAM") ||
+                cell.events.find((e) => e.category === "COMPLETED") ||
+                cell.events[0];
+
+              const eventBoxClass = primaryEv
+                ? primaryEv.category === "LIVE_UPCOMING"
+                  ? "bg-emerald-50 border-emerald-200 text-emerald-900 hover:bg-emerald-100/80"
+                  : primaryEv.category === "COMPLETED"
+                  ? "bg-rose-50 border-rose-200 text-rose-900 hover:bg-rose-100/80"
+                  : primaryEv.category === "EXAM"
+                  ? "bg-amber-50 border-amber-200 text-amber-900 hover:bg-amber-100/80"
+                  : "bg-sky-50 border-sky-200 text-sky-900 hover:bg-sky-100/80"
+                : cell.isToday
+                ? "bg-indigo-50/70 border-indigo-300"
+                : cell.isCurrentMonth
+                ? "bg-white/90 border-slate-200/80 hover:border-indigo-200"
+                : "bg-slate-50/50 border-slate-100 text-slate-400";
+
+              return (
+                <button
+                  key={cell.dateStr}
+                  onClick={() => setSelectedCalendarDate(cell.dateStr)}
+                  className={`min-h-[56px] sm:min-h-[72px] p-1 sm:p-1.5 rounded-xl border text-left flex flex-col justify-between transition-all cursor-pointer ${eventBoxClass} ${
+                    isSelected ? "ring-2 ring-indigo-500 border-indigo-400" : ""
+                  }`}
+                >
+                  <span
+                    className={`text-xs font-bold leading-none ${
+                      isSelected || cell.isToday
+                        ? "text-indigo-700"
+                        : cell.isCurrentMonth
+                        ? "text-slate-800"
+                        : "text-slate-400"
+                    }`}
+                  >
+                    {cell.dayNumber}
+                  </span>
+
+                  {cell.events.length > 0 && (
+                    <div className="flex flex-wrap gap-1 mt-1">
+                      {cell.events.slice(0, 3).map((ev) => {
+                        const dotColor =
+                          ev.category === "LIVE_UPCOMING"
+                            ? "bg-emerald-500"
+                            : ev.category === "COMPLETED"
+                            ? "bg-rose-400"
+                            : ev.category === "EXAM"
+                            ? "bg-amber-400"
+                            : "bg-sky-400";
+                        return (
+                          <span
+                            key={ev.id}
+                            className={`w-2 h-2 rounded-full ${dotColor}`}
+                            title={ev.title}
+                          />
+                        );
+                      })}
+                      {cell.events.length > 3 && (
+                        <span className="text-[9px] font-bold text-slate-500 leading-none">
+                          +{cell.events.length - 3}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Selected Date Schedule & Events Panel */}
+        <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200/80 shadow-xs p-4 sm:p-5 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-extrabold text-slate-900">
+                Selected Date Schedule &amp; Events
+              </h2>
+              <p className="text-xs text-slate-500">
+                {selectedCalendarDate === "ALL"
+                  ? "All scheduled dates"
+                  : new Date(`${selectedCalendarDate}T00:00:00`).toLocaleDateString("en-US", {
+                      weekday: "long",
+                      month: "short",
+                      day: "numeric",
+                      year: "numeric",
+                    })}
+              </p>
+            </div>
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Filter schedule..."
+                className="pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-200 w-full sm:w-44"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-2.5 max-h-[420px] overflow-y-auto pr-1">
+            {(() => {
+              const rawDayEvents =
+                selectedCalendarDate === "ALL"
+                  ? Object.values(eventsByDate).flat()
+                  : eventsByDate[selectedCalendarDate] || [];
+              const q = searchQuery.trim().toLowerCase();
+              const filteredEvents = q
+                ? rawDayEvents.filter(
+                    (ev) =>
+                      ev.title.toLowerCase().includes(q) ||
+                      ev.subtitle.toLowerCase().includes(q)
+                  )
+                : rawDayEvents;
+
+              if (filteredEvents.length === 0) {
+                return (
+                  <div className="text-center py-8 px-4 rounded-xl bg-slate-50 border border-dashed border-slate-200 text-xs text-slate-500">
+                    No classes or events scheduled for this date.
+                  </div>
+                );
+              }
+
+              return filteredEvents.map((ev) => {
+                const badgeStyle =
+                  ev.category === "LIVE_UPCOMING"
+                    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                    : ev.category === "COMPLETED"
+                    ? "bg-rose-50 text-rose-700 border-rose-200"
+                    : ev.category === "EXAM"
+                    ? "bg-amber-50 text-amber-700 border-amber-200"
+                    : "bg-sky-50 text-sky-700 border-sky-200";
+
+                const badgeLabel =
+                  ev.category === "LIVE_UPCOMING"
+                    ? ev.status === "LIVE_NOW"
+                      ? "Live Now"
+                      : "Upcoming"
+                    : ev.category === "COMPLETED"
+                    ? "Completed"
+                    : ev.category === "EXAM"
+                    ? "Exam"
+                    : ev.category === "ATTENDANCE"
+                    ? "Attendance"
+                    : "Event";
 
                 return (
                   <div
-                    key={`${cell.dateStr}-${idx}`}
-                    onClick={() => {
-                      if (hasClasses) {
-                        setActiveDateModal({
-                          dateStr: cell.dateStr,
-                          classes: cell.classes,
-                        });
-                      }
-                    }}
-                    className={`min-h-[115px] sm:min-h-[135px] p-2 flex flex-col justify-between transition-all group ${!cell.isCurrentMonth
-                        ? 'bg-slate-50/40 text-slate-300'
-                        : cell.isToday
-                          ? 'bg-blue-50/30'
-                          : 'bg-white hover:bg-slate-50/60'
-                      } ${hasClasses ? 'cursor-pointer hover:shadow-xs' : ''}`}
+                    key={ev.id}
+                    className="p-3 rounded-xl border border-slate-200/80 bg-slate-50/40 hover:bg-white transition-colors flex flex-col gap-2"
                   >
-                    {/* Date Number Top Header */}
-                    <div className="flex items-center justify-between gap-1 mb-1.5">
-                      <span
-                        className={`text-xs font-black w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${cell.isToday
-                            ? 'bg-[#0052CC] text-white shadow-2xs'
-                            : hasLive
-                              ? 'bg-rose-600 text-white'
-                              : cell.isCurrentMonth
-                                ? 'text-slate-800'
-                                : 'text-slate-400'
-                          }`}
-                      >
-                        {cell.dayNumber}
-                      </span>
-
-                      {/* Small Live or Today Tag */}
-                      {hasLive && (
-                        <span className="text-[9px] font-black uppercase px-1.5 py-0.2 rounded-full bg-rose-600 text-white animate-pulse">
-                          Live
-                        </span>
-                      )}
-                      {cell.isToday && !hasLive && (
-                        <span className="text-[9px] font-bold text-blue-700 bg-blue-100/80 px-1.5 py-0.2 rounded-md">
-                          Today
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Classes Slots Inside This Calendar Cell */}
-                    <div className="space-y-1.5 flex-1 overflow-hidden">
-                      {cell.classes.slice(0, 2).map((item) => (
-                        <div
-                          key={item.id}
-                          className={`p-1.5 rounded-lg text-[10px] font-bold border transition-all truncate ${item.status === 'LIVE_NOW'
-                              ? 'bg-rose-50 text-rose-800 border-rose-300 shadow-2xs ring-1 ring-rose-200'
-                              : item.status === 'COMPLETED'
-                                ? 'bg-slate-100 text-slate-600 border-slate-200'
-                                : 'bg-blue-50 text-[#0052CC] border-blue-200'
-                            }`}
-                          title={`${item.topic} (${item.timeSlot})`}
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <span
+                          className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold border mb-1 ${badgeStyle}`}
                         >
-                          <div className="flex items-center gap-1">
-                            {item.status === 'LIVE_NOW' ? (
-                              <span className="w-1.5 h-1.5 rounded-full bg-rose-600 animate-ping shrink-0" />
-                            ) : (
-                              <Clock className="w-2.5 h-2.5 text-slate-400 shrink-0" />
-                            )}
-                            <span className="truncate">{item.timeSlot.split(/[-–]/)[0]?.trim()}</span>
-                          </div>
-                          <p className="truncate font-extrabold text-slate-900 mt-0.5">{item.topic}</p>
-                          {item.status === 'LIVE_NOW' && (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleStudentJoinClick(item);
-                              }}
-                              className="mt-1.5 w-full py-1 px-2 rounded-md bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-black flex items-center justify-center gap-1 shadow-xs cursor-pointer transition"
-                            >
-                              <Video className="w-3 h-3" />
-                              <span>Join Live</span>
-                            </button>
-                          )}
-                        </div>
-                      ))}
-
-                      {/* "+N More" badge if cell has more than 2 classes */}
-                      {cell.classes.length > 2 && (
-                        <span className="text-[10px] font-bold text-blue-600 bg-blue-50 hover:bg-blue-100 px-1.5 py-0.5 rounded-md inline-block">
-                          +{cell.classes.length - 2} more sessions
+                          {badgeLabel}
                         </span>
-                      )}
+                        <h3 className="text-sm font-bold text-slate-900 truncate">
+                          {ev.title}
+                        </h3>
+                        <p className="text-xs text-slate-500 truncate">{ev.subtitle}</p>
+                      </div>
+                      {ev.liveClass && ev.category === "LIVE_UPCOMING" && (() => {
+                        const joinable = isClassJoinableNow(ev.liveClass!);
+                        return (
+                          <button
+                            disabled={!joinable}
+                            onClick={() => joinable && handleStudentJoinClick(ev.liveClass!)}
+                            className={`shrink-0 px-3 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1.5 ${
+                              joinable
+                                ? "bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
+                                : "bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed"
+                            }`}
+                          >
+                            <Video className="w-3.5 h-3.5" />
+                            <span>{joinable ? "Join Now" : getDisabledJoinLabel(ev.liveClass!)}</span>
+                          </button>
+                        );
+                      })()}
                     </div>
-
-                    {/* Bottom Indicator for Empty Cell */}
-                    {!hasClasses && cell.isCurrentMonth && (
-                      <div className="text-[10px] text-slate-300 font-medium italic mt-auto">
-                        No classes
+                    {ev.timeSlot && (
+                      <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
+                        <Clock className="w-3.5 h-3.5 text-slate-400" />
+                        <span>{ev.timeSlot}</span>
                       </div>
                     )}
                   </div>
                 );
-              })}
-            </div>
-          </div>
-
-          {/* Quick Schedule Detail Cards for Today/Selected */}
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-black text-slate-900 tracking-tight flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-amber-500" />
-                <span>Upcoming Scheduled Slots & Direct Join</span>
-              </h3>
-              <span className="text-xs text-slate-500 font-semibold">
-                {classesList.length} total timetable lectures
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {classesList.slice(0, 6).map((item) => (
-                <div
-                  key={item.id}
-                  className={`bg-white rounded-2xl border p-4.5 flex flex-col justify-between transition-all hover:shadow-md ${item.status === 'LIVE_NOW'
-                      ? 'border-rose-300 ring-2 ring-rose-100'
-                      : 'border-slate-200 hover:border-blue-200'
-                    }`}
-                >
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 border border-purple-200">
-                        {item.moduleName}
-                      </span>
-                      {item.status === 'LIVE_NOW' ? (
-                        <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-rose-600 text-white animate-pulse flex items-center gap-1">
-                          <span className="w-1.5 h-1.5 rounded-full bg-white" />
-                          <span>Live Now</span>
-                        </span>
-                      ) : (
-                        <span className="text-[10px] font-bold text-slate-500">
-                          {item.date}
-                        </span>
-                      )}
-                    </div>
-
-                    <h4 className="text-sm font-extrabold text-[#0B2447] line-clamp-1">
-                      {item.topic}
-                    </h4>
-
-                    <div className="flex items-center gap-2 text-xs text-slate-600">
-                      <span className="font-bold flex items-center gap-1">
-                        <User className="w-3.5 h-3.5 text-blue-600" />
-                        {item.tutorName}
-                      </span>
-                      <span>•</span>
-                      <span className="text-slate-500 flex items-center gap-1">
-                        <Clock className="w-3.5 h-3.5 text-slate-400" />
-                        {item.timeSlot}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="pt-3 mt-3 border-t border-slate-100 flex items-center justify-between gap-2">
-                    <span className="text-[11px] text-slate-500 font-medium">
-                      Batch: {item.batchName}
-                    </span>
-
-                    {item.status === 'LIVE_NOW' && (
-                      <button
-                        onClick={() => handleStudentJoinClick(item)}
-                        className="px-3.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm cursor-pointer animate-pulse"
-                      >
-                        <Video className="w-3.5 h-3.5" />
-                        <span>Join Live</span>
-                      </button>
-                    )}
-
-                    {item.status === 'COMPLETED' && (
-                      <a
-                        href="/recordings"
-                        className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold flex items-center gap-1"
-                      >
-                        <Film className="w-3 h-3 text-slate-500" />
-                        <span>Replay</span>
-                      </a>
-                    )}
-
-                    {item.status !== 'LIVE_NOW' && item.status !== 'COMPLETED' && (
-                      <span className="text-[11px] font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200">
-                        {item.timeSlot.split(/[-–]/)[0]?.trim()}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
+              });
+            })()}
           </div>
         </div>
-      )}
+      </div>
 
-      {/* 🔍 MODAL: DATE CELL SESSIONS INSPECTION 🔍 */}
-      {activeDateModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl p-6 max-w-lg w-full space-y-4 shadow-2xl border border-slate-200 animate-in zoom-in-95">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-blue-50 text-[#0052CC] flex items-center justify-center font-black">
-                  <Calendar className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-black text-slate-900">
-                    Schedule for {new Date(activeDateModal.dateStr).toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' })}
-                  </h3>
-                  <p className="text-[11px] text-slate-500">
-                    {activeDateModal.classes.length} scheduled live webinar sessions
-                  </p>
-                </div>
-              </div>
-              <button
-                onClick={() => setActiveDateModal(null)}
-                className="p-1 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+      {/* Upcoming & Live Sessions List */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-4 sm:p-5 space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Radio className="w-4 h-4 text-emerald-600" />
+            <h2 className="text-base font-extrabold text-slate-900">
+              Upcoming &amp; Live Sessions
+            </h2>
+          </div>
+          <span className="text-xs font-bold text-slate-500">
+            {upcomingAndLiveClasses.length} session{upcomingAndLiveClasses.length === 1 ? "" : "s"}
+          </span>
+        </div>
 
-            <div className="space-y-3 max-h-[60vh] overflow-y-auto pr-1">
-              {activeDateModal.classes.map((cls) => (
+        {upcomingAndLiveClasses.length === 0 ? (
+          <div className="text-center py-8 px-4 rounded-xl bg-slate-50 border border-dashed border-slate-200 text-xs text-slate-500">
+            No upcoming or live sessions found.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+            {upcomingAndLiveClasses.map((cls) => {
+              const isLive = cls.status === "LIVE_NOW";
+              return (
                 <div
                   key={cls.id}
-                  className="p-3.5 rounded-2xl border border-slate-200 hover:border-blue-300 bg-slate-50/50 space-y-2 transition-all"
+                  className={`p-4 rounded-xl border transition-all flex flex-col justify-between gap-3 ${
+                    isLive
+                      ? "bg-emerald-50/40 border-emerald-200"
+                      : "bg-white border-slate-200/80 hover:border-indigo-200"
+                  }`}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-xs font-black text-[#0052CC] flex items-center gap-1.5">
-                      <Clock className="w-3.5 h-3.5 text-blue-600" />
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                          isLive
+                            ? "bg-emerald-100 text-emerald-800 border-emerald-300"
+                            : "bg-sky-50 text-sky-700 border-sky-200"
+                        }`}
+                      >
+                        {isLive ? "Live Now" : cls.status === "TODAY" ? "Today" : "Upcoming"}
+                      </span>
+                      <span className="text-[11px] font-medium text-slate-500">{cls.date}</span>
+                    </div>
+                    <h3 className="text-sm font-extrabold text-slate-900 line-clamp-2">
+                      {cls.topic}
+                    </h3>
+                    <p className="text-xs text-slate-600">
+                      {cls.moduleName} • {cls.tutorName}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                    <span className="text-[11px] font-medium text-slate-500 flex items-center gap-1">
+                      <Clock className="w-3.5 h-3.5 text-slate-400" />
                       {cls.timeSlot}
                     </span>
-                    {cls.status === 'LIVE_NOW' ? (
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-600 text-white animate-pulse">
-                        LIVE NOW
-                      </span>
-                    ) : (
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700">
-                        {cls.status}
-                      </span>
-                    )}
+                    {(() => {
+                      const joinable = isClassJoinableNow(cls);
+                      return (
+                        <button
+                          disabled={!joinable}
+                          onClick={() => joinable && handleStudentJoinClick(cls)}
+                          className={`px-3 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1.5 ${
+                            joinable
+                              ? isLive
+                                ? "bg-[#F4003B] hover:bg-[#D90035] text-white cursor-pointer"
+                                : "bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
+                              : "bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed"
+                          }`}
+                        >
+                          <Video className="w-3.5 h-3.5" />
+                          <span>{joinable ? "Join Now" : getDisabledJoinLabel(cls)}</span>
+                        </button>
+                      );
+                    })()}
                   </div>
-
-                  <h4 className="text-xs font-extrabold text-slate-900">{cls.topic}</h4>
-                  <div className="text-[11px] text-slate-500 flex items-center justify-between">
-                    <span>Trainer: <strong>{cls.tutorName}</strong></span>
-                    <span>Batch: <strong>{cls.batchName}</strong></span>
-                  </div>
-
-                  {cls.status === 'LIVE_NOW' && (
-                    <button
-                      onClick={() => {
-                        setActiveDateModal(null);
-                        handleStudentJoinClick(cls);
-                      }}
-                      className="w-full mt-2 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-black flex items-center justify-center gap-2 shadow-md cursor-pointer animate-pulse"
-                    >
-                      <Video className="w-4 h-4" />
-                      <span>Join Live Class Now</span>
-                    </button>
-                  )}
                 </div>
-              ))}
-            </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
 
-            <div className="pt-2 text-right">
-              <button
-                onClick={() => setActiveDateModal(null)}
-                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition-colors cursor-pointer"
-              >
-                Close
-              </button>
+      {/* 🎬 MY RECORDINGS SECTION */}
+      <div id="my-recordings" className="scroll-mt-20 bg-gradient-to-br from-white via-sky-50/30 to-indigo-50/30 border border-sky-200/70 rounded-2xl p-4 sm:p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center border border-sky-200/70">
+              <Film className="w-4 h-4" />
+            </div>
+            <div>
+              <h2 className="text-base sm:text-lg font-black text-slate-900">My Recordings</h2>
+              <p className="text-xs text-slate-500">Watch past class recordings and review session materials</p>
             </div>
           </div>
+          <span className="self-start sm:self-auto text-[11px] font-bold px-2.5 py-1 rounded-full bg-white/80 text-sky-700 border border-sky-200/80">
+            {filteredRecordings.length} {filteredRecordings.length === 1 ? 'Recording' : 'Recordings'}
+          </span>
         </div>
-      )}
 
-      {/* ─── VIEW 2: CLASSIC STATUS TABS & CARDS VIEW ─── */}
-      {viewMode === 'LIST' && (
-        <div className="space-y-5">
-          {/* Tabs */}
-          <div className="flex items-center gap-2 border-b border-slate-200 overflow-x-auto pb-1">
-            {[
-              { key: 'LIVE_NOW', label: '🔴 Live Now', count: classesList.filter(c => c.status === 'LIVE_NOW').length },
-              { key: 'TODAY', label: "Today's Schedule", count: classesList.filter(c => c.status === 'TODAY').length },
-              { key: 'UPCOMING', label: 'Upcoming Classes', count: classesList.filter(c => c.status === 'UPCOMING').length },
-              { key: 'COMPLETED', label: 'Completed Classes', count: classesList.filter(c => c.status === 'COMPLETED').length }
-            ].map((tab) => (
+        {/* Search & Session Filter Pills */}
+        <div className="flex flex-col sm:flex-row gap-2.5 sm:items-center sm:justify-between">
+          <div className="relative flex-1 max-w-md">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={recSearch}
+              onChange={(e) => setRecSearch(e.target.value)}
+              placeholder="Search by session, topic, or tutor..."
+              className="w-full pl-8 pr-3 py-2 text-xs bg-white/90 border border-sky-200/80 rounded-xl text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-300/60"
+            />
+          </div>
+
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setRecSessionFilter('ALL')}
+              className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition-colors cursor-pointer ${
+                recSessionFilter === 'ALL'
+                  ? 'bg-sky-600 text-white shadow-sm'
+                  : 'bg-white/80 text-slate-600 border border-sky-200/70 hover:bg-sky-50'
+              }`}
+            >
+              All Sessions
+            </button>
+            {recordingSessions.map((sessionLabel) => (
               <button
-                key={tab.key}
-                onClick={() => setActiveTab(tab.key as any)}
-                className={`px-4 py-2 text-xs font-bold rounded-t-xl transition-all flex items-center gap-2 shrink-0 cursor-pointer ${activeTab === tab.key
-                  ? 'bg-[#0052CC] text-white border-b-2 border-cyan-400 shadow-xs'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                  }`}
+                key={sessionLabel}
+                type="button"
+                onClick={() => setRecSessionFilter(sessionLabel)}
+                className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition-colors cursor-pointer ${
+                  recSessionFilter === sessionLabel
+                    ? 'bg-sky-600 text-white shadow-sm'
+                    : 'bg-white/80 text-slate-600 border border-sky-200/70 hover:bg-sky-50'
+                }`}
               >
-                <span>{tab.label}</span>
-                <span className={`px-1.5 py-0.5 rounded-full text-[10px] ${activeTab === tab.key ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'
-                  }`}>
-                  {tab.count}
-                </span>
+                {sessionLabel}
               </button>
             ))}
           </div>
+        </div>
 
-          {/* Class Cards Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {filteredClasses.length === 0 ? (
-              <div className="col-span-2 p-12 text-center bg-white rounded-2xl border border-slate-200 space-y-2">
-                <p className="text-sm font-bold text-slate-700">No scheduled classes found under this tab.</p>
-                <p className="text-xs text-slate-500">Check back later for upcoming timetable updates.</p>
-              </div>
-            ) : (
-              filteredClasses.map((item) => (
-                <div key={item.id} className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden flex flex-col justify-between hover:border-blue-300 hover:shadow-md transition-all">
-                  <div className="p-5 space-y-4">
-                    {/* Header Badge Strip: Status + Course Tag */}
-                    <div className="flex items-center justify-between gap-2">
-                      <span
-                        className={`px-3 py-1 rounded-full text-xs font-black tracking-wide flex items-center gap-1.5 ${item.status === 'LIVE_NOW'
-                            ? 'bg-rose-600 text-white animate-live-pulse'
-                            : item.status === 'COMPLETED'
-                              ? 'bg-slate-100 text-slate-600 border border-slate-200'
-                              : 'bg-blue-50 text-[#0052CC] border border-blue-200'
-                          }`}
-                      >
-                        {item.status === 'LIVE_NOW' && <span className="w-2 h-2 rounded-full bg-white animate-ping" />}
-                        {item.status === 'LIVE_NOW'
-                          ? '🔴 LIVE WEBINAR NOW'
-                          : item.status === 'COMPLETED'
-                            ? 'COMPLETED / ENDED'
-                            : `SCHEDULED: ${item.timeSlot}`}
-                      </span>
-                      <span className="text-xs font-mono font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-md border border-purple-200">
-                        {item.moduleName}
-                      </span>
-                    </div>
+        {/* Recordings Grid */}
+        {recordingsLoading ? (
+          <div className="py-8 text-center text-xs text-slate-500">Loading recordings...</div>
+        ) : filteredRecordings.length === 0 ? (
+          <div className="py-8 text-center bg-white/70 rounded-xl border border-sky-100 text-xs text-slate-500">
+            No recordings found matching your filter.
+          </div>
+        ) : (
+          <>
+            {/* Mobile Compact List View */}
+            <div className="sm:hidden bg-white/95 rounded-xl border border-sky-200/70 divide-y divide-slate-100 overflow-hidden">
+              {filteredRecordings.map((rec, idx) => {
+                const sessionLabel =
+                  rec.session ||
+                  rec.sessionName ||
+                  rec.sessionLabel ||
+                  (rec.sessionNumber ? `Session ${rec.sessionNumber}` : `Session ${idx + 1}`);
+                const title = rec.topic || rec.title || rec.subject || 'Recorded Class Session';
+                const rawDt = rec.recordedAt || rec.createdAt;
+                const formattedDt = rawDt && !isNaN(new Date(rawDt).getTime())
+                  ? `${new Date(rawDt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })} • ${new Date(rawDt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })}`
+                  : '';
+                const dateTime = [rec.date, rec.timeSlot || rec.time].filter(Boolean).join(' • ') || formattedDt || 'Recorded';
+                const tutorName = rec.tutorName || rec.tutor || 'Faculty Tutor';
+                const recUrl = rec.recordingUrl || rec.videoUrl || rec.playbackUrl || rec.storageUrl || rec.fileUrl || rec.url || rec.recordingFiles?.[0]?.fileUrl || rec.recordingFiles?.[0]?.cdnUrl || rec.recordingFiles?.[0]?.streamUrl || rec.recordingFiles?.[0]?.signedUrl || rec.recordingFiles?.[0]?.url || rec.recordingFiles?.[0]?.storageUrl || '';
 
-                    {/* Topic / Title */}
-                    <div>
-                      <h3 className="text-base font-extrabold text-[#0B2447] leading-snug line-clamp-2">
-                        {item.topic}
-                      </h3>
-                      <div className="flex items-center gap-2 mt-1.5 text-xs text-slate-500 font-semibold">
-                        <span className="text-slate-800 font-bold bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
-                          Batch: {item.batchName}
-                        </span>
-                        <span>•</span>
-                        <span>{item.attendeesCount} Enrolled Students</span>
-                      </div>
-                    </div>
-
-                    {/* Trainer Profile Block */}
-                    <div className="flex items-center gap-3 p-3 bg-slate-50 rounded-xl border border-slate-200/80">
-                      <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white font-black text-sm flex items-center justify-center shrink-0 shadow-xs border border-blue-400/40">
-                        {item.tutorName ? item.tutorName.charAt(0).toUpperCase() : 'T'}
-                      </div>
+                return (
+                  <div key={rec.id || `${sessionLabel}-${idx}`} className="p-3 space-y-2">
+                    <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="text-xs font-extrabold text-slate-900 truncate">{item.tutorName}</p>
-                        <p className="text-[11px] text-slate-500 font-medium truncate flex items-center gap-1">
-                          <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                          <span>{item.tutorTitle}</span>
+                        <span className="inline-block text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200/70 mb-1">
+                          {sessionLabel}
+                        </span>
+                        <h3 className="text-xs font-bold text-slate-900 truncate">{title}</h3>
+                        <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                          {dateTime}
                         </p>
                       </div>
                     </div>
-                  </div>
-
-                  {/* Bottom Schedule Strip */}
-                  <div className="p-4 bg-slate-50/90 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="space-y-1 text-xs">
-                      <div className="text-slate-800 font-extrabold flex items-center gap-1.5">
-                        <Clock className="w-3.5 h-3.5 text-[#0052CC] shrink-0" />
-                        <span>{item.timeSlot}</span>
-                        <span className="text-slate-500 font-semibold">({item.durationMins} Mins)</span>
-                      </div>
-                      <div className="text-[11px] text-slate-500 font-medium pl-5">
-                        Date: <strong className="text-slate-800 font-bold">{item.date}</strong>
-                      </div>
-                    </div>
-
-                    {item.status === 'LIVE_NOW' && (
-                      <button
-                        onClick={() => handleStudentJoinClick(item)}
-                        className="px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-black rounded-xl shadow-md flex items-center justify-center gap-2 transition-all transform active:scale-95 cursor-pointer ring-2 ring-rose-400/40"
-                      >
-                        <Video className="w-4 h-4" />
-                        <span>Join Live Class</span>
-                      </button>
-                    )}
-
-                    {item.status === 'COMPLETED' && (
-                      <div className="flex items-center gap-2">
-                        <span className="px-3 py-1.5 bg-slate-200 text-slate-600 text-xs font-bold rounded-xl border border-slate-300">
-                          Session Concluded
-                        </span>
-                        <a
-                          href="/recordings"
-                          className="px-3.5 py-1.5 bg-[#0052CC] hover:bg-blue-700 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 shadow-2xs transition-colors"
+                    <div className="flex items-center gap-2">
+                      {recUrl ? (
+                        <button
+                          type="button"
+                          onClick={() => setActiveRecording({ title, subtitle: dateTime, url: recUrl })}
+                          className="px-3 py-1.5 rounded-lg text-[11px] font-bold bg-sky-600 hover:bg-sky-700 text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                         >
-                          <Film className="w-3.5 h-3.5" />
-                          <span>Watch Replay</span>
-                        </a>
-                      </div>
-                    )}
-
-                    {item.status === 'TODAY' && (
-                      <span className="px-3 py-1.5 bg-slate-100 text-slate-600 text-xs font-bold rounded-xl border border-slate-200 flex items-center gap-1.5">
-                        <Clock className="w-3.5 h-3.5 text-blue-600" />
-                        <span>Starts {item.timeSlot}</span>
-                      </span>
-                    )}
-
-                    {item.status === 'UPCOMING' && (
-                      <span className="px-3 py-1.5 bg-slate-100 text-slate-500 text-xs font-bold rounded-xl border border-slate-200 flex items-center gap-1.5">
-                        <Clock className="w-3.5 h-3.5 text-slate-400" />
-                        <span>Scheduled Upcoming</span>
-                      </span>
-                    )}
+                          <Video className="w-3 h-3" />
+                          <span>View Recording</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled
+                          className="px-3 py-1.5 rounded-lg text-[11px] font-bold bg-slate-100 text-slate-400 border border-slate-200 inline-flex items-center gap-1.5 cursor-not-allowed"
+                        >
+                          <Video className="w-3 h-3" />
+                          <span>View Recording</span>
+                        </button>
+                      )}
+                      <Link
+                        href="/student/curriculum"
+                        className="px-3 py-1.5 rounded-lg text-[11px] font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 inline-flex items-center gap-1.5 transition-colors"
+                      >
+                        <BookOpen className="w-3 h-3" />
+                        <span>View Materials</span>
+                      </Link>
+                    </div>
                   </div>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-      )}
+                );
+              })}
+            </div>
 
-      {/* ⏳ WAITING FOR TUTOR APPROVAL MODAL */}
+            {/* Desktop Clean Table View */}
+            <div className="hidden sm:block bg-white/95 rounded-xl border border-sky-200/70 overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-100 bg-slate-50/70 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                    <th className="py-2.5 px-3.5">Session</th>
+                    <th className="py-2.5 px-3.5">Topic</th>
+                    <th className="py-2.5 px-3.5">Date &amp; Time</th>
+                    <th className="py-2.5 px-3.5 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-xs">
+                  {filteredRecordings.map((rec, idx) => {
+                    const sessionLabel =
+                      rec.session ||
+                      rec.sessionName ||
+                      rec.sessionLabel ||
+                      (rec.sessionNumber ? `Session ${rec.sessionNumber}` : `Session ${idx + 1}`);
+                    const title = rec.topic || rec.title || rec.subject || 'Recorded Class Session';
+                    const rawDt = rec.recordedAt || rec.createdAt;
+                const formattedDt = rawDt && !isNaN(new Date(rawDt).getTime())
+                  ? `${new Date(rawDt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })} • ${new Date(rawDt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })}`
+                  : '';
+                const dateTime = [rec.date, rec.timeSlot || rec.time].filter(Boolean).join(' • ') || formattedDt || 'Recorded';
+                    const tutorName = rec.tutorName || rec.tutor || 'Faculty Tutor';
+                    const recUrl = rec.recordingUrl || rec.videoUrl || rec.playbackUrl || rec.storageUrl || rec.fileUrl || rec.url || rec.recordingFiles?.[0]?.fileUrl || rec.recordingFiles?.[0]?.cdnUrl || rec.recordingFiles?.[0]?.streamUrl || rec.recordingFiles?.[0]?.signedUrl || rec.recordingFiles?.[0]?.url || rec.recordingFiles?.[0]?.storageUrl || '';
+
+                    return (
+                      <tr key={rec.id || `${sessionLabel}-${idx}`} className="hover:bg-sky-50/40 transition-colors">
+                        <td className="py-2.5 px-3.5 whitespace-nowrap">
+                          <span className="inline-block text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200/70">
+                            {sessionLabel}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-3.5 font-bold text-slate-900">{title}</td>
+                        <td className="py-2.5 px-3.5 text-slate-600 whitespace-nowrap">{dateTime}</td>
+                        <td className="py-2.5 px-3.5 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-2">
+                            {recUrl ? (
+                              <button
+                                type="button"
+                                onClick={() => setActiveRecording({ title, subtitle: dateTime, url: recUrl })}
+                                className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-sky-600 hover:bg-sky-700 text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                              >
+                                <Video className="w-3 h-3" />
+                                <span>View Recording</span>
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled
+                                className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-100 text-slate-400 border border-slate-200 inline-flex items-center gap-1.5 cursor-not-allowed"
+                              >
+                                <Video className="w-3 h-3" />
+                                <span>View Recording</span>
+                              </button>
+                            )}
+                            <Link
+                              href="/student/curriculum"
+                              className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 inline-flex items-center gap-1.5 transition-colors"
+                            >
+                              <BookOpen className="w-3 h-3" />
+                              <span>View Materials</span>
+                            </Link>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+      </div>
+
       {waitingRoomStatus === 'WAITING' && (
         <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full text-center space-y-4 shadow-2xl border border-slate-100 animate-in zoom-in-95">
@@ -1889,6 +2068,13 @@ export default function LiveClassesPage() {
           </div>
         </div>
       )}
+      <RecordingPlayerModal
+        isOpen={Boolean(activeRecording)}
+        onClose={() => setActiveRecording(null)}
+        title={activeRecording?.title || ''}
+        subtitle={activeRecording?.subtitle}
+        videoUrl={activeRecording?.url || ''}
+      />
     </div>
   );
 }

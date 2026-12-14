@@ -75,7 +75,7 @@ export class PortalsDataController {
     }
     const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
     const jwtTenantId = req.user?.campusId || req.user?.tenantId;
-    if (!isGlobalRole && !jwtTenantId) {
+    if (!isGlobalRole && userRole !== 'TUTOR' && !jwtTenantId) {
       throw new ForbiddenException('Missing tenant context.');
     }
 
@@ -646,7 +646,7 @@ export class PortalsDataController {
     }
     const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'SALES'].includes(userRole);
     const jwtTenantId = req.user?.campusId || req.user?.tenantId;
-    if (!isGlobalRole && !jwtTenantId) {
+    if (!isGlobalRole && userRole !== 'TUTOR' && !jwtTenantId) {
       throw new ForbiddenException('Missing tenant context.');
     }
     return {
@@ -665,7 +665,7 @@ export class PortalsDataController {
     }
     const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'SALES'].includes(userRole);
     const jwtTenantId = req.user?.campusId || req.user?.tenantId;
-    if (!isGlobalRole && !jwtTenantId) {
+    if (!isGlobalRole && userRole !== 'TUTOR' && !jwtTenantId) {
       throw new ForbiddenException('Missing tenant context.');
     }
     const task = BulkNotificationQueueService.getTaskStatus(id);
@@ -727,7 +727,7 @@ export class PortalsDataController {
     }
     const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'FINANCE', 'SALES'].includes(userRole);
     const jwtTenantId = req.user?.campusId || req.user?.tenantId;
-    if (!isGlobalRole && !jwtTenantId) {
+    if (!isGlobalRole && userRole !== 'TUTOR' && !jwtTenantId) {
       throw new ForbiddenException('Missing tenant context.');
     }
 
@@ -809,7 +809,7 @@ export class PortalsDataController {
     }
     const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'FINANCE', 'SALES'].includes(userRole);
     const jwtTenantId = req.user?.campusId || req.user?.tenantId;
-    if (!isGlobalRole && !jwtTenantId) {
+    if (!isGlobalRole && userRole !== 'TUTOR' && !jwtTenantId) {
       throw new ForbiddenException('Missing tenant context.');
     }
 
@@ -868,7 +868,7 @@ export class PortalsDataController {
     }
     const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'FINANCE', 'SALES'].includes(userRole);
     const jwtTenantId = req.user?.campusId || req.user?.tenantId;
-    if (!isGlobalRole && !jwtTenantId) {
+    if (!isGlobalRole && userRole !== 'TUTOR' && !jwtTenantId) {
       throw new ForbiddenException('Missing tenant context.');
     }
     const effectiveTenantId = isGlobalRole
@@ -950,7 +950,7 @@ export class PortalsDataController {
     }
     const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'SALES'].includes(userRole);
     const jwtTenantId = req.user?.campusId || req.user?.tenantId;
-    if (!isGlobalRole && !jwtTenantId) {
+    if (!isGlobalRole && userRole !== 'TUTOR' && !jwtTenantId) {
       throw new ForbiddenException('Missing tenant context.');
     }
 
@@ -1575,7 +1575,7 @@ export class PortalsDataController {
     }
     const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'FINANCE'].includes(userRole);
     const jwtTenantId = req.user?.campusId || req.user?.tenantId;
-    if (!isGlobalRole && !jwtTenantId) {
+    if (!isGlobalRole && userRole !== 'TUTOR' && !jwtTenantId) {
       throw new ForbiddenException('Missing tenant context.');
     }
 
@@ -1866,7 +1866,7 @@ export class PortalsDataController {
     }
     const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'FINANCE'].includes(userRole);
     const jwtTenantId = req.user?.campusId || req.user?.tenantId;
-    if (!isGlobalRole && !jwtTenantId) {
+    if (!isGlobalRole && userRole !== 'TUTOR' && !jwtTenantId) {
       throw new ForbiddenException('Missing tenant context.');
     }
 
@@ -1980,7 +1980,7 @@ export class PortalsDataController {
     }
     const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
     const jwtTenantId = req.user?.campusId || req.user?.tenantId;
-    if (!isGlobalRole && !jwtTenantId) {
+    if (!isGlobalRole && userRole !== 'TUTOR' && !jwtTenantId) {
       throw new ForbiddenException('Missing tenant context.');
     }
 
@@ -2296,7 +2296,7 @@ export class PortalsDataController {
     }
     const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
     const jwtTenantId = req.user?.campusId || req.user?.tenantId;
-    if (!isGlobalRole && !jwtTenantId) {
+    if (!isGlobalRole && userRole !== 'TUTOR' && !jwtTenantId) {
       throw new ForbiddenException('Missing tenant context.');
     }
 
@@ -2435,7 +2435,7 @@ export class PortalsDataController {
     }
     const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
     const jwtTenantId = req.user?.campusId || req.user?.tenantId;
-    if (!isGlobalRole && !jwtTenantId) {
+    if (!isGlobalRole && userRole !== 'TUTOR' && !jwtTenantId) {
       throw new ForbiddenException('Missing tenant context.');
     }
 
@@ -2498,7 +2498,7 @@ export class PortalsDataController {
     }
     const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
     const jwtTenantId = req.user?.campusId || req.user?.tenantId;
-    if (!isGlobalRole && !jwtTenantId) {
+    if (!isGlobalRole && userRole !== 'TUTOR' && !jwtTenantId) {
       throw new ForbiddenException('Missing tenant context.');
     }
 
@@ -2535,7 +2535,7 @@ export class PortalsDataController {
     }
     const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
     const jwtTenantId = req.user?.campusId || req.user?.tenantId;
-    if (!isGlobalRole && !jwtTenantId) {
+    if (!isGlobalRole && userRole !== 'TUTOR' && !jwtTenantId) {
       throw new ForbiddenException('Missing tenant context.');
     }
 
@@ -2646,7 +2646,7 @@ export class PortalsDataController {
     }
     const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
     const jwtTenantId = req.user?.campusId || req.user?.tenantId;
-    if (!isGlobalRole && !jwtTenantId) {
+    if (!isGlobalRole && userRole !== 'TUTOR' && !jwtTenantId) {
       throw new ForbiddenException('Missing tenant context.');
     }
 
@@ -2706,7 +2706,7 @@ export class PortalsDataController {
     }
     const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
     const jwtTenantId = req.user?.campusId || req.user?.tenantId;
-    if (!isGlobalRole && !jwtTenantId) {
+    if (!isGlobalRole && userRole !== 'TUTOR' && !jwtTenantId) {
       throw new ForbiddenException('Missing tenant context.');
     }
 
@@ -2896,7 +2896,7 @@ export class PortalsDataController {
     }
     const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
     const jwtTenantId = req.user?.campusId || req.user?.tenantId;
-    if (!isGlobalRole && !jwtTenantId) {
+    if (!isGlobalRole && userRole !== 'TUTOR' && !jwtTenantId) {
       throw new ForbiddenException('Missing tenant context.');
     }
 
@@ -3327,7 +3327,7 @@ export class PortalsDataController {
     }
     const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
     const jwtTenantId = req.user?.campusId || req.user?.tenantId;
-    if (!isGlobalRole && !jwtTenantId) {
+    if (!isGlobalRole && userRole !== 'TUTOR' && !jwtTenantId) {
       throw new ForbiddenException('Missing tenant context.');
     }
 
@@ -3371,7 +3371,7 @@ export class PortalsDataController {
     }
     const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
     const jwtTenantId = req.user?.campusId || req.user?.tenantId;
-    if (!isGlobalRole && !jwtTenantId) {
+    if (!isGlobalRole && userRole !== 'TUTOR' && !jwtTenantId) {
       throw new ForbiddenException('Missing tenant context.');
     }
 
@@ -3449,6 +3449,7 @@ export class PortalsDataController {
   // 14. Academic Manager: Recorded Sessions (Supabase Recordings & Files)
   // ==========================================================================
   @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard)
   @Get('recordings')
   async getRecordings(@Req() req: any) {
     const userRole = (req.user?.role || '').toUpperCase();
@@ -3458,7 +3459,7 @@ export class PortalsDataController {
     }
     const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
     const jwtTenantId = req.user?.campusId || req.user?.tenantId;
-    if (!isGlobalRole && !jwtTenantId) {
+    if (!isGlobalRole && userRole !== 'TUTOR' && !jwtTenantId) {
       throw new ForbiddenException('Missing tenant context.');
     }
 
@@ -3474,18 +3475,37 @@ export class PortalsDataController {
           }
           : userRole === 'TUTOR'
             ? {
-              batch: {
-                tenantId: jwtTenantId,
-                batchTutors: { some: { tutorUserId: req.user.sub } },
-              },
+              OR: [
+                { batch: { batchTutors: { some: { tutorUserId: req.user.sub } } } },
+                { liveClass: { mainTutorUserId: req.user.sub } },
+                { liveClass: { substituteTutorUserId: req.user.sub } },
+              ],
             }
             : { batch: { tenantId: jwtTenantId } };
       const recordings = await this.prisma.recordings.findMany({
         where: recordingWhere,
-        include: { batch: true, recordingFiles: true },
+        include: {
+          batch: true,
+          liveClass: true,
+          recordingFiles: true,
+        },
         orderBy: { createdAt: 'desc' },
       });
-      return { status: 'success', total: recordings.length, data: recordings };
+      const safeRecordings = recordings.map((rec: any) => {
+        const dt = rec.liveClass?.scheduledStartTime || rec.createdAt;
+        return {
+          ...rec,
+          tutorName: 'Assigned Tutor',
+          recordedAt: dt,
+          recordingFiles: Array.isArray(rec.recordingFiles)
+            ? rec.recordingFiles.map((f: any) => ({
+                ...f,
+                fileSizeBytes: f.fileSizeBytes !== null && f.fileSizeBytes !== undefined ? Number(f.fileSizeBytes) : null,
+              }))
+            : [],
+        };
+      });
+      return { status: 'success', total: safeRecordings.length, data: safeRecordings };
     } catch {
       throw new ServiceUnavailableException('Unable to load recordings.');
     }
@@ -3687,12 +3707,26 @@ export class PortalsDataController {
         unlockedSessionNumber = 0;
       }
     } else if (userRole === 'TUTOR') {
-      const tutorBatches = await this.prisma.batchTutors.findMany({
-        where: { tutorUserId: req.user?.sub },
-        select: { batchId: true },
-      });
+      const [tutorBatches, tutorLiveClasses] = await Promise.all([
+        this.prisma.batchTutors.findMany({
+          where: { tutorUserId: req.user?.sub },
+          select: { batchId: true },
+        }),
+        this.prisma.liveClasses.findMany({
+          where: {
+            OR: [
+              { mainTutorUserId: req.user?.sub },
+              { substituteTutorUserId: req.user?.sub },
+            ],
+          },
+          select: { batchId: true },
+        }),
+      ]);
       const tutorBatchIds = Array.from(
-        new Set(tutorBatches.map((bt) => bt.batchId).filter(Boolean)),
+        new Set([
+          ...tutorBatches.map((bt) => bt.batchId),
+          ...tutorLiveClasses.map((lc) => lc.batchId),
+        ].filter(Boolean)),
       );
       const assignedBatches = tutorBatchIds.length > 0
         ? await this.prisma.batches.findMany({
@@ -3719,7 +3753,6 @@ export class PortalsDataController {
         where,
         orderBy: [{ cefrLevel: 'asc' }, { sessionNumber: 'asc' }, { createdAt: 'asc' }],
       });
-      return { status: 'success', data: rows };
       return { status: 'success', unlockedSessionNumber, data: rows };
     } catch {
       throw new ServiceUnavailableException('Unable to load curriculum sessions.');
@@ -4438,7 +4471,7 @@ export class PortalsDataController {
     }
     const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
     const jwtTenantId = req.user?.campusId || req.user?.tenantId;
-    if (!isGlobalRole && !jwtTenantId) {
+    if (!isGlobalRole && userRole !== 'TUTOR' && !jwtTenantId) {
       throw new ForbiddenException('Missing tenant context.');
     }
 
@@ -4543,7 +4576,7 @@ export class PortalsDataController {
     }
     const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
     const jwtTenantId = req.user?.campusId || req.user?.tenantId;
-    if (!isGlobalRole && !jwtTenantId) {
+    if (!isGlobalRole && userRole !== 'TUTOR' && !jwtTenantId) {
       throw new ForbiddenException('Missing tenant context.');
     }
 
@@ -5721,7 +5754,7 @@ export class PortalsDataController {
     }
     const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
     const jwtTenantId = req.user?.campusId || req.user?.tenantId;
-    if (!isGlobalRole && !jwtTenantId) {
+    if (!isGlobalRole && userRole !== 'TUTOR' && !jwtTenantId) {
       throw new ForbiddenException('Missing tenant context.');
     }
 

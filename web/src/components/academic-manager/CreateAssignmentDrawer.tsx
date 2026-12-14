@@ -78,7 +78,7 @@ export default function CreateAssignmentDrawer({
           }));
           setRealBatches(mapped);
           if (mapped.length > 0) {
-            setSelectedBatchIds([mapped[0].id]);
+            setSelectedBatchIds(mapped.map((b: any) => b.id));
           } else {
             setSelectedBatchIds([]);
           }
@@ -166,7 +166,7 @@ export default function CreateAssignmentDrawer({
 
   const selectAllBatches = () => {
     if (selectedBatchIds.length === realBatches.length) {
-      if (realBatches.length > 0) setSelectedBatchIds([realBatches[0].id]);
+      if (realBatches.length > 0) setSelectedBatchIds(realBatches.map(b => b.id));
     } else {
       setSelectedBatchIds(realBatches.map(b => b.id));
     }
@@ -182,7 +182,32 @@ export default function CreateAssignmentDrawer({
   const [answerMode, setAnswerMode] = useState<'TYPED' | 'FILE_UPLOAD' | 'AUDIO_RECORDING' | 'SPEAKING'>('TYPED');
   const [title, setTitle] = useState('');
   const [instructions, setInstructions] = useState('');
-  const [moduleName, setModuleName] = useState('Module 1: Foundations & Phonetics');
+  const [moduleName, setModuleName] = useState('Session 1');
+  const [courseSessions, setCourseSessions] = useState<Array<{ id: string; sessionNumber: number; sessionTitle: string }>>([]);
+
+  useEffect(() => {
+    if (!selectedCourseId) {
+      setCourseSessions([]);
+      return;
+    }
+    fetch(`/api/portals/curriculum-sessions?courseId=${encodeURIComponent(selectedCourseId)}`, { credentials: 'include' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        const rows = Array.isArray(json?.data) ? json.data : [];
+        const mapped = rows.map((r: any, idx: number) => ({
+          id: r.id || String(idx),
+          sessionNumber: Number(r.sessionNumber ?? idx + 1),
+          sessionTitle: String(r.sessionTitle || r.title || `Session ${r.sessionNumber ?? idx + 1}`),
+        }));
+        setCourseSessions(mapped);
+        if (mapped.length > 0) {
+          setModuleName(`Session ${mapped[0].sessionNumber}: ${mapped[0].sessionTitle}`);
+        } else {
+          setModuleName('Session 1');
+        }
+      })
+      .catch(() => setCourseSessions([]));
+  }, [selectedCourseId]);
   const [maxScore, setMaxScore] = useState(100);
   const [dueDate, setDueDate] = useState('2026-10-30');
   const [dueTime, setDueTime] = useState('23:59');
@@ -560,14 +585,25 @@ export default function CreateAssignmentDrawer({
                       <label className="block text-xs font-bold text-slate-700 mb-1">
                         Module <span className="text-rose-500">*</span>
                       </label>
-                      <input
-                        type="text"
+                      <select
                         value={moduleName}
                         onChange={(e) => setModuleName(e.target.value)}
-                        placeholder="e.g. Module 1: Salutations et Phonétique"
-                        className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0052CC]"
+                        className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-semibold text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#0052CC]"
                         required
-                      />
+                      >
+                        {courseSessions.length === 0 ? (
+                          <option value="Session 1">Session 1</option>
+                        ) : (
+                          courseSessions.map((s) => {
+                            const label = `Session ${s.sessionNumber}: ${s.sessionTitle}`;
+                            return (
+                              <option key={s.id} value={label}>
+                                {label}
+                              </option>
+                            );
+                          })
+                        )}
+                      </select>
                     </div>
                   </div>
 

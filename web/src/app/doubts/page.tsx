@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowLeft,
   BookOpen,
   Check,
   CheckCheck,
@@ -78,6 +79,7 @@ export default function StudentDoubtsMessengerPage() {
   const [contacts, setContacts] = useState<TutorContact[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeId, setActiveId] = useState<string>('');
+  const [mobileShowChat, setMobileShowChat] = useState(false);
   const [search, setSearch] = useState('');
   const [composer, setComposer] = useState('');
   const [isSending, setIsSending] = useState(false);
@@ -193,16 +195,31 @@ export default function StudentDoubtsMessengerPage() {
       }
 
       setContacts(list);
+      try { localStorage.setItem('isml_doubts_cache', JSON.stringify(list)); } catch {}
       setActiveId((prev) => prev || list[0].id);
       setLoading(false);
     });
   };
 
+  useLayoutEffect(() => {
+    try {
+      const cached = localStorage.getItem('isml_doubts_cache');
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setContacts(parsed);
+          setActiveId((prev) => prev || parsed[0].id);
+          setLoading(false);
+        }
+      }
+    } catch {}
+  }, []);
+
   useEffect(() => {
     loadChats();
     const onSync = () => loadChats();
     window.addEventListener('isml:realtime-sync', onSync);
-    const poll = setInterval(loadChats, 1500);
+    const poll = setInterval(loadChats, 10000);
     return () => {
       window.removeEventListener('isml:realtime-sync', onSync);
       clearInterval(poll);
@@ -231,7 +248,25 @@ export default function StudentDoubtsMessengerPage() {
 
   const handleSendMessage = async () => {
     const text = composer.trim();
-    if (!text || !activeContact || isSending) return;
+    if (!text || !activeContact) return;
+    const tempId = `msg-${Date.now()}`;
+    const newMsg: ChatMessage = {
+      id: tempId,
+      senderRole: 'STUDENT',
+      senderName: 'You',
+      text,
+      createdAt: new Date().toISOString(),
+      status: 'SENT',
+    };
+    setContacts((prev) => {
+      const next = prev.map((c) =>
+        c.id === activeContact.id ? { ...c, messages: [...c.messages, newMsg] } : c,
+      );
+      try { localStorage.setItem('isml_doubts_cache', JSON.stringify(next)); } catch {}
+      return next;
+    });
+    setComposer('');
+    setIsTyping(false);
     setIsSending(true);
     try {
       const res = await fetch('/api/portals/doubts', {
@@ -244,22 +279,15 @@ export default function StudentDoubtsMessengerPage() {
         }),
       });
       if (!res.ok) throw new Error('Failed to send');
-      const newMsg: ChatMessage = {
-        id: `msg-${Date.now()}`,
-        senderRole: 'STUDENT',
-        senderName: 'You',
-        text,
-        createdAt: new Date().toISOString(),
-        status: 'SENT',
-      };
+    } catch {
       setContacts((prev) =>
         prev.map((c) =>
-          c.id === activeContact.id ? { ...c, messages: [...c.messages, newMsg] } : c,
+          c.id === activeContact.id
+            ? { ...c, messages: c.messages.filter((m) => m.id !== tempId) }
+            : c,
         ),
       );
-      setComposer('');
-      setIsTyping(false);
-    } catch {
+      setComposer(text);
       showError('Could not send message. Please try again.');
     } finally {
       setIsSending(false);
@@ -334,20 +362,8 @@ export default function StudentDoubtsMessengerPage() {
             <p className="text-[11px] text-slate-500">1-on-1 chat with your batch tutor</p>
           </div>
         </div>
-        <div className="flex items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => setIsRagOpen((prev) => !prev)}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition-colors ${
-              isRagOpen
-                ? 'bg-[#0052CC] text-white border-[#0052CC] shadow-xs'
-                : 'bg-blue-50 text-[#0052CC] border-blue-200 hover:bg-blue-100'
-            }`}
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>AI Syllabus Guide (RAG)</span>
-          </button>
-          <span className="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-700">
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-700 whitespace-nowrap shrink-0 inline-flex items-center">
             ● Live
           </span>
         </div>
@@ -356,7 +372,11 @@ export default function StudentDoubtsMessengerPage() {
       {/* Messenger Split Body */}
       <div className="flex-1 flex min-h-0 relative">
         {/* Left Tutor Contact List */}
-        <div className="w-full sm:w-72 lg:w-80 border-r border-slate-200 flex flex-col bg-slate-50/50 shrink-0">
+        <div
+          className={`${
+            mobileShowChat ? 'hidden md:flex' : 'flex'
+          } w-full md:w-80 border-r border-slate-200 flex-col bg-slate-50/50 shrink-0`}
+        >
           <div className="p-3 border-b border-slate-200 bg-white">
             <div className="relative">
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -380,7 +400,10 @@ export default function StudentDoubtsMessengerPage() {
                 return (
                   <button
                     key={c.id}
-                    onClick={() => setActiveId(c.id)}
+                    onClick={() => {
+                      setActiveId(c.id);
+                      setMobileShowChat(true);
+                    }}
                     className={`w-full text-left p-3.5 transition-colors flex items-start gap-3 ${
                       isActive ? 'bg-blue-50/80 border-l-4 border-l-[#0052CC]' : 'hover:bg-white'
                     }`}
@@ -408,34 +431,80 @@ export default function StudentDoubtsMessengerPage() {
         </div>
 
         {/* Right 1-on-1 Chat Window */}
-        <div className="flex-1 flex flex-col bg-[#F0F4F8] min-w-0">
+        <div
+          className={`${
+            mobileShowChat ? 'flex' : 'hidden md:flex'
+          } flex-1 flex-col bg-slate-50/80 min-w-0`}
+        >
           {activeContact && (
             <>
-              {/* Chat Header */}
-              <div className="px-5 py-3 bg-white border-b border-slate-200 flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-full bg-[#0052CC] text-white font-bold text-xs flex items-center justify-center">
-                    {activeContact.tutorName.charAt(0).toUpperCase()}
+              {/* Sticky Chat Header */}
+              <div className="sticky top-0 z-10 px-3 sm:px-5 py-3 bg-white/95 backdrop-blur-xs border-b border-slate-200/80 flex items-center justify-between gap-2 shrink-0">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => setMobileShowChat(false)}
+                    aria-label="Back to threads"
+                    className="md:hidden p-1.5 -ml-1 rounded-full text-slate-600 hover:bg-slate-100 transition-colors shrink-0"
+                  >
+                    <ArrowLeft className="w-5 h-5" />
+                  </button>
+                  <div className="relative shrink-0">
+                    <div className="w-9 h-9 rounded-full bg-[#0084FF] text-white font-bold text-xs flex items-center justify-center shadow-2xs">
+                      {activeContact.tutorName.charAt(0).toUpperCase()}
+                    </div>
+                    <span
+                      title="Online"
+                      className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white"
+                    />
                   </div>
-                  <div>
-                    <h2 className="text-xs sm:text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
-                      <span>{activeContact.tutorName}</span>
-                      <UserCheck className="w-3.5 h-3.5 text-[#0052CC]" />
-                    </h2>
-                    <p className="text-[11px] text-slate-500">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <h2 className="text-xs sm:text-sm font-extrabold text-slate-900 flex items-center gap-1.5 truncate">
+                        <span className="truncate">{activeContact.tutorName}</span>
+                        <UserCheck className="w-3.5 h-3.5 text-[#0052CC] shrink-0" />
+                      </h2>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                          activeContact.messages[activeContact.messages.length - 1]?.senderRole === 'TUTOR'
+                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                            : 'bg-amber-50 text-amber-700 border border-amber-200'
+                        }`}
+                      >
+                        {activeContact.messages[activeContact.messages.length - 1]?.senderRole === 'TUTOR'
+                          ? 'Resolved'
+                          : 'Open'}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 truncate">
                       {activeContact.courseName} • {activeContact.batchName}
                     </p>
                   </div>
                 </div>
-                {activeContact.isOtherTyping && (
-                  <span className="text-[11px] font-semibold text-emerald-600 animate-pulse">
-                    {activeContact.tutorName} is typing...
-                  </span>
-                )}
+                <div className="flex items-center gap-2 shrink-0">
+                  {activeContact.isOtherTyping && (
+                    <span className="hidden sm:inline text-[11px] font-semibold text-emerald-600 animate-pulse shrink-0">
+                      {activeContact.tutorName} is typing...
+                    </span>
+                  )}
+                </div>
               </div>
 
               {/* Messages */}
-              <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3">
+              <div
+                className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3 bg-[#F0F4F8]"
+                style={{
+                  backgroundImage: 'radial-gradient(rgba(15, 23, 42, 0.045) 1px, transparent 1px)',
+                  backgroundSize: '18px 18px',
+                }}
+              >
+                {activeContact.messages.length > 0 && (
+                  <div className="flex justify-center pb-1">
+                    <span className="px-3 py-1 rounded-full bg-white/90 border border-slate-200/80 shadow-2xs text-[10px] font-bold text-slate-500 tracking-wide">
+                      Today
+                    </span>
+                  </div>
+                )}
                 {activeContact.messages.length === 0 ? (
                   <div className="h-full flex flex-col items-center justify-center text-center text-slate-400">
                     <MessageSquare className="w-9 h-9 mb-2 text-slate-300" />
@@ -452,12 +521,19 @@ export default function StudentDoubtsMessengerPage() {
                     return (
                       <div key={m.id} className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}>
                         <div
-                          className={`max-w-[80%] sm:max-w-[70%] rounded-2xl px-4 py-2.5 shadow-2xs text-xs leading-relaxed ${
+                          className={`max-w-[80%] sm:max-w-[70%] rounded-2xl px-4 py-2.5 text-xs leading-relaxed ${
                             isMe
-                              ? 'bg-[#0084FF] text-white rounded-br-sm'
-                              : 'bg-white text-slate-800 border border-slate-200 rounded-bl-sm'
+                              ? 'bg-[#0084FF] text-white shadow-xs rounded-br-sm'
+                              : 'bg-white text-slate-800 border border-slate-200/70 shadow-2xs rounded-bl-sm'
                           }`}
                         >
+                          <p
+                            className={`text-[10px] font-bold mb-0.5 ${
+                              isMe ? 'text-blue-100' : 'text-slate-500'
+                            }`}
+                          >
+                            {m.senderName}
+                          </p>
                           <p className="whitespace-pre-wrap">{m.text}</p>
                           <div
                             className={`mt-1 flex items-center justify-end gap-1 text-[10px] ${
@@ -494,8 +570,8 @@ export default function StudentDoubtsMessengerPage() {
                 <div ref={endRef} />
               </div>
 
-              {/* Direct Composer */}
-              <div className="p-3 bg-white border-t border-slate-200 flex items-center gap-2.5">
+              {/* Sticky Bottom Composer */}
+              <div className="sticky bottom-0 z-10 p-3 bg-white border-t border-slate-200 flex items-center gap-2.5 shrink-0">
                 <input
                   type="text"
                   value={composer}
@@ -517,15 +593,15 @@ export default function StudentDoubtsMessengerPage() {
                     }
                   }}
                   placeholder={`Message ${activeContact.tutorName}...`}
-                  className="flex-1 px-4 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#0052CC]"
+                  className="flex-1 px-4 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-full focus:outline-none focus:border-[#0052CC] focus:bg-white focus:ring-2 focus:ring-[#0052CC]/15 transition-all"
                 />
                 <button
                   onClick={handleSendMessage}
                   disabled={!composer.trim() || isSending}
-                  className="px-4 py-2.5 bg-[#0052CC] hover:bg-blue-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors"
+                  aria-label="Send message"
+                  className="w-10 h-10 bg-gradient-to-br from-[#0052CC] to-[#0044AA] hover:scale-105 active:scale-95 disabled:opacity-50 disabled:hover:scale-100 text-white rounded-full flex items-center justify-center shrink-0 transition-all shadow-xs cursor-pointer"
                 >
-                  <Send className="w-3.5 h-3.5" />
-                  <span>Send</span>
+                  <Send className="w-4 h-4" />
                 </button>
               </div>
             </>

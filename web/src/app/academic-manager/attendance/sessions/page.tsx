@@ -36,10 +36,10 @@ export default function AcademicManagerAttendanceSessionsPage() {
 
   useEffect(() => {
     Promise.all([
-      fetch('/api/live-classes', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : { data: [] })).catch(() => ({ data: [] })),
-      fetch('/api/portals/batches', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : { data: [] })).catch(() => ({ data: [] })),
-      fetch('/api/portals/students', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : { data: [] })).catch(() => ({ data: [] })),
-      fetch('/api/portals/attendance', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : { data: [] })).catch(() => ({ data: [] })),
+      fetch('/api/live-classes', { cache: 'no-store', credentials: 'include' }).then((r) => (r.ok ? r.json() : { data: [] })).catch(() => ({ data: [] })),
+      fetch('/api/portals/batches', { cache: 'no-store', credentials: 'include' }).then((r) => (r.ok ? r.json() : { data: [] })).catch(() => ({ data: [] })),
+      fetch('/api/portals/students', { cache: 'no-store', credentials: 'include' }).then((r) => (r.ok ? r.json() : { data: [] })).catch(() => ({ data: [] })),
+      fetch('/api/portals/attendance', { cache: 'no-store', credentials: 'include' }).then((r) => (r.ok ? r.json() : { data: [] })).catch(() => ({ data: [] })),
     ])
       .then(([cJson, bJson, sJson, aJson]) => {
         setSessions(Array.isArray(cJson?.data) ? cJson.data : []);
