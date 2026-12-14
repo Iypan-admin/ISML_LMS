@@ -28,6 +28,7 @@ import {
   UserX,
   Hand,
   Save,
+  MoreHorizontal,
 } from 'lucide-react';
 import { useToast } from '@/context/ToastContext';
 import RealLiveKitStage from '@/components/live/RealLiveKitStage';
@@ -131,6 +132,7 @@ export default function LiveWebinarStudioModal({
   }, [videoOn]);
   const [screenSharing, setScreenSharing] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
+  const [showMobileMore, setShowMobileMore] = useState(false);
   const [elapsedSecs, setElapsedSecs] = useState<number>(() => {
     if (typeof window !== 'undefined') {
       try {
@@ -1650,35 +1652,56 @@ export default function LiveWebinarStudioModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950 flex flex-col font-sans select-none animate-in fade-in duration-150">
+    <div className="fixed inset-0 z-50 bg-slate-950 flex flex-col font-sans select-none overflow-x-hidden animate-in fade-in duration-150">
       {/* ─── Top Studio Status Bar ─── */}
-      <div className="px-4 py-3 bg-slate-900 border-b border-slate-800 flex items-center justify-between gap-3 text-white">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="flex items-center gap-2">
-            <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-500/20 text-rose-400 border border-rose-500/30 text-[10px] font-black uppercase tracking-wider">
-              <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping" />
-              <span>LIVE BROADCAST</span>
+      <div className="px-3 sm:px-4 py-2.5 sm:py-3 bg-slate-900 border-b border-slate-800 flex items-center justify-between gap-2 sm:gap-3 text-white shrink-0">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <span className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1 rounded-full bg-rose-500/20 text-rose-400 border border-rose-500/30 text-[10px] font-black uppercase tracking-wider">
+              <span className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-rose-500 animate-ping" />
+              <span className="sm:hidden">LIVE</span>
+              <span className="hidden sm:inline">LIVE BROADCAST</span>
             </span>
-            <span className="font-mono text-xs font-bold text-slate-300">{formatTimer(elapsedSecs)}</span>
+            <span className="font-mono text-[11px] sm:text-xs font-bold text-slate-300">{formatTimer(elapsedSecs)}</span>
           </div>
 
           <span className="hidden sm:inline text-slate-700">|</span>
 
-          <div className="truncate">
+          <div className="min-w-0 flex-1">
             <h2 className="text-xs sm:text-sm font-bold text-white truncate">{sessionTitle}</h2>
-            <p className="text-[11px] text-slate-400 truncate">
+            <p className="hidden sm:block text-[11px] text-slate-400 truncate">
               {batchName} • {subjectCode} • Host: <strong className="text-white">{tutorName}</strong>
             </p>
           </div>
         </div>
 
-        {/* Cloud Auto Recording Indicator */}
-        <div className="flex items-center gap-2 shrink-0">
+        {/* Mobile Compact Leave / End + Desktop Cloud Auto Recording Indicator */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {isHost ? (
+            <button
+              type="button"
+              onClick={() => setShowEndMetadataDialog(true)}
+              className="sm:hidden px-2.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-[11px] font-black flex items-center gap-1 cursor-pointer shadow-md active:scale-95"
+            >
+              <PhoneOff className="w-3.5 h-3.5 shrink-0" />
+              <span>End</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onClose}
+              className="sm:hidden px-2.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-[11px] font-bold flex items-center gap-1 cursor-pointer shadow-md active:scale-95"
+            >
+              <PhoneOff className="w-3.5 h-3.5 shrink-0" />
+              <span>Leave</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => setIsRecording((prev) => !prev)}
             title={isRecording ? 'Turn Off Cloud Recording' : 'Turn On Cloud Recording'}
-            className={`flex items-center gap-2 px-2.5 py-1 rounded-xl border text-xs font-bold transition cursor-pointer ${
+            className={`hidden sm:flex items-center gap-2 px-2.5 py-1 rounded-xl border text-xs font-bold transition cursor-pointer ${
               isRecording
                 ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400'
                 : 'bg-slate-800/90 border-slate-700 text-slate-300 hover:bg-slate-800'
@@ -1705,7 +1728,7 @@ export default function LiveWebinarStudioModal({
       </div>
 
       {/* ─── Main Stage & Virtual Classroom (LiveKit Powered) ─── */}
-      <div className="flex-1 bg-slate-950 relative flex flex-col p-2 sm:p-4 overflow-hidden">
+      <div className="flex-1 min-h-0 bg-slate-950 relative flex flex-col p-2 sm:p-4 overflow-hidden">
         {/* 🔔 Floating Waiting Room Approval Dock for Tutor */}
         {pendingRequests.length > 0 && (
           <div className="absolute top-4 left-4 z-30 bg-slate-900/95 border-2 border-amber-400/80 rounded-2xl p-3 shadow-2xl backdrop-blur-md max-w-sm w-full space-y-2 animate-bounce-short">
@@ -1867,12 +1890,119 @@ export default function LiveWebinarStudioModal({
       </div>
 
       {/* ─── Bottom Tutor Control Dock (Mobile-First Responsive Dock) ─── */}
-      <div className="px-3 sm:px-6 py-2.5 sm:py-3.5 bg-slate-900 border-t border-slate-800 flex items-center justify-between gap-2 text-white shrink-0 z-50">
+      <div className="relative px-3 sm:px-6 py-2.5 sm:py-3.5 bg-slate-900 border-t border-slate-800 flex items-center justify-between gap-2 text-white shrink-0 z-50">
+        {/* Mobile More (⋯) Popover Sheet */}
+        {showMobileMore && (
+          <div className="sm:hidden absolute bottom-full left-3 right-3 mb-2 bg-slate-900/95 backdrop-blur-md border border-slate-700 rounded-2xl p-3 shadow-2xl grid grid-cols-2 gap-2 z-50">
+            {isHost && (
+              <button
+                type="button"
+                onClick={() => {
+                  handleToggleStudentMicPermission();
+                  setShowMobileMore(false);
+                }}
+                className={`min-h-[44px] px-3 py-2 rounded-xl font-bold text-xs flex items-center gap-2 border cursor-pointer ${
+                  allowStudentMic
+                    ? 'bg-emerald-600/20 text-emerald-300 border-emerald-500/50'
+                    : 'bg-rose-950/40 text-rose-300 border-rose-500/40'
+                }`}
+              >
+                {allowStudentMic ? <Mic className="w-4 h-4 shrink-0" /> : <MicOff className="w-4 h-4 shrink-0" />}
+                <span className="truncate">{allowStudentMic ? 'Learner Mic: ON' : 'Learner Mic: OFF'}</span>
+              </button>
+            )}
+
+            {isHost && (
+              <button
+                type="button"
+                onClick={() => {
+                  handleToggleStudentVideoPermission();
+                  setShowMobileMore(false);
+                }}
+                className={`min-h-[44px] px-3 py-2 rounded-xl font-bold text-xs flex items-center gap-2 border cursor-pointer ${
+                  allowStudentVideo
+                    ? 'bg-blue-600/20 text-cyan-300 border-cyan-500/50'
+                    : 'bg-rose-950/40 text-rose-300 border-rose-500/40'
+                }`}
+              >
+                {allowStudentVideo ? <Video className="w-4 h-4 shrink-0" /> : <VideoOff className="w-4 h-4 shrink-0" />}
+                <span className="truncate">{allowStudentVideo ? 'Learner Cam: ON' : 'Learner Cam: OFF'}</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => {
+                if (activeStageMode === 'WHITEBOARD') {
+                  handleShareMedia('NONE', '');
+                } else {
+                  handleShareMedia('WHITEBOARD', 'Interactive Whiteboard');
+                }
+                setShowMobileMore(false);
+              }}
+              className={`min-h-[44px] px-3 py-2 rounded-xl font-bold text-xs flex items-center gap-2 border cursor-pointer ${
+                activeStageMode === 'WHITEBOARD'
+                  ? 'bg-cyan-600 text-white border-cyan-400/50'
+                  : 'bg-slate-800 text-slate-200 border-slate-700'
+              }`}
+            >
+              <PenTool className="w-4 h-4 shrink-0" />
+              <span className="truncate">{activeStageMode === 'WHITEBOARD' ? 'Active Board' : 'Whiteboard'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setShowShareModal(true);
+                setShowMobileMore(false);
+              }}
+              className={`min-h-[44px] px-3 py-2 rounded-xl font-bold text-xs flex items-center gap-2 border cursor-pointer ${
+                activeStageMode === 'CONTENT'
+                  ? 'bg-indigo-600 text-white border-indigo-400/50'
+                  : 'bg-slate-800 text-slate-200 border-slate-700'
+              }`}
+            >
+              <Share2 className="w-4 h-4 shrink-0" />
+              <span className="truncate">Share Media</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setShowLiveAttendanceModal(true);
+                setShowMobileMore(false);
+              }}
+              className="min-h-[44px] px-3 py-2 rounded-xl font-bold text-xs flex items-center gap-2 bg-emerald-600/20 text-emerald-300 border border-emerald-500/40 cursor-pointer"
+            >
+              <UserCheck className="w-4 h-4 shrink-0" />
+              <span className="truncate">
+                Roll Call ({liveRosterStudents.filter((s) => s.status === 'PRESENT').length}/{liveRosterStudents.length || 10})
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setIsRecording((prev) => !prev);
+                setShowMobileMore(false);
+              }}
+              className={`min-h-[44px] px-3 py-2 rounded-xl font-bold text-xs flex items-center gap-2 border cursor-pointer ${
+                isRecording
+                  ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400'
+                  : 'bg-slate-800 border-slate-700 text-slate-300'
+              }`}
+            >
+              <Disc className={`w-4 h-4 shrink-0 ${isRecording ? 'animate-spin text-emerald-400' : 'text-slate-400'}`} />
+              <span className="truncate">{isRecording ? 'Recording: ON' : 'Record: OFF'}</span>
+            </button>
+          </div>
+        )}
+
         {/* Left media control pills */}
         <div className="flex items-center gap-2 sm:gap-3">
           <button
             onClick={() => setMicOn((prev) => !prev)}
-            className={`px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl sm:rounded-2xl font-bold transition-all duration-200 cursor-pointer flex items-center gap-2 text-xs shadow-md active:scale-95 ${micOn
+            className={`min-h-[44px] px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl sm:rounded-2xl font-bold transition-all duration-200 cursor-pointer flex items-center gap-2 text-xs shadow-md active:scale-95 ${micOn
                 ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-900/30 ring-2 ring-emerald-400/40'
                 : 'bg-rose-600 hover:bg-rose-500 text-white shadow-rose-900/30 ring-2 ring-rose-400/40'
               }`}
@@ -1886,7 +2016,7 @@ export default function LiveWebinarStudioModal({
 
           <button
             onClick={() => setVideoOn((prev) => !prev)}
-            className={`px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl sm:rounded-2xl font-bold transition-all duration-200 cursor-pointer flex items-center gap-2 text-xs shadow-md active:scale-95 ${videoOn
+            className={`min-h-[44px] px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl sm:rounded-2xl font-bold transition-all duration-200 cursor-pointer flex items-center gap-2 text-xs shadow-md active:scale-95 ${videoOn
                 ? 'bg-blue-600 hover:bg-blue-500 text-white shadow-blue-900/30 ring-2 ring-blue-400/40'
                 : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700'
               }`}
@@ -1898,11 +2028,11 @@ export default function LiveWebinarStudioModal({
             <span className="hidden md:inline">{videoOn ? 'Camera On' : 'Camera Off'}</span>
           </button>
 
-          {/* Lead Tutor Exclusive: Student Microphone Lock/Unlock */}
+          {/* Lead Tutor Exclusive: Student Microphone Lock/Unlock (Desktop inline) */}
           {isHost && (
             <button
               onClick={handleToggleStudentMicPermission}
-              className={`px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-xl sm:rounded-2xl font-bold transition-all duration-200 cursor-pointer flex items-center gap-2 text-xs shadow-md active:scale-95 border ${
+              className={`hidden sm:flex min-h-[44px] px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-xl sm:rounded-2xl font-bold transition-all duration-200 cursor-pointer items-center gap-2 text-xs shadow-md active:scale-95 border ${
                 allowStudentMic
                   ? 'bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border-emerald-500/50'
                   : 'bg-rose-950/40 hover:bg-rose-950/60 text-rose-300 border-rose-500/40'
@@ -1918,11 +2048,11 @@ export default function LiveWebinarStudioModal({
             </button>
           )}
 
-          {/* Lead Tutor Exclusive: Student Camera Lock/Unlock */}
+          {/* Lead Tutor Exclusive: Student Camera Lock/Unlock (Desktop inline) */}
           {isHost && (
             <button
               onClick={handleToggleStudentVideoPermission}
-              className={`px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-xl sm:rounded-2xl font-bold transition-all duration-200 cursor-pointer flex items-center gap-2 text-xs shadow-md active:scale-95 border ${
+              className={`hidden sm:flex min-h-[44px] px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-xl sm:rounded-2xl font-bold transition-all duration-200 cursor-pointer items-center gap-2 text-xs shadow-md active:scale-95 border ${
                 allowStudentVideo
                   ? 'bg-blue-600/20 hover:bg-blue-600/30 text-cyan-300 border-cyan-500/50'
                   : 'bg-rose-950/40 hover:bg-rose-950/60 text-rose-300 border-rose-500/40'
@@ -1938,7 +2068,7 @@ export default function LiveWebinarStudioModal({
             </button>
           )}
 
-          {/* Interactive Whiteboard Button */}
+          {/* Interactive Whiteboard Button (Desktop inline) */}
           <button
             onClick={() => {
               if (activeStageMode === 'WHITEBOARD') {
@@ -1947,7 +2077,7 @@ export default function LiveWebinarStudioModal({
                 handleShareMedia('WHITEBOARD', 'Interactive Whiteboard');
               }
             }}
-            className={`px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl sm:rounded-2xl font-bold transition-all duration-200 cursor-pointer flex items-center gap-2 text-xs shadow-md active:scale-95 ${activeStageMode === 'WHITEBOARD'
+            className={`hidden sm:flex min-h-[44px] px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl sm:rounded-2xl font-bold transition-all duration-200 cursor-pointer items-center gap-2 text-xs shadow-md active:scale-95 ${activeStageMode === 'WHITEBOARD'
                 ? 'bg-cyan-600 text-white ring-2 ring-cyan-400/50 shadow-cyan-900/40'
                 : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700'
               }`}
@@ -1959,10 +2089,10 @@ export default function LiveWebinarStudioModal({
             </span>
           </button>
 
-          {/* Share Content (PPT / PDF / Audio / Video) Button */}
+          {/* Share Content (PPT / PDF / Audio / Video) Button (Desktop inline) */}
           <button
             onClick={() => setShowShareModal(true)}
-            className={`px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl sm:rounded-2xl font-bold transition-all duration-200 cursor-pointer flex items-center gap-2 text-xs shadow-md active:scale-95 ${activeStageMode === 'CONTENT'
+            className={`hidden sm:flex min-h-[44px] px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl sm:rounded-2xl font-bold transition-all duration-200 cursor-pointer items-center gap-2 text-xs shadow-md active:scale-95 ${activeStageMode === 'CONTENT'
                 ? 'bg-indigo-600 text-white ring-2 ring-indigo-400/50 shadow-indigo-900/40'
                 : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700'
               }`}
@@ -1975,7 +2105,7 @@ export default function LiveWebinarStudioModal({
           {/* Chat Drawer Toggle */}
           <button
             onClick={() => setChatDrawerOpen(!chatDrawerOpen)}
-            className={`px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl sm:rounded-2xl font-bold transition-all duration-200 cursor-pointer flex items-center gap-2 text-xs shadow-md active:scale-95 ${chatDrawerOpen
+            className={`min-h-[44px] px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl sm:rounded-2xl font-bold transition-all duration-200 cursor-pointer flex items-center gap-2 text-xs shadow-md active:scale-95 ${chatDrawerOpen
                 ? 'bg-cyan-600 text-white ring-2 ring-cyan-400/40'
                 : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700'
               }`}
@@ -1985,11 +2115,25 @@ export default function LiveWebinarStudioModal({
             <span className="hidden md:inline">Chat ({chatMessages.length})</span>
           </button>
 
-          {/* In-Studio Instant Roll Call Modal Trigger (No Navigation away from Studio) */}
+          {/* Mobile More (⋯) Button */}
+          <button
+            type="button"
+            onClick={() => setShowMobileMore((prev) => !prev)}
+            className={`sm:hidden min-h-[44px] px-3 py-2 rounded-xl font-bold transition-all duration-200 cursor-pointer flex items-center justify-center text-xs shadow-md active:scale-95 border ${
+              showMobileMore
+                ? 'bg-cyan-600 text-white border-cyan-400/50'
+                : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'
+            }`}
+            title="More Controls"
+          >
+            <MoreHorizontal className="w-4 h-4" />
+          </button>
+
+          {/* In-Studio Instant Roll Call Modal Trigger (Desktop inline) */}
           <button
             type="button"
             onClick={() => setShowLiveAttendanceModal(true)}
-            className="px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl sm:rounded-2xl font-bold transition-all duration-200 cursor-pointer flex items-center gap-2 text-xs shadow-md active:scale-95 bg-emerald-600 hover:bg-emerald-500 text-white ring-2 ring-emerald-400/40"
+            className="hidden sm:flex min-h-[44px] px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl sm:rounded-2xl font-bold transition-all duration-200 cursor-pointer items-center gap-2 text-xs shadow-md active:scale-95 bg-emerald-600 hover:bg-emerald-500 text-white ring-2 ring-emerald-400/40"
             title="Mark Live Roll Call for this Batch inside Studio"
           >
             <UserCheck className="w-4 h-4" />
@@ -2004,19 +2148,20 @@ export default function LiveWebinarStudioModal({
           {isHost ? (
             <button
               onClick={() => setShowEndMetadataDialog(true)}
-              className="px-4 py-2 sm:px-5 sm:py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl sm:rounded-2xl text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-lg shadow-rose-900/50 transition-transform active:scale-95"
+              className="min-h-[44px] px-3.5 py-2 sm:px-5 sm:py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl sm:rounded-2xl text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-lg shadow-rose-900/50 transition-transform active:scale-95"
             >
               <PhoneOff className="w-4 h-4 shrink-0" />
-              <span className="sm:hidden">End Class</span>
+              <span className="sm:hidden">End</span>
               <span className="hidden sm:inline">End Class & Save</span>
             </button>
           ) : (
             <button
               onClick={onClose}
-              className="px-4 py-2 sm:px-5 sm:py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl sm:rounded-2xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-lg shadow-rose-900/50"
+              className="min-h-[44px] px-3.5 py-2 sm:px-5 sm:py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl sm:rounded-2xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-lg shadow-rose-900/50"
             >
               <PhoneOff className="w-4 h-4 shrink-0" />
-              <span>Leave Room</span>
+              <span className="sm:hidden">Leave</span>
+              <span className="hidden sm:inline">Leave Room</span>
             </button>
           )}
         </div>
@@ -2165,7 +2310,7 @@ export default function LiveWebinarStudioModal({
 
       {/* ─── Classroom Live Chat Drawer (Tutor Side) ─── */}
       {chatDrawerOpen && (
-        <div className="absolute top-14 right-2 bottom-20 w-80 sm:w-96 bg-slate-900/95 backdrop-blur-md border border-white/15 rounded-2xl shadow-2xl flex flex-col z-40 overflow-hidden text-xs">
+        <div className="absolute top-14 left-2 right-2 sm:left-auto sm:right-2 bottom-20 sm:w-96 bg-slate-900/95 backdrop-blur-md border border-white/15 rounded-2xl shadow-2xl flex flex-col z-40 overflow-hidden text-xs">
           <div className="p-3 bg-slate-950 border-b border-white/10 flex items-center justify-between">
             <div className="flex items-center gap-1.5">
               <MessageSquare className="w-4 h-4 text-cyan-400" />
@@ -2418,26 +2563,26 @@ export default function LiveWebinarStudioModal({
       {/* ─── Professional In-Studio Live Attendance Roll Call Modal ─── */}
       {showLiveAttendanceModal && (
         <div className="fixed inset-0 z-[95] bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 animate-in fade-in duration-150">
-          <div className="max-w-2xl w-full bg-slate-900 border border-slate-700 rounded-3xl p-5 sm:p-6 shadow-2xl text-white space-y-4 max-h-[90vh] flex flex-col">
+          <div className="w-full sm:max-w-lg bg-slate-900 border border-slate-700 rounded-3xl p-4 sm:p-6 shadow-2xl text-white space-y-4 max-h-[85vh] overflow-y-auto flex flex-col">
             {/* Header */}
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+            <div className="flex items-start justify-between gap-2 border-b border-slate-800 pb-3">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 shrink-0">
                     Live Roll Call Ledger
                   </span>
-                  <span className="text-xs text-slate-400 font-mono">
+                  <span className="text-xs text-slate-400 font-mono truncate">
                     Batch: {batchName}
                   </span>
                 </div>
-                <h3 className="text-base font-black text-white pt-1">
+                <h3 className="text-sm sm:text-base font-black text-white pt-1 truncate">
                   Mark Attendance • The American College
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setShowLiveAttendanceModal(false)}
-                className="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-400 hover:text-white transition cursor-pointer"
+                className="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-400 hover:text-white transition cursor-pointer shrink-0"
               >
                 ✕
               </button>
@@ -2530,12 +2675,12 @@ export default function LiveWebinarStudioModal({
             </div>
 
             {/* Footer */}
-            <div className="pt-3 border-t border-slate-800 flex items-center justify-between gap-2">
-              <span className="text-[11px] text-slate-400 flex items-center gap-1">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+            <div className="pt-3 border-t border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <span className="text-[11px] text-slate-400 flex items-center gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                 <span>Attendance immediately syncs to Academic Records</span>
               </span>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center justify-end gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => setShowLiveAttendanceModal(false)}

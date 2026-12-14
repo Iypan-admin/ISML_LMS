@@ -312,7 +312,7 @@ function CustomLiveStage({
   const totalActiveCount = participants.length + extraAdmittedLearners.length;
 
   return (
-    <div className="flex-1 w-full h-full flex flex-col justify-between overflow-hidden relative p-2 sm:p-3">
+    <div className="flex-1 min-h-0 w-full h-full flex flex-col justify-between overflow-hidden overflow-x-hidden relative p-2 sm:p-3">
       {/* ─── Top Active Speaker Notification Banner ─── */}
       <div className="z-10 flex items-center justify-between gap-2 shrink-0 pb-2">
         <div className="flex items-center gap-1.5 overflow-hidden">
@@ -342,7 +342,7 @@ function CustomLiveStage({
       </div>
 
       {/* ─── Responsive Video Tile Grid (Mobile 1st: 1 col on mobile, 2-3 on tablet/desktop) ─── */}
-      <div className="flex-1 w-full grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 overflow-y-auto rounded-xl">
+      <div className="flex-1 min-h-0 w-full grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 overflow-y-auto overflow-x-hidden rounded-xl">
         {participants.map((participant) => {
           const isSpeaking = speakingParticipants.some((p) => p.identity === participant.identity);
           const isLocal = participant.isLocal;

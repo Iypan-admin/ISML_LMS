@@ -1426,9 +1426,9 @@ export default function LiveClassesPage() {
   }
 
   return (
-    <div className="w-full space-y-5 pb-10 font-sans">
+    <div className="w-full min-w-0 overflow-x-hidden px-3 sm:px-6 space-y-4 sm:space-y-5 pb-10 font-sans">
       {/* Top Royal-Navy Header */}
-      <div className="bg-gradient-to-r from-[#071730] via-[#0B2447] to-[#0044AA] text-white rounded-2xl p-4 sm:p-6 shadow-md border border-blue-400/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="bg-gradient-to-r from-[#071730] via-[#0B2447] to-[#0044AA] text-white rounded-2xl p-4 sm:p-6 shadow-md border border-blue-400/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
         <div className="space-y-1 min-w-0">
           <div className="flex items-center gap-2 text-xs font-mono text-sky-300">
             <ShieldCheck className="w-4 h-4 text-sky-300 shrink-0" />
@@ -1448,7 +1448,7 @@ export default function LiveClassesPage() {
           {liveNowClass && (
             <button
               onClick={() => handleStudentJoinClick(liveNowClass)}
-              className="bg-[#F4003B] hover:bg-[#D90035] text-white px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 inline-flex items-center gap-2 cursor-pointer transition-colors shadow-sm"
+              className="bg-[#F4003B] hover:bg-[#D90035] text-white px-4 py-2.5 min-h-[40px] rounded-xl text-xs font-bold shrink-0 inline-flex items-center justify-center gap-2 cursor-pointer transition-colors shadow-sm"
             >
               <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
               <Video className="w-3.5 h-3.5" />
@@ -1459,9 +1459,9 @@ export default function LiveClassesPage() {
       </div>
 
       {/* Main Grid: Calendar Card + Selected Date Schedule */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-5 items-start">
         {/* Calendar Card */}
-        <div className="lg:col-span-7 bg-gradient-to-br from-white via-indigo-50/35 to-sky-50/45 rounded-2xl border border-indigo-200/70 shadow-xs p-3 sm:p-5 space-y-4">
+        <div className="lg:col-span-7 min-w-0 bg-gradient-to-br from-white via-indigo-50/35 to-sky-50/45 rounded-2xl border border-indigo-200/70 shadow-xs p-3 sm:p-5 space-y-3 sm:space-y-4">
           {/* Month Navigation */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -1473,7 +1473,7 @@ export default function LiveClassesPage() {
             <div className="flex items-center gap-1.5">
               <button
                 onClick={() => setCurrentCalendarMonth(new Date(calYear, calMonth - 1, 1))}
-                className="p-1.5 rounded-lg border border-indigo-200/80 bg-white hover:bg-indigo-50 text-slate-700 cursor-pointer"
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg border border-indigo-200/80 bg-white hover:bg-indigo-50 text-slate-700 cursor-pointer"
                 aria-label="Previous month"
               >
                 <ChevronLeft className="w-4 h-4" />
@@ -1484,13 +1484,13 @@ export default function LiveClassesPage() {
                   setCurrentCalendarMonth(now);
                   setSelectedCalendarDate(toYmd(now));
                 }}
-                className="px-2.5 py-1 rounded-lg border border-indigo-200/80 bg-white hover:bg-indigo-50 text-xs font-bold text-indigo-700 cursor-pointer"
+                className="min-h-[40px] px-3 py-2 rounded-lg border border-indigo-200/80 bg-white hover:bg-indigo-50 text-xs font-bold text-indigo-700 cursor-pointer"
               >
                 Today
               </button>
               <button
                 onClick={() => setCurrentCalendarMonth(new Date(calYear, calMonth + 1, 1))}
-                className="p-1.5 rounded-lg border border-indigo-200/80 bg-white hover:bg-indigo-50 text-slate-700 cursor-pointer"
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg border border-indigo-200/80 bg-white hover:bg-indigo-50 text-slate-700 cursor-pointer"
                 aria-label="Next month"
               >
                 <ChevronRight className="w-4 h-4" />
@@ -1552,7 +1552,7 @@ export default function LiveClassesPage() {
                 <button
                   key={cell.dateStr}
                   onClick={() => setSelectedCalendarDate(cell.dateStr)}
-                  className={`min-h-[56px] sm:min-h-[72px] p-1 sm:p-1.5 rounded-xl border text-left flex flex-col justify-between transition-all cursor-pointer ${eventBoxClass} ${
+                  className={`min-h-[48px] sm:min-h-[72px] min-w-0 p-1 sm:p-1.5 rounded-xl border text-left flex flex-col justify-between transition-all cursor-pointer ${eventBoxClass} ${
                     isSelected ? "ring-2 ring-indigo-500 border-indigo-400" : ""
                   }`}
                 >
@@ -1601,7 +1601,7 @@ export default function LiveClassesPage() {
         </div>
 
         {/* Selected Date Schedule & Events Panel */}
-        <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200/80 shadow-xs p-4 sm:p-5 space-y-4">
+        <div className="lg:col-span-5 min-w-0 bg-white rounded-2xl border border-slate-200/80 shadow-xs p-3.5 sm:p-5 space-y-3.5 sm:space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <h2 className="text-base font-extrabold text-slate-900">
@@ -1699,7 +1699,7 @@ export default function LiveClassesPage() {
                           <button
                             disabled={!joinable}
                             onClick={() => joinable && handleStudentJoinClick(ev.liveClass!)}
-                            className={`shrink-0 px-3 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1.5 ${
+                            className={`shrink-0 px-3 py-2 min-h-[40px] rounded-lg text-[11px] font-bold inline-flex items-center gap-1.5 ${
                               joinable
                                 ? "bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
                                 : "bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed"
@@ -1726,7 +1726,7 @@ export default function LiveClassesPage() {
       </div>
 
       {/* Upcoming & Live Sessions List */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-4 sm:p-5 space-y-4">
+      <div className="min-w-0 bg-white rounded-2xl border border-slate-200/80 shadow-xs p-3.5 sm:p-5 space-y-3.5 sm:space-y-4">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Radio className="w-4 h-4 text-emerald-600" />
@@ -1744,13 +1744,13 @@ export default function LiveClassesPage() {
             No upcoming or live sessions found.
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5 sm:gap-3.5">
             {upcomingAndLiveClasses.map((cls) => {
               const isLive = cls.status === "LIVE_NOW";
               return (
                 <div
                   key={cls.id}
-                  className={`p-4 rounded-xl border transition-all flex flex-col justify-between gap-3 ${
+                  className={`min-w-0 p-3.5 sm:p-4 rounded-xl border transition-all flex flex-col justify-between gap-3 ${
                     isLive
                       ? "bg-emerald-50/40 border-emerald-200"
                       : "bg-white border-slate-200/80 hover:border-indigo-200"
@@ -1777,9 +1777,9 @@ export default function LiveClassesPage() {
                     </p>
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-slate-100">
                     <span className="text-[11px] font-medium text-slate-500 flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5 text-slate-400" />
+                      <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                       {cls.timeSlot}
                     </span>
                     {(() => {
@@ -1788,7 +1788,7 @@ export default function LiveClassesPage() {
                         <button
                           disabled={!joinable}
                           onClick={() => joinable && handleStudentJoinClick(cls)}
-                          className={`px-3 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1.5 ${
+                          className={`px-3.5 py-2.5 min-h-[40px] rounded-lg text-[11px] font-bold inline-flex items-center gap-1.5 ${
                             joinable
                               ? isLive
                                 ? "bg-[#F4003B] hover:bg-[#D90035] text-white cursor-pointer"
@@ -1810,7 +1810,7 @@ export default function LiveClassesPage() {
       </div>
 
       {/* 🎬 MY RECORDINGS SECTION */}
-      <div id="my-recordings" className="scroll-mt-20 bg-gradient-to-br from-white via-sky-50/30 to-indigo-50/30 border border-sky-200/70 rounded-2xl p-4 sm:p-5 space-y-4">
+      <div id="my-recordings" className="min-w-0 scroll-mt-20 bg-gradient-to-br from-white via-sky-50/30 to-indigo-50/30 border border-sky-200/70 rounded-2xl p-3.5 sm:p-5 space-y-3.5 sm:space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center border border-sky-200/70">
@@ -1895,7 +1895,7 @@ export default function LiveClassesPage() {
                 const recUrl = rec.recordingUrl || rec.videoUrl || rec.playbackUrl || rec.storageUrl || rec.fileUrl || rec.url || rec.recordingFiles?.[0]?.fileUrl || rec.recordingFiles?.[0]?.cdnUrl || rec.recordingFiles?.[0]?.streamUrl || rec.recordingFiles?.[0]?.signedUrl || rec.recordingFiles?.[0]?.url || rec.recordingFiles?.[0]?.storageUrl || '';
 
                 return (
-                  <div key={rec.id || `${sessionLabel}-${idx}`} className="p-3 space-y-2">
+                  <div key={rec.id || `${sessionLabel}-${idx}`} className="p-3.5 space-y-2.5">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <span className="inline-block text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200/70 mb-1">
@@ -1907,31 +1907,31 @@ export default function LiveClassesPage() {
                         </p>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       {recUrl ? (
                         <button
                           type="button"
                           onClick={() => setActiveRecording({ title, subtitle: dateTime, url: recUrl })}
-                          className="px-3 py-1.5 rounded-lg text-[11px] font-bold bg-sky-600 hover:bg-sky-700 text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                          className="flex-1 min-h-[40px] px-3 py-2.5 rounded-lg text-[11px] font-bold bg-sky-600 hover:bg-sky-700 text-white inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                         >
-                          <Video className="w-3 h-3" />
+                          <Video className="w-3 h-3 shrink-0" />
                           <span>View Recording</span>
                         </button>
                       ) : (
                         <button
                           type="button"
                           disabled
-                          className="px-3 py-1.5 rounded-lg text-[11px] font-bold bg-slate-100 text-slate-400 border border-slate-200 inline-flex items-center gap-1.5 cursor-not-allowed"
+                          className="flex-1 min-h-[40px] px-3 py-2.5 rounded-lg text-[11px] font-bold bg-slate-100 text-slate-400 border border-slate-200 inline-flex items-center justify-center gap-1.5 cursor-not-allowed"
                         >
-                          <Video className="w-3 h-3" />
+                          <Video className="w-3 h-3 shrink-0" />
                           <span>View Recording</span>
                         </button>
                       )}
                       <Link
                         href="/student/curriculum"
-                        className="px-3 py-1.5 rounded-lg text-[11px] font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 inline-flex items-center gap-1.5 transition-colors"
+                        className="flex-1 min-h-[40px] px-3 py-2.5 rounded-lg text-[11px] font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 inline-flex items-center justify-center gap-1.5 transition-colors"
                       >
-                        <BookOpen className="w-3 h-3" />
+                        <BookOpen className="w-3 h-3 shrink-0" />
                         <span>View Materials</span>
                       </Link>
                     </div>

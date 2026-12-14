@@ -505,7 +505,7 @@ export default function TutorLiveClassesPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex items-center gap-2.5 w-full sm:w-auto shrink-0">
           <button
             disabled={!activeLiveNow}
             onClick={() => {
@@ -517,7 +517,7 @@ export default function TutorLiveClassesPage() {
               activeLiveNow
                 ? 'bg-[#F4003B] hover:bg-[#D90035] text-white cursor-pointer shadow-sm'
                 : 'bg-slate-700/60 text-slate-400 cursor-not-allowed opacity-70'
-            } px-4 py-2.5 rounded-xl text-xs font-bold shrink-0 inline-flex items-center gap-2 transition-colors`}
+            } w-full sm:w-auto justify-center min-h-[44px] px-4 py-2.5 rounded-xl text-xs font-bold shrink-0 inline-flex items-center gap-2 transition-colors`}
           >
             {activeLiveNow ? (
               <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
