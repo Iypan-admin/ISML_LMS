@@ -192,7 +192,7 @@ export default function TutorDoubtsMessengerPage() {
           </div>
           <div>
             <h1 className="text-sm sm:text-base font-extrabold text-slate-900 tracking-tight">
-              Student Doubt Messenger
+              Student Doubt Support
             </h1>
             <p className="text-[11px] text-slate-500">1-on-1 live chat with your batch students</p>
           </div>
