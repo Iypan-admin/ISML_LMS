@@ -67,6 +67,7 @@ const studentNavGroups = [
   {
     groupTitle: 'Security & Profile',
     items: [
+      { name: 'My Profile', href: '/profile', icon: User },
       { name: 'Change Password', href: '/student/change-password', icon: Lock },
     ],
   },

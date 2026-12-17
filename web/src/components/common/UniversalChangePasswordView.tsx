@@ -155,7 +155,7 @@ export default function UniversalChangePasswordView({
   };
 
   return (
-    <div className="space-y-6 pb-12 font-sans max-w-4xl mx-auto">
+    <div className="w-full space-y-6 px-3 sm:px-6 pb-12 font-sans">
       <Breadcrumbs
         items={[
           { label: defaultBreadcrumbParent },

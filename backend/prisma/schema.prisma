@@ -1003,7 +1003,16 @@ model StudentProfiles {
   admittedAt           DateTime           @default(now())
   dateOfBirth          DateTime
   gender               GenderType
-  bloodGroup           BloodGroupType?
+  bloodGroup           String?
+  nationality          String?
+  educationLevel       String?
+  learningGoal         String?
+  address              String?
+  city                 String?
+  state                String?
+  pincode              String?
+  avatarUrl            String?
+  emergencyContact     String?
   academicStatus       AcademicStatusEnum @default(ACTIVE)
   profileCompletionPct Decimal            @default(0.00) @db.Decimal(5, 2)
   createdAt            DateTime           @default(now())

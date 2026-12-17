@@ -1,0 +1,1171 @@
+"use client";
+
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Camera,
+  Check,
+  CheckCircle2,
+  GraduationCap,
+  Loader2,
+  Lock,
+  MapPin,
+  Save,
+  ShieldCheck,
+  Sparkles,
+  Trash2,
+  User,
+  Users,
+} from "lucide-react";
+import { getTabToken } from "@/lib/tabSession";
+
+type StepId = 1 | 2 | 3 | 4;
+
+interface ProfileForm {
+  fullName: string;
+  email: string;
+  phone: string;
+  dateOfBirth: string;
+  gender: string;
+  bloodGroup: string;
+  nationality: string;
+  avatarUrl: string;
+  addressLine: string;
+  city: string;
+  state: string;
+  pincode: string;
+  parentName: string;
+  parentRelation: string;
+  parentPhone: string;
+  parentEmail: string;
+  educationLevel: string;
+  learningGoal: string;
+}
+
+const STEPS: {
+  id: StepId;
+  title: string;
+  subtitle: string;
+  icon: React.ComponentType<{ className?: string }>;
+  accentBg: string;
+  accentText: string;
+  accentBorder: string;
+}[] = [
+  {
+    id: 1,
+    title: "Personal & Photo",
+    subtitle: "Identity & avatar",
+    icon: User,
+    accentBg: "bg-indigo-50",
+    accentText: "text-indigo-700",
+    accentBorder: "border-indigo-200",
+  },
+  {
+    id: 2,
+    title: "Residential Address",
+    subtitle: "Location details",
+    icon: MapPin,
+    accentBg: "bg-sky-50",
+    accentText: "text-sky-700",
+    accentBorder: "border-sky-200",
+  },
+  {
+    id: 3,
+    title: "Guardian & Emergency",
+    subtitle: "Parent contact",
+    icon: Users,
+    accentBg: "bg-amber-50",
+    accentText: "text-amber-700",
+    accentBorder: "border-amber-200",
+  },
+  {
+    id: 4,
+    title: "Review & Confirm",
+    subtitle: "Verify & unlock",
+    icon: ShieldCheck,
+    accentBg: "bg-emerald-50",
+    accentText: "text-emerald-700",
+    accentBorder: "border-emerald-200",
+  },
+];
+
+function compressImageToDataUrl(file: File, maxSize = 320, quality = 0.8): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Failed to read image file."));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("Invalid image file."));
+      img.onload = () => {
+        const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
+        const width = Math.max(1, Math.round(img.width * scale));
+        const height = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          reject(new Error("Canvas not supported."));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL("image/jpeg", quality));
+      };
+      img.src = String(reader.result || "");
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+export default function CompleteStudentProfilePage() {
+  const router = useRouter();
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const [step, setStep] = useState<StepId>(1);
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [photoUploading, setPhotoUploading] = useState(false);
+  const [bloodDropdownOpen, setBloodDropdownOpen] = useState(false);
+  const [savedMsg, setSavedMsg] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const [form, setForm] = useState<ProfileForm>(() => {
+    const base: ProfileForm = {
+      fullName: "",
+      email: "",
+      phone: "",
+      dateOfBirth: "",
+      gender: "",
+      bloodGroup: "",
+      nationality: "Indian",
+      avatarUrl: "",
+      addressLine: "",
+      city: "",
+      state: "",
+      pincode: "",
+      parentName: "",
+      parentRelation: "Father",
+      parentPhone: "",
+      parentEmail: "",
+      educationLevel: "",
+      learningGoal: "",
+    };
+
+    if (typeof window === "undefined") return base;
+
+    try {
+      const stored =
+        localStorage.getItem("isml_user") ||
+        localStorage.getItem("isml_student_profile");
+      if (stored) {
+        const u = JSON.parse(stored);
+        base.fullName =
+          u.name ||
+          `${u.firstName || ""} ${u.lastName || ""}`.trim() ||
+          base.fullName;
+        base.email = u.email || base.email;
+        base.phone = u.phone || base.phone;
+        base.avatarUrl = u.avatarUrl || base.avatarUrl;
+      }
+
+      const cachedProfile = localStorage.getItem("isml_retail_profile_cache");
+      if (cachedProfile) {
+        const cached = JSON.parse(cachedProfile);
+        const p = cached?.profile || cached;
+        const ec = cached?.emergencyContact;
+        if (p) {
+          base.fullName = p.fullName || base.fullName;
+          base.email = p.email || base.email;
+          base.phone = p.phone || base.phone;
+          base.dateOfBirth = p.dateOfBirth
+            ? String(p.dateOfBirth).slice(0, 10)
+            : base.dateOfBirth;
+          base.gender = p.gender || base.gender;
+          base.bloodGroup = p.bloodGroup || base.bloodGroup;
+          base.nationality = p.nationality || base.nationality;
+          base.avatarUrl = p.avatarUrl || base.avatarUrl;
+          base.addressLine = p.addressLine || base.addressLine;
+          base.city = p.city || base.city;
+          base.state = p.state || base.state;
+          base.pincode = p.pincode || base.pincode;
+          base.educationLevel = p.educationLevel || base.educationLevel;
+          base.learningGoal = p.learningGoal || base.learningGoal;
+        }
+        if (ec) {
+          base.parentName = ec.name || base.parentName;
+          base.parentRelation = ec.relationship || base.parentRelation;
+          base.parentPhone = ec.phone || base.parentPhone;
+          base.parentEmail = ec.email || base.parentEmail;
+        }
+      }
+    } catch {}
+
+    return base;
+  });
+
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem("isml_user") || localStorage.getItem("isml_student_profile");
+      if (stored) {
+        const u = JSON.parse(stored);
+        setForm((prev) => ({
+          ...prev,
+          fullName: u.name || `${u.firstName || ""} ${u.lastName || ""}`.trim() || prev.fullName,
+          email: u.email || prev.email,
+          phone: u.phone || prev.phone,
+          avatarUrl: u.avatarUrl || prev.avatarUrl,
+        }));
+      }
+
+      const cachedProfile = localStorage.getItem("isml_retail_profile_cache");
+      if (cachedProfile) {
+        const cached = JSON.parse(cachedProfile);
+        const p = cached?.profile || cached;
+        const ec = cached?.emergencyContact;
+        if (p || ec) {
+          setForm((prev) => ({
+            ...prev,
+            fullName: p?.fullName || prev.fullName,
+            email: p?.email || prev.email,
+            phone: p?.phone || prev.phone,
+            dateOfBirth: p?.dateOfBirth ? String(p.dateOfBirth).slice(0, 10) : prev.dateOfBirth,
+            gender:
+              (p?.gender === "MALE"
+                ? "Male"
+                : p?.gender === "FEMALE"
+                  ? "Female"
+                  : p?.gender === "OTHER"
+                    ? "Other"
+                    : p?.gender) || prev.gender,
+            bloodGroup: p?.bloodGroup || prev.bloodGroup,
+            nationality: p?.nationality || prev.nationality,
+            avatarUrl: p?.avatarUrl || prev.avatarUrl,
+            addressLine: p?.addressLine || prev.addressLine,
+            city: p?.city || prev.city,
+            state: p?.state || prev.state,
+            pincode: p?.pincode || prev.pincode,
+            educationLevel: p?.educationLevel || prev.educationLevel,
+            learningGoal: p?.learningGoal || prev.learningGoal,
+            parentName: ec?.name || prev.parentName,
+            parentRelation: ec?.relationship || prev.parentRelation,
+            parentPhone: ec?.phone || prev.parentPhone,
+            parentEmail: ec?.email || prev.parentEmail,
+          }));
+        }
+      }
+    } catch {}
+
+    const token = getTabToken();
+    fetch("/api/portals/retail-status", {
+      cache: "no-store",
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        const data = json?.data || json;
+        const p = data?.profile;
+        const ec = data?.emergencyContact;
+        const u = data?.user;
+        if (p || ec || u) {
+          try {
+            localStorage.setItem(
+              "isml_retail_profile_cache",
+              JSON.stringify({ profile: p, emergencyContact: ec, user: u })
+            );
+          } catch {}
+          setForm((prev) => ({
+            ...prev,
+            fullName:
+              (u?.firstName || u?.lastName ? `${u?.firstName || ""} ${u?.lastName || ""}`.trim() : "") ||
+              p?.fullName ||
+              prev.fullName,
+            email: u?.email || p?.email || prev.email,
+            phone: u?.phone || p?.phone || prev.phone,
+            dateOfBirth: p?.dateOfBirth ? String(p.dateOfBirth).slice(0, 10) : prev.dateOfBirth,
+            gender:
+              (p?.gender === "MALE"
+                ? "Male"
+                : p?.gender === "FEMALE"
+                  ? "Female"
+                  : p?.gender === "OTHER"
+                    ? "Other"
+                    : p?.gender) || prev.gender,
+            bloodGroup: p?.bloodGroup || prev.bloodGroup,
+            nationality: p?.nationality || prev.nationality,
+            avatarUrl: p?.avatarUrl || prev.avatarUrl,
+            addressLine: p?.addressLine || prev.addressLine,
+            city: p?.city || prev.city,
+            state: p?.state || prev.state,
+            pincode: p?.pincode || prev.pincode,
+            educationLevel: p?.educationLevel || prev.educationLevel,
+            learningGoal: p?.learningGoal || prev.learningGoal,
+            parentName: ec?.name || prev.parentName,
+            parentRelation: ec?.relationship || prev.parentRelation,
+            parentPhone: ec?.phone || prev.parentPhone,
+            parentEmail: ec?.email || prev.parentEmail,
+          }));
+        }
+      })
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, []);
+
+  const completionPct = useMemo(() => {
+    const requiredFields = [
+      form.fullName,
+      form.phone,
+      form.dateOfBirth,
+      form.gender,
+      form.bloodGroup,
+      form.nationality,
+      form.educationLevel,
+      form.learningGoal,
+      form.addressLine,
+      form.city,
+      form.state,
+      form.pincode,
+      form.parentName,
+      form.parentPhone,
+    ];
+    const filled = requiredFields.filter((v) => String(v || "").trim().length > 0).length;
+    return Math.round((filled / requiredFields.length) * 100);
+  }, [form]);
+
+  function validateStep(targetStep: StepId): string | null {
+    if (targetStep === 1) {
+      if (!form.fullName.trim()) return "Your Full Name is missing. Please refresh or contact support.";
+      if (!form.phone.trim()) return "Your registered Phone Number is missing. Please refresh or contact support.";
+      if (!form.dateOfBirth.trim()) return "Please select your Date of Birth to continue.";
+      if (!form.gender.trim()) return "Please select your Gender from the list.";
+      if (!form.bloodGroup.trim()) return "Please select or type your Blood Group.";
+      if (!form.nationality.trim()) return "Please enter your Nationality.";
+      if (!form.educationLevel.trim()) return "Please choose your current Education Level.";
+      if (!form.learningGoal.trim()) return "Please share your Learning Goal so we can personalize your study plan.";
+    }
+    if (targetStep === 2) {
+      if (!form.addressLine.trim()) return "Please enter your Street / Door No. & Area.";
+      if (!form.city.trim()) return "Please enter your City or Town.";
+      if (!form.state.trim()) return "Please enter your State.";
+      if (!/^\d{6}$/.test(form.pincode.trim())) return "Please enter a valid 6-digit Pincode.";
+    }
+    if (targetStep === 3) {
+      if (!form.parentName.trim()) return "Please enter your Parent or Guardian's full name.";
+      if (!/^\d{10}$/.test(form.parentPhone.trim()))
+        return "Please enter a valid 10-digit mobile number for your Parent or Guardian.";
+      if (form.parentEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.parentEmail.trim()))
+        return "Please enter a valid email address for your Parent or Guardian.";
+    }
+    return null;
+  }
+
+  async function handleNext() {
+    setErrorMsg(null);
+    const err = validateStep(step);
+    if (err) {
+      setErrorMsg(err);
+      return;
+    }
+    setSaving(true);
+    try {
+      const token = getTabToken();
+      const res = await fetch("/api/portals/retail-profile", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify(form),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setErrorMsg(data?.message || "Could not save your progress. Please try again.");
+        setSaving(false);
+        return;
+      }
+      try {
+        localStorage.setItem(
+          "isml_retail_profile_cache",
+          JSON.stringify({ profile: form, emergencyContact: { name: form.parentName, relationship: form.parentRelation, phone: form.parentPhone, email: form.parentEmail } })
+        );
+      } catch {}
+      if (step < 4) {
+        setStep((s) => (s + 1) as StepId);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    } catch {
+      setErrorMsg("Network error while saving your progress. Please try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function handlePrevious() {
+    setErrorMsg(null);
+    if (step > 1) {
+      setStep((s) => (s - 1) as StepId);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }
+
+  async function handlePhotoChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setErrorMsg("Please select a valid image file (JPG, PNG, or WebP).");
+      return;
+    }
+    setErrorMsg(null);
+    setPhotoUploading(true);
+    try {
+      const dataUrl = await compressImageToDataUrl(file, 320, 0.8);
+      setForm((prev) => ({ ...prev, avatarUrl: dataUrl }));
+    } catch (err: any) {
+      setErrorMsg(err?.message || "Could not process the selected image.");
+    } finally {
+      setPhotoUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setErrorMsg(null);
+    setSavedMsg(null);
+
+    const err1 = validateStep(1);
+    const err2 = validateStep(2);
+    const err3 = validateStep(3);
+    if (err1 || err2 || err3 || completionPct < 100) {
+      setErrorMsg(err1 || err2 || err3 || "Please complete all required (*) fields.");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const token = getTabToken();
+      const res = await fetch("/api/portals/retail-profile", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ ...form, profileCompletionPct: completionPct }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err?.message || "Unable to save profile right now.");
+      }
+      try {
+        localStorage.setItem(
+          "isml_retail_profile_cache",
+          JSON.stringify({
+            profile: form,
+            emergencyContact: {
+              name: form.parentName,
+              relationship: form.parentRelation,
+              phone: form.parentPhone,
+              email: form.parentEmail,
+            },
+          })
+        );
+      } catch {}
+      setSavedMsg("Profile 100% completed! AI Speaking Practice is now unlocked.");
+      setTimeout(() => router.push("/dashboard"), 1200);
+    } catch (err: any) {
+      setErrorMsg(err?.message || "Something went wrong. Please try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const inputCls =
+    "w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition";
+  const labelCls = "block text-xs font-semibold text-slate-700 mb-1.5";
+
+  return (
+    <div className="min-h-screen w-full overflow-x-hidden bg-gradient-to-br from-indigo-50/60 via-sky-50/40 to-emerald-50/50 flex flex-col">
+      {/* Top Edge-to-Edge Header */}
+      <header className="w-full border-b border-slate-200/80 bg-white/85 backdrop-blur-md px-3 sm:px-6 lg:px-12 py-4">
+        <div className="w-full flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <Link
+              href="/dashboard"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Dashboard
+            </Link>
+            <div>
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 border border-indigo-200/70 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700 mb-1">
+                <Sparkles className="h-3 w-3" />
+                Student Onboarding Wizard
+              </div>
+              <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+                Complete Your Student Profile
+              </h1>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-4">
+            <div className="text-right">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                Profile Completion
+              </p>
+              <p className="text-lg font-bold text-indigo-700">{completionPct}%</p>
+            </div>
+            <div className="w-36 sm:w-44 h-2.5 rounded-full bg-slate-200/80 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-indigo-500 via-sky-500 to-emerald-500 transition-all duration-300"
+                style={{ width: `${completionPct}%` }}
+              />
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {/* Step Progress Bar */}
+      <div className="w-full border-b border-slate-200/70 bg-white/70 backdrop-blur-sm px-3 sm:px-6 lg:px-12 py-3 sm:py-4">
+        <div className="w-full grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
+          {STEPS.map((s) => {
+            const Icon = s.icon;
+            const isActive = step === s.id;
+            const isDone = step > s.id;
+            return (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => {
+                  if (s.id < step) {
+                    setErrorMsg(null);
+                    setStep(s.id);
+                  }
+                }}
+                className={`w-full flex items-center gap-2 sm:gap-3 rounded-2xl border px-2.5 sm:px-4 py-2.5 sm:py-3 text-left transition ${
+                  isActive
+                    ? `${s.accentBg} ${s.accentBorder} shadow-sm`
+                    : isDone
+                    ? "bg-emerald-50/70 border-emerald-200/80 hover:bg-emerald-50"
+                    : "bg-white/80 border-slate-200/80 opacity-75 cursor-default"
+                }`}
+              >
+                <div
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${
+                    isActive
+                      ? `bg-white ${s.accentBorder} ${s.accentText}`
+                      : isDone
+                      ? "bg-emerald-600 border-emerald-600 text-white"
+                      : "bg-slate-100 border-slate-200 text-slate-500"
+                  }`}
+                >
+                  {isDone ? <Check className="h-4 w-4" /> : <Icon className="h-4 w-4" />}
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                    Step {s.id} of 4
+                  </p>
+                  <p
+                    className={`text-sm font-bold truncate ${
+                      isActive ? s.accentText : isDone ? "text-emerald-800" : "text-slate-700"
+                    }`}
+                  >
+                    {s.title}
+                  </p>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Main Full-Width Content */}
+      <main className="w-full flex-1 px-3 sm:px-6 lg:px-12 py-5 sm:py-6">
+        {loading ? (
+          <div className="w-full rounded-3xl border border-slate-200/80 bg-white/90 p-12 flex items-center justify-center gap-3 text-slate-600">
+            <Loader2 className="h-5 w-5 animate-spin text-indigo-600" />
+            <span className="text-sm font-medium">Loading your profile details...</span>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="w-full space-y-6">
+            {errorMsg && (
+              <div className="w-full rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800">
+                {errorMsg}
+              </div>
+            )}
+            {savedMsg && (
+              <div className="w-full rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                {savedMsg}
+              </div>
+            )}
+
+            {/* STEP 1: Personal Details & Photo */}
+            {step === 1 && (
+              <section className="w-full rounded-3xl border border-indigo-200/70 bg-white/95 shadow-sm overflow-hidden">
+                <div className="bg-gradient-to-r from-indigo-50 via-sky-50/60 to-white px-6 py-5 border-b border-indigo-100 flex items-center gap-3">
+                  <div className="h-10 w-10 rounded-2xl bg-indigo-100 text-indigo-700 flex items-center justify-center">
+                    <User className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-lg font-bold text-slate-900">Personal Details & Profile Photo</h2>
+                    <p className="text-xs text-slate-600">
+                      Upload a clear headshot and verify your personal & academic details.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="p-6 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-8">
+                  {/* Avatar Upload Column */}
+                  <div className="lg:col-span-4 flex flex-col items-center justify-center rounded-2xl border border-dashed border-indigo-200 bg-indigo-50/40 p-6 text-center">
+                    <div className="relative h-32 w-32 rounded-full border-4 border-white shadow-md bg-gradient-to-br from-indigo-100 to-sky-100 overflow-hidden flex items-center justify-center mb-4">
+                      {form.avatarUrl ? (
+                        <img
+                          src={form.avatarUrl}
+                          alt="Profile preview"
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <User className="h-12 w-12 text-indigo-400" />
+                      )}
+                      {photoUploading && (
+                        <div className="absolute inset-0 bg-white/75 flex items-center justify-center">
+                          <Loader2 className="h-6 w-6 animate-spin text-indigo-600" />
+                        </div>
+                      )}
+                    </div>
+
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={handlePhotoChange}
+                      className="hidden"
+                    />
+
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700 transition shadow-sm"
+                      >
+                        <Camera className="h-3.5 w-3.5" />
+                        {form.avatarUrl ? "Change Photo" : "Upload Photo"}
+                      </button>
+                      {form.avatarUrl && (
+                        <button
+                          type="button"
+                          onClick={() => setForm((p) => ({ ...p, avatarUrl: "" }))}
+                          className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-white px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50 transition"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          Remove
+                        </button>
+                      )}
+                    </div>
+                    <p className="mt-3 text-[11px] text-slate-500">
+                      Upload a clear passport-size photo (JPG, PNG, or WebP).
+                    </p>
+                  </div>
+
+                  {/* Personal Fields Column */}
+                  <div className="lg:col-span-8 grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+                    <div>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <label className="block text-xs font-semibold text-slate-700">
+                          Full Name <span className="text-rose-500">*</span>
+                        </label>
+                        <span
+                          title="Registered name cannot be changed"
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full"
+                        >
+                          <Lock className="w-3 h-3" />
+                          Locked
+                        </span>
+                      </div>
+                      <div className="relative" title="Registered name cannot be changed">
+                        <input
+                          type="text"
+                          value={form.fullName}
+                          disabled
+                          readOnly
+                          title="Registered name cannot be changed"
+                          placeholder="e.g. Aarav Sharma"
+                          className="w-full rounded-xl border border-slate-200 bg-slate-100 pl-3.5 pr-9 py-2.5 text-sm text-slate-500 cursor-not-allowed"
+                        />
+                        <Lock className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      </div>
+                    </div>
+                    <div>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <label className="block text-xs font-semibold text-slate-700">
+                          Email Address
+                        </label>
+                        <span
+                          title="Email cannot be changed"
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full"
+                        >
+                          <Lock className="w-3 h-3" />
+                          Locked
+                        </span>
+                      </div>
+                      <div className="relative" title="Email cannot be changed">
+                        <input
+                          type="email"
+                          value={form.email}
+                          disabled
+                          readOnly
+                          title="Email cannot be changed"
+                          placeholder="student@example.com"
+                          className="w-full rounded-xl border border-slate-200 bg-slate-100 pl-3.5 pr-9 py-2.5 text-sm text-slate-500 cursor-not-allowed"
+                        />
+                        <Lock className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      </div>
+                    </div>
+                    <div>
+                      <label className={labelCls}>Phone Number <span className="text-rose-500">*</span></label>
+                      <div className="relative">
+                        <input
+                          type="tel"
+                          value={form.phone}
+                          disabled
+                          readOnly
+                          title="Registered mobile number cannot be changed"
+                          placeholder="+91 98765 43210"
+                          className="w-full rounded-xl border border-slate-200 bg-slate-100 pl-3.5 pr-9 py-2.5 text-sm text-slate-500 cursor-not-allowed"
+                        />
+                        <Lock className="w-3.5 h-3.5 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      </div>
+                    </div>
+                    <div>
+                      <label className={labelCls}>Date of Birth <span className="text-rose-500">*</span></label>
+                      <input
+                        type="date"
+                        value={form.dateOfBirth}
+                        onChange={(e) => setForm({ ...form, dateOfBirth: e.target.value })}
+                        className={inputCls}
+                      />
+                    </div>
+                    <div>
+                      <label className={labelCls}>Gender <span className="text-rose-500">*</span></label>
+                      <select
+                        value={form.gender}
+                        onChange={(e) => setForm({ ...form, gender: e.target.value })}
+                        className={inputCls}
+                      >
+                        <option value="">Select gender</option>
+                        <option value="Male">Male</option>
+                        <option value="Female">Female</option>
+                        <option value="Other">Other</option>
+                        <option value="Prefer not to say">Prefer not to say</option>
+                      </select>
+                    </div>
+                    <div className="relative">
+                      <label className={labelCls}>
+                        Blood Group <span className="text-rose-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={form.bloodGroup}
+                        onFocus={() => setBloodDropdownOpen(true)}
+                        onBlur={() => setTimeout(() => setBloodDropdownOpen(false), 150)}
+                        onChange={(e) => {
+                          setForm({ ...form, bloodGroup: e.target.value.toUpperCase() });
+                          setBloodDropdownOpen(true);
+                        }}
+                        placeholder="Type or select (e.g. O+, A1+, Bombay)"
+                        className={inputCls}
+                      />
+                      {bloodDropdownOpen && (
+                        <div className="absolute z-30 mt-1.5 w-full max-h-52 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg p-1.5">
+                          <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                            Common &amp; Rare Blood Groups
+                          </div>
+                          <div className="grid grid-cols-2 gap-1">
+                            {[
+                              "A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-",
+                              "A1+", "A1-", "A2+", "A2-", "A1B+", "A1B-", "A2B+", "A2B-",
+                              "Bombay (Oh+)", "Bombay (Oh-)", "Rh-null"
+                            ]
+                              .filter((bg) =>
+                                !form.bloodGroup.trim() ||
+                                bg.toUpperCase().includes(form.bloodGroup.trim().toUpperCase())
+                              )
+                              .map((bg) => (
+                                <button
+                                  key={bg}
+                                  type="button"
+                                  onMouseDown={(e) => {
+                                    e.preventDefault();
+                                    setForm({ ...form, bloodGroup: bg });
+                                    setBloodDropdownOpen(false);
+                                  }}
+                                  className={`text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                                    form.bloodGroup === bg
+                                      ? "bg-indigo-50 text-indigo-700 border border-indigo-200"
+                                      : "text-slate-700 hover:bg-slate-50"
+                                  }`}
+                                >
+                                  {bg}
+                                </button>
+                              ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                    <div>
+                      <label className={labelCls}>Nationality <span className="text-rose-500">*</span></label>
+                      <input
+                        type="text"
+                        value={form.nationality}
+                        onChange={(e) => setForm({ ...form, nationality: e.target.value })}
+                        placeholder="Indian"
+                        className={inputCls}
+                      />
+                    </div>
+                    <div>
+                      <label className={labelCls}>Education Level <span className="text-rose-500">*</span></label>
+                      <select
+                        value={form.educationLevel}
+                        onChange={(e) => setForm({ ...form, educationLevel: e.target.value })}
+                        className={inputCls}
+                      >
+                        <option value="">Select level</option>
+                        <option value="School (Grades 1-8)">School (Grades 1–8)</option>
+                        <option value="High School (Grades 9-12)">High School (Grades 9–12)</option>
+                        <option value="Undergraduate">Undergraduate</option>
+                        <option value="Postgraduate">Postgraduate</option>
+                        <option value="Working Professional">Working Professional</option>
+                      </select>
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className={labelCls}>Learning Goal <span className="text-rose-500">*</span></label>
+                      <input
+                        type="text"
+                        value={form.learningGoal}
+                        onChange={(e) => setForm({ ...form, learningGoal: e.target.value })}
+                        placeholder="e.g. Fluent French B1, DELF exam prep, or career communication"
+                        className={inputCls}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {/* STEP 2: Residential Address */}
+            {step === 2 && (
+              <section className="w-full rounded-3xl border border-sky-200/70 bg-white/95 shadow-sm overflow-hidden">
+                <div className="bg-gradient-to-r from-sky-50 via-indigo-50/40 to-white px-6 py-5 border-b border-sky-100 flex items-center gap-3">
+                  <div className="h-10 w-10 rounded-2xl bg-sky-100 text-sky-700 flex items-center justify-center">
+                    <MapPin className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-lg font-bold text-slate-900">Residential Address</h2>
+                    <p className="text-xs text-slate-600">
+                      Where should we send certificates, study kits, and official correspondence?
+                    </p>
+                  </div>
+                </div>
+
+                <div className="p-6 sm:p-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                  <div className="sm:col-span-2 lg:col-span-3">
+                    <label className={labelCls}>Address Line <span className="text-rose-500">*</span></label>
+                    <input
+                      type="text"
+                      value={form.addressLine}
+                      onChange={(e) => setForm({ ...form, addressLine: e.target.value })}
+                      placeholder="House / Flat No., Street, Locality"
+                      className={inputCls}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelCls}>City <span className="text-rose-500">*</span></label>
+                    <input
+                      type="text"
+                      value={form.city}
+                      onChange={(e) => setForm({ ...form, city: e.target.value })}
+                      placeholder="e.g. Chennai"
+                      className={inputCls}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelCls}>State <span className="text-rose-500">*</span></label>
+                    <input
+                      type="text"
+                      value={form.state}
+                      onChange={(e) => setForm({ ...form, state: e.target.value })}
+                      placeholder="e.g. Tamil Nadu"
+                      className={inputCls}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelCls}>Pincode <span className="text-rose-500">*</span></label>
+                    <input
+                      type="text"
+                      value={form.pincode}
+                      onChange={(e) => setForm({ ...form, pincode: e.target.value })}
+                      placeholder="e.g. 600001"
+                      className={inputCls}
+                    />
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {/* STEP 3: Parent / Guardian & Emergency Contact */}
+            {step === 3 && (
+              <section className="w-full rounded-3xl border border-amber-200/70 bg-white/95 shadow-sm overflow-hidden">
+                <div className="bg-gradient-to-r from-amber-50 via-orange-50/40 to-white px-6 py-5 border-b border-amber-100 flex items-center gap-3">
+                  <div className="h-10 w-10 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center">
+                    <Users className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-lg font-bold text-slate-900">
+                      Parent / Guardian & Emergency Contact
+                    </h2>
+                    <p className="text-xs text-slate-600">
+                      Provide a trusted family or guardian contact for safety and academic updates.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="p-6 sm:p-8 grid grid-cols-1 sm:grid-cols-2 gap-6">
+                  <div>
+                    <label className={labelCls}>Parent / Guardian Name <span className="text-rose-500">*</span></label>
+                    <input
+                      type="text"
+                      value={form.parentName}
+                      onChange={(e) => setForm({ ...form, parentName: e.target.value })}
+                      placeholder="Full name"
+                      className={inputCls}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelCls}>Relationship</label>
+                    <select
+                      value={form.parentRelation}
+                      onChange={(e) => setForm({ ...form, parentRelation: e.target.value })}
+                      className={inputCls}
+                    >
+                      <option value="Father">Father</option>
+                      <option value="Mother">Mother</option>
+                      <option value="Guardian">Guardian</option>
+                      <option value="Spouse">Spouse</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className={labelCls}>
+                      Parent / Guardian Phone <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="tel"
+                      inputMode="numeric"
+                      maxLength={10}
+                      value={form.parentPhone}
+                      onChange={(e) =>
+                        setForm({ ...form, parentPhone: e.target.value.replace(/\D/g, "").slice(0, 10) })
+                      }
+                      placeholder="10-digit mobile number"
+                      className={inputCls}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelCls}>Parent / Guardian Email</label>
+                    <input
+                      type="email"
+                      value={form.parentEmail}
+                      onChange={(e) => setForm({ ...form, parentEmail: e.target.value })}
+                      placeholder="parent@example.com"
+                      className={inputCls}
+                    />
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {/* STEP 4: Review & Confirm */}
+            {step === 4 && (
+              <section className="w-full rounded-3xl border border-emerald-200/70 bg-white/95 shadow-sm overflow-hidden">
+                <div className="bg-gradient-to-r from-emerald-50 via-teal-50/40 to-white px-6 py-5 border-b border-emerald-100 flex items-center justify-between gap-4">
+                  <div className="flex items-center gap-3">
+                    <div className="h-10 w-10 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                      <ShieldCheck className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <h2 className="text-lg font-bold text-slate-900">Review & Confirm</h2>
+                      <p className="text-xs text-slate-600">
+                        Verify your details below and submit to unlock AI Speaking Practice.
+                      </p>
+                    </div>
+                  </div>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">
+                    <GraduationCap className="h-3.5 w-3.5" />
+                    {completionPct}% Ready
+                  </span>
+                </div>
+
+                <div className="p-6 sm:p-8 grid grid-cols-1 lg:grid-cols-3 gap-6">
+                  {/* Card 1: Personal */}
+                  <div className="rounded-2xl border border-indigo-200/70 bg-indigo-50/40 p-5 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-sm font-bold text-indigo-900">Personal & Photo</h3>
+                      <button
+                        type="button"
+                        onClick={() => setStep(1)}
+                        className="text-xs font-semibold text-indigo-600 hover:underline"
+                      >
+                        Edit
+                      </button>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <div className="h-12 w-12 rounded-full bg-white border border-indigo-200 overflow-hidden flex items-center justify-center shrink-0">
+                        {form.avatarUrl ? (
+                          <img src={form.avatarUrl} alt="Avatar" className="h-full w-full object-cover" />
+                        ) : (
+                          <User className="h-5 w-5 text-indigo-400" />
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-slate-900 truncate">{form.fullName}</p>
+                        <p className="text-xs text-slate-600 truncate">{form.email || "No email"}</p>
+                      </div>
+                    </div>
+                    <dl className="text-xs space-y-1.5 text-slate-700 pt-1">
+                      <div className="flex justify-between gap-2">
+                        <dt className="text-slate-500">Phone:</dt>
+                        <dd className="font-medium">{form.phone}</dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <dt className="text-slate-500">DOB / Gender:</dt>
+                        <dd className="font-medium">
+                          {form.dateOfBirth} • {form.gender}
+                        </dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <dt className="text-slate-500">Blood Group:</dt>
+                        <dd className="font-medium">{form.bloodGroup}</dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <dt className="text-slate-500">Education:</dt>
+                        <dd className="font-medium text-right">{form.educationLevel}</dd>
+                      </div>
+                    </dl>
+                  </div>
+
+                  {/* Card 2: Address */}
+                  <div className="rounded-2xl border border-sky-200/70 bg-sky-50/40 p-5 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-sm font-bold text-sky-900">Residential Address</h3>
+                      <button
+                        type="button"
+                        onClick={() => setStep(2)}
+                        className="text-xs font-semibold text-sky-600 hover:underline"
+                      >
+                        Edit
+                      </button>
+                    </div>
+                    <dl className="text-xs space-y-2 text-slate-700">
+                      <div>
+                        <dt className="text-slate-500">Street Address</dt>
+                        <dd className="font-medium mt-0.5">{form.addressLine}</dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <dt className="text-slate-500">City:</dt>
+                        <dd className="font-medium">{form.city}</dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <dt className="text-slate-500">State:</dt>
+                        <dd className="font-medium">{form.state}</dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <dt className="text-slate-500">Pincode:</dt>
+                        <dd className="font-medium">{form.pincode}</dd>
+                      </div>
+                    </dl>
+                  </div>
+
+                  {/* Card 3: Guardian */}
+                  <div className="rounded-2xl border border-amber-200/70 bg-amber-50/40 p-5 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-sm font-bold text-amber-900">Guardian & Emergency</h3>
+                      <button
+                        type="button"
+                        onClick={() => setStep(3)}
+                        className="text-xs font-semibold text-amber-700 hover:underline"
+                      >
+                        Edit
+                      </button>
+                    </div>
+                    <dl className="text-xs space-y-2 text-slate-700">
+                      <div className="flex justify-between gap-2">
+                        <dt className="text-slate-500">Name:</dt>
+                        <dd className="font-medium">{form.parentName}</dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <dt className="text-slate-500">Relationship:</dt>
+                        <dd className="font-medium">{form.parentRelation}</dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <dt className="text-slate-500">Phone:</dt>
+                        <dd className="font-medium">{form.parentPhone}</dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <dt className="text-slate-500">Email:</dt>
+                        <dd className="font-medium truncate">{form.parentEmail || "—"}</dd>
+                      </div>
+                    </dl>
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {/* Wizard Navigation Footer */}
+            <div className="w-full flex items-center justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white/90 px-6 py-4 shadow-sm">
+              <button
+                type="button"
+                onClick={handlePrevious}
+                disabled={step === 1 || saving}
+                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                Previous
+              </button>
+
+              {step < 4 ? (
+                <button
+                  type="button"
+                  onClick={handleNext}
+                  disabled={saving || Boolean(validateStep(step))}
+                  className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed shadow-sm transition"
+                >
+                  Next Step
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60 shadow-sm transition"
+                >
+                  {saving ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Saving Profile...
+                    </>
+                  ) : (
+                    <>
+                      <Save className="h-4 w-4" />
+                      Complete & Save Profile
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
+          </form>
+        )}
+      </main>
+    </div>
+  );
+}

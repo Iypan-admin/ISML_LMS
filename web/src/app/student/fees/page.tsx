@@ -35,9 +35,8 @@ import { initiateRazorpayPayment } from '@/lib/razorpayClient';
 import { getTabToken } from '@/lib/tabSession';
 import StatusBadge from '@/components/common/StatusBadge';
 
-export default function StudentFeesPage() {
-  const { showSuccess, showError, showInfo } = useToast();
-  const [student, setStudent] = useState<any>({
+function readInitialFeesState() {
+  const defaultStudent = {
     id: '',
     rollNo: '',
     name: 'Student',
@@ -45,61 +44,100 @@ export default function StudentFeesPage() {
     collegeName: '',
     courseName: '',
     batchName: '',
-  });
+  };
 
-  const [isRetail, setIsRetail] = useState(false);
-  const [retailFeePaid, setRetailFeePaid] = useState(false);
+  if (typeof window === 'undefined') {
+    return {
+      student: defaultStudent,
+      isRetail: false,
+      retailFeePaid: false,
+      allCourses: [] as any[],
+      selectedCourseId: '',
+      activeLedger: null as any,
+      hasCache: false,
+    };
+  }
 
-  const [allCourses, setAllCourses] = useState<any[]>([]);
-  const [selectedCourseId, setSelectedCourseId] = useState<string>('');
+  let student = { ...defaultStudent };
+  try {
+    const stored = localStorage.getItem('isml_user') || localStorage.getItem('isml_student_profile');
+    if (stored) {
+      const u = JSON.parse(stored);
+      student = {
+        id: u.id || u.studentId || '',
+        rollNo: u.rollNo || u.studentId || '',
+        name: u.name || 'Student',
+        email: u.email || '',
+        collegeName: u.campusName || u.tenantName || u.collegeName || '',
+        courseName: u.enrolledCourseName || u.courseName || '',
+        batchName: u.batchName || '',
+      };
+    }
+  } catch {}
+
+  try {
+    const cached = localStorage.getItem('isml_retail_fees_cache');
+    if (cached) {
+      const p = JSON.parse(cached);
+      if (p && (p.activeLedger || p.allCourses?.length)) {
+        return {
+          student,
+          isRetail: typeof p.isRetail === 'boolean' ? p.isRetail : false,
+          retailFeePaid: typeof p.retailFeePaid === 'boolean' ? p.retailFeePaid : false,
+          allCourses: Array.isArray(p.allCourses) ? p.allCourses : [],
+          selectedCourseId: p.selectedCourseId || '',
+          activeLedger: p.activeLedger || null,
+          hasCache: true,
+        };
+      }
+    }
+  } catch {}
+
+  return {
+    student,
+    isRetail: false,
+    retailFeePaid: false,
+    allCourses: [] as any[],
+    selectedCourseId: '',
+    activeLedger: student.courseName
+      ? {
+          rollNo: student.rollNo || '',
+          name: student.name || 'Student',
+          collegeName: student.collegeName || '',
+          program: student.courseName,
+          totalFees: 0,
+          paidAmount: 0,
+          outstandingBalance: 0,
+          paymentStatus: 'UNPAID',
+          installments: [],
+        }
+      : null,
+    hasCache: Boolean(student.courseName),
+  };
+}
+
+export default function StudentFeesPage() {
+  const { showSuccess, showError, showInfo } = useToast();
+  const [initial] = useState(readInitialFeesState);
+  const [student, setStudent] = useState<any>(initial.student);
+
+  const [isRetail, setIsRetail] = useState(initial.isRetail);
+  const [retailFeePaid, setRetailFeePaid] = useState(initial.retailFeePaid);
+
+  const [allCourses, setAllCourses] = useState<any[]>(initial.allCourses);
+  const [selectedCourseId, setSelectedCourseId] = useState<string>(initial.selectedCourseId);
   const [feeRecords, setFeeRecords] = useState<any[]>([]);
-  const [activeLedger, setActiveLedger] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
+  const [activeLedger, setActiveLedger] = useState<any>(initial.activeLedger);
+  const [loading, setLoading] = useState(!initial.hasCache);
   const [isProcessing, setIsProcessing] = useState(false);
   const [receiptOverride, setReceiptOverride] = useState<string | null>(null);
 
-  // 1. Identify logged in student
+  // 1. Background refresh from API
   useEffect(() => {
-    let roll = '';
-    let sId = '';
-    let sName = '';
-    let sCourse = '';
-    let sCollege = '';
-
-    try {
-      const stored = localStorage.getItem('isml_user') || localStorage.getItem('isml_student_profile');
-      if (stored) {
-        const u = JSON.parse(stored);
-        roll = u.rollNo || u.studentId || '';
-        sId = u.id || u.studentId || '';
-        sName = u.name || 'Student';
-        sCourse = u.enrolledCourseName || u.courseName || '';
-        sCollege = u.campusName || u.tenantName || u.collegeName || '';
-
-        setStudent({
-          id: sId,
-          rollNo: roll,
-          name: sName,
-          email: u.email || '',
-          collegeName: sCollege,
-          courseName: sCourse,
-          batchName: u.batchName || '',
-        });
-      }
-    } catch {}
-
-    try {
-      const cached = sessionStorage.getItem('aiypan_retail_fees_cache');
-      if (cached) {
-        const p = JSON.parse(cached);
-        if (p?.allCourses?.length) setAllCourses(p.allCourses);
-        if (p?.selectedCourseId) setSelectedCourseId(p.selectedCourseId);
-        if (p?.activeLedger) setActiveLedger(p.activeLedger);
-        if (typeof p?.isRetail === 'boolean') setIsRetail(p.isRetail);
-        if (typeof p?.retailFeePaid === 'boolean') setRetailFeePaid(p.retailFeePaid);
-        setLoading(false);
-      }
-    } catch {}
+    const roll = student.rollNo || '';
+    const sName = student.name || 'Student';
+    const sCourse = student.courseName || '';
+    const sCollege = student.collegeName || '';
 
     // 2. Fetch retail status and retail catalog
     const token = getTabToken();
@@ -185,8 +223,8 @@ export default function StudentFeesPage() {
       setActiveLedger(nextLedger);
 
       try {
-        sessionStorage.setItem(
-          'aiypan_retail_fees_cache',
+        localStorage.setItem(
+          'isml_retail_fees_cache',
           JSON.stringify({
             allCourses: coursesList,
             selectedCourseId: initialCourse.id,

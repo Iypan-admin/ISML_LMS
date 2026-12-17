@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, Query, Sse, MessageEvent, Res, BadRequestException, ForbiddenException, NotFoundException, ServiceUnavailableException, UseGuards, Req, Optional } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Delete, Body, Param, Query, Sse, MessageEvent, Res, BadRequestException, ForbiddenException, InternalServerErrorException, NotFoundException, ServiceUnavailableException, UseGuards, Req, Optional } from '@nestjs/common';
 import { randomUUID, randomBytes } from 'crypto';
 import * as bcrypt from 'bcrypt';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -6617,7 +6617,13 @@ export class PortalsDataController {
       throw new ForbiddenException('Authentication required.');
     }
 
-    const [profile, emergencyContact, feeLedger, retailApproval, retailEnrollment] = await Promise.all([
+    const [user, profile, emergencyContact, feeLedger, retailApproval, retailEnrollment] = await Promise.all([
+      this.prisma.users
+        .findUnique({
+          where: { id: userId },
+          select: { firstName: true, lastName: true, phone: true, email: true },
+        })
+        .catch(() => null),
       this.prisma.studentProfiles.findUnique({ where: { userId } }).catch(() => null),
       this.prisma.emergencyContacts.findFirst({ where: { userId } }).catch(() => null),
       this.prisma.studentFeeLedgers
@@ -6685,7 +6691,16 @@ export class PortalsDataController {
         profileCompletionPct,
         completedFreeClass,
         feePaid,
-        profile: profile || null,
+        profile: profile
+          ? {
+              ...profile,
+              firstName: user?.firstName || '',
+              lastName: user?.lastName || '',
+              phone: user?.phone || '',
+              email: user?.email || '',
+            }
+          : null,
+        user: user || null,
         emergencyContact: emergencyContact || null,
       },
     };
@@ -6697,24 +6712,66 @@ export class PortalsDataController {
     @Req() req: any,
     @Body()
     body: {
+      fullName?: string;
+      firstName?: string;
+      lastName?: string;
       dateOfBirth?: string;
       gender?: string;
       bloodGroup?: string;
+      nationality?: string;
+      educationLevel?: string;
+      learningGoal?: string;
       phone?: string;
+      address?: string;
+      addressLine?: string;
+      city?: string;
+      state?: string;
+      pincode?: string;
       parentName?: string;
       parentPhone?: string;
       parentRelation?: string;
+      emergencyContact?: string;
+      avatarUrl?: string;
     },
   ) {
-    const userId = req.user?.userId || req.user?.id;
-    const tenantId = req.user?.tenantId;
-    if (!userId || !tenantId) {
+    const userId = req.user?.userId || req.user?.id || req.user?.sub;
+    if (!userId) {
+      throw new ForbiddenException('Authentication required.');
+    }
+    let tenantId = req.user?.tenantId;
+    if (!tenantId) {
+      const dbUser = await this.prisma.users
+        .findUnique({ where: { id: userId }, select: { tenantId: true } })
+        .catch(() => null);
+      tenantId = dbUser?.tenantId;
+    }
+    if (!tenantId) {
       throw new ForbiddenException('Authentication required.');
     }
 
-    if (body?.phone) {
+    const userUpdateData: { phone?: string; firstName?: string; lastName?: string } = {};
+    if (body?.phone !== undefined && String(body.phone).trim()) {
+      userUpdateData.phone = String(body.phone).trim();
+    }
+    if (body?.firstName !== undefined && String(body.firstName).trim()) {
+      userUpdateData.firstName = String(body.firstName).trim();
+    }
+    if (body?.lastName !== undefined && String(body.lastName).trim()) {
+      userUpdateData.lastName = String(body.lastName).trim();
+    }
+    if (
+      userUpdateData.firstName === undefined &&
+      userUpdateData.lastName === undefined &&
+      body?.fullName !== undefined &&
+      String(body.fullName).trim()
+    ) {
+      const parts = String(body.fullName).trim().split(/\s+/);
+      userUpdateData.firstName = parts[0] || '';
+      userUpdateData.lastName = parts.slice(1).join(' ');
+    }
+    if (Object.keys(userUpdateData).length > 0) {
       await this.prisma.users
-        .update({ where: { id: userId }, data: { phone: body.phone } })
+        .update({ where: { id: userId }, data: userUpdateData })
         .catch(() => null);
     }
 
@@ -6723,26 +6780,44 @@ export class PortalsDataController {
     const profileCompletionPct = Math.round((filledCount / fields.length) * 100);
 
     const dob = body?.dateOfBirth ? new Date(body.dateOfBirth) : new Date('2000-01-01');
-    const gender = (body?.gender || 'OTHER').toUpperCase() as any;
+    const rawGender = String(body?.gender || 'OTHER').toUpperCase().trim();
+    const gender = (['MALE', 'FEMALE', 'OTHER'].includes(rawGender) ? rawGender : 'OTHER') as any;
 
-    await this.prisma.studentProfiles.upsert({
-      where: { userId },
-      update: {
-        dateOfBirth: dob,
-        gender,
-        ...(body?.bloodGroup ? { bloodGroup: body.bloodGroup.toUpperCase() as any } : {}),
-        profileCompletionPct,
-      },
-      create: {
-        userId,
-        tenantId,
-        studentCode: `RET-${userId.slice(0, 8).toUpperCase()}`,
-        dateOfBirth: dob,
-        gender,
-        ...(body?.bloodGroup ? { bloodGroup: body.bloodGroup.toUpperCase() as any } : {}),
-        profileCompletionPct,
-      },
-    });
+    const optionalProfileFields = {
+      ...(body?.bloodGroup ? { bloodGroup: body.bloodGroup.toUpperCase() as any } : {}),
+      ...(body?.nationality !== undefined ? { nationality: body.nationality } : {}),
+      ...(body?.educationLevel !== undefined ? { educationLevel: body.educationLevel } : {}),
+      ...(body?.learningGoal !== undefined ? { learningGoal: body.learningGoal } : {}),
+      ...((body?.addressLine ?? body?.address) !== undefined ? { address: body?.addressLine ?? body?.address } : {}),
+      ...(body?.city !== undefined ? { city: body.city } : {}),
+      ...(body?.state !== undefined ? { state: body.state } : {}),
+      ...(body?.pincode !== undefined ? { pincode: body.pincode } : {}),
+      ...(body?.avatarUrl !== undefined ? { avatarUrl: body.avatarUrl } : {}),
+      ...(body?.emergencyContact !== undefined ? { emergencyContact: body.emergencyContact } : {}),
+    };
+
+    try {
+      await this.prisma.studentProfiles.upsert({
+        where: { userId },
+        update: {
+          dateOfBirth: dob,
+          gender,
+          ...optionalProfileFields,
+          profileCompletionPct,
+        },
+        create: {
+          userId,
+          tenantId,
+          studentCode: `RET-${userId.slice(0, 8).toUpperCase()}`,
+          dateOfBirth: dob,
+          gender,
+          ...optionalProfileFields,
+          profileCompletionPct,
+        },
+      });
+    } catch (err: any) {
+      throw new InternalServerErrorException(err?.message || 'Failed to save student profile');
+    }
 
     if (body?.parentName && body?.parentPhone) {
       const existingContact = await this.prisma.emergencyContacts

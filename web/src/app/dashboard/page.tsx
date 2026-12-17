@@ -128,7 +128,14 @@ export default function DashboardPage() {
       if (data && data.isRetail) {
         setRetailStatus({
           isRetail: true,
-          profileCompletion: typeof data.profileCompletion === 'number' ? data.profileCompletion : 40,
+          profileCompletion:
+            typeof data.profileCompletionPct === 'number'
+              ? data.profileCompletionPct
+              : typeof data.profile?.profileCompletionPct === 'number'
+                ? data.profile.profileCompletionPct
+                : typeof data.profileCompletion === 'number'
+                  ? data.profileCompletion
+                  : 0,
           completedFreeClass: Boolean(data.completedFreeClass),
           feePaid: Boolean(data.feePaid),
         });
@@ -378,7 +385,7 @@ export default function DashboardPage() {
                 <span className="text-xs font-bold text-amber-100">Unlock Full Course Access</span>
               </div>
               <h2 className="text-sm sm:text-base font-extrabold text-white">
-                Ready to continue? Pay your course fee via Razorpay to unlock all live classes, recordings &amp; certificates.
+                Ready to continue? Pay your course fee to unlock all live classes, recordings &amp; certificates.
               </h2>
             </div>
             <Link
@@ -386,14 +393,14 @@ export default function DashboardPage() {
               className="w-full md:w-auto justify-center px-5 py-2.5 rounded-xl bg-white text-orange-600 hover:bg-amber-50 text-xs font-black uppercase tracking-wider flex items-center gap-2 shadow-lg transition shrink-0"
             >
               <CreditCard className="w-4 h-4" />
-              <span>Pay Course Fee via Razorpay</span>
+              <span>Pay Course Fee</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
         )}
 
         {/* ─── RETAIL: PROFILE COMPLETION CARD ─── */}
-        {retailStatus.isRetail && (
+        {retailStatus.isRetail && retailStatus.profileCompletion < 100 && (
           <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div className="space-y-2 flex-1 w-full">
               <div className="flex items-center justify-between gap-2">
@@ -421,13 +428,12 @@ export default function DashboardPage() {
                 />
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => setShowProfileModal(true)}
-              className="w-full sm:w-auto shrink-0 px-4 py-2.5 rounded-xl bg-[#0052CC] hover:bg-[#0041A8] text-white text-xs font-bold shadow-xs transition cursor-pointer"
+            <Link
+              href="/student/complete-profile"
+              className="w-full sm:w-auto shrink-0 px-4 py-2.5 rounded-xl bg-[#0052CC] hover:bg-[#0041A8] text-white text-xs font-bold shadow-xs transition text-center"
             >
               Complete Profile
-            </button>
+            </Link>
           </div>
         )}
 
