@@ -6472,7 +6472,7 @@ export class PortalsDataController {
       this.prisma.courses
         .findMany({
           where: { status: 'PUBLISHED' },
-          select: { id: true, name: true, language: true, courseFee: true },
+          select: { id: true, name: true, language: true },
           orderBy: { name: 'asc' },
           take: 200,
         })

@@ -123,12 +123,18 @@ function RetailRegisterContent() {
           const rawBatches = Array.isArray(json?.batches) ? json.batches : [];
 
           if (rawCourses.length > 0) {
-            const mappedCourses: CourseOption[] = rawCourses.map((c: any) => ({
-              id: String(c.id || c.code || c.name),
-              name: String(c.name || c.title || c.courseName || "Course"),
-              language: c.language ? String(c.language) : undefined,
-              level: c.level ? String(c.level) : undefined,
-            }));
+            const mappedCourses: CourseOption[] = rawCourses.map((c: any) => {
+              const langName =
+                typeof c.language === "object" && c.language !== null
+                  ? c.language.name || c.language.code
+                  : c.language;
+              return {
+                id: String(c.id || c.code || c.name),
+                name: String(c.name || c.title || c.courseName || "Course"),
+                language: langName ? String(langName) : undefined,
+                level: c.level ? String(c.level) : undefined,
+              };
+            });
             setCourses(mappedCourses);
           }
 
