@@ -33,19 +33,19 @@ const currentStudent = {
 
 const primaryMobileItems = [
   { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-  { name: 'My Learning', href: '/learning', icon: BookOpen },
+  { name: 'Curriculum', href: '/student/curriculum', icon: BookOpen },
   { name: 'Live', href: '/live-classes', icon: Video, badge: 'LIVE' },
-  { name: 'Assignments', href: '/assignments', icon: FileCheck2 },
+  { name: 'Tasks', href: '/assignments', icon: FileCheck2 },
 ];
 
 const secondaryMobileItems = [
-  { name: 'Explore All Courses', href: '/courses', icon: Compass },
-  { name: 'Class Recordings', href: '/recordings', icon: Film },
-  { name: 'Assignments & Homework', href: '/assignments', icon: FileCheck2 },
+  { name: 'Speaking Practice (AI)', href: '/speaking-practice', icon: Headphones },
+  { name: 'Class Recordings', href: '/live-classes#my-recordings', icon: Film },
   { name: 'Exams & Tests', href: '/exams', icon: GraduationCap },
-  { name: 'Attendance', href: '/attendance', icon: CalendarCheck },
   { name: 'Doubt Support', href: '/doubts', icon: MessageSquare },
-  { name: 'Digital Certificate', href: '/certificate', icon: Award },
+  { name: 'Certificate', href: '/certificate', icon: Award },
+  { name: 'Career Portal', href: '/student/career', icon: Briefcase },
+  { name: 'Fees & Plan', href: '/student/fees', icon: ShieldCheck },
   { name: 'Profile & Settings', href: '/profile', icon: User },
 ];
 
@@ -171,23 +171,31 @@ export default function MobileNav() {
       )}
 
       {/* Sticky Bottom Navigation Bar (Modern Native App Style) */}
-      <div className="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-xl border-t border-slate-200/80 z-40 lg:hidden flex items-center justify-around px-2 py-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] shadow-[0_-8px_30px_rgba(15,23,42,0.08)]">
+      <nav
+        aria-label="Mobile Navigation"
+        className="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-xl border-t border-slate-200/90 z-40 lg:hidden flex items-center justify-around px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-8px_30px_rgba(15,23,42,0.08)]"
+      >
         {primaryMobileItems.map((item) => {
           const Icon = item.icon;
-          const isActive = pathname === item.href;
+          const isActive =
+            pathname === item.href ||
+            (item.href !== '/dashboard' && pathname.startsWith(item.href));
           return (
             <Link
               key={item.href}
               href={item.href}
               onClick={() => setDrawerOpen(false)}
-              className={`flex flex-col items-center justify-center py-1.5 px-3 rounded-2xl transition-all relative ${
+              className={`flex flex-col items-center justify-center min-w-[60px] py-1.5 px-2.5 rounded-2xl transition-all active:scale-95 relative ${
                 isActive
-                  ? 'bg-indigo-50 text-indigo-600 font-bold'
-                  : 'text-slate-500 hover:text-slate-800'
+                  ? 'bg-blue-50 text-[#0052CC] font-bold'
+                  : 'text-slate-500 hover:text-slate-800 font-medium'
               }`}
             >
-              <Icon className={`w-5 h-5 ${isActive ? 'text-indigo-600 scale-105' : ''}`} />
-              <span className="text-[10px] mt-0.5 tracking-tight">{item.name}</span>
+              {isActive && (
+                <span className="absolute -top-1.5 w-6 h-1 rounded-full bg-[#0052CC]" />
+              )}
+              <Icon className={`w-5 h-5 ${isActive ? 'text-[#0052CC]' : ''}`} />
+              <span className="text-[10px] mt-1 tracking-tight leading-none">{item.name}</span>
               {item.badge && (
                 <span className="absolute top-1 right-2 w-2 h-2 rounded-full bg-rose-500 animate-ping" />
               )}
@@ -197,17 +205,18 @@ export default function MobileNav() {
 
         {/* More Drawer Trigger Button */}
         <button
+          type="button"
           onClick={() => setDrawerOpen(!drawerOpen)}
-          className={`flex flex-col items-center justify-center py-1.5 px-3 rounded-2xl transition-all cursor-pointer ${
+          className={`flex flex-col items-center justify-center min-w-[60px] py-1.5 px-2.5 rounded-2xl transition-all active:scale-95 cursor-pointer ${
             drawerOpen
-              ? 'bg-indigo-50 text-indigo-600 font-bold'
-              : 'text-slate-500 hover:text-slate-800'
+              ? 'bg-blue-50 text-[#0052CC] font-bold'
+              : 'text-slate-500 hover:text-slate-800 font-medium'
           }`}
         >
-          {drawerOpen ? <X className="w-5 h-5 text-indigo-600" /> : <Menu className="w-5 h-5" />}
-          <span className="text-[10px] mt-0.5 tracking-tight">{drawerOpen ? 'Close' : 'More'}</span>
+          {drawerOpen ? <X className="w-5 h-5 text-[#0052CC]" /> : <Menu className="w-5 h-5" />}
+          <span className="text-[10px] mt-1 tracking-tight leading-none">{drawerOpen ? 'Close' : 'More'}</span>
         </button>
-      </div>
+      </nav>
     </>
   );
 }

@@ -690,12 +690,43 @@ export default function StudentAssignmentsStudioPage() {
                               {item.speakingPrompt}
                             </div>
                           )}
-                          {item.contentHtml && (
-                            <div
-                              className="prose prose-sm max-w-none text-slate-700 [&_strong]:font-bold [&_strong]:text-slate-900 [&_ul]:list-disc [&_ul]:pl-5"
-                              dangerouslySetInnerHTML={{ __html: item.contentHtml }}
-                            />
-                          )}
+                          {item.contentHtml && (() => {
+                            const raw = String(item.contentHtml).trim();
+                            if (raw.startsWith("{")) {
+                              try {
+                                const parsed = JSON.parse(raw);
+                                const concept = parsed?.coreConcept || parsed?.concept || "";
+                                const topics: string[] = Array.isArray(parsed?.subTopics) ? parsed.subTopics : [];
+                                return (
+                                  <div className="space-y-2.5 text-sm text-slate-700">
+                                    {concept && (
+                                      <p className="leading-relaxed text-slate-800">{concept}</p>
+                                    )}
+                                    {topics.length > 0 && (
+                                      <div className="flex flex-wrap gap-1.5">
+                                        {topics.map((t, idx) => (
+                                          <span
+                                            key={idx}
+                                            className="px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 text-xs font-medium text-slate-700"
+                                          >
+                                            {t}
+                                          </span>
+                                        ))}
+                                      </div>
+                                    )}
+                                  </div>
+                                );
+                              } catch {
+                                // fallback below
+                              }
+                            }
+                            return (
+                              <div
+                                className="prose prose-sm max-w-none text-slate-700 [&_strong]:font-bold [&_strong]:text-slate-900 [&_ul]:list-disc [&_ul]:pl-5"
+                                dangerouslySetInnerHTML={{ __html: item.contentHtml }}
+                              />
+                            );
+                          })()}
                           {url && (
                             <div className="pt-1">
                               {isAudio ? (
