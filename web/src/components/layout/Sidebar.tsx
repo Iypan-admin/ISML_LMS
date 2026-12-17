@@ -76,9 +76,19 @@ export default function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const [showSignOutModal, setShowSignOutModal] = useState(false);
-  const [retailStatus, setRetailStatus] = useState<{ isRetail: boolean; feePaid: boolean }>({
-    isRetail: false,
-    feePaid: true,
+  const [retailStatus, setRetailStatus] = useState<{ isRetail: boolean; feePaid: boolean }>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const cachedRetail = sessionStorage.getItem('aiypan_retail_status');
+        if (cachedRetail) {
+          const parsed = JSON.parse(cachedRetail);
+          if (parsed && parsed.isRetail) {
+            return { isRetail: true, feePaid: Boolean(parsed.feePaid) };
+          }
+        }
+      } catch {}
+    }
+    return { isRetail: false, feePaid: true };
   });
   const [student, setStudent] = useState({
     name: currentStudent.name,
@@ -130,6 +140,16 @@ export default function Sidebar() {
       }
     } catch { }
 
+    try {
+      const cachedRetail = sessionStorage.getItem('aiypan_retail_status');
+      if (cachedRetail) {
+        const parsed = JSON.parse(cachedRetail);
+        if (parsed && parsed.isRetail) {
+          setRetailStatus({ isRetail: true, feePaid: Boolean(parsed.feePaid) });
+        }
+      }
+    } catch {}
+
     const token = getTabToken() || (typeof window !== 'undefined' ? (sessionStorage.getItem('isml_token') || localStorage.getItem('isml_token') || '') : '');
     fetch('/api/portals/retail-status', {
       cache: 'no-store',
@@ -139,10 +159,9 @@ export default function Sidebar() {
       .then((json) => {
         const data = json?.data || json;
         if (data && data.isRetail) {
-          setRetailStatus({
-            isRetail: true,
-            feePaid: Boolean(data.feePaid),
-          });
+          const next = { isRetail: true, feePaid: Boolean(data.feePaid) };
+          setRetailStatus(next);
+          try { sessionStorage.setItem('aiypan_retail_status', JSON.stringify(next)); } catch {}
         }
       })
       .catch(() => { });

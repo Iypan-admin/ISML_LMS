@@ -6487,7 +6487,20 @@ export class PortalsDataController {
         .catch(() => []),
     ]);
 
-    return { courses, batches };
+    const feeRows = await this.prisma
+      .$queryRawUnsafe<any[]>('SELECT id, "courseFee" FROM "Courses"')
+      .catch(() => [] as any[]);
+    const feeMap = new Map<string, number>(
+      feeRows.map((r: any) => [String(r.id), Number(r.courseFee || 0)]),
+    );
+
+    return {
+      courses: courses.map((c: any) => ({
+        ...c,
+        courseFee: feeMap.get(String(c.id)) ?? 0,
+      })),
+      batches,
+    };
   }
 
   @Post('retail-register')
@@ -6631,10 +6644,14 @@ export class PortalsDataController {
       }
       if (targetCourseId) {
         const course = await this.prisma.courses
-          .findUnique({ where: { id: targetCourseId }, select: { id: true, name: true, courseFee: true } })
+          .findUnique({ where: { id: targetCourseId }, select: { id: true, name: true } })
           .catch(() => null);
         if (course) {
-          const fee = Number(course.courseFee || approvalPayload.courseFee || 0);
+          const feeRows = await this.prisma
+            .$queryRawUnsafe<any[]>('SELECT "courseFee" FROM "Courses" WHERE id = $1 LIMIT 1', course.id)
+            .catch(() => [] as any[]);
+          const dbFee = Number(feeRows?.[0]?.courseFee || 0);
+          const fee = dbFee || Number(approvalPayload.courseFee || 0);
           enrolledCourse = {
             id: course.id,
             name: course.name,

@@ -88,16 +88,27 @@ export default function StudentFeesPage() {
       }
     } catch {}
 
-    // 2. Fetch retail status, all courses, and student fee ledgers
+    try {
+      const cached = sessionStorage.getItem('aiypan_retail_fees_cache');
+      if (cached) {
+        const p = JSON.parse(cached);
+        if (p?.allCourses?.length) setAllCourses(p.allCourses);
+        if (p?.selectedCourseId) setSelectedCourseId(p.selectedCourseId);
+        if (p?.activeLedger) setActiveLedger(p.activeLedger);
+        if (typeof p?.isRetail === 'boolean') setIsRetail(p.isRetail);
+        if (typeof p?.retailFeePaid === 'boolean') setRetailFeePaid(p.retailFeePaid);
+        setLoading(false);
+      }
+    } catch {}
+
+    // 2. Fetch retail status and retail catalog
     const token = getTabToken();
     const authHeaders: HeadersInit = token ? { Authorization: `Bearer ${token}` } : {};
 
     Promise.all([
       fetch('/api/portals/retail-status', { cache: 'no-store', headers: authHeaders }).then((r) => (r.ok ? r.json() : ({} as any))).catch(() => ({} as any)),
-      fetch('/api/portals/courses', { cache: 'no-store', headers: authHeaders }).then((r) => (r.ok ? r.json() : { data: [] })).catch(() => ({ data: [] })),
       fetch('/api/portals/public/retail-catalog', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : { courses: [] })).catch(() => ({ courses: [] })),
-      fetch('/api/portals/student-fees', { cache: 'no-store', headers: authHeaders }).then((r) => (r.ok ? r.json() : { data: [] })).catch(() => ({ data: [] }))
-    ]).then(([retailRes, coursesRes, catalogRes, feesRes]) => {
+    ]).then(([retailRes, catalogRes]) => {
       setLoading(false);
       const retailData = retailRes?.data || retailRes || {};
       const retailFlag = Boolean(retailData?.isRetail);
@@ -114,35 +125,26 @@ export default function StudentFeesPage() {
         : Array.isArray(catalogRes?.courses)
         ? catalogRes.courses
         : [];
-      const apiCourses = Array.isArray(coursesRes?.data)
-        ? coursesRes.data
-        : Array.isArray(coursesRes?.data?.courses)
-        ? coursesRes.data.courses
-        : Array.isArray(coursesRes?.courses)
-        ? coursesRes.courses
-        : [];
-      const rawCourses = apiCourses.length > 0 ? apiCourses : catalogCourses;
+      const rawCourses = catalogCourses;
       const enrolledCourse = retailData?.enrolledCourse;
       const coursesList =
         rawCourses.length > 0
-          ? enrolledCourse && !rawCourses.some((c: any) => c.id === enrolledCourse.id)
-            ? [{ ...enrolledCourse, displayName: enrolledCourse.name }, ...rawCourses]
+          ? enrolledCourse
+            ? rawCourses.some((c: any) => c.id === enrolledCourse.id)
+              ? rawCourses.map((c: any) =>
+                  c.id === enrolledCourse.id
+                    ? { ...c, courseFee: Number(c.courseFee || enrolledCourse.courseFee || 0) }
+                    : c
+                )
+              : [{ ...enrolledCourse, displayName: enrolledCourse.name }, ...rawCourses]
             : rawCourses
           : enrolledCourse
           ? [{ ...enrolledCourse, displayName: enrolledCourse.name }]
           : [];
-      const feesList = Array.isArray(feesRes?.data) ? feesRes.data : [];
+      const feesList: any[] = [];
 
       setAllCourses(coursesList);
       setFeeRecords(feesList);
-
-      // Match student's fee ledgers
-      const myStudentFees = feesList.filter((s: any) => {
-        if (roll && s.rollNo?.toLowerCase() === roll.toLowerCase()) return true;
-        if (sId && s.studentId?.toLowerCase() === sId.toLowerCase()) return true;
-        if (sName && s.name?.toLowerCase().trim() === sName.toLowerCase().trim()) return true;
-        return false;
-      });
 
       // Default selected course
       const initialCourse = coursesList.find((c: any) => 
@@ -160,37 +162,40 @@ export default function StudentFeesPage() {
 
       setSelectedCourseId(initialCourse.id);
 
-      // Match active course fee ledger
-      const matchedLedger = myStudentFees.find((f: any) => 
-        f.program?.toLowerCase().includes(initialCourse.name.toLowerCase()) ||
-        initialCourse.name?.toLowerCase().includes(f.program?.toLowerCase())
-      ) || myStudentFees[0] || null;
+      const fee = Number(initialCourse.courseFee || 0);
+      const nextLedger = {
+        rollNo: roll || '',
+        name: sName || 'Student',
+        collegeName: retailFlag ? 'AiYpan Retail' : sCollege,
+        program: initialCourse.displayName || initialCourse.name,
+        totalFees: fee,
+        paidAmount: rFeePaid ? fee : 0,
+        outstandingBalance: rFeePaid ? 0 : fee,
+        paymentStatus: rFeePaid ? 'PAID' : 'UNPAID',
+        installments: [
+          {
+            number: 1,
+            title: 'Full Program Tuition & Lifetime Lab Access Fee',
+            amount: fee,
+            dueDate: new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0],
+            status: rFeePaid ? 'PAID' : 'UNPAID',
+          },
+        ],
+      };
+      setActiveLedger(nextLedger);
 
-      if (matchedLedger) {
-        setActiveLedger(matchedLedger);
-      } else {
-        const fee = Number(initialCourse.courseFee || 0);
-        // Fallback default ledger
-        setActiveLedger({
-          rollNo: roll || '',
-          name: sName || 'Student',
-          collegeName: retailFlag ? 'AiYpan Retail' : sCollege,
-          program: initialCourse.displayName || initialCourse.name,
-          totalFees: fee,
-          paidAmount: rFeePaid ? fee : 0,
-          outstandingBalance: rFeePaid ? 0 : fee,
-          paymentStatus: rFeePaid ? 'PAID' : 'UNPAID',
-          installments: [
-            {
-              number: 1,
-              title: 'Full Program Tuition & Lifetime Lab Access Fee',
-              amount: fee,
-              dueDate: new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0],
-              status: rFeePaid ? 'PAID' : 'UNPAID',
-            },
-          ],
-        });
-      }
+      try {
+        sessionStorage.setItem(
+          'aiypan_retail_fees_cache',
+          JSON.stringify({
+            allCourses: coursesList,
+            selectedCourseId: initialCourse.id,
+            activeLedger: nextLedger,
+            isRetail: retailFlag,
+            retailFeePaid: rFeePaid,
+          })
+        );
+      } catch {}
     });
   }, []);
 

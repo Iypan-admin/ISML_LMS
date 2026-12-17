@@ -4,6 +4,16 @@
 // Failure & Abandonment Telemetry, 0ms Drop Rate Protection
 // ============================================================================
 
+import { getTabToken } from '@/lib/tabSession';
+
+function buildJsonHeaders(): Record<string, string> {
+  const token = getTabToken();
+  return {
+    'Content-Type': 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+}
+
 export interface RazorpayPaymentOptions {
   amount: number; // in INR
   studentId: string;
@@ -53,7 +63,7 @@ export async function initiateRazorpayPayment(options: RazorpayPaymentOptions): 
     const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || 'https://AiYpanlms-production.up.railway.app';
     const orderRes = await fetch(`${backendUrl}/api/portals/finance/razorpay/create-order`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: buildJsonHeaders(),
       body: JSON.stringify({
         amount: options.amount,
         currency: 'INR',
@@ -104,7 +114,7 @@ export async function initiateRazorpayPayment(options: RazorpayPaymentOptions): 
           // Log intentional or accidental modal abandonment
           fetch(`${backendUrl}/api/portals/finance/razorpay/log-failure`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: buildJsonHeaders(),
             body: JSON.stringify({
               orderId,
               studentId: options.studentId,
@@ -127,7 +137,7 @@ export async function initiateRazorpayPayment(options: RazorpayPaymentOptions): 
         try {
           const verifyRes = await fetch(`${backendUrl}/api/portals/finance/razorpay/verify-payment`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: buildJsonHeaders(),
             body: JSON.stringify({
               razorpay_order_id: response.razorpay_order_id,
               razorpay_payment_id: response.razorpay_payment_id,
@@ -164,7 +174,7 @@ export async function initiateRazorpayPayment(options: RazorpayPaymentOptions): 
       const err = resp.error || {};
       fetch(`${backendUrl}/api/portals/finance/razorpay/log-failure`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: buildJsonHeaders(),
         body: JSON.stringify({
           orderId,
           studentId: options.studentId,
