@@ -1178,6 +1178,7 @@ model Courses {
   name                       String
   displayName                String
   description                String?
+  courseFee                  Int                    @default(0)
   totalHours                 Int                    @default(100)
   teachingHours              Int                    @default(80) // Exclusive of assessments & final exam
   assessmentsCount           Int                    @default(4) // Required continuous assessments before final exam

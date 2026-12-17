@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Eye,
   BookOpen,
   FileText,
   Plus,
@@ -16,30 +17,21 @@ import {
   ArrowLeft,
   ArrowRight,
   X,
-  Bold,
-  Italic,
-  Underline,
-  List,
-  ListOrdered,
-  Heading1,
-  Heading2,
-  Highlighter,
-  Lightbulb,
-  Image as ImageIcon,
-  Video,
-  Eye,
-  Edit3,
   ExternalLink,
-  ArrowUp,
-  ArrowDown,
-  Copy,
-  BookMarked,
-  HelpCircle,
-  FileAudio,
+  Download,
+  FolderArchive,
+  Loader2,
+  AlertCircle,
+  Check,
+  GraduationCap,
   Layers,
+  Send,
 } from 'lucide-react';
-import { useCollege } from '@/context/CollegeContext';
-import { fastFetch } from '@/lib/fastCache';
+import JSZip from 'jszip';
+import {
+  useCollege } from '@/context/CollegeContext';
+import {
+  fastFetch } from '@/lib/fastCache';
 
 type LsrwSkillType = 'LISTENING' | 'READING' | 'WRITING' | 'SPEAKING';
 type SkillType = 'CONCEPT' | LsrwSkillType;
@@ -98,152 +90,184 @@ interface CourseItem {
   language?: { name?: string | null; code?: string | null } | null;
 }
 
-type BuilderTab = 'PLANNER' | 'LSRW' | 'RESOURCES';
-
-const LSRW_KINDS: LsrwSkillType[] = ['LISTENING', 'READING', 'WRITING', 'SPEAKING'];
-
-const BLOCK_CATALOG: Array<{
-  kind: BlockKind;
-  label: string;
-  category: 'CONCEPT' | 'MEDIA' | 'LSRW';
-  icon: React.ComponentType<{ className?: string }>;
-  chipClass: string;
-  cardClass: string;
-  badgeClass: string;
-}> = [
-  {
-    kind: 'KEY_CONCEPT',
-    label: 'Key Concept',
-    category: 'CONCEPT',
-    icon: Lightbulb,
-    chipClass: 'bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100',
-    cardClass: 'border-blue-200 bg-blue-50/35',
-    badgeClass: 'bg-blue-100 text-blue-800',
-  },
-  {
-    kind: 'GRAMMAR',
-    label: 'Grammar / Rule',
-    category: 'CONCEPT',
-    icon: BookMarked,
-    chipClass: 'bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100',
-    cardClass: 'border-indigo-200 bg-indigo-50/35',
-    badgeClass: 'bg-indigo-100 text-indigo-800',
-  },
-  {
-    kind: 'VOCABULARY',
-    label: 'Vocabulary / Example',
-    category: 'CONCEPT',
-    icon: Sparkles,
-    chipClass: 'bg-teal-50 text-teal-700 border-teal-200 hover:bg-teal-100',
-    cardClass: 'border-teal-200 bg-teal-50/35',
-    badgeClass: 'bg-teal-100 text-teal-800',
-  },
-  {
-    kind: 'PRACTICE_Q',
-    label: 'Practice Q',
-    category: 'CONCEPT',
-    icon: HelpCircle,
-    chipClass: 'bg-orange-50 text-orange-700 border-orange-200 hover:bg-orange-100',
-    cardClass: 'border-orange-200 bg-orange-50/35',
-    badgeClass: 'bg-orange-100 text-orange-800',
-  },
-  {
-    kind: 'TEXT_NOTE',
-    label: 'Text Note',
-    category: 'CONCEPT',
-    icon: FileText,
-    chipClass: 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200',
-    cardClass: 'border-slate-200 bg-slate-50/60',
-    badgeClass: 'bg-slate-200 text-slate-800',
-  },
-  {
-    kind: 'IMAGE',
-    label: 'Image',
-    category: 'MEDIA',
-    icon: ImageIcon,
-    chipClass: 'bg-pink-50 text-pink-700 border-pink-200 hover:bg-pink-100',
-    cardClass: 'border-pink-200 bg-pink-50/35',
-    badgeClass: 'bg-pink-100 text-pink-800',
-  },
-  {
-    kind: 'VIDEO',
-    label: 'Video',
-    category: 'MEDIA',
-    icon: Video,
-    chipClass: 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100',
-    cardClass: 'border-rose-200 bg-rose-50/35',
-    badgeClass: 'bg-rose-100 text-rose-800',
-  },
-  {
-    kind: 'PDF_AUDIO',
-    label: 'PDF / Audio',
-    category: 'MEDIA',
-    icon: FileAudio,
-    chipClass: 'bg-cyan-50 text-cyan-700 border-cyan-200 hover:bg-cyan-100',
-    cardClass: 'border-cyan-200 bg-cyan-50/35',
-    badgeClass: 'bg-cyan-100 text-cyan-800',
-  },
-  {
-    kind: 'LISTENING',
-    label: 'Listening',
-    category: 'LSRW',
-    icon: Headphones,
-    chipClass: 'bg-sky-50 text-sky-700 border-sky-200 hover:bg-sky-100',
-    cardClass: 'border-sky-200 bg-sky-50/40',
-    badgeClass: 'bg-sky-100 text-sky-800',
-  },
-  {
-    kind: 'READING',
-    label: 'Reading',
-    category: 'LSRW',
-    icon: BookOpenCheck,
-    chipClass: 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100',
-    cardClass: 'border-emerald-200 bg-emerald-50/40',
-    badgeClass: 'bg-emerald-100 text-emerald-800',
-  },
-  {
-    kind: 'WRITING',
-    label: 'Writing',
-    category: 'LSRW',
-    icon: PenTool,
-    chipClass: 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100',
-    cardClass: 'border-amber-200 bg-amber-50/40',
-    badgeClass: 'bg-amber-100 text-amber-800',
-  },
-  {
-    kind: 'SPEAKING',
-    label: 'Speaking',
-    category: 'LSRW',
-    icon: Mic,
-    chipClass: 'bg-violet-50 text-violet-700 border-violet-200 hover:bg-violet-100',
-    cardClass: 'border-violet-200 bg-violet-50/40',
-    badgeClass: 'bg-violet-100 text-violet-800',
-  },
-];
-
-const CONCEPT_AND_MEDIA_CATALOG = BLOCK_CATALOG.filter((b) => b.category !== 'LSRW');
+interface LsrwQuestionItem {
+  id: string;
+  type: 'MCQ' | 'WRITTEN';
+  prompt: string;
+  options?: string[];
+  correctIndex?: number;
+}
 
 interface LsrwDraftItem {
   localKey: string;
   dbId?: string;
+  title: string;
   content: string;
   fileName: string;
   fileUrl: string;
-  uploading?: boolean;
+  uploading: boolean;
   assignmentLink: string;
   speakingPrompt: string;
+  questions: LsrwQuestionItem[];
+  referenceAudioUrl: string;
+  referenceAudioName: string;
+  referenceAudioUploading: boolean;
+}
+
+type ZipSlotKey = 'listening' | 'speaking' | 'reading' | 'writing' | 'student_resource' | 'tutor_deck';
+
+interface ZipSlotFile {
+  fileName: string;
+  isTxt?: boolean;
+  entry: JSZip.JSZipObject;
+}
+
+interface ParsedZipSession {
+  sessionNumber: number;
+  slots: Partial<Record<ZipSlotKey, ZipSlotFile[]>>;
+  questionsBySkill?: Partial<Record<LsrwSkillType, LsrwQuestionItem[]>>;
+}
+
+const LSRW_KINDS: LsrwSkillType[] = ['LISTENING', 'READING', 'WRITING', 'SPEAKING'];
+
+const LSRW_META: Record<
+  LsrwSkillType,
+  {
+    label: string;
+    subtitle: string;
+    icon: React.ComponentType<{ className?: string }>;
+    cardClass: string;
+    badgeClass: string;
+    accentText: string;
+  }
+> = {
+  LISTENING: {
+    label: 'Listening',
+    subtitle: 'Audio MP3 or Text-to-MP3 script',
+    icon: Headphones,
+    cardClass: 'border-violet-200 bg-violet-50/40',
+    badgeClass: 'bg-violet-100 text-violet-800',
+    accentText: 'text-violet-700',
+  },
+  READING: {
+    label: 'Reading',
+    subtitle: 'Passage, comprehension PDF, or text',
+    icon: BookOpenCheck,
+    cardClass: 'border-emerald-200 bg-emerald-50/40',
+    badgeClass: 'bg-emerald-100 text-emerald-800',
+    accentText: 'text-emerald-700',
+  },
+  WRITING: {
+    label: 'Writing',
+    subtitle: 'Prompt, worksheet, or assignment link',
+    icon: PenTool,
+    cardClass: 'border-amber-200 bg-amber-50/40',
+    badgeClass: 'bg-amber-100 text-amber-800',
+    accentText: 'text-amber-700',
+  },
+  SPEAKING: {
+    label: 'Speaking',
+    subtitle: 'Oral prompt, dialogue, or roleplay',
+    icon: Mic,
+    cardClass: 'border-rose-200 bg-rose-50/40',
+    badgeClass: 'bg-rose-100 text-rose-800',
+    accentText: 'text-rose-700',
+  },
+};
+
+const WIZARD_STEPS = [
+  { id: 1, title: 'Course & Level', short: 'Course' },
+  { id: 2, title: 'Syllabus', short: 'Syllabus' },
+  { id: 3, title: 'Session Planner and LSRW', short: 'Sessions' },
+  { id: 4, title: 'Review & Publish', short: 'Publish' },
+] as const;
+
+const ACCEPTED_MEDIA_DOCS =
+  '.mp3,.wav,.m4a,.ogg,.mp4,.webm,.pdf,.doc,.docx,.ppt,.pptx,.png,.jpg,.jpeg,.webp';
+
+function makeLocalKey(): string {
+  return `blk-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
 function emptyLsrwDraft(): LsrwDraftItem {
   return {
     localKey: makeLocalKey(),
+    title: '',
     content: '',
     fileName: '',
     fileUrl: '',
     uploading: false,
     assignmentLink: '',
     speakingPrompt: '',
+    questions: [],
+    referenceAudioUrl: '',
+    referenceAudioName: '',
+    referenceAudioUploading: false,
   };
+}
+
+function serializeLsrwContent(
+  text: string,
+  questions: LsrwQuestionItem[],
+  referenceAudioUrl?: string
+): string | null {
+  const cleanText = text.trim();
+  const cleanAudio = (referenceAudioUrl || '').trim();
+  if (questions.length > 0 || cleanAudio) {
+    return JSON.stringify({
+      text: cleanText,
+      questions,
+      ...(cleanAudio ? { referenceAudioUrl: cleanAudio } : {}),
+    });
+  }
+  return cleanText || null;
+}
+
+function deserializeLsrwContent(raw?: string | null): {
+  text: string;
+  questions: LsrwQuestionItem[];
+  referenceAudioUrl: string;
+} {
+  if (!raw) return { text: '', questions: [], referenceAudioUrl: '' };
+  const trimmed = raw.trim();
+  if (trimmed.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(trimmed) as {
+        text?: unknown;
+        questions?: unknown;
+        referenceAudioUrl?: unknown;
+      };
+      if (
+        parsed &&
+        typeof parsed === 'object' &&
+        ('questions' in parsed || 'referenceAudioUrl' in parsed || 'text' in parsed)
+      ) {
+        const questions: LsrwQuestionItem[] = Array.isArray(parsed.questions)
+          ? parsed.questions.map((q: unknown) => {
+              const item = q as Record<string, unknown>;
+              return {
+                id: typeof item.id === 'string' && item.id ? item.id : makeLocalKey(),
+                type: item.type === 'MCQ' ? 'MCQ' : 'WRITTEN',
+                prompt: typeof item.prompt === 'string' ? item.prompt : '',
+                options: Array.isArray(item.options)
+                  ? item.options.map((o) => (typeof o === 'string' ? o : ''))
+                  : undefined,
+                correctIndex: typeof item.correctIndex === 'number' ? item.correctIndex : undefined,
+              };
+            })
+          : [];
+        return {
+          text: typeof parsed.text === 'string' ? parsed.text : '',
+          questions,
+          referenceAudioUrl:
+            typeof parsed.referenceAudioUrl === 'string' ? parsed.referenceAudioUrl : '',
+        };
+      }
+    } catch {
+      // Fall back to plain text
+    }
+  }
+  return { text: raw, questions: [], referenceAudioUrl: '' };
 }
 
 function emptyAllLsrwDrafts(): Record<LsrwSkillType, LsrwDraftItem[]> {
@@ -259,17 +283,136 @@ function stripHtml(html: string): string {
   return html.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim();
 }
 
+function itemTotalQuestions(
+  questionsBySkill?: Partial<Record<LsrwSkillType, LsrwQuestionItem[]>>
+): number {
+  if (!questionsBySkill) return 0;
+  return Object.values(questionsBySkill).reduce((sum, list) => sum + (list?.length || 0), 0);
+}
+
 function isLsrwPopulated(draft: LsrwDraftItem): boolean {
   return Boolean(
     stripHtml(draft.content) ||
       draft.fileUrl.trim() ||
       draft.assignmentLink.trim() ||
-      draft.speakingPrompt.trim()
+      draft.speakingPrompt.trim() ||
+      draft.questions.length > 0 ||
+      draft.referenceAudioUrl.trim()
   );
 }
 
-const ACCEPTED_MEDIA_DOCS =
-  '.mp3,.wav,.m4a,.ogg,.mp4,.webm,.pdf,.doc,.docx,.ppt,.pptx,.png,.jpg,.jpeg,.webp';
+const LEVEL_GROUPS = [
+  {
+    id: 'cefr' as const,
+    label: 'English / French / German / Spanish (CEFR)',
+    range: 'A1 – C2',
+    levels: ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'],
+    cardIdle: 'bg-sky-50/60 border-sky-200/80 text-sky-900 hover:bg-sky-50 hover:border-sky-300',
+    cardActive: 'bg-indigo-50 border-indigo-300 text-indigo-900 ring-2 ring-indigo-200/70 shadow-xs',
+    badgeClass: 'bg-sky-100/80 text-sky-800',
+    pillActive: 'bg-indigo-50 border-indigo-300 text-indigo-800 ring-2 ring-indigo-100',
+  },
+  {
+    id: 'jlpt' as const,
+    label: 'Japanese (JLPT)',
+    range: 'N5 – N1',
+    levels: ['N5', 'N4', 'N3', 'N2', 'N1'],
+    cardIdle: 'bg-rose-50/60 border-rose-200/80 text-rose-900 hover:bg-rose-50 hover:border-rose-300',
+    cardActive: 'bg-rose-50 border-rose-300 text-rose-900 ring-2 ring-rose-200/70 shadow-xs',
+    badgeClass: 'bg-rose-100/80 text-rose-800',
+    pillActive: 'bg-rose-50 border-rose-300 text-rose-800 ring-2 ring-rose-100',
+  },
+  {
+    id: 'topik' as const,
+    label: 'Korean (TOPIK)',
+    range: 'TOPIK 1 – TOPIK 6',
+    levels: ['TOPIK 1', 'TOPIK 2', 'TOPIK 3', 'TOPIK 4', 'TOPIK 5', 'TOPIK 6'],
+    cardIdle: 'bg-emerald-50/60 border-emerald-200/80 text-emerald-900 hover:bg-emerald-50 hover:border-emerald-300',
+    cardActive: 'bg-emerald-50 border-emerald-300 text-emerald-900 ring-2 ring-emerald-200/70 shadow-xs',
+    badgeClass: 'bg-emerald-100/80 text-emerald-800',
+    pillActive: 'bg-emerald-50 border-emerald-300 text-emerald-800 ring-2 ring-emerald-100',
+  },
+];
+
+function getCourseLevels(_course: CourseItem | null): string[] {
+  return [
+    'A1', 'A2', 'B1', 'B2', 'C1', 'C2',
+    'N5', 'N4', 'N3', 'N2', 'N1',
+    'TOPIK 1', 'TOPIK 2', 'TOPIK 3', 'TOPIK 4', 'TOPIK 5', 'TOPIK 6',
+  ];
+}
+
+function serializeBlocksToContent(blocks: SessionBlock[]): string {
+  const payload = blocks.map((b) => ({
+    kind: b.kind,
+    title: b.title,
+    content: b.content,
+    fileName: b.fileName,
+    fileUrl: b.fileUrl,
+    videoUrl: b.videoUrl,
+    assignmentLink: b.assignmentLink,
+    speakingPrompt: b.speakingPrompt,
+  }));
+  return `<!--ISML_BLOCKS_V2-->\n${JSON.stringify(payload)}`;
+}
+
+function deserializeContentToBlocks(raw?: string | null, fallbackFileUrl?: string | null): SessionBlock[] {
+  if (!raw && !fallbackFileUrl) return [];
+  const text = (raw || '').trim();
+  if (text.startsWith('<!--ISML_BLOCKS_V2-->')) {
+    try {
+      const jsonStr = text.replace('<!--ISML_BLOCKS_V2-->', '').trim();
+      const parsed = JSON.parse(jsonStr);
+      if (Array.isArray(parsed)) {
+        return parsed.map((item) => ({
+          localKey: makeLocalKey(),
+          kind: (item.kind || 'KEY_CONCEPT') as BlockKind,
+          title: item.title || '',
+          content: item.content || '',
+          fileName: item.fileName || '',
+          fileUrl: item.fileUrl || '',
+          uploading: false,
+          videoUrl: item.videoUrl || '',
+          assignmentLink: item.assignmentLink || '',
+          speakingPrompt: item.speakingPrompt || '',
+        }));
+      }
+    } catch {
+      // fall through
+    }
+  }
+
+  const blocks: SessionBlock[] = [];
+  if (text) {
+    blocks.push({
+      localKey: makeLocalKey(),
+      kind: 'KEY_CONCEPT',
+      title: 'Session Notes',
+      content: text,
+      fileName: '',
+      fileUrl: '',
+      uploading: false,
+      videoUrl: '',
+      assignmentLink: '',
+      speakingPrompt: '',
+    });
+  }
+  if (fallbackFileUrl) {
+    blocks.push({
+      localKey: makeLocalKey(),
+      kind: 'PDF_AUDIO',
+      title: 'Attached Resource',
+      content: '',
+      fileName: fallbackFileUrl.split('/').pop() || 'Resource',
+      fileUrl: fallbackFileUrl,
+      uploading: false,
+      videoUrl: '',
+      assignmentLink: '',
+      speakingPrompt: '',
+    });
+  }
+  return blocks;
+}
 
 function renderSmartFilePreview(url: string, fileName: string, onRemove?: () => void) {
   const lower = `${url} ${fileName}`.toLowerCase();
@@ -278,245 +421,96 @@ function renderSmartFilePreview(url: string, fileName: string, onRemove?: () => 
   const isVideo = /\.(mp4|webm)(\?|$)/.test(lower);
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-2.5">
       <div className="flex items-center justify-between gap-2">
         <a
           href={url}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0052CC] hover:underline truncate"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700 hover:underline truncate"
         >
           <FileText className="w-4 h-4 shrink-0" />
           <span className="truncate">{fileName || 'Open / Download'}</span>
+          <ExternalLink className="w-3 h-3 shrink-0" />
         </a>
         {onRemove && (
           <button
             type="button"
             onClick={onRemove}
-            className="px-2 py-0.5 rounded-lg text-[11px] font-bold text-rose-600 hover:bg-rose-50 cursor-pointer shrink-0"
+            className="px-2 py-0.5 rounded-lg text-[11px] font-semibold text-rose-600 hover:bg-rose-50 cursor-pointer shrink-0"
           >
             Remove
           </button>
         )}
       </div>
-      {isAudio && <audio controls src={url} className="w-full h-8" />}
+      {isAudio && <audio controls src={url} className="w-full h-9" />}
       {isImage && <img src={url} alt={fileName || 'Uploaded image'} className="max-h-36 rounded-lg object-cover" />}
       {isVideo && <video controls src={url} className="max-h-40 rounded-lg w-full" />}
-    </div>
-  );
-}
-function getBlockMeta(kind: BlockKind) {
-  return BLOCK_CATALOG.find((b) => b.kind === kind) || BLOCK_CATALOG[0];
-}
-
-function isLsrwKind(kind: BlockKind): kind is LsrwSkillType {
-  return (LSRW_KINDS as string[]).includes(kind);
-}
-
-function getCourseLevels(course: CourseItem | null): string[] {
-  const hint = `${course?.language?.name || ''} ${course?.language?.code || ''} ${course?.name || ''} ${course?.code || ''}`.toLowerCase();
-  if (hint.includes('japanese') || /\bjpn?\b/.test(hint)) {
-    return ['N5', 'N4', 'N3', 'N2', 'N1'];
-  }
-  if (hint.includes('korean') || /\bkor\b/.test(hint)) {
-    return ['TOPIK 1', 'TOPIK 2', 'TOPIK 3', 'TOPIK 4', 'TOPIK 5', 'TOPIK 6'];
-  }
-  if (hint.includes('chinese') || hint.includes('mandarin') || /\b(zho|chn|zh)\b/.test(hint)) {
-    return ['HSK 1', 'HSK 2', 'HSK 3', 'HSK 4', 'HSK 5', 'HSK 6'];
-  }
-  return ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
-}
-
-function makeLocalKey(): string {
-  return `blk-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-}
-
-function createBlock(kind: BlockKind): SessionBlock {
-  return {
-    localKey: makeLocalKey(),
-    kind,
-    title: '',
-    content: '',
-    fileName: '',
-    fileUrl: '',
-    uploading: false,
-    videoUrl: '',
-    assignmentLink: '',
-    speakingPrompt: '',
-  };
-}
-
-function RichTextEditor({
-  value,
-  onChange,
-  placeholder,
-}: {
-  value: string;
-  onChange: (html: string) => void;
-  placeholder: string;
-}) {
-  const editorRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (editorRef.current && editorRef.current.innerHTML !== value) {
-      editorRef.current.innerHTML = value || '';
-    }
-  }, [value]);
-
-  const exec = (cmd: string, arg?: string) => {
-    editorRef.current?.focus();
-    document.execCommand(cmd, false, arg);
-    if (editorRef.current) {
-      onChange(editorRef.current.innerHTML);
-    }
-  };
-
-  return (
-    <div className="rounded-xl border border-slate-300 bg-white overflow-hidden focus-within:border-[#0052CC]">
-      <div className="flex items-center gap-0.5 px-2 py-1 bg-slate-50 border-b border-slate-200 flex-wrap">
-        <button
-          type="button"
-          onMouseDown={(e) => {
-            e.preventDefault();
-            exec('formatBlock', 'H1');
-          }}
-          className="p-1 rounded text-slate-600 hover:bg-slate-200/70 cursor-pointer"
-          title="Heading 1"
-        >
-          <Heading1 className="w-3.5 h-3.5" />
-        </button>
-        <button
-          type="button"
-          onMouseDown={(e) => {
-            e.preventDefault();
-            exec('formatBlock', 'H2');
-          }}
-          className="p-1 rounded text-slate-600 hover:bg-slate-200/70 cursor-pointer"
-          title="Heading 2"
-        >
-          <Heading2 className="w-3.5 h-3.5" />
-        </button>
-        <button
-          type="button"
-          onMouseDown={(e) => {
-            e.preventDefault();
-            exec('bold');
-          }}
-          className="p-1 rounded text-slate-600 hover:bg-slate-200/70 cursor-pointer"
-          title="Bold"
-        >
-          <Bold className="w-3.5 h-3.5" />
-        </button>
-        <button
-          type="button"
-          onMouseDown={(e) => {
-            e.preventDefault();
-            exec('italic');
-          }}
-          className="p-1 rounded text-slate-600 hover:bg-slate-200/70 cursor-pointer"
-          title="Italic"
-        >
-          <Italic className="w-3.5 h-3.5" />
-        </button>
-        <button
-          type="button"
-          onMouseDown={(e) => {
-            e.preventDefault();
-            exec('underline');
-          }}
-          className="p-1 rounded text-slate-600 hover:bg-slate-200/70 cursor-pointer"
-          title="Underline"
-        >
-          <Underline className="w-3.5 h-3.5" />
-        </button>
-        <button
-          type="button"
-          onMouseDown={(e) => {
-            e.preventDefault();
-            exec('hiliteColor', '#FEF08A');
-          }}
-          className="p-1 rounded text-slate-600 hover:bg-slate-200/70 cursor-pointer"
-          title="Highlight"
-        >
-          <Highlighter className="w-3.5 h-3.5" />
-        </button>
-        <button
-          type="button"
-          onMouseDown={(e) => {
-            e.preventDefault();
-            exec('insertUnorderedList');
-          }}
-          className="p-1 rounded text-slate-600 hover:bg-slate-200/70 cursor-pointer"
-          title="Bullet List"
-        >
-          <List className="w-3.5 h-3.5" />
-        </button>
-        <button
-          type="button"
-          onMouseDown={(e) => {
-            e.preventDefault();
-            exec('insertOrderedList');
-          }}
-          className="p-1 rounded text-slate-600 hover:bg-slate-200/70 cursor-pointer"
-          title="Numbered List"
-        >
-          <ListOrdered className="w-3.5 h-3.5" />
-        </button>
-      </div>
-      <div
-        ref={editorRef}
-        contentEditable
-        onInput={(e) => onChange((e.target as HTMLDivElement).innerHTML)}
-        data-placeholder={placeholder}
-        className="min-h-[72px] max-h-[220px] overflow-y-auto px-3 py-2 text-xs text-slate-800 focus:outline-none [&_h1]:text-base [&_h1]:font-black [&_h2]:text-sm [&_h2]:font-extrabold [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 empty:before:content-[attr(data-placeholder)] empty:before:text-slate-400"
-      />
     </div>
   );
 }
 
 export default function AcademicManagerCurriculumPage() {
   const { selectedCollegeId, isOverall } = useCollege();
+
+  // Wizard step
+  const [step, setStep] = useState<number>(1);
+
+  // Courses & selection
   const [courses, setCourses] = useState<CourseItem[]>([]);
-  const [selectedCourseId, setSelectedCourseId] = useState<string>('');
   const [loading, setLoading] = useState(true);
-
-  const [sessions, setSessions] = useState<CurriculumSessionItem[]>([]);
-  const [sessionsLoading, setSessionsLoading] = useState(false);
-
+  const [selectedCourseId, setSelectedCourseId] = useState<string>('');
   const [selectedLevel, setSelectedLevel] = useState<string>('');
+  const [expandedGroupId, setExpandedGroupId] = useState<'cefr' | 'jlpt' | 'topik'>('cefr');
+  const [manualSessionTarget, setManualSessionTarget] = useState<number>(0);
+
+  // Syllabus
+  const [syllabusOverview, setSyllabusOverview] = useState<string>('');
+  const [syllabusPdfUrl, setSyllabusPdfUrl] = useState<string>('');
+  const [syllabusPdfName, setSyllabusPdfName] = useState<string>('');
+  const [syllabusUploading, setSyllabusUploading] = useState(false);
+  const [masterPlannerUrl, setMasterPlannerUrl] = useState<string>('');
+  const [masterPlannerName, setMasterPlannerName] = useState<string>('');
+  const [masterPlannerUploading, setMasterPlannerUploading] = useState(false);
+  const [syllabusModules, setSyllabusModules] = useState<Array<{ id: string; title: string; subTopics: string[] }>>([]);
+
+  // Session Planner and LSRW
+  const [sessions, setSessions] = useState<CurriculumSessionItem[]>([]);
+  const [loadingSessions, setLoadingSessions] = useState(false);
+  const [sessionMode, setSessionMode] = useState<'SINGLE' | 'BULK_ZIP'>('SINGLE');
   const [activeSessionNumber, setActiveSessionNumber] = useState<number>(1);
+  const [extraSessionNumbers, setExtraSessionNumbers] = useState<number[]>([]);
   const [sessionTitle, setSessionTitle] = useState<string>('');
   const [blocks, setBlocks] = useState<SessionBlock[]>([]);
   const [lsrwDrafts, setLsrwDrafts] = useState<Record<LsrwSkillType, LsrwDraftItem[]>>(emptyAllLsrwDrafts);
   const [conceptDbId, setConceptDbId] = useState<string | undefined>(undefined);
   const [deletedLsrwIds, setDeletedLsrwIds] = useState<string[]>([]);
-  const [previewMode, setPreviewMode] = useState<boolean>(false);
-  const [activeTab, setActiveTab] = useState<BuilderTab>('PLANNER');
-  const [manualSessionTarget, setManualSessionTarget] = useState<number>(0);
 
+  // Student & Tutor resource uploading states
+  const [studentResUploading, setStudentResUploading] = useState(false);
+  const [tutorResUploading, setTutorResUploading] = useState(false);
+
+  // TTS state
+  const [ttsStateByKey, setTtsStateByKey] = useState<
+    Record<string, { text: string; generating: boolean; error: string | null }>
+  >({});
+
+  // Bulk ZIP Import state
+  const [bulkZipParsing, setBulkZipParsing] = useState(false);
+  const [bulkZipFileName, setBulkZipFileName] = useState<string | null>(null);
+  const [bulkZipSessions, setBulkZipSessions] = useState<ParsedZipSession[]>([]);
+  const [unmatchedZipFiles, setUnmatchedZipFiles] = useState<string[]>([]);
+  const [bulkZipError, setBulkZipError] = useState<string | null>(null);
+  const [bulkImporting, setBulkImporting] = useState(false);
+  const [bulkImportProgress, setBulkImportProgress] = useState<{ current: number; total: number } | null>(null);
+
+  // Save & feedback
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [savedToast, setSavedToast] = useState('');
-  const [draftSavedAt, setDraftSavedAt] = useState<string>('');
-  const [extraSessionNumbers, setExtraSessionNumbers] = useState<number[]>([]);
-  useEffect(() => {
-    if (!selectedCourseId || !selectedLevel) {
-      setManualSessionTarget(0);
-      return;
-    }
-    try {
-      const saved = localStorage.getItem(`isml_session_target_${selectedCourseId}_${selectedLevel}`);
-      setManualSessionTarget(saved ? Math.max(1, Number(saved) || 0) : 0);
-    } catch {
-      setManualSessionTarget(0);
-    }
-  }, [selectedCourseId, selectedLevel]);
-
-  const [syllabusOverview, setSyllabusOverview] = useState<string>('');
-  const [syllabusModules, setSyllabusModules] = useState<Array<{ id: string; title: string; subTopics: string[] }>>([]);
-  const [syllabusSaved, setSyllabusSaved] = useState<boolean>(false);
   const hydratedRef = useRef<boolean>(false);
 
+  // Fetch courses
   useEffect(() => {
     fastFetch('/api/portals/courses', (json) => {
       if (json?.status === 'success' && Array.isArray(json.data)) {
@@ -524,7 +518,7 @@ export default function AcademicManagerCurriculumPage() {
       }
       setLoading(false);
     });
-  }, [selectedCourseId]);
+  }, []);
 
   const filteredCourses = useMemo(() => {
     const published = courses.filter((c) => !c.status || c.status === 'PUBLISHED');
@@ -541,10 +535,316 @@ export default function AcademicManagerCurriculumPage() {
 
   const courseLevels = useMemo(() => getCourseLevels(activeCourse), [activeCourse]);
 
-  const [ttsStateByKey, setTtsStateByKey] = useState<
-    Record<string, { text: string; generating: boolean; error: string | null }>
-  >({});
+  // Reset level when course changes if current level not in courseLevels
+  useEffect(() => {
+    if (!activeCourse) return;
+    if (!selectedLevel || !courseLevels.includes(selectedLevel)) {
+      setSelectedLevel(courseLevels[0] || 'A1');
+    }
+  }, [activeCourse, courseLevels, selectedLevel]);
 
+  // Auto-select the matching language group when selectedLevel changes
+  useEffect(() => {
+    if (!selectedLevel) return;
+    const match = LEVEL_GROUPS.find((g) => g.levels.includes(selectedLevel));
+    if (match) {
+      setExpandedGroupId(match.id);
+    }
+  }, [selectedLevel]);
+
+  // Load manual session target from localStorage
+  useEffect(() => {
+    if (!selectedCourseId || !selectedLevel) {
+      setManualSessionTarget(0);
+      return;
+    }
+    try {
+      const saved = localStorage.getItem(`isml_session_target_${selectedCourseId}_${selectedLevel}`);
+      setManualSessionTarget(saved ? Math.max(1, Number(saved) || 0) : 0);
+    } catch {
+      setManualSessionTarget(0);
+    }
+  }, [selectedCourseId, selectedLevel]);
+
+  // Syllabus localStorage persistence
+  const syllabusStorageKey = activeCourse?.id
+    ? `isml_syllabus_${activeCourse.id}_${selectedLevel || 'default'}`
+    : '';
+  const syllabusModulesStorageKey = activeCourse?.id
+    ? `isml_syllabus_modules_${activeCourse.id}_${selectedLevel || 'default'}`
+    : '';
+
+  useEffect(() => {
+    if (!syllabusStorageKey) {
+      setSyllabusOverview('');
+      setSyllabusPdfUrl('');
+      setSyllabusPdfName('');
+      setMasterPlannerUrl('');
+      setMasterPlannerName('');
+      return;
+    }
+    try {
+      const saved = localStorage.getItem(syllabusStorageKey) || '';
+      setSyllabusOverview(saved);
+      const match = saved.match(/Syllabus PDF:\s*([^\n(]+)\s*\((https?:\/\/[^)]+|\/[^)]+)\)/);
+      if (match) {
+        setSyllabusPdfName(match[1].trim());
+        setSyllabusPdfUrl(match[2].trim());
+      } else {
+        setSyllabusPdfName('');
+        setSyllabusPdfUrl('');
+      }
+      const plannerMatch = saved.match(/Master Session Planner:\s*([^\n(]+)\s*\((https?:\/\/[^)]+|\/[^)]+)\)/);
+      if (plannerMatch) {
+        setMasterPlannerName(plannerMatch[1].trim());
+        setMasterPlannerUrl(plannerMatch[2].trim());
+      } else {
+        setMasterPlannerName('');
+        setMasterPlannerUrl('');
+      }
+    } catch {
+      setSyllabusOverview('');
+    }
+  }, [syllabusStorageKey]);
+
+  useEffect(() => {
+    if (!syllabusModulesStorageKey) {
+      setSyllabusModules([]);
+      return;
+    }
+    try {
+      const saved = localStorage.getItem(syllabusModulesStorageKey);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          setSyllabusModules(parsed);
+          return;
+        }
+      }
+      setSyllabusModules([]);
+    } catch {
+      setSyllabusModules([]);
+    }
+  }, [syllabusModulesStorageKey]);
+
+  useEffect(() => {
+    if (!syllabusStorageKey && !syllabusModulesStorageKey) return;
+    try {
+      if (syllabusStorageKey) localStorage.setItem(syllabusStorageKey, syllabusOverview);
+      if (syllabusModulesStorageKey) {
+        localStorage.setItem(syllabusModulesStorageKey, JSON.stringify(syllabusModules));
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [syllabusOverview, syllabusModules, syllabusStorageKey, syllabusModulesStorageKey]);
+
+  // Fetch curriculum sessions for selected course
+  const fetchSessions = useCallback(async (courseId: string) => {
+    if (!courseId) {
+      setSessions([]);
+      return;
+    }
+    setLoadingSessions(true);
+    try {
+      const res = await fetch(`/api/portals/curriculum-sessions?courseId=${encodeURIComponent(courseId)}`);
+      const json = await res.json();
+      if (json?.status === 'success' && Array.isArray(json.data)) {
+        setSessions(json.data);
+      } else {
+        setSessions([]);
+      }
+    } catch {
+      setSessions([]);
+    } finally {
+      setLoadingSessions(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (selectedCourseId) {
+      fetchSessions(selectedCourseId);
+    } else {
+      setSessions([]);
+    }
+  }, [selectedCourseId, fetchSessions]);
+
+  // Sessions for selected level
+  const levelSessions = useMemo(
+    () => sessions.filter((s) => !selectedLevel || s.cefrLevel === selectedLevel),
+    [sessions, selectedLevel]
+  );
+
+  // Compute available session numbers
+  const sessionNumbers = useMemo(() => {
+    const nums = new Set<number>();
+    const target = manualSessionTarget > 0 ? manualSessionTarget : activeCourse?.totalSessions || 1;
+    for (let i = 1; i <= Math.max(1, target); i++) nums.add(i);
+    levelSessions.forEach((s) => nums.add(s.sessionNumber));
+    extraSessionNumbers.forEach((n) => nums.add(n));
+    return Array.from(nums).sort((a, b) => a - b);
+  }, [manualSessionTarget, activeCourse, levelSessions, extraSessionNumbers]);
+
+  // Hydrate active session into editor state
+  useEffect(() => {
+    if (!selectedCourseId || !selectedLevel) return;
+    const forSession = levelSessions.filter((s) => s.sessionNumber === activeSessionNumber);
+    const conceptRow = forSession.find((s) => s.skillType === 'CONCEPT');
+    const lsrwRows = forSession.filter((s) => s.skillType !== 'CONCEPT');
+
+    setConceptDbId(conceptRow?.id);
+    setSessionTitle(conceptRow?.sessionTitle || forSession[0]?.sessionTitle || `Session ${activeSessionNumber}`);
+    setBlocks(deserializeContentToBlocks(conceptRow?.content, conceptRow?.fileUrl));
+
+    const nextLsrw = emptyAllLsrwDrafts();
+    LSRW_KINDS.forEach((skill) => {
+      const matches = lsrwRows.filter((r) => r.skillType === skill);
+      if (matches.length > 0) {
+        nextLsrw[skill] = matches.map((m) => {
+          const parsedContent = deserializeLsrwContent(m.content);
+          return {
+            localKey: makeLocalKey(),
+            dbId: m.id,
+            title: m.sessionTitle || '',
+            content: parsedContent.text,
+            fileName: m.fileUrl ? m.fileUrl.split('/').pop() || 'File' : '',
+            fileUrl: m.fileUrl || '',
+            uploading: false,
+            assignmentLink: m.assignmentLink || '',
+            speakingPrompt: m.speakingPrompt || '',
+            questions: parsedContent.questions,
+            referenceAudioUrl: parsedContent.referenceAudioUrl,
+            referenceAudioName: parsedContent.referenceAudioUrl
+              ? parsedContent.referenceAudioUrl.split('/').pop() || 'Reference Audio'
+              : '',
+            referenceAudioUploading: false,
+          };
+        });
+      }
+    });
+    setLsrwDrafts(nextLsrw);
+    setDeletedLsrwIds([]);
+    hydratedRef.current = true;
+  }, [selectedCourseId, selectedLevel, activeSessionNumber, levelSessions]);
+
+  // Generic file upload helper
+  const uploadFileToPortal = async (file: File): Promise<{ url: string; fileName: string } | null> => {
+    const fd = new FormData();
+    fd.append('file', file);
+    const res = await fetch('/api/portals/upload', { method: 'POST', body: fd });
+    const json = await res.json();
+    if (!res.ok || json.status !== 'success' || !json.url) {
+      throw new Error(json.message || 'Upload failed');
+    }
+    return { url: json.url as string, fileName: file.name };
+  };
+
+  // Syllabus PDF upload
+  const handleSyllabusPdfUpload = async (file: File) => {
+    setSyllabusUploading(true);
+    setErrorMsg('');
+    try {
+      const uploaded = await uploadFileToPortal(file);
+      if (uploaded) {
+        setSyllabusPdfUrl(uploaded.url);
+        setSyllabusPdfName(uploaded.fileName);
+        setSyllabusOverview((prev) => {
+          const line = `Syllabus PDF: ${uploaded.fileName} (${uploaded.url})`;
+          return prev ? `${prev}\n\n${line}` : line;
+        });
+      }
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Syllabus PDF upload failed');
+    } finally {
+      setSyllabusUploading(false);
+    }
+  };
+
+  // Master Session Planner upload
+  const handleMasterPlannerUpload = async (file: File) => {
+    setMasterPlannerUploading(true);
+    setErrorMsg('');
+    try {
+      const uploaded = await uploadFileToPortal(file);
+      if (uploaded) {
+        setMasterPlannerUrl(uploaded.url);
+        setMasterPlannerName(uploaded.fileName);
+        setSyllabusOverview((prev) => {
+          const line = `Master Session Planner: ${uploaded.fileName} (${uploaded.url})`;
+          return prev ? `${prev}\n\n${line}` : line;
+        });
+      }
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Master Session Planner upload failed');
+    } finally {
+      setMasterPlannerUploading(false);
+    }
+  };
+
+  // Student / Tutor resource upload
+  const handleSessionResourceUpload = async (role: 'STUDENT' | 'TUTOR', file: File) => {
+    const setter = role === 'STUDENT' ? setStudentResUploading : setTutorResUploading;
+    const kind: BlockKind = role === 'STUDENT' ? 'KEY_CONCEPT' : 'GRAMMAR';
+    const label = role === 'STUDENT' ? 'Student Resource' : 'Tutor Deck';
+    setter(true);
+    setErrorMsg('');
+    try {
+      const uploaded = await uploadFileToPortal(file);
+      if (uploaded) {
+        setBlocks((prev) => {
+          const filtered = prev.filter((b) => b.title !== label);
+          return [
+            ...filtered,
+            {
+              localKey: makeLocalKey(),
+              kind,
+              title: label,
+              content: '',
+              fileName: uploaded.fileName,
+              fileUrl: uploaded.url,
+              uploading: false,
+              videoUrl: '',
+              assignmentLink: '',
+              speakingPrompt: '',
+            },
+          ];
+        });
+      }
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : `${label} upload failed`);
+    } finally {
+      setter(false);
+    }
+  };
+
+  // LSRW file upload
+  const handleLsrwFileUpload = async (skill: LsrwSkillType, localKey: string, file: File) => {
+    setLsrwDrafts((prev) => ({
+      ...prev,
+      [skill]: prev[skill].map((item) => (item.localKey === localKey ? { ...item, uploading: true } : item)),
+    }));
+    try {
+      const uploaded = await uploadFileToPortal(file);
+      if (uploaded) {
+        setLsrwDrafts((prev) => ({
+          ...prev,
+          [skill]: prev[skill].map((item) =>
+            item.localKey === localKey
+              ? { ...item, uploading: false, fileUrl: uploaded.url, fileName: uploaded.fileName }
+              : item
+          ),
+        }));
+      }
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'File upload failed');
+      setLsrwDrafts((prev) => ({
+        ...prev,
+        [skill]: prev[skill].map((item) => (item.localKey === localKey ? { ...item, uploading: false } : item)),
+      }));
+    }
+  };
+
+  // Text-to-MP3 for Listening
   const handleGenerateListeningTts = async (localKey: string) => {
     const current = ttsStateByKey[localKey] || { text: '', generating: false, error: null };
     const text = current.text.trim();
@@ -562,1693 +862,1840 @@ export default function AcademicManagerCurriculumPage() {
     }));
 
     try {
-      const language = activeCourse?.language?.name || activeCourse?.language?.code || 'English';
       const res = await fetch('/api/portals/tts-listening', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text, language }),
+        body: JSON.stringify({
+          text,
+          language: activeCourse?.language?.code || activeCourse?.language?.name || 'en',
+        }),
       });
-      const json = await res.json().catch(() => ({}));
-      const generatedAudioUrl: string | undefined =
-        json?.url || json?.audioUrl || json?.data?.url || json?.data?.audioUrl;
-
-      if (!res.ok || !generatedAudioUrl) {
-        throw new Error(json?.message || json?.error || 'Failed to generate MP3 audio.');
+      const json = await res.json();
+      if (!res.ok || json.status !== 'success' || !json.url) {
+        throw new Error(json.message || 'Failed to generate MP3');
       }
 
-      updateLsrwItem('LISTENING', localKey, {
-        fileUrl: generatedAudioUrl,
-        fileName: 'listening-tts.mp3',
-      });
+      setLsrwDrafts((prev) => ({
+        ...prev,
+        LISTENING: prev.LISTENING.map((item) =>
+          item.localKey === localKey
+            ? {
+                ...item,
+                fileUrl: json.url,
+                fileName: 'listening-tts.mp3',
+                content: item.content?.trim() ? item.content : text,
+              }
+            : item
+        ),
+      }));
+
       setTtsStateByKey((prev) => ({
         ...prev,
         [localKey]: { ...current, generating: false, error: null },
       }));
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Failed to generate MP3 audio.';
+    } catch (err) {
       setTtsStateByKey((prev) => ({
         ...prev,
-        [localKey]: { ...current, generating: false, error: message },
+        [localKey]: {
+          ...current,
+          generating: false,
+          error: err instanceof Error ? err.message : 'TTS generation failed',
+        },
       }));
     }
   };
 
-  useEffect(() => {
-    setSelectedLevel('');
-    setActiveSessionNumber(1);
-  }, [activeCourse?.id]);
+  // Bulk ZIP: Download Sample Template
+  const handleDownloadSampleZip = async () => {
+    const zip = new JSZip();
+    const readmeContent = [
+      'ISML Curriculum Bulk ZIP Import - Strict Naming Convention',
+      '==========================================================',
+      '',
+      'Folder structure: S01/, S02/, ... S80/',
+      '',
+      'Required / Supported files inside each SXX/ folder:',
+      '  - S01_student_resource.pdf',
+      '  - S01_listening.mp3  (or S01_listening.txt for Auto-TTS)',
+      '  - S01_speaking.pdf',
+      '  - S01_reading.pdf',
+      '  - S01_writing.pdf',
+      '  - S01_listening_questions.csv  (or S01_speaking_questions.csv, S01_reading_questions.csv, S01_writing_questions.csv, or S01_lsrw_questions.csv)',
+      '  - S01_tutor_deck.pptx  (optional)',
+      '',
+      'Replace S01 with the matching 2-digit session number (S02, S03, etc.).',
+    ].join('\n');
 
-  const fetchSessions = useCallback(async (courseId: string) => {
-    setSessionsLoading(true);
+    const sampleListeningCsv = (greetingPrompt: string) =>
+      [
+        'type,prompt,option_a,option_b,option_c,option_d,correct_answer',
+        `MCQ,"${greetingPrompt.replace(/"/g, '""')}",Bonjour,Bonsoir,Salut,Au revoir,A`,
+        'WRITTEN,"Write a short sentence summarizing what you heard.",,,,,',
+      ].join('\n');
+
+    const sampleWritingCsv = () =>
+      [
+        'type,prompt,option_a,option_b,option_c,option_d,correct_answer',
+        'WRITTEN,"Write 5 sentences introducing yourself.",,,,,',
+        'MCQ,"Which closing is formal in French?",Salut,Cordialement,Coucou,Bisous,B',
+      ].join('\n');
+
+    zip.file('README_NAMING_RULES.txt', readmeContent);
+
+    const s1 = zip.folder('S01');
+    s1?.file(
+      'S01_listening.txt',
+      'Bonjour! Je m appelle Marie. Comment allez-vous aujourd hui?\nTres bien, merci!'
+    );
+    s1?.file('S01_listening_questions.csv', sampleListeningCsv("What is Marie's greeting?"));
+    s1?.file('S01_writing_questions.csv', sampleWritingCsv());
+    s1?.file('README_NAMING_RULES.txt', readmeContent);
+
+    const s2 = zip.folder('S02');
+    s2?.file('S02_listening.txt', 'Ou est la gare? Elle est tout droit, a gauche.');
+    s2?.file('S02_listening_questions.csv', sampleListeningCsv('Where is the train station?'));
+    s2?.file('S02_writing_questions.csv', sampleWritingCsv());
+    s2?.file('README_NAMING_RULES.txt', readmeContent);
+
+    const blob = await zip.generateAsync({ type: 'blob' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${activeCourse?.code || 'curriculum'}-${selectedLevel || 'A1'}-template.zip`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  // Bulk ZIP: Parse uploaded ZIP
+  const handleBulkZipFile = async (file: File) => {
+    setBulkZipParsing(true);
+    setBulkZipError(null);
+    setBulkZipFileName(file.name);
+    setBulkZipSessions([]);
+    setUnmatchedZipFiles([]);
+
     try {
-      const res = await fetch(`/api/portals/curriculum-sessions?courseId=${encodeURIComponent(courseId)}`);
-      const json = await res.json();
-      if (res.ok && json?.status === 'success' && Array.isArray(json.data)) {
-        setSessions(json.data);
-      } else {
-        setSessions([]);
-      }
-    } catch {
-      setSessions([]);
-    } finally {
-      setSessionsLoading(false);
-    }
-  }, []);
+      const zip = await JSZip.loadAsync(file);
+      const map = new Map<number, Partial<Record<ZipSlotKey, ZipSlotFile[]>>>();
+      const questionEntries: Array<{
+        sessionNumber: number;
+        skill: LsrwSkillType | null;
+        entry: JSZip.JSZipObject;
+      }> = [];
+      const unmatched: string[] = [];
 
-  useEffect(() => {
-    if (activeCourse?.id) {
-      fetchSessions(activeCourse.id);
-    }
-  }, [activeCourse?.id, fetchSessions]);
+      zip.forEach((relativePath, entry) => {
+        if (entry.dir) return;
+        if (relativePath.startsWith('__MACOSX/') || relativePath.endsWith('.DS_Store')) return;
+        const parts = relativePath.split('/').filter(Boolean);
+        const fileName = parts[parts.length - 1];
+        const lower = fileName.toLowerCase();
+        if (lower === 'readme_naming_rules.txt') return;
 
-  const levelSessions = useMemo(
-    () => sessions.filter((s) => s.cefrLevel === selectedLevel),
-    [sessions, selectedLevel]
-  );
-
-  const draftStorageKey = activeCourse?.id
-    ? `isml_curriculum_draft_${activeCourse.id}_${selectedLevel}`
-    : '';
-
-  const syllabusStorageKey = activeCourse?.id
-    ? `isml_syllabus_${activeCourse.id}_${selectedLevel}`
-    : '';
-
-  const syllabusModulesStorageKey = activeCourse?.id
-    ? `isml_syllabus_modules_${activeCourse.id}_${selectedLevel}`
-    : '';
-
-  useEffect(() => {
-    if (!syllabusStorageKey) {
-      setSyllabusOverview('');
-      return;
-    }
-    try {
-      const saved = localStorage.getItem(syllabusStorageKey);
-      setSyllabusOverview(saved ?? '');
-    } catch {
-      setSyllabusOverview('');
-    }
-  }, [syllabusStorageKey]);
-
-  useEffect(() => {
-    if (!syllabusModulesStorageKey) {
-      setSyllabusModules([]);
-      return;
-    }
-    try {
-      const saved = localStorage.getItem(syllabusModulesStorageKey);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setSyllabusModules(parsed);
+        if (parts.length < 2) {
+          unmatched.push(relativePath);
           return;
         }
-      }
-      if (levelSessions.length > 0) {
-        const fromDb = levelSessions.map((s: any, idx: number) => {
-          let subTopics: string[] = [];
-          try {
-            const c = typeof s.content === 'string' && s.content.trim().startsWith('{') ? JSON.parse(s.content) : null;
-            if (Array.isArray(c?.subTopics)) subTopics = c.subTopics.map(String);
-          } catch {}
-          return {
-            id: s.id || `mod-${idx + 1}`,
-            title: s.sessionTitle || s.title || `Module ${idx + 1}`,
-            subTopics,
-          };
-        });
-        setSyllabusModules(fromDb);
-      } else {
-        setSyllabusModules([]);
-      }
-    } catch {
-      setSyllabusModules([]);
-    }
-  }, [syllabusModulesStorageKey]);
+        const folderName = parts[parts.length - 2];
+        const numMatch = folderName.match(/(\d+)/);
+        if (!numMatch) {
+          unmatched.push(relativePath);
+          return;
+        }
+        const sessionNumber = parseInt(numMatch[1], 10);
+        if (!sessionNumber || sessionNumber < 1) {
+          unmatched.push(relativePath);
+          return;
+        }
 
-  const handleSaveSyllabus = () => {
-    if (!syllabusStorageKey && !syllabusModulesStorageKey) return;
-    try {
-      if (syllabusStorageKey) {
-        localStorage.setItem(syllabusStorageKey, syllabusOverview);
+        if (lower.endsWith('.csv')) {
+          let csvSkill: LsrwSkillType | null = null;
+          if (lower.includes('listening')) csvSkill = 'LISTENING';
+          else if (lower.includes('speaking')) csvSkill = 'SPEAKING';
+          else if (lower.includes('reading')) csvSkill = 'READING';
+          else if (lower.includes('writing')) csvSkill = 'WRITING';
+
+          if (
+            csvSkill ||
+            lower === 'lsrw_questions.csv' ||
+            lower.endsWith('_lsrw_questions.csv')
+          ) {
+            questionEntries.push({ sessionNumber, skill: csvSkill, entry });
+            if (!map.has(sessionNumber)) map.set(sessionNumber, {});
+            return;
+          }
+        }
+
+        let slot: ZipSlotKey | null = null;
+        if (lower.includes('listening')) slot = 'listening';
+        else if (lower.includes('speaking')) slot = 'speaking';
+        else if (lower.includes('reading')) slot = 'reading';
+        else if (lower.includes('writing')) slot = 'writing';
+        else if (lower.includes('student')) slot = 'student_resource';
+        else if (lower.includes('tutor')) slot = 'tutor_deck';
+
+        if (!slot) {
+          unmatched.push(relativePath);
+          return;
+        }
+        const existing = map.get(sessionNumber) || {};
+        const list = existing[slot] || [];
+        list.push({
+          fileName,
+          isTxt: lower.endsWith('.txt'),
+          entry,
+        });
+        existing[slot] = list;
+        map.set(sessionNumber, existing);
+      });
+
+      const parseCsvRows = (text: string): string[][] => {
+        const rows: string[][] = [];
+        let row: string[] = [];
+        let field = '';
+        let inQuotes = false;
+
+        for (let i = 0; i < text.length; i++) {
+          const ch = text[i];
+          if (inQuotes) {
+            if (ch === '"') {
+              if (text[i + 1] === '"') {
+                field += '"';
+                i++;
+              } else {
+                inQuotes = false;
+              }
+            } else {
+              field += ch;
+            }
+          } else if (ch === '"') {
+            inQuotes = true;
+          } else if (ch === ',') {
+            row.push(field.trim());
+            field = '';
+          } else if (ch === '\r' || ch === '\n') {
+            if (ch === '\r' && text[i + 1] === '\n') i++;
+            row.push(field.trim());
+            if (row.some((cell) => cell !== '')) rows.push(row);
+            row = [];
+            field = '';
+          } else {
+            field += ch;
+          }
+        }
+        row.push(field.trim());
+        if (row.some((cell) => cell !== '')) rows.push(row);
+        return rows;
+      };
+
+      const parseCorrectIndex = (raw: string): number => {
+        const val = raw.trim().toUpperCase();
+        if (val === 'A' || val === '1') return 0;
+        if (val === 'B' || val === '2') return 1;
+        if (val === 'C' || val === '3') return 2;
+        if (val === 'D' || val === '4') return 3;
+        return 0;
+      };
+
+      const questionsMap = new Map<number, Partial<Record<LsrwSkillType, LsrwQuestionItem[]>>>();
+      for (const qEntry of questionEntries) {
+        try {
+          const rawCsv = await qEntry.entry.async('string');
+          const rows = parseCsvRows(rawCsv.replace(/^\uFEFF/, ''));
+          if (rows.length < 2) continue;
+
+          const headers = rows[0].map((h) => h.toLowerCase().replace(/\s+/g, '_'));
+          const col = (name: string) => headers.indexOf(name);
+          const skillIdx = col('skill');
+          const typeIdx = col('type');
+          const promptIdx = col('prompt');
+          const optAIdx = col('option_a');
+          const optBIdx = col('option_b');
+          const optCIdx = col('option_c');
+          const optDIdx = col('option_d');
+          const ansIdx = col('correct_answer');
+
+          if (promptIdx === -1) continue;
+
+          const bySkill = questionsMap.get(qEntry.sessionNumber) || {};
+          for (let r = 1; r < rows.length; r++) {
+            const cells = rows[r];
+            const prompt = (cells[promptIdx] || '').trim();
+            if (!prompt) continue;
+
+            const rowSkillRaw = skillIdx !== -1 ? (cells[skillIdx] || '').trim().toUpperCase() : '';
+            const targetSkill = (
+              LSRW_KINDS.includes(rowSkillRaw as LsrwSkillType)
+                ? rowSkillRaw
+                : qEntry.skill
+            ) as LsrwSkillType | null;
+            if (!targetSkill || !LSRW_KINDS.includes(targetSkill)) continue;
+
+            const rawType = typeIdx !== -1 ? (cells[typeIdx] || '').trim().toUpperCase() : 'WRITTEN';
+            const qType: 'MCQ' | 'WRITTEN' = rawType === 'MCQ' ? 'MCQ' : 'WRITTEN';
+            const item: LsrwQuestionItem =
+              qType === 'MCQ'
+                ? {
+                    id: makeLocalKey(),
+                    type: 'MCQ',
+                    prompt,
+                    options: [
+                      optAIdx !== -1 ? cells[optAIdx] || '' : '',
+                      optBIdx !== -1 ? cells[optBIdx] || '' : '',
+                      optCIdx !== -1 ? cells[optCIdx] || '' : '',
+                      optDIdx !== -1 ? cells[optDIdx] || '' : '',
+                    ],
+                    correctIndex: ansIdx !== -1 ? parseCorrectIndex(cells[ansIdx] || '') : 0,
+                  }
+                : {
+                    id: makeLocalKey(),
+                    type: 'WRITTEN',
+                    prompt,
+                  };
+
+            bySkill[targetSkill] = [...(bySkill[targetSkill] || []), item];
+          }
+          questionsMap.set(qEntry.sessionNumber, bySkill);
+        } catch {
+          // Ignore malformed CSV in ZIP
+        }
       }
-      if (syllabusModulesStorageKey) {
-        localStorage.setItem(syllabusModulesStorageKey, JSON.stringify(syllabusModules));
+
+      const parsed: ParsedZipSession[] = Array.from(map.entries())
+        .sort((a, b) => a[0] - b[0])
+        .map(([sessionNumber, slots]) => ({
+          sessionNumber,
+          slots,
+          questionsBySkill: questionsMap.get(sessionNumber),
+        }));
+
+      setUnmatchedZipFiles(unmatched);
+      if (parsed.length === 0) {
+        setBulkZipError('No valid S01/..S80/ folders with LSRW/resource files found in ZIP.');
+      } else {
+        setBulkZipSessions(parsed);
       }
-      setSyllabusSaved(true);
-      setTimeout(() => setSyllabusSaved(false), 2000);
-    } catch {
-      // ignore storage errors
+    } catch (err) {
+      setBulkZipError(err instanceof Error ? err.message : 'Failed to parse ZIP file');
+    } finally {
+      setBulkZipParsing(false);
     }
   };
 
-  const detectedTotalSessions = useMemo(() => {
-    const raw =
-      activeCourse?.totalSessions ??
-      activeCourse?.sessionsCount ??
-      activeCourse?.batches?.find((b) => (b.totalSessions ?? b.sessionsCount ?? 0) > 0)?.totalSessions ??
-      activeCourse?.batches?.find((b) => (b.sessionsCount ?? 0) > 0)?.sessionsCount ??
-      0;
-    return Math.max(0, Number(raw) || 0, manualSessionTarget);
-  }, [activeCourse, manualSessionTarget]);
+  // Bulk ZIP: Confirm & Import with Auto-TTS
+  const handleConfirmBulkZipImport = async () => {
+    if (!selectedCourseId || !selectedLevel || bulkZipSessions.length === 0) return;
+    setBulkImporting(true);
+    setBulkImportProgress({ current: 0, total: bulkZipSessions.length });
+    setErrorMsg('');
 
-  const sessionNumbers = useMemo(() => {
-    if (manualSessionTarget > 0) {
-      return Array.from({ length: manualSessionTarget }, (_, i) => i + 1);
-    }
-    const set = new Set<number>(levelSessions.map((s) => s.sessionNumber));
-    set.add(1);
-    set.add(activeSessionNumber);
-    for (let i = 1; i <= detectedTotalSessions; i += 1) {
-      set.add(i);
-    }
-    for (const n of extraSessionNumbers) set.add(n);
-    if (draftStorageKey) {
-      try {
-        const raw = localStorage.getItem(draftStorageKey);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          for (const k of Object.keys(parsed || {})) {
-            const n = Number(k);
-            if (!Number.isNaN(n) && n > 0) set.add(n);
+    try {
+      for (let idx = 0; idx < bulkZipSessions.length; idx++) {
+        const item = bulkZipSessions[idx];
+        setBulkImportProgress({ current: idx + 1, total: bulkZipSessions.length });
+
+        const conceptBlocks: SessionBlock[] = [];
+        const slots = item.slots;
+        const savedSkillsWithQuestions = new Set<LsrwSkillType>();
+
+        for (const [slotKey, slotFiles] of Object.entries(slots) as Array<[ZipSlotKey, ZipSlotFile[]]>) {
+          if (!slotFiles || slotFiles.length === 0) continue;
+          for (const slotFile of slotFiles) {
+
+          if (slotKey === 'listening' && slotFile.isTxt) {
+            const textContent = (await slotFile.entry.async('string')).trim();
+            let mp3Url = '';
+            if (textContent) {
+              const ttsRes = await fetch('/api/portals/tts-listening', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  text: textContent,
+                  language: activeCourse?.language?.code || activeCourse?.language?.name || 'en',
+                }),
+              });
+              const ttsJson = await ttsRes.json();
+              if (ttsRes.ok && ttsJson.status === 'success' && ttsJson.url) {
+                mp3Url = ttsJson.url;
+              }
+            }
+            const skillQuestions = !savedSkillsWithQuestions.has('LISTENING')
+              ? item.questionsBySkill?.LISTENING || []
+              : [];
+            savedSkillsWithQuestions.add('LISTENING');
+            await fetch('/api/portals/curriculum-sessions', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                courseId: selectedCourseId,
+                cefrLevel: selectedLevel,
+                sessionNumber: item.sessionNumber,
+                sessionTitle: `Session ${item.sessionNumber}`,
+                skillType: 'LISTENING',
+                content: serializeLsrwContent(textContent, skillQuestions),
+                fileUrl: mp3Url || null,
+              }),
+            });
+          } else if (
+            slotKey === 'listening' ||
+            slotKey === 'reading' ||
+            slotKey === 'writing' ||
+            slotKey === 'speaking'
+          ) {
+            const skillType = slotKey.toUpperCase() as LsrwSkillType;
+            let fileUrl = '';
+            let textContent = '';
+            if (slotFile.isTxt) {
+              textContent = (await slotFile.entry.async('string')).trim();
+            } else {
+              const blob = await slotFile.entry.async('blob');
+              const fileObj = new File([blob], slotFile.fileName);
+              const fd = new FormData();
+              fd.append('file', fileObj);
+              const res = await fetch('/api/portals/upload', { method: 'POST', body: fd });
+              const json = await res.json();
+              if (res.ok && json.status === 'success' && json.url) {
+                fileUrl = json.url;
+              }
+            }
+            const skillQuestions = !savedSkillsWithQuestions.has(skillType)
+              ? item.questionsBySkill?.[skillType] || []
+              : [];
+            savedSkillsWithQuestions.add(skillType);
+            await fetch('/api/portals/curriculum-sessions', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                courseId: selectedCourseId,
+                cefrLevel: selectedLevel,
+                sessionNumber: item.sessionNumber,
+                sessionTitle: `Session ${item.sessionNumber}`,
+                skillType,
+                content: serializeLsrwContent(textContent, skillQuestions),
+                fileUrl: fileUrl || null,
+              }),
+            });
+          } else if (slotKey === 'student_resource' || slotKey === 'tutor_deck') {
+            const blob = await slotFile.entry.async('blob');
+            const fileObj = new File([blob], slotFile.fileName);
+            const fd = new FormData();
+            fd.append('file', fileObj);
+            const res = await fetch('/api/portals/upload', { method: 'POST', body: fd });
+            const json = await res.json();
+            if (res.ok && json.status === 'success' && json.url) {
+              conceptBlocks.push({
+                localKey: makeLocalKey(),
+                kind: slotKey === 'student_resource' ? 'KEY_CONCEPT' : 'GRAMMAR',
+                title: slotKey === 'student_resource' ? 'Student Resource' : 'Tutor Deck',
+                content: '',
+                fileName: slotFile.fileName,
+                fileUrl: json.url,
+                uploading: false,
+                videoUrl: '',
+                assignmentLink: '',
+                speakingPrompt: '',
+              });
+            }
+          }
           }
         }
-      } catch {}
-    }
-    return Array.from(set).sort((a, b) => a - b);
-  }, [levelSessions, activeSessionNumber, detectedTotalSessions, extraSessionNumbers, draftStorageKey]);
 
-  // Hydrate blocks for active (level, sessionNumber) — prefer localStorage draft if present
-  useEffect(() => {
-    hydratedRef.current = false;
-    const items = levelSessions.filter((s) => s.sessionNumber === activeSessionNumber);
-    const nextBlocks: SessionBlock[] = [];
-    const nextLsrw: Record<LsrwSkillType, LsrwDraftItem[]> = {
-      LISTENING: [],
-      READING: [],
-      WRITING: [],
-      SPEAKING: [],
-    };
-    let title = '';
-    let foundConceptId: string | undefined;
-
-    for (const item of items) {
-      if (!title && item.sessionTitle) title = item.sessionTitle;
-      if (item.skillType === 'CONCEPT') {
-        foundConceptId = item.id;
-        if (item.content) {
-          try {
-            const parsed = JSON.parse(item.content);
-            if (Array.isArray(parsed?.blocks)) {
-              for (const b of parsed.blocks) {
-                nextBlocks.push({
-                  localKey: b.localKey || makeLocalKey(),
-                  kind: b.kind || 'KEY_CONCEPT',
-                  title: b.title || '',
-                  content: b.content || '',
-                  fileName: b.fileName || '',
-                  fileUrl: b.fileUrl || '',
-                  videoUrl: b.videoUrl || '',
-                  assignmentLink: b.assignmentLink || '',
-                  speakingPrompt: b.speakingPrompt || '',
-                });
-              }
-              continue;
+        // Save any LSRW skills that only had questions in lsrw_questions.json without a separate file
+        if (item.questionsBySkill) {
+          for (const skillType of LSRW_KINDS) {
+            const qs = item.questionsBySkill[skillType];
+            if (qs && qs.length > 0 && !savedSkillsWithQuestions.has(skillType)) {
+              await fetch('/api/portals/curriculum-sessions', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  courseId: selectedCourseId,
+                  cefrLevel: selectedLevel,
+                  sessionNumber: item.sessionNumber,
+                  sessionTitle: `Session ${item.sessionNumber}`,
+                  skillType,
+                  content: serializeLsrwContent('', qs),
+                  fileUrl: null,
+                }),
+              });
             }
-          } catch {}
-          nextBlocks.push({
-            ...createBlock('KEY_CONCEPT'),
-            content: item.content,
-            fileUrl: item.fileUrl || '',
-            fileName: item.fileUrl ? item.fileUrl.split('/').pop() || 'Attached file' : '',
+          }
+        }
+
+        if (conceptBlocks.length > 0) {
+          await fetch('/api/portals/curriculum-sessions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              courseId: selectedCourseId,
+              cefrLevel: selectedLevel,
+              sessionNumber: item.sessionNumber,
+              sessionTitle: `Session ${item.sessionNumber}`,
+              skillType: 'CONCEPT',
+              content: serializeBlocksToContent(conceptBlocks),
+            }),
           });
         }
-      } else {
-        nextLsrw[item.skillType].push({
-          localKey: item.id,
-          dbId: item.id,
-          content: item.content || '',
-          fileUrl: item.fileUrl || '',
-          fileName: item.fileUrl ? item.fileUrl.split('/').pop() || 'Attached file' : '',
-          uploading: false,
-          assignmentLink: item.assignmentLink || '',
-          speakingPrompt: item.speakingPrompt || '',
-        });
       }
-    }
 
-    for (const sk of LSRW_KINDS) {
-      if (nextLsrw[sk].length === 0) {
-        nextLsrw[sk].push(emptyLsrwDraft());
-      }
-    }
-
-    let restoredFromDraft = false;
-    if (draftStorageKey) {
-      try {
-        const raw = localStorage.getItem(draftStorageKey);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          const draft = parsed?.[String(activeSessionNumber)];
-          if (draft) {
-            setSessionTitle(draft.sessionTitle ?? title);
-            setBlocks(Array.isArray(draft.blocks) ? draft.blocks : nextBlocks);
-            setLsrwDrafts(draft.lsrwDrafts || nextLsrw);
-            restoredFromDraft = true;
-          }
-        }
-      } catch {}
-    }
-
-    if (!restoredFromDraft) {
-      setSessionTitle(title);
-      setBlocks(nextBlocks);
-      setLsrwDrafts(nextLsrw);
-    }
-
-    setConceptDbId(foundConceptId);
-    setDeletedLsrwIds([]);
-    setErrorMsg('');
-    hydratedRef.current = true;
-  }, [levelSessions, activeSessionNumber, draftStorageKey]);
-
-  // Auto-save drafts to localStorage
-  useEffect(() => {
-    if (!hydratedRef.current || !draftStorageKey) return;
-    try {
-      const raw = localStorage.getItem(draftStorageKey);
-      const existing = raw ? JSON.parse(raw) : {};
-      existing[String(activeSessionNumber)] = {
-        sessionTitle,
-        blocks,
-        lsrwDrafts,
-      };
-      localStorage.setItem(draftStorageKey, JSON.stringify(existing));
-      setDraftSavedAt(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
-    } catch {}
-  }, [draftStorageKey, activeSessionNumber, sessionTitle, blocks, lsrwDrafts]);
-
-  const addBlock = (kind: BlockKind) => {
-    setBlocks((prev) => [...prev, createBlock(kind)]);
-  };
-
-  const updateBlock = (localKey: string, patch: Partial<SessionBlock>) => {
-    setBlocks((prev) => prev.map((b) => (b.localKey === localKey ? { ...b, ...patch } : b)));
-  };
-
-  const moveBlock = (index: number, dir: -1 | 1) => {
-    setBlocks((prev) => {
-      const target = index + dir;
-      if (target < 0 || target >= prev.length) return prev;
-      const copy = [...prev];
-      const [moved] = copy.splice(index, 1);
-      copy.splice(target, 0, moved);
-      return copy;
-    });
-  };
-
-  const duplicateBlock = (index: number) => {
-    setBlocks((prev) => {
-      const orig = prev[index];
-      const copy: SessionBlock = { ...orig, localKey: makeLocalKey(), dbId: undefined };
-      const next = [...prev];
-      next.splice(index + 1, 0, copy);
-      return next;
-    });
-  };
-
-  const deleteBlock = (localKey: string) => {
-    setBlocks((prev) => {
-      const target = prev.find((b) => b.localKey === localKey);
-      if (target?.dbId && isLsrwKind(target.kind)) {
-        setDeletedLsrwIds((d) => [...d, target.dbId!]);
-      }
-      return prev.filter((b) => b.localKey !== localKey);
-    });
-  };
-
-  const handleFileUpload = async (localKey: string, file: File) => {
-    if (!activeCourse) return;
-    updateBlock(localKey, { fileName: file.name, uploading: true });
-    setErrorMsg('');
-    try {
-      const fd = new FormData();
-      fd.append('file', file);
-      fd.append('courseId', activeCourse.id || 'general');
-      const res = await fetch('/api/portals/upload', { method: 'POST', body: fd });
-      const json = await res.json();
-      if (res.ok && json.url) {
-        updateBlock(localKey, { fileName: file.name, fileUrl: json.url, uploading: false });
-      } else {
-        updateBlock(localKey, { fileName: '', fileUrl: '', uploading: false });
-        setErrorMsg(`Failed to upload ${file.name}.`);
-      }
-    } catch {
-      updateBlock(localKey, { fileName: '', fileUrl: '', uploading: false });
-      setErrorMsg(`Network error uploading ${file.name}.`);
+      await fetchSessions(selectedCourseId);
+      setSavedToast(`Imported ${bulkZipSessions.length} sessions from ZIP!`);
+      setTimeout(() => setSavedToast(''), 4000);
+      setBulkZipSessions([]);
+      setBulkZipFileName(null);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Bulk ZIP import failed');
+    } finally {
+      setBulkImporting(false);
+      setBulkImportProgress(null);
     }
   };
 
-  const updateLsrwItem = (skill: LsrwSkillType, localKey: string, patch: Partial<LsrwDraftItem>) => {
-    setLsrwDrafts((prev) => ({
-      ...prev,
-      [skill]: prev[skill].map((item) => (item.localKey === localKey ? { ...item, ...patch } : item)),
-    }));
-  };
-
-  const addLsrwItem = (skill: LsrwSkillType) => {
-    setLsrwDrafts((prev) => ({
-      ...prev,
-      [skill]: [...prev[skill], emptyLsrwDraft()],
-    }));
-  };
-
-  const removeLsrwItem = (skill: LsrwSkillType, localKey: string) => {
-    setLsrwDrafts((prev) => {
-      const target = prev[skill].find((i) => i.localKey === localKey);
-      if (target?.dbId) {
-        setDeletedLsrwIds((d) => [...d, target.dbId!]);
-      }
-      const remaining = prev[skill].filter((i) => i.localKey !== localKey);
-      return {
-        ...prev,
-        [skill]: remaining.length > 0 ? remaining : [emptyLsrwDraft()],
-      };
-    });
-  };
-
-  const handleLsrwFileUpload = async (skill: LsrwSkillType, localKey: string, file: File) => {
-    if (!activeCourse) return;
-    updateLsrwItem(skill, localKey, { fileName: file.name, uploading: true });
-    setErrorMsg('');
-    try {
-      const fd = new FormData();
-      fd.append('file', file);
-      fd.append('courseId', activeCourse.id || 'general');
-      const res = await fetch('/api/portals/upload', { method: 'POST', body: fd });
-      const json = await res.json();
-      if (res.ok && json.url) {
-        updateLsrwItem(skill, localKey, { fileName: file.name, fileUrl: json.url, uploading: false });
-      } else {
-        updateLsrwItem(skill, localKey, { fileName: '', fileUrl: '', uploading: false });
-        setErrorMsg(`Failed to upload ${file.name}.`);
-      }
-    } catch {
-      updateLsrwItem(skill, localKey, { fileName: '', fileUrl: '', uploading: false });
-      setErrorMsg(`Network error uploading ${file.name}.`);
-    }
-  };
-
-  const saveCurrentSession = async (advanceToNext: boolean) => {
-    if (!activeCourse) return;
-    if (!selectedLevel) {
-      setErrorMsg('Please select a level before saving.');
+  // Save current session & LSRW
+  const handleSaveAndPublish = async () => {
+    if (!selectedCourseId || !selectedLevel) {
+      setErrorMsg('Please select a Course and Level first.');
       return;
     }
-    const title = sessionTitle.trim() || `Session ${activeSessionNumber}`;
-    const conceptBlocks = blocks.filter((b) => !isLsrwKind(b.kind));
-
     setSubmitting(true);
     setErrorMsg('');
-    try {
-      const requests: Promise<boolean>[] = [];
 
+    try {
       // 1. Delete removed LSRW items
       for (const id of deletedLsrwIds) {
-        requests.push(
-          fetch(`/api/portals/curriculum-sessions/${encodeURIComponent(id)}`, { method: 'DELETE' }).then((r) => r.ok)
-        );
+        await fetch(`/api/portals/curriculum-sessions/${encodeURIComponent(id)}`, { method: 'DELETE' });
       }
 
-      // 2. Save or delete CONCEPT block bundle
-      if (conceptBlocks.length > 0) {
-        const payload = {
-          courseId: activeCourse.id,
-          tenantId: !isOverall && selectedCollegeId ? selectedCollegeId : undefined,
-          cefrLevel: selectedLevel,
-          sessionNumber: activeSessionNumber,
-          sessionTitle: title,
-          skillType: 'CONCEPT' as SkillType,
-          content: JSON.stringify({ blocks: conceptBlocks }),
+      // 2. Save or delete CONCEPT row
+      const blocksToSave = [...blocks];
+      if (activeSessionNumber === 1 && masterPlannerUrl) {
+        const existingIdx = blocksToSave.findIndex((b) => b.title === 'Master Session Planner');
+        const plannerBlock: SessionBlock = {
+          localKey: existingIdx >= 0 ? blocksToSave[existingIdx].localKey : makeLocalKey(),
+          kind: 'KEY_CONCEPT',
+          title: 'Master Session Planner',
+          content: '',
+          fileName: masterPlannerName || 'Master Session Planner',
+          fileUrl: masterPlannerUrl,
+          uploading: false,
+          videoUrl: '',
+          assignmentLink: '',
+          speakingPrompt: '',
         };
+        if (existingIdx >= 0) {
+          blocksToSave[existingIdx] = plannerBlock;
+        } else {
+          blocksToSave.push(plannerBlock);
+        }
+      }
+      const hasConcept = blocksToSave.length > 0 || sessionTitle.trim().length > 0;
+      if (hasConcept) {
         const url = conceptDbId
           ? `/api/portals/curriculum-sessions/${encodeURIComponent(conceptDbId)}`
           : '/api/portals/curriculum-sessions';
-        requests.push(
-          fetch(url, {
-            method: conceptDbId ? 'PATCH' : 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload),
-          }).then((r) => r.ok)
-        );
-      } else if (conceptDbId) {
-        requests.push(
-          fetch(`/api/portals/curriculum-sessions/${encodeURIComponent(conceptDbId)}`, { method: 'DELETE' }).then(
-            (r) => r.ok
-          )
-        );
-      }
-
-      // 3. Save each LSRW practice item
-      for (const sk of LSRW_KINDS) {
-        for (const item of lsrwDrafts[sk]) {
-          const populated = isLsrwPopulated(item);
-          if (item.dbId && !populated) {
-            requests.push(
-              fetch(`/api/portals/curriculum-sessions/${encodeURIComponent(item.dbId)}`, {
-                method: 'DELETE',
-              }).then((r) => r.ok)
-            );
-            continue;
-          }
-          if (!populated && !item.dbId) continue;
-
-          const payload = {
-            courseId: activeCourse.id,
-            tenantId: !isOverall && selectedCollegeId ? selectedCollegeId : undefined,
+        const method = conceptDbId ? 'PUT' : 'POST';
+        const res = await fetch(url, {
+          method,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            courseId: selectedCourseId,
             cefrLevel: selectedLevel,
             sessionNumber: activeSessionNumber,
-            sessionTitle: title,
-            skillType: sk as SkillType,
-            content: stripHtml(item.content) ? item.content : undefined,
-            fileUrl: item.fileUrl.trim() || undefined,
-            assignmentLink: item.assignmentLink.trim() || undefined,
-            speakingPrompt: sk === 'SPEAKING' ? item.speakingPrompt.trim() || undefined : undefined,
-          };
+            sessionTitle: sessionTitle.trim() || `Session ${activeSessionNumber}`,
+            skillType: 'CONCEPT',
+            content: serializeBlocksToContent(blocksToSave),
+          }),
+        });
+        if (!res.ok) {
+          const j = await res.json().catch(() => ({}));
+          throw new Error(j.message || 'Failed to save session resources');
+        }
+      } else if (conceptDbId) {
+        await fetch(`/api/portals/curriculum-sessions/${encodeURIComponent(conceptDbId)}`, {
+          method: 'DELETE',
+        });
+      }
+
+      // 3. Save LSRW items
+      for (const skill of LSRW_KINDS) {
+        for (const item of lsrwDrafts[skill]) {
+          const populated = isLsrwPopulated(item);
+          if (!populated && item.dbId) {
+            await fetch(`/api/portals/curriculum-sessions/${encodeURIComponent(item.dbId)}`, {
+              method: 'DELETE',
+            });
+            continue;
+          }
+          if (!populated) continue;
+
           const url = item.dbId
             ? `/api/portals/curriculum-sessions/${encodeURIComponent(item.dbId)}`
             : '/api/portals/curriculum-sessions';
-          requests.push(
-            fetch(url, {
-              method: item.dbId ? 'PATCH' : 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(payload),
-            }).then((r) => r.ok)
-          );
+          const method = item.dbId ? 'PUT' : 'POST';
+          const res = await fetch(url, {
+            method,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              courseId: selectedCourseId,
+              cefrLevel: selectedLevel,
+              sessionNumber: activeSessionNumber,
+              sessionTitle: item.title.trim() || sessionTitle.trim() || `Session ${activeSessionNumber}`,
+              skillType: skill,
+              content: serializeLsrwContent(item.content, item.questions, item.referenceAudioUrl),
+              fileUrl: item.fileUrl || null,
+              assignmentLink: item.assignmentLink || null,
+              speakingPrompt: item.speakingPrompt || null,
+            }),
+          });
+          if (!res.ok) {
+            const j = await res.json().catch(() => ({}));
+            throw new Error(j.message || `Failed to save ${skill}`);
+          }
         }
       }
 
-      const results = await Promise.all(requests);
-      if (results.some((ok) => !ok)) {
-        setErrorMsg('Some blocks failed to save. Please try again.');
-        setSubmitting(false);
-        return;
-      }
-
-      if (draftStorageKey) {
-        try {
-          const raw = localStorage.getItem(draftStorageKey);
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            delete parsed[String(activeSessionNumber)];
-            localStorage.setItem(draftStorageKey, JSON.stringify(parsed));
-          }
-        } catch {}
-      }
-
-      await fetchSessions(activeCourse.id);
-      setSavedToast(`Session ${activeSessionNumber} (${selectedLevel}) saved!`);
-      setTimeout(() => setSavedToast(''), 2500);
-
-      if (advanceToNext) {
-        setActiveSessionNumber(activeSessionNumber + 1);
-      }
-    } catch {
-      setErrorMsg('Network error while saving session.');
+      await fetchSessions(selectedCourseId);
+      setSavedToast(`Session ${activeSessionNumber} (${selectedLevel}) saved & published!`);
+      setTimeout(() => setSavedToast(''), 4000);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to save curriculum');
     } finally {
       setSubmitting(false);
     }
   };
 
-  const handleAddSession = () => {
-    const maxNum = sessionNumbers.reduce((max, n) => Math.max(max, n), 0);
-    const nextNum = maxNum + 1;
-    setExtraSessionNumbers((prev) => (prev.includes(nextNum) ? prev : [...prev, nextNum]));
-    setActiveSessionNumber(nextNum);
-  };
+  const studentResourceBlock = blocks.find((b) => b.title === 'Student Resource');
+  const tutorResourceBlock = blocks.find((b) => b.title === 'Tutor Deck');
+
+  const canGoNext =
+    (step === 1 && Boolean(selectedCourseId && selectedLevel)) ||
+    step === 2 ||
+    step === 3;
 
   return (
-    <div className="bg-[#F8FAFC] -m-4 sm:m-0 w-[calc(100%+2rem)] sm:w-full min-h-screen space-y-3 pb-20 font-sans">
-      {/* 1. Compact Royal-Navy Header */}
-      <header className="bg-gradient-to-r from-[#071730] via-[#0B2447] to-[#0044AA] text-white px-4 py-3.5 sm:rounded-2xl shadow-sm space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <BookOpen className="w-4 h-4 text-sky-300" />
-            <span className="text-sm font-black tracking-tight">Curriculum Builder</span>
-            {detectedTotalSessions > 0 && (
-              <span className="px-2 py-0.5 rounded-full bg-white/15 text-[10px] font-bold text-sky-100">
-                {detectedTotalSessions} Sessions Synced
-              </span>
-            )}
+    <div className="min-h-screen bg-slate-50/70 pb-24">
+      <div className="-mx-4 sm:mx-0 w-auto sm:w-full max-w-none px-0 sm:px-6 py-2 sm:py-6 overflow-x-hidden space-y-4 sm:space-y-5">
+        {/* Compact Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-3 sm:px-0">
+          <div>
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
+              <GraduationCap className="w-6 h-6 text-blue-600" />
+              Curriculum Builder
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+              4-step guided setup for courses, syllabus, sessions &amp; LSRW.
+            </p>
           </div>
-          <div className="flex items-center gap-2 flex-wrap">
-            {draftSavedAt && !savedToast && (
-              <span className="text-[11px] font-semibold text-sky-200/80">
-                Draft ({draftSavedAt})
-              </span>
-            )}
-            {savedToast && (
-              <span className="px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-300/40 text-emerald-100 text-xs font-bold flex items-center gap-1">
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                {savedToast}
-              </span>
-            )}
-            {errorMsg && <span className="text-xs font-bold text-rose-200">{errorMsg}</span>}
-            <button
-              type="button"
-              onClick={() => setPreviewMode(!previewMode)}
-              className={`px-2.5 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1 cursor-pointer transition ${
-                previewMode
-                  ? 'bg-white text-[#0B2447] border-white'
-                  : 'bg-white/10 text-white border-white/20 hover:bg-white/20'
-              }`}
-            >
-              {previewMode ? <Edit3 className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-              <span className="hidden sm:inline">{previewMode ? 'Editor' : 'Preview'}</span>
-            </button>
-            <button
-              type="button"
-              disabled={submitting || !activeCourse}
-              onClick={() => saveCurrentSession(false)}
-              className="px-3 py-1.5 rounded-xl bg-white text-[#0044AA] hover:bg-sky-50 disabled:opacity-60 text-xs font-extrabold cursor-pointer shadow-xs"
-            >
-              {submitting ? 'Saving...' : 'Save Session'}
-            </button>
-          </div>
-        </div>
-
-        {!loading && filteredCourses.length > 0 && (
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            <select
-              value={selectedCourseId}
-              onChange={(e) => {
-                setSelectedCourseId(e.target.value);
-                setSelectedLevel('');
-              }}
-              className="w-full px-3 py-1.5 rounded-xl border border-white/30 bg-white text-xs font-bold text-slate-900 shadow-xs focus:outline-none focus:ring-2 focus:ring-sky-300"
-            >
-              <option value="">Select Your Course</option>
-              {filteredCourses.map((c) => (
-                <option key={c.id} value={c.id} className="text-slate-900">
-                  {c.code} — {c.name}
-                </option>
-              ))}
-            </select>
-            <select
-              value={selectedLevel}
-              disabled={!selectedCourseId}
-              onChange={(e) => {
-                setSelectedLevel(e.target.value);
-                setActiveSessionNumber(1);
-              }}
-              className="w-full px-3 py-1.5 rounded-xl border border-white/30 bg-white disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed text-xs font-extrabold text-slate-900 shadow-xs focus:outline-none focus:ring-2 focus:ring-sky-300"
-            >
-              <option value="" className="text-slate-900">Select Your Level</option>
-              <optgroup label="English / French / German / Spanish" className="text-slate-900">
-                <option value="A1">Level A1 — Beginner</option>
-                <option value="A2">Level A2 — Elementary</option>
-                <option value="B1">Level B1 — Intermediate</option>
-                <option value="B2">Level B2 — Upper Intermediate</option>
-                <option value="C1">Level C1 — Advanced</option>
-                <option value="C2">Level C2 — Mastery</option>
-              </optgroup>
-              <optgroup label="Japanese (JLPT)" className="text-slate-900">
-                <option value="N5">Japanese N5 — Beginner</option>
-                <option value="N4">Japanese N4 — Elementary</option>
-                <option value="N3">Japanese N3 — Intermediate</option>
-                <option value="N2">Japanese N2 — Pre-Advanced</option>
-                <option value="N1">Japanese N1 — Advanced</option>
-              </optgroup>
-              <optgroup label="Korean (TOPIK)" className="text-slate-900">
-                <option value="TOPIK 1">Korean TOPIK 1 — Beginner</option>
-                <option value="TOPIK 2">Korean TOPIK 2 — Elementary</option>
-                <option value="TOPIK 3">Korean TOPIK 3 — Intermediate</option>
-                <option value="TOPIK 4">Korean TOPIK 4 — Upper Intermediate</option>
-                <option value="TOPIK 5">Korean TOPIK 5 — Advanced</option>
-                <option value="TOPIK 6">Korean TOPIK 6 — Mastery</option>
-              </optgroup>
-            </select>
-            <div className="flex items-center gap-1.5">
-              <select
-                value={activeSessionNumber}
-                onChange={(e) => setActiveSessionNumber(Number(e.target.value))}
-                disabled={sessionsLoading || !selectedCourseId || !selectedLevel}
-                className="flex-1 px-3 py-1.5 rounded-xl border border-white/30 bg-white disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed text-xs font-extrabold text-slate-900 shadow-xs focus:outline-none focus:ring-2 focus:ring-sky-300"
-              >
-                {sessionNumbers.map((num) => (
-                  <option key={num} value={num} className="text-slate-900">
-                    Session {num}
-                  </option>
-                ))}
-              </select>
+          {activeCourse && selectedLevel && (
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-blue-50 border border-blue-200 text-xs font-semibold text-blue-800 self-start sm:self-auto">
+              <span>{activeCourse.code}</span>
+              <span className="text-blue-300">•</span>
+              <span>{selectedLevel}</span>
             </div>
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] font-bold text-sky-100 whitespace-nowrap">Sessions:</span>
-              <input
-                type="number"
-                min={1}
-                max={100}
-                value={manualSessionTarget || detectedTotalSessions || sessionNumbers.length}
-                onChange={(e) => {
-                  const val = Math.max(1, Math.min(100, Number(e.target.value) || 1));
-                  setManualSessionTarget(val);
-                  if (activeCourse?.id && selectedLevel) {
-                    try { localStorage.setItem(`isml_session_target_${activeCourse.id}_${selectedLevel}`, String(val)); } catch {}
-                  }
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    e.currentTarget.blur();
-                    saveCurrentSession(false);
-                  }
-                }}
-                placeholder="Sessions"
-                disabled={!selectedCourseId || !selectedLevel}
-                className="w-20 px-2.5 py-1.5 rounded-xl border border-white/30 bg-white disabled:bg-slate-200 disabled:text-slate-500 disabled:cursor-not-allowed text-xs font-extrabold text-slate-900 text-center shadow-xs focus:outline-none focus:ring-2 focus:ring-sky-300"
-              />
-            </div>
-          </div>
-        )}
-      </header>
-
-      {/* 2. Mobile-First 3-Tab Switcher */}
-      {!loading && filteredCourses.length > 0 && (
-        <div className="px-3 sm:px-0">
-          <div className="grid grid-cols-3 gap-1.5 p-1 bg-white rounded-2xl border border-slate-200/80 shadow-xs">
-            <button
-              type="button"
-              onClick={() => setActiveTab('LSRW')}
-              className={`py-2 px-1.5 rounded-xl text-[11px] sm:text-xs font-extrabold transition cursor-pointer flex items-center justify-center gap-1 whitespace-nowrap ${
-                activeTab === 'LSRW'
-                  ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                  : 'text-slate-600 hover:bg-slate-50'
-              }`}
-            >
-              <Headphones className="w-3.5 h-3.5 shrink-0" />
-              <span>Syllabus</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('PLANNER')}
-              className={`py-2 px-1.5 rounded-xl text-[11px] sm:text-xs font-extrabold transition cursor-pointer flex items-center justify-center gap-1 whitespace-nowrap ${
-                activeTab === 'PLANNER'
-                  ? 'bg-[#EBF2FF] text-[#0044AA] border border-blue-200'
-                  : 'text-slate-600 hover:bg-slate-50'
-              }`}
-            >
-              <Layers className="w-3.5 h-3.5 shrink-0" />
-              <span>Planner</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('RESOURCES')}
-              className={`py-2 px-1.5 rounded-xl text-[11px] sm:text-xs font-extrabold transition cursor-pointer flex items-center justify-center gap-1 whitespace-nowrap ${
-                activeTab === 'RESOURCES'
-                  ? 'bg-amber-50 text-amber-800 border border-amber-200'
-                  : 'text-slate-600 hover:bg-slate-50'
-              }`}
-            >
-              <FileAudio className="w-3.5 h-3.5 shrink-0" />
-              <span>Resources</span>
-            </button>
-          </div>
-        </div>
-      )}
-
-      {loading ? (
-        <div className="bg-white p-8 rounded-2xl border border-slate-200 text-center text-xs font-semibold text-slate-500">
-          Loading courses...
-        </div>
-      ) : filteredCourses.length === 0 ? (
-        <div className="bg-white p-8 rounded-2xl border border-slate-200 text-center text-xs font-semibold text-slate-500">
-          No published courses found for this campus scope.
-        </div>
-      ) : !selectedCourseId || !selectedLevel ? (
-        <div className="mx-3 sm:mx-0 bg-white p-8 rounded-2xl border border-blue-200/80 text-center space-y-2 shadow-xs">
-          <p className="text-sm font-extrabold text-[#0B2447]">
-            {!selectedCourseId ? 'Select Your Course to Continue' : 'Select Your Level to Continue'}
-          </p>
-          <p className="text-xs text-slate-500">
-            {!selectedCourseId
-              ? 'Please choose a course from "Select Your Course" above first, then select a level.'
-              : 'Please choose a level from "Select Your Level" above to access Syllabus, Session Planner, and Other Resources.'}
-          </p>
-        </div>
-      ) : (
-        <div className="space-y-4 px-3 sm:px-0">
-          {/* Tab 1: Session Planner */}
-          {activeTab === 'PLANNER' && (
-          <>
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-            {/* Center Canvas (Full 9 cols) */}
-            <main className="lg:col-span-9 space-y-4">
-            {/* Mild-pastel header banner */}
-            <div className="rounded-2xl border border-blue-200/80 bg-gradient-to-r from-blue-50/80 via-indigo-50/60 to-violet-50/60 p-4 space-y-2">
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <div className="flex items-center gap-2">
-                  <span className="px-2.5 py-0.5 rounded-md bg-[#0052CC] text-white text-[11px] font-extrabold">
-                    {selectedLevel}
-                  </span>
-                  <span className="text-xs font-extrabold text-[#0B2447]">
-                    Session {activeSessionNumber} · {blocks.length} {blocks.length === 1 ? 'Block' : 'Blocks'}
-                  </span>
-                </div>
-                {!previewMode && blocks.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      for (const b of blocks) {
-                        if (b.dbId && isLsrwKind(b.kind)) {
-                          setDeletedLsrwIds((d) => [...d, b.dbId!]);
-                        }
-                      }
-                      setBlocks([]);
-                    }}
-                    className="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer"
-                  >
-                    Clear All
-                  </button>
-                )}
-              </div>
-              {previewMode ? (
-                <h2 className="text-lg font-black text-[#0B2447]">
-                  {sessionTitle.trim() || `Session ${activeSessionNumber}`}
-                </h2>
-              ) : (
-                <input
-                  type="text"
-                  value={sessionTitle}
-                  onChange={(e) => setSessionTitle(e.target.value)}
-                  placeholder={`Session ${activeSessionNumber}: e.g. Greetings & Introductions`}
-                  className="w-full px-3.5 py-2 rounded-xl border border-blue-200 bg-white/90 text-sm font-bold text-[#0B2447] focus:outline-none focus:border-[#0052CC]"
-                />
-              )}
-            </div>
-
-            {/* Quick Add Block Chip Bar */}
-            {!previewMode && (
-              <div className="bg-white rounded-2xl border border-slate-200/80 p-3 space-y-2">
-                <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider">
-                  Quick Add Block
-                </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {CONCEPT_AND_MEDIA_CATALOG.map((item) => {
-                    const Icon = item.icon;
-                    return (
-                      <button
-                        key={item.kind}
-                        type="button"
-                        onClick={() => addBlock(item.kind)}
-                        className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold inline-flex items-center gap-1 transition cursor-pointer ${item.chipClass}`}
-                      >
-                        <Icon className="w-3 h-3" />
-                        <span>{item.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {/* Blocks Canvas */}
-            {blocks.length === 0 ? (
-              <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center space-y-2">
-                <Layers className="w-8 h-8 text-slate-300 mx-auto" />
-                <p className="text-xs font-bold text-slate-700">This session canvas is empty</p>
-                <p className="text-[11px] text-slate-500">
-                  Click any block in <strong>Quick Add Block</strong> above or the <strong>Right Palette</strong> to
-                  start building.
-                </p>
-              </div>
-            ) : previewMode ? (
-              /* Student Preview */
-              <div className="space-y-3">
-                {blocks.map((blk) => {
-                  const meta = getBlockMeta(blk.kind);
-                  const Icon = meta.icon;
-                  return (
-                    <div key={blk.localKey} className={`rounded-2xl border p-4 space-y-2 ${meta.cardClass}`}>
-                      <div className="flex items-center gap-2">
-                        <span
-                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[11px] font-extrabold ${meta.badgeClass}`}
-                        >
-                          <Icon className="w-3.5 h-3.5" />
-                          <span>{meta.label}</span>
-                        </span>
-                        {blk.title && <h3 className="text-xs font-extrabold text-[#0B2447]">{blk.title}</h3>}
-                      </div>
-                      {blk.content && (
-                        <div
-                          className="text-xs text-slate-800 bg-white/80 p-3 rounded-xl border border-slate-200/70 [&_h1]:text-base [&_h1]:font-black [&_h2]:text-sm [&_h2]:font-extrabold [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5"
-                          dangerouslySetInnerHTML={{ __html: blk.content }}
-                        />
-                      )}
-                      {blk.fileUrl && blk.kind === 'IMAGE' && (
-                        <img src={blk.fileUrl} alt={blk.fileName || 'Lesson image'} className="rounded-xl max-h-72" />
-                      )}
-                      {blk.fileUrl && blk.kind !== 'IMAGE' && (
-                        <a
-                          href={blk.fileUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0052CC] hover:underline"
-                        >
-                          <FileText className="w-3.5 h-3.5" />
-                          <span>{blk.fileName || 'Open Resource'}</span>
-                        </a>
-                      )}
-                      {blk.videoUrl && (
-                        <a
-                          href={blk.videoUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 text-xs font-bold text-rose-700 hover:underline"
-                        >
-                          <Video className="w-3.5 h-3.5" />
-                          <span>Watch Video: {blk.videoUrl}</span>
-                        </a>
-                      )}
-                      {blk.speakingPrompt && (
-                        <div className="p-2.5 rounded-xl bg-violet-100/70 text-xs text-violet-900">
-                          <strong>AI Speaking Prompt:</strong> {blk.speakingPrompt}
-                        </div>
-                      )}
-                      {blk.assignmentLink && (
-                        <a
-                          href={blk.assignmentLink}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-blue-200 text-xs font-bold text-[#0052CC]"
-                        >
-                          <span>Open Assignment</span>
-                          <ExternalLink className="w-3 h-3" />
-                        </a>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              /* Reorderable Block Cards */
-              <div className="space-y-3">
-                {blocks.map((blk, idx) => {
-                  const meta = getBlockMeta(blk.kind);
-                  const Icon = meta.icon;
-                  const showFileUpload =
-                    blk.kind === 'IMAGE' ||
-                    blk.kind === 'VIDEO' ||
-                    blk.kind === 'PDF_AUDIO' ||
-                    isLsrwKind(blk.kind);
-
-                  return (
-                    <div key={blk.localKey} className={`rounded-2xl border p-4 space-y-3 ${meta.cardClass}`}>
-                      <div className="flex items-center justify-between gap-2">
-                        <span
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-extrabold ${meta.badgeClass}`}
-                        >
-                          <Icon className="w-3.5 h-3.5" />
-                          <span>{meta.label}</span>
-                        </span>
-                        <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            disabled={idx === 0}
-                            onClick={() => moveBlock(idx, -1)}
-                            className="p-1 rounded-lg text-slate-500 hover:bg-white disabled:opacity-30 cursor-pointer"
-                            title="Move Up"
-                          >
-                            <ArrowUp className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            disabled={idx === blocks.length - 1}
-                            onClick={() => moveBlock(idx, 1)}
-                            className="p-1 rounded-lg text-slate-500 hover:bg-white disabled:opacity-30 cursor-pointer"
-                            title="Move Down"
-                          >
-                            <ArrowDown className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => duplicateBlock(idx)}
-                            className="p-1 rounded-lg text-slate-500 hover:bg-white cursor-pointer"
-                            title="Duplicate"
-                          >
-                            <Copy className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => deleteBlock(blk.localKey)}
-                            className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-white cursor-pointer"
-                            title="Delete"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </div>
-
-                      {!isLsrwKind(blk.kind) && (
-                        <input
-                          type="text"
-                          value={blk.title}
-                          onChange={(e) => updateBlock(blk.localKey, { title: e.target.value })}
-                          placeholder={`${meta.label} title (optional)...`}
-                          className="w-full px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-bold text-[#0B2447] focus:outline-none focus:border-[#0052CC]"
-                        />
-                      )}
-
-                      {showFileUpload && (
-                        <div className="rounded-xl border border-dashed border-slate-300 bg-white p-2.5">
-                          {blk.fileUrl ? (
-                            renderSmartFilePreview(blk.fileUrl, blk.fileName, () =>
-                              updateBlock(blk.localKey, { fileName: '', fileUrl: '' })
-                            )
-                          ) : (
-                            <label className="flex items-center justify-between gap-2 cursor-pointer text-xs text-slate-600">
-                              <span className="truncate font-medium">
-                                {blk.uploading
-                                  ? `Uploading ${blk.fileName}...`
-                                  : `Upload ${meta.label} file (Audio, Video, PDF, or Image)`}
-                              </span>
-                              <Upload className="w-4 h-4 text-[#0052CC] shrink-0" />
-                              <input
-                                type="file"
-                                accept={ACCEPTED_MEDIA_DOCS}
-                                className="hidden"
-                                onChange={(e) => {
-                                  const f = e.target.files?.[0];
-                                  if (f) handleFileUpload(blk.localKey, f);
-                                }}
-                              />
-                            </label>
-                          )}
-                        </div>
-                      )}
-
-                      {blk.kind === 'VIDEO' && (
-                        <input
-                          type="url"
-                          value={blk.videoUrl}
-                          onChange={(e) => updateBlock(blk.localKey, { videoUrl: e.target.value })}
-                          placeholder="Or paste external Video URL (optional): https://..."
-                          className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-medium focus:outline-none focus:border-[#0052CC]"
-                        />
-                      )}
-
-                      <RichTextEditor
-                        value={blk.content}
-                        onChange={(html) => updateBlock(blk.localKey, { content: html })}
-                        placeholder={`Write ${meta.label.toLowerCase()} content, notes, or instructions...`}
-                      />
-
-                      {isLsrwKind(blk.kind) && (
-                        <input
-                          type="url"
-                          value={blk.assignmentLink}
-                          onChange={(e) => updateBlock(blk.localKey, { assignmentLink: e.target.value })}
-                          placeholder="Assignment Link (optional): https://... or /assignments/..."
-                          className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-medium focus:outline-none focus:border-[#0052CC]"
-                        />
-                      )}
-
-                      {blk.kind === 'SPEAKING' && (
-                        <textarea
-                          rows={2}
-                          value={blk.speakingPrompt}
-                          onChange={(e) => updateBlock(blk.localKey, { speakingPrompt: e.target.value })}
-                          placeholder="AI Speaking Agent Prompt / Topic..."
-                          className="w-full px-3 py-2 rounded-xl border border-violet-300 bg-white text-xs font-medium focus:outline-none focus:border-[#0052CC] resize-y"
-                        />
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </main>
-
-          {/* 4. Right Palette (+ Blocks) */}
-          <aside className="lg:col-span-3 bg-white rounded-2xl border border-slate-200/80 shadow-xs p-4 space-y-4">
-            <h2 className="text-[11px] font-black text-slate-500 uppercase tracking-wider">+ Blocks Palette</h2>
-
-            {(
-              [
-                { key: 'CONCEPT', title: 'Concept Blocks' },
-                { key: 'MEDIA', title: 'Media & Resources' },
-              ] as const
-            ).map((group) => (
-              <div key={group.key} className="space-y-1.5">
-                <p className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">{group.title}</p>
-                <div className="grid grid-cols-1 gap-1.5">
-                  {CONCEPT_AND_MEDIA_CATALOG.filter((b) => b.category === group.key).map((item) => {
-                    const Icon = item.icon;
-                    return (
-                      <button
-                        key={item.kind}
-                        type="button"
-                        disabled={previewMode}
-                        onClick={() => addBlock(item.kind)}
-                        className={`w-full text-left px-3 py-2 rounded-xl border text-xs font-bold flex items-center justify-between gap-2 transition cursor-pointer disabled:opacity-45 ${item.chipClass}`}
-                      >
-                        <span className="inline-flex items-center gap-2">
-                          <Icon className="w-3.5 h-3.5" />
-                          <span>{item.label}</span>
-                        </span>
-                        <Plus className="w-3.5 h-3.5" />
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
-
-            <div className="space-y-1.5 pt-2 border-t border-slate-100">
-              <p className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">LSRW &amp; Session Files</p>
-              <a
-                href="#planner-lsrw-section"
-                className="w-full px-3 py-2 rounded-xl border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100/70 text-indigo-800 text-xs font-bold flex items-center justify-between transition"
-              >
-                <span className="inline-flex items-center gap-2">
-                  <Headphones className="w-3.5 h-3.5" />
-                  <span>LSRW Practice</span>
-                </span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </a>
-              <label className="w-full px-3 py-2 rounded-xl border border-dashed border-amber-300 bg-amber-50/60 hover:bg-amber-100/60 text-amber-900 text-xs font-bold flex items-center justify-between cursor-pointer transition">
-                <span className="inline-flex items-center gap-2">
-                  <Upload className="w-3.5 h-3.5" />
-                  <span>Upload PDF / File</span>
-                </span>
-                <Plus className="w-3.5 h-3.5" />
-                <input
-                  type="file"
-                  accept="application/pdf,.ppt,.pptx,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,audio/*,video/*,image/*"
-                  className="hidden"
-                  onChange={async (e) => {
-                    const file = e.target.files?.[0];
-                    if (!file) return;
-                    const fd = new FormData();
-                    fd.append('file', file);
-                    try {
-                      const res = await fetch('/api/portals/upload', { method: 'POST', body: fd, credentials: 'include' });
-                      const data = await res.json();
-                      const url = data?.url || data?.data?.url || '';
-                      if (url) {
-                        addBlock('AUDIO_PDF');
-                      }
-                    } catch {
-                      // ignore upload error
-                    }
-                    e.target.value = '';
-                  }}
-                />
-              </label>
-            </div>
-          </aside>
+          )}
         </div>
 
-        {/* Per-Session LSRW Editor (moved into Session Planner) */}
-        <section id="planner-lsrw-section" className="scroll-mt-20 bg-white rounded-2xl border border-slate-200/80 shadow-xs p-4 sm:p-5 space-y-4">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div>
-              <h2 className="text-sm font-black text-[#0B2447] uppercase tracking-wider">
-                LSRW Practice &amp; Application — Session {activeSessionNumber}
-              </h2>
-              <p className="text-xs text-slate-500">
-                Add Listening, Speaking, Reading &amp; Writing practices for Session {activeSessionNumber}.
-              </p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {LSRW_KINDS.map((sk) => {
-              const meta = getBlockMeta(sk);
-              const Icon = meta.icon;
-              const items = lsrwDrafts[sk];
-              const populatedCount = items.filter(isLsrwPopulated).length;
-
+        {/* Top Stepper Bar */}
+        <div className="bg-white rounded-none sm:rounded-2xl border border-x-0 sm:border-x border-slate-200/80 p-3 sm:p-4 shadow-xs">
+          <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
+            {WIZARD_STEPS.map((s) => {
+              const isActive = step === s.id;
+              const isCompleted = step > s.id;
+              const clickable = s.id === 1 || (Boolean(selectedCourseId && selectedLevel) && s.id <= 4);
               return (
-                <div key={sk} className={`rounded-2xl border p-4 space-y-3 ${meta.cardClass}`}>
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <Icon className="w-4 h-4" />
-                      <div>
-                        <p className="text-xs font-black uppercase tracking-wider">{meta.label}</p>
-                        <p className="text-[11px] opacity-80">
-                          {populatedCount} {populatedCount === 1 ? 'task' : 'tasks'}
-                        </p>
-                      </div>
-                    </div>
-                    {!previewMode && (
-                      <button
-                        type="button"
-                        onClick={() => addLsrwItem(sk)}
-                        className="px-2.5 py-1 rounded-lg bg-white/90 hover:bg-white border border-current/20 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
-                      >
-                        <Plus className="w-3 h-3" />
-                        <span>Add</span>
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="space-y-3">
-                    {items.map((draft, idx) => (
-                      <div
-                        key={draft.localKey}
-                        className="rounded-xl bg-white/90 border border-slate-200/90 p-3 space-y-2.5"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11px] font-extrabold text-slate-500 uppercase">
-                            {meta.label} #{idx + 1}
-                          </span>
-                          {!previewMode && (items.length > 1 || isLsrwPopulated(draft) || draft.dbId) && (
-                            <button
-                              type="button"
-                              onClick={() => removeLsrwItem(sk, draft.localKey)}
-                              className="text-rose-600 hover:text-rose-700 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
-                            >
-                              <Trash2 className="w-3 h-3" />
-                              <span>Remove</span>
-                            </button>
-                          )}
-                        </div>
-
-                        {previewMode ? (
-                          <div className="space-y-2 text-xs text-slate-700">
-                            {draft.content ? (
-                              <div
-                                className="prose prose-xs max-w-none"
-                                dangerouslySetInnerHTML={{ __html: draft.content }}
-                              />
-                            ) : (
-                              <p className="text-slate-400 italic">No instructions added.</p>
-                            )}
-                            {draft.fileUrl && (
-                              <a
-                                href={draft.fileUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="inline-flex items-center gap-1 text-[#0052CC] font-bold underline"
-                              >
-                                <FileAudio className="w-3 h-3" />
-                                <span>{draft.fileName || 'Attachment'}</span>
-                              </a>
-                            )}
-                            {draft.assignmentLink && (
-                              <p className="text-[11px] text-slate-600">
-                                Link: <span className="font-semibold">{draft.assignmentLink}</span>
-                              </p>
-                            )}
-                            {sk === 'SPEAKING' && draft.speakingPrompt && (
-                              <p className="text-[11px] text-violet-800 bg-violet-50 rounded-lg p-2">
-                                AI Prompt: {draft.speakingPrompt}
-                              </p>
-                            )}
-                          </div>
-                        ) : (
-                          <>
-                            {(sk === 'LISTENING' || sk === 'READING') && (
-                              <div className="space-y-2">
-                                <div className="flex items-center gap-2 flex-wrap">
-                                  {draft.fileUrl ? (
-                                    <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-slate-100 text-[11px] font-semibold text-slate-700">
-                                      <FileAudio className="w-3 h-3" />
-                                      <span className="truncate max-w-[180px]">{draft.fileName || 'Uploaded file'}</span>
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          updateLsrwItem(sk, draft.localKey, { fileName: '', fileUrl: '' })
-                                        }
-                                        className="text-rose-600 hover:text-rose-700 cursor-pointer"
-                                      >
-                                        <X className="w-3 h-3" />
-                                      </button>
-                                    </div>
-                                  ) : (
-                                    <label className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-[11px] font-bold text-slate-700 inline-flex items-center gap-1.5 cursor-pointer">
-                                      <Upload className="w-3 h-3" />
-                                      <span>
-                                        {draft.uploading
-                                          ? 'Uploading...'
-                                          : sk === 'LISTENING'
-                                            ? 'Upload Audio'
-                                            : 'Upload Reading PDF/Doc'}
-                                      </span>
-                                      <input
-                                        type="file"
-                                        accept={sk === 'LISTENING' ? 'audio/*' : '.pdf,.doc,.docx,image/*'}
-                                        className="hidden"
-                                        disabled={draft.uploading}
-                                        onChange={(e) => {
-                                          const f = e.target.files?.[0];
-                                          if (f) handleLsrwFileUpload(sk, draft.localKey, f);
-                                        }}
-                                      />
-                                    </label>
-                                  )}
-                                </div>
-
-                                {sk === 'LISTENING' && draft.fileUrl && (
-                                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-2">
-                                    <audio controls src={draft.fileUrl} className="w-full" />
-                                  </div>
-                                )}
-
-                                {sk === 'LISTENING' && (
-                                  <div className="rounded-xl border border-indigo-200/80 bg-indigo-50/40 p-2.5 space-y-2">
-                                    <div className="flex items-center justify-between gap-2 flex-wrap">
-                                      <span className="text-[11px] font-bold text-indigo-900 inline-flex items-center gap-1.5">
-                                        <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
-                                        Generate Listening MP3 from Text
-                                      </span>
-                                      <button
-                                        type="button"
-                                        disabled={Boolean(ttsStateByKey[draft.localKey]?.generating)}
-                                        onClick={() => handleGenerateListeningTts(draft.localKey)}
-                                        className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
-                                      >
-                                        <Headphones className="w-3 h-3" />
-                                        <span>
-                                          {ttsStateByKey[draft.localKey]?.generating ? 'Generating...' : 'Generate MP3'}
-                                        </span>
-                                      </button>
-                                    </div>
-                                    <textarea
-                                      rows={3}
-                                      value={ttsStateByKey[draft.localKey]?.text || ''}
-                                      onChange={(e) => {
-                                        const val = e.target.value;
-                                        setTtsStateByKey((prev) => ({
-                                          ...prev,
-                                          [draft.localKey]: {
-                                            text: val,
-                                            generating: Boolean(prev[draft.localKey]?.generating),
-                                            error: null,
-                                          },
-                                        }));
-                                      }}
-                                      placeholder="Paste Listening script or dialogue to convert to MP3..."
-                                      className="w-full px-2.5 py-2 rounded-lg border border-indigo-200 bg-white text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500 resize-y"
-                                    />
-                                    {ttsStateByKey[draft.localKey]?.error && (
-                                      <p className="text-[11px] font-semibold text-rose-600">
-                                        {ttsStateByKey[draft.localKey]?.error}
-                                      </p>
-                                    )}
-                                  </div>
-                                )}
-                              </div>
-                            )}
-
-                            <RichTextEditor
-                              value={draft.content}
-                              onChange={(html) => updateLsrwItem(sk, draft.localKey, { content: html })}
-                              placeholder={
-                                sk === 'LISTENING'
-                                  ? 'Listening instructions / transcript...'
-                                  : sk === 'READING'
-                                    ? 'Reading passage or comprehension questions...'
-                                    : sk === 'WRITING'
-                                      ? 'Writing prompt & rubric...'
-                                      : 'Speaking exercise instructions...'
-                              }
-                            />
-
-                            <div>
-                              <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                                Assignment / Practice Link (optional)
-                              </label>
-                              <input
-                                type="url"
-                                value={draft.assignmentLink}
-                                onChange={(e) =>
-                                  updateLsrwItem(sk, draft.localKey, { assignmentLink: e.target.value })
-                                }
-                                placeholder={
-                                  sk === 'WRITING'
-                                    ? 'https://... or /assignments/writing-submission'
-                                    : 'https://... or /assignments/...'
-                                }
-                                className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-medium focus:outline-none focus:border-[#0052CC]"
-                              />
-                            </div>
-
-                            {sk === 'SPEAKING' && (
-                              <textarea
-                                rows={2}
-                                value={draft.speakingPrompt}
-                                onChange={(e) =>
-                                  updateLsrwItem('SPEAKING', draft.localKey, { speakingPrompt: e.target.value })
-                                }
-                                placeholder="AI Speaking Agent Prompt / Topic..."
-                                className="w-full px-3 py-2 rounded-xl border border-violet-300 bg-white text-xs font-medium focus:outline-none focus:border-[#0052CC] resize-y"
-                              />
-                            )}
-                          </>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </div>
+                <button
+                  key={s.id}
+                  type="button"
+                  disabled={!clickable}
+                  onClick={() => clickable && setStep(s.id)}
+                  className={`min-h-[44px] min-w-0 flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-1 sm:gap-2.5 px-1.5 sm:px-2.5 py-2 rounded-xl border text-left transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                    isActive
+                      ? 'bg-blue-50 border-blue-200 text-blue-800 shadow-2xs'
+                      : isCompleted
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                        : 'bg-slate-50/70 border-slate-200 text-slate-500 hover:bg-slate-100'
+                  }`}
+                >
+                  <span
+                    className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
+                      isActive
+                        ? 'bg-blue-600 text-white'
+                        : isCompleted
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-slate-200 text-slate-600'
+                    }`}
+                  >
+                    {isCompleted ? <Check className="w-3.5 h-3.5" /> : s.id}
+                  </span>
+                  <span className="text-[11px] sm:text-xs font-semibold leading-tight text-center sm:text-left">
+                    <span className="sm:hidden">{s.short}</span>
+                    <span className="hidden sm:inline">{s.title}</span>
+                  </span>
+                </button>
               );
             })}
           </div>
-        </section>
-          </>
-          )}
+        </div>
 
-        {/* Tab 2: Overall Level Syllabus Blueprint Editor */}
-        {activeTab === 'LSRW' && (
-        <section className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-4 sm:p-5 space-y-4">
-          <div className="rounded-xl border border-slate-200/90 bg-slate-50/70 p-4 space-y-1">
-            <h2 className="text-sm sm:text-base font-black text-[#0B2447]">
-              {activeCourse?.name || 'Course'} — {selectedLevel || 'Level'} Overall Syllabus
-            </h2>
-            <p className="text-xs text-slate-600">
-              Maintain the overall level syllabus blueprint (units, grammar, vocabulary, and learning outcomes).
-            </p>
+        {/* Alerts */}
+        {errorMsg && (
+          <div className="flex items-center justify-between gap-3 rounded-none sm:rounded-xl border border-x-0 sm:border-x border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+            <div className="flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{errorMsg}</span>
+            </div>
+            <button type="button" onClick={() => setErrorMsg('')} className="p-1 hover:bg-rose-100 rounded-lg">
+              <X className="w-4 h-4" />
+            </button>
           </div>
+        )}
 
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-blue-300 bg-blue-50/40 p-3">
-              <div className="min-w-0">
-                <p className="text-xs font-extrabold text-[#0B2447]">Upload Syllabus PDF (Optional)</p>
-                <p className="text-[11px] text-slate-500">Attach a PDF directly instead of typing manually.</p>
+        {savedToast && (
+          <div className="flex items-center gap-2 rounded-none sm:rounded-xl border border-x-0 sm:border-x border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>{savedToast}</span>
+          </div>
+        )}
+
+        {/* STEP 1: Course & Level */}
+        {step === 1 && (
+          <div className="space-y-4 sm:space-y-5">
+            <div className="bg-white rounded-none sm:rounded-2xl border border-x-0 sm:border-x border-slate-200/80 p-3 sm:p-6 shadow-xs space-y-4">
+              <div>
+                <h2 className="text-base font-bold text-slate-900">1. Select Course</h2>
+                <p className="text-xs text-slate-500 mt-0.5">Tap a course card to configure its curriculum.</p>
               </div>
-              <label className="px-3 py-1.5 rounded-xl bg-white border border-blue-200 hover:bg-blue-50 text-[#0052CC] text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shrink-0">
-                <Upload className="w-3.5 h-3.5" />
-                <span>Upload PDF</span>
-                <input
-                  type="file"
-                  accept="application/pdf"
-                  className="hidden"
-                  onChange={async (e) => {
-                    const file = e.target.files?.[0];
-                    if (!file) return;
-                    const fd = new FormData();
-                    fd.append('file', file);
-                    try {
-                      const res = await fetch('/api/portals/upload', { method: 'POST', body: fd, credentials: 'include' });
-                      const data = await res.json();
-                      const url = data?.url || data?.data?.url || '';
-                      if (url) {
-                        setSyllabusOverview((prev) => `${prev ? prev + '\n\n' : ''}Syllabus PDF: ${file.name} (${url})`);
-                      }
-                    } catch {
-                      // ignore upload error
-                    }
-                    e.target.value = '';
-                  }}
-                />
-              </label>
-            </div>
-            <div className="flex items-center justify-between gap-2 flex-wrap">
-              <p className="text-xs font-extrabold text-[#0B2447]">
-                Syllabus Modules ({syllabusModules.length})
-              </p>
-              <button
-                type="button"
-                onClick={() =>
-                  setSyllabusModules((prev) => [
-                    ...prev,
-                    { id: `mod-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, title: '', subTopics: [''] },
-                  ])
-                }
-                className="px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 hover:bg-blue-100 text-[#0052CC] text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 transition"
-              >
-                <span>+ Add Module</span>
-              </button>
-            </div>
 
-            {syllabusModules.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-6 text-center text-xs text-slate-500">
-                No modules added yet. Click <span className="font-bold text-[#0052CC]">+ Add Module</span> to start building the syllabus.
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {syllabusModules.map((mod, modIdx) => {
-                  const pastelAccents = [
-                    'bg-blue-50/40 border-blue-200/80',
-                    'bg-emerald-50/40 border-emerald-200/80',
-                    'bg-violet-50/40 border-violet-200/80',
-                    'bg-amber-50/40 border-amber-200/80',
-                  ];
-                  const accentClass = pastelAccents[modIdx % pastelAccents.length];
-                  return (
-                    <div key={mod.id} className={`rounded-xl border p-3.5 sm:p-4 space-y-3 ${accentClass}`}>
-                      <div className="flex items-center gap-2">
-                        <span className="text-[11px] font-black uppercase tracking-wider text-slate-500 shrink-0">
-                          Module {modIdx + 1}
-                        </span>
-                        <input
-                          type="text"
-                          value={mod.title}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            setSyllabusModules((prev) =>
-                              prev.map((m) => (m.id === mod.id ? { ...m, title: val } : m))
-                            );
-                          }}
-                          placeholder="Module Title (e.g., Greetings & Introductions)"
-                          className="flex-1 min-w-0 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs sm:text-sm font-bold text-[#0B2447] focus:outline-none focus:border-[#0052CC]"
-                        />
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setSyllabusModules((prev) => prev.filter((m) => m.id !== mod.id))
-                          }
-                          title="Remove Module"
-                          className="px-2 py-1.5 rounded-lg border border-rose-200 bg-white hover:bg-rose-50 text-rose-600 text-xs font-bold cursor-pointer shrink-0"
-                        >
-                          Remove
-                        </button>
-                      </div>
-
-                      <div className="space-y-2 pl-2 border-l-2 border-slate-200/80">
-                        {mod.subTopics.map((topic, topicIdx) => (
-                          <div key={topicIdx} className="flex items-center gap-2">
-                            <input
-                              type="text"
-                              value={topic}
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                setSyllabusModules((prev) =>
-                                  prev.map((m) =>
-                                    m.id === mod.id
-                                      ? {
-                                          ...m,
-                                          subTopics: m.subTopics.map((t, i) => (i === topicIdx ? val : t)),
-                                        }
-                                      : m
-                                  )
-                                );
-                              }}
-                              placeholder={`Sub-topic ${topicIdx + 1}`}
-                              className="flex-1 min-w-0 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:border-[#0052CC]"
-                            />
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setSyllabusModules((prev) =>
-                                  prev.map((m) =>
-                                    m.id === mod.id
-                                      ? { ...m, subTopics: m.subTopics.filter((_, i) => i !== topicIdx) }
-                                      : m
-                                  )
-                                )
-                              }
-                              title="Remove Sub-Topic"
-                              className="px-2 py-1 rounded-lg border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-200 text-slate-500 hover:text-rose-600 text-xs font-bold cursor-pointer shrink-0"
-                            >
-                              ×
-                            </button>
-                          </div>
-                        ))}
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setSyllabusModules((prev) =>
-                              prev.map((m) =>
-                                m.id === mod.id ? { ...m, subTopics: [...m.subTopics, ''] } : m
-                              )
-                            )
-                          }
-                          className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-[#0052CC] text-[11px] font-bold cursor-pointer inline-flex items-center gap-1"
-                        >
-                          <span>+ Add Sub-Topic</span>
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-
-            <div className="flex items-center gap-3 pt-1">
-              <button
-                type="button"
-                onClick={handleSaveSyllabus}
-                disabled={!activeCourse}
-                className="px-4 py-2 rounded-xl bg-[#0052CC] hover:bg-[#0044AA] disabled:opacity-50 text-white text-xs font-bold cursor-pointer transition"
-              >
-                Save Syllabus
-              </button>
-              {syllabusSaved && (
-                <span className="text-xs font-bold text-emerald-600">
-                  Saved!
-                </span>
+              {loading ? (
+                <div className="flex items-center gap-2 text-sm text-slate-500 py-8 justify-center">
+                  <Loader2 className="w-4 h-4 animate-spin" /> Loading courses...
+                </div>
+              ) : filteredCourses.length === 0 ? (
+                <div className="text-sm text-slate-500 py-8 text-center">No published courses found.</div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {filteredCourses.map((course) => {
+                    const selected = selectedCourseId === course.id;
+                    return (
+                      <button
+                        key={course.id}
+                        type="button"
+                        onClick={() => setSelectedCourseId(course.id)}
+                        className={`min-h-[44px] min-w-0 w-full text-left p-3.5 sm:p-4 rounded-2xl border transition-all cursor-pointer ${
+                          selected
+                            ? 'border-blue-300 bg-blue-50/70 ring-2 ring-blue-100'
+                            : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/60'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2 mb-1.5">
+                          <span className="text-xs font-bold uppercase tracking-wider text-blue-700 bg-blue-100/70 px-2 py-0.5 rounded-md">
+                            {course.code}
+                          </span>
+                          {course.language?.name && (
+                            <span className="text-[11px] font-medium text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full">
+                              {course.language.name}
+                            </span>
+                          )}
+                        </div>
+                        <div className="font-semibold text-sm text-slate-900 line-clamp-2">{course.name}</div>
+                      </button>
+                    );
+                  })}
+                </div>
               )}
             </div>
-          </div>
-        </section>
-        )}
-        {/* Tab 3: Other Resources */}
-        {activeTab === 'RESOURCES' && (
-          <section className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-4 sm:p-5 space-y-4">
-            <div className="flex items-center justify-between gap-2 flex-wrap">
-              <div>
-                <h2 className="text-sm font-black text-[#0B2447] uppercase tracking-wider">
-                  Other Resources — Session {activeSessionNumber}
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Upload PDFs, audio, video, or external links so they appear in Student&apos;s Other Resources &amp; View Materials.
-                </p>
+
+            {activeCourse && (
+              <div className="bg-white rounded-none sm:rounded-2xl border border-x-0 sm:border-x border-slate-200/80 p-3 sm:p-6 shadow-xs space-y-5">
+                <div>
+                  <h2 className="text-base font-bold text-slate-900">2. Select Level &amp; Total Sessions</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">Choose the proficiency level and planned session count.</p>
+                </div>
+
+                <div className="space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    {LEVEL_GROUPS.map((group) => {
+                      const isGroupExpanded = expandedGroupId === group.id;
+                      const hasSelectedLevel = group.levels.includes(selectedLevel);
+                      return (
+                        <button
+                          key={group.id}
+                          type="button"
+                          onClick={() => setExpandedGroupId(group.id)}
+                          className={`min-h-[44px] text-left px-3.5 py-3 rounded-xl border transition-all cursor-pointer flex flex-col justify-between gap-1.5 ${
+                            isGroupExpanded || hasSelectedLevel ? group.cardActive : group.cardIdle
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2 w-full">
+                            <span className="text-xs font-bold leading-snug">{group.label}</span>
+                            {hasSelectedLevel && (
+                              <span className={`shrink-0 px-2 py-0.5 rounded-full text-[11px] font-bold ${group.badgeClass}`}>
+                                {selectedLevel}
+                              </span>
+                            )}
+                          </div>
+                          <span className="text-[11px] font-medium opacity-75">{group.range}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {(() => {
+                    const activeGroup = LEVEL_GROUPS.find((g) => g.id === expandedGroupId) || LEVEL_GROUPS[0];
+                    const visibleLevels = activeGroup.levels.filter((lvl) => courseLevels.includes(lvl));
+                    return (
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        {visibleLevels.map((lvl) => {
+                          const active = selectedLevel === lvl;
+                          return (
+                            <button
+                              key={lvl}
+                              type="button"
+                              onClick={() => setSelectedLevel(lvl)}
+                              className={`min-h-[44px] min-w-0 px-4 py-2 rounded-xl border text-sm font-bold transition-all cursor-pointer ${
+                                active
+                                  ? activeGroup.pillActive
+                                  : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                              }`}
+                            >
+                              {lvl}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    );
+                  })()}
+                </div>
+
+                <div className="w-full sm:max-w-xs">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Total Planned Sessions
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={100}
+                    value={manualSessionTarget || activeCourse.totalSessions || 1}
+                    onChange={(e) => {
+                      const val = Math.max(1, Number(e.target.value) || 1);
+                      setManualSessionTarget(val);
+                      if (selectedCourseId && selectedLevel) {
+                        try {
+                          localStorage.setItem(`isml_session_target_${selectedCourseId}_${selectedLevel}`, String(val));
+                        } catch {
+                          // ignore
+                        }
+                      }
+                    }}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
               </div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <button
-                  type="button"
-                  onClick={() => addBlock('PDF_AUDIO')}
-                  className="px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer hover:bg-amber-100"
-                >
-                  <FileAudio className="w-3.5 h-3.5" />
-                  <span>+ PDF / Audio</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => addBlock('VIDEO')}
-                  className="px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer hover:bg-rose-100"
-                >
-                  <Video className="w-3.5 h-3.5" />
-                  <span>+ Video</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => addBlock('IMAGE')}
-                  className="px-3 py-1.5 rounded-xl bg-sky-50 border border-sky-200 text-sky-800 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer hover:bg-sky-100"
-                >
-                  <ImageIcon className="w-3.5 h-3.5" />
-                  <span>+ Image</span>
-                </button>
+            )}
+          </div>
+        )}
+
+        {/* STEP 2: Syllabus */}
+        {step === 2 && (
+          <div className="space-y-4 sm:space-y-5">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="bg-white rounded-none sm:rounded-2xl border border-x-0 sm:border-x border-slate-200/80 p-3 sm:p-6 shadow-xs space-y-4">
+                <div>
+                  <h2 className="text-base font-bold text-slate-900">Master Syllabus</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Upload the official syllabus PDF for {activeCourse?.code} ({selectedLevel}).
+                  </p>
+                </div>
+
+                <label className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/60 hover:bg-blue-50/40 hover:border-blue-300 p-6 cursor-pointer transition-colors">
+                  <input
+                    type="file"
+                    accept=".pdf"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) handleSyllabusPdfUpload(f);
+                    }}
+                  />
+                  {syllabusUploading ? (
+                    <Loader2 className="w-7 h-7 text-blue-600 animate-spin mb-2" />
+                  ) : (
+                    <Upload className="w-7 h-7 text-blue-600 mb-2" />
+                  )}
+                  <span className="text-sm font-semibold text-slate-800">
+                    {syllabusUploading ? 'Uploading Syllabus PDF...' : 'Click to upload Syllabus PDF'}
+                  </span>
+                  <span className="text-xs text-slate-500 mt-0.5">PDF up to 25MB</span>
+                </label>
+
+                {syllabusPdfUrl && renderSmartFilePreview(syllabusPdfUrl, syllabusPdfName || 'Syllabus.pdf', () => {
+                  setSyllabusPdfUrl('');
+                  setSyllabusPdfName('');
+                })}
+              </div>
+
+              <div className="bg-white rounded-none sm:rounded-2xl border border-x-0 sm:border-x border-slate-200/80 p-3 sm:p-6 shadow-xs space-y-4">
+                <div>
+                  <h2 className="text-base font-bold text-slate-900">Master Session Planner (80-Session Overview — PDF / XLSX)</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Upload the master session planner for {activeCourse?.code} ({selectedLevel}).
+                  </p>
+                </div>
+
+                <label className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/60 hover:bg-blue-50/40 hover:border-blue-300 p-6 cursor-pointer transition-colors">
+                  <input
+                    type="file"
+                    accept=".pdf,.xlsx,.xls"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) handleMasterPlannerUpload(f);
+                    }}
+                  />
+                  {masterPlannerUploading ? (
+                    <Loader2 className="w-7 h-7 text-blue-600 animate-spin mb-2" />
+                  ) : (
+                    <Upload className="w-7 h-7 text-blue-600 mb-2" />
+                  )}
+                  <span className="text-sm font-semibold text-slate-800">
+                    {masterPlannerUploading ? 'Uploading Master Session Planner...' : 'Click to upload Master Session Planner'}
+                  </span>
+                  <span className="text-xs text-slate-500 mt-0.5">PDF or XLSX up to 25MB</span>
+                </label>
+
+                {masterPlannerUrl && renderSmartFilePreview(masterPlannerUrl, masterPlannerName || 'Master Session Planner', () => {
+                  setMasterPlannerUrl('');
+                  setMasterPlannerName('');
+                })}
               </div>
             </div>
 
-            {blocks.filter((b) => b.kind === 'PDF_AUDIO' || b.kind === 'VIDEO' || b.kind === 'IMAGE').length === 0 ? (
-              <div className="p-6 rounded-xl border border-dashed border-slate-200 text-center text-xs text-slate-500">
-                No media or resource attachments yet for Session {activeSessionNumber}. Use the buttons above to attach PDFs, audio, video, or images.
+          </div>
+        )}
+
+        {/* STEP 3: Session Planner and LSRW */}
+        {step === 3 && (
+          <div className="space-y-4 sm:space-y-5">
+            {/* Mode Toggle */}
+            <div className="bg-white rounded-none sm:rounded-2xl border border-x-0 sm:border-x border-slate-200/80 p-2 flex sm:inline-flex gap-1.5 shadow-xs w-full sm:w-auto">
+              <button
+                type="button"
+                onClick={() => setSessionMode('SINGLE')}
+                className={`min-h-[44px] min-w-0 flex-1 sm:flex-none px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+                  sessionMode === 'SINGLE'
+                    ? 'bg-blue-50 text-blue-800 border border-blue-200'
+                    : 'text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                Single Session Upload
+              </button>
+              <button
+                type="button"
+                onClick={() => setSessionMode('BULK_ZIP')}
+                className={`min-h-[44px] min-w-0 flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+                  sessionMode === 'BULK_ZIP'
+                    ? 'bg-violet-50 text-violet-800 border border-violet-200'
+                    : 'text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                <FolderArchive className="w-4 h-4" /> Bulk ZIP Import
+              </button>
+            </div>
+
+            {sessionMode === 'BULK_ZIP' ? (
+              <div className="bg-white rounded-none sm:rounded-2xl border border-x-0 sm:border-x border-slate-200/80 p-3 sm:p-6 shadow-xs space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                  <div>
+                    <h2 className="text-base font-bold text-slate-900">Bulk ZIP Import with Auto-TTS</h2>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Upload a ZIP with <code className="bg-slate-100 px-1 rounded">Session_01/</code> folders.{' '}
+                      <code className="bg-slate-100 px-1 rounded">listening.txt</code> auto-converts to MP3.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleDownloadSampleZip}
+                    className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer self-start"
+                  >
+                    <Download className="w-4 h-4" /> Download Sample Template (.zip)
+                  </button>
+                </div>
+
+                <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3 text-xs text-slate-700 space-y-1.5">
+                  <div className="font-bold text-slate-800">Strict Naming Convention</div>
+                  <div>
+                    <span className="font-semibold">Folders:</span>{' '}
+                    <code className="bg-white border border-slate-200 px-1.5 py-0.5 rounded">S01/</code>,{' '}
+                    <code className="bg-white border border-slate-200 px-1.5 py-0.5 rounded">S02/</code>, ...{' '}
+                    <code className="bg-white border border-slate-200 px-1.5 py-0.5 rounded">S80/</code>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1">
+                    <span className="font-semibold">Files:</span>
+                    <code className="bg-white border border-slate-200 px-1.5 py-0.5 rounded">S01_student_resource.pdf</code>
+                    <code className="bg-white border border-slate-200 px-1.5 py-0.5 rounded">S01_listening.mp3</code>
+                    <span className="text-slate-500">(or</span>
+                    <code className="bg-white border border-slate-200 px-1.5 py-0.5 rounded">S01_listening.txt</code>
+                    <span className="text-slate-500">)</span>
+                    <code className="bg-white border border-slate-200 px-1.5 py-0.5 rounded">S01_speaking.pdf</code>
+                    <code className="bg-white border border-slate-200 px-1.5 py-0.5 rounded">S01_reading.pdf</code>
+                    <code className="bg-white border border-slate-200 px-1.5 py-0.5 rounded">S01_writing.pdf</code>
+                    <code className="bg-white border border-slate-200 px-1.5 py-0.5 rounded">S01_listening_questions.csv</code>
+                    <code className="bg-white border border-slate-200 px-1.5 py-0.5 rounded">S01_speaking_questions.csv</code>
+                    <code className="bg-white border border-slate-200 px-1.5 py-0.5 rounded">S01_reading_questions.csv</code>
+                    <code className="bg-white border border-slate-200 px-1.5 py-0.5 rounded">S01_writing_questions.csv</code>
+                    <span className="text-slate-500">(Excel/Google Sheets; or</span>
+                    <code className="bg-white border border-slate-200 px-1.5 py-0.5 rounded">S01_lsrw_questions.csv</code>
+                    <span className="text-slate-500">, plus optional</span>
+                    <code className="bg-white border border-slate-200 px-1.5 py-0.5 rounded">S01_tutor_deck.pptx</code>
+                    <span className="text-slate-500">)</span>
+                  </div>
+                </div>
+
+                <label className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-violet-300 bg-violet-50/30 hover:bg-violet-50/60 p-6 cursor-pointer transition-colors">
+                  <input
+                    type="file"
+                    accept=".zip"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) handleBulkZipFile(f);
+                    }}
+                  />
+                  {bulkZipParsing ? (
+                    <Loader2 className="w-7 h-7 text-violet-600 animate-spin mb-2" />
+                  ) : (
+                    <FolderArchive className="w-7 h-7 text-violet-600 mb-2" />
+                  )}
+                  <span className="text-sm font-semibold text-slate-800">
+                    {bulkZipFileName || 'Click to select Curriculum .zip'}
+                  </span>
+                </label>
+
+                {bulkZipError && (
+                  <div className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-xl p-3">
+                    {bulkZipError}
+                  </div>
+                )}
+
+                {unmatchedZipFiles.length > 0 && (
+                  <div className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-1.5">
+                    <div className="font-bold">
+                      Skipped {unmatchedZipFiles.length} unmatched file{unmatchedZipFiles.length === 1 ? '' : 's'} (check folder/file naming):
+                    </div>
+                    <ul className="list-disc list-inside max-h-32 overflow-y-auto space-y-0.5 font-mono text-[11px]">
+                      {unmatchedZipFiles.map((f) => (
+                        <li key={f}>{f}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {bulkZipSessions.length > 0 && (
+                  <div className="space-y-3">
+                    <div className="text-xs font-bold text-slate-700">
+                      Preview Checklist ({bulkZipSessions.length} sessions detected)
+                    </div>
+                    <div className="max-h-60 overflow-y-auto space-y-2 pr-1">
+                      {bulkZipSessions.map((s) => (
+                        <div
+                          key={s.sessionNumber}
+                          className="min-h-[44px] min-w-0 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2 text-xs"
+                        >
+                          <span className="font-bold text-slate-800 shrink-0">Session {s.sessionNumber}</span>
+                          <div className="flex flex-wrap gap-1.5 min-w-0">
+                            {(Object.entries(s.slots) as Array<[ZipSlotKey, ZipSlotFile[]]>).map(([slot, files]) => {
+                              if (!files || files.length === 0) return null;
+                              const shortLabel: Record<ZipSlotKey, string> = {
+                                listening: 'L',
+                                speaking: 'S',
+                                reading: 'R',
+                                writing: 'W',
+                                student_resource: 'Student',
+                                tutor_deck: 'Tutor',
+                              };
+                              return (
+                                <span
+                                  key={slot}
+                                  title={files.map((f) => f.fileName).join(', ')}
+                                  className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-700 font-semibold"
+                                >
+                                  {shortLabel[slot]}×{files.length}
+                                </span>
+                              );
+                            })}
+                            {(() => {
+                              const totalQs = itemTotalQuestions(s.questionsBySkill);
+                              if (totalQs === 0) return null;
+                              return (
+                                <span className="px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-amber-800 font-semibold">
+                                  {totalQs} Qs
+                                </span>
+                              );
+                            })()}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={bulkImporting}
+                      onClick={handleConfirmBulkZipImport}
+                      className="min-h-[44px] w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold cursor-pointer disabled:opacity-50"
+                    >
+                      {bulkImporting ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          Importing {bulkImportProgress?.current}/{bulkImportProgress?.total}...
+                        </>
+                      ) : (
+                        <>
+                          <CheckCircle2 className="w-4 h-4" /> Confirm &amp; Import with Auto-TTS
+                        </>
+                      )}
+                    </button>
+                  </div>
+                )}
               </div>
             ) : (
-              <div className="space-y-3">
-                {blocks
-                  .filter((b) => b.kind === 'PDF_AUDIO' || b.kind === 'VIDEO' || b.kind === 'IMAGE')
-                  .map((blk) => {
-                    const meta = getBlockMeta(blk.kind);
+              <div className="space-y-4 sm:space-y-5">
+                {/* Session Pill Selector */}
+                <div className="bg-white rounded-none sm:rounded-2xl border border-x-0 sm:border-x border-slate-200/80 p-3 sm:p-4 shadow-xs space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                      Select Session {loadingSessions && '(Loading...)'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = (sessionNumbers[sessionNumbers.length - 1] || 0) + 1;
+                        setExtraSessionNumbers((prev) => [...prev, next]);
+                        setActiveSessionNumber(next);
+                      }}
+                      className="min-h-[44px] shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 text-xs font-semibold hover:bg-blue-100 cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" /> Add Session
+                    </button>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    {sessionNumbers.map((num) => {
+                      const active = activeSessionNumber === num;
+                      const hasSaved = levelSessions.some((s) => s.sessionNumber === num);
+                      return (
+                        <button
+                          key={num}
+                          type="button"
+                          onClick={() => setActiveSessionNumber(num)}
+                          className={`min-h-[44px] min-w-0 px-3 py-1.5 rounded-xl border text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                            active
+                              ? 'bg-blue-600 border-blue-600 text-white'
+                              : hasSaved
+                                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                          }`}
+                        >
+                          <span>S{num}</span>
+                          {hasSaved && !active && <Check className="w-3 h-3" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Session Title</label>
+                    <input
+                      type="text"
+                      value={sessionTitle}
+                      onChange={(e) => setSessionTitle(e.target.value)}
+                      placeholder={`Session ${activeSessionNumber} Title`}
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+                </div>
+
+                {/* Session Resource PDF/PPTX (Student & Tutor) */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {/* Student Resource */}
+                  <div className="bg-white rounded-none sm:rounded-2xl border border-x-0 sm:border-x border-slate-200/80 p-3 sm:p-4 shadow-xs space-y-3 min-w-0">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h3 className="text-sm font-bold text-slate-900">Student Resource (PDF/PPTX)</h3>
+                        <p className="text-xs text-slate-500">Handout or workbook for students</p>
+                      </div>
+                      <BookOpen className="w-4 h-4 text-blue-600" />
+                    </div>
+                    <label className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 hover:bg-blue-50/40 p-3 cursor-pointer text-xs font-semibold text-slate-700">
+                      <input
+                        type="file"
+                        accept=".pdf,.ppt,.pptx,.doc,.docx"
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (f) handleSessionResourceUpload('STUDENT', f);
+                        }}
+                      />
+                      {studentResUploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+                      {studentResUploading ? 'Uploading...' : 'Upload Student PDF/PPTX'}
+                    </label>
+                    {studentResourceBlock?.fileUrl &&
+                      renderSmartFilePreview(studentResourceBlock.fileUrl, studentResourceBlock.fileName, () =>
+                        setBlocks((prev) => prev.filter((b) => b.localKey !== studentResourceBlock.localKey))
+                      )}
+                  </div>
+
+                  {/* Tutor Deck */}
+                  <div className="bg-white rounded-none sm:rounded-2xl border border-x-0 sm:border-x border-slate-200/80 p-3 sm:p-4 shadow-xs space-y-3 min-w-0">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h3 className="text-sm font-bold text-slate-900">Tutor Deck (PDF/PPTX)</h3>
+                        <p className="text-xs text-slate-500">Lesson slides or teaching guide</p>
+                      </div>
+                      <Layers className="w-4 h-4 text-indigo-600" />
+                    </div>
+                    <label className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 hover:bg-indigo-50/40 p-3 cursor-pointer text-xs font-semibold text-slate-700">
+                      <input
+                        type="file"
+                        accept=".pdf,.ppt,.pptx,.doc,.docx"
+                        className="hidden"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (f) handleSessionResourceUpload('TUTOR', f);
+                        }}
+                      />
+                      {tutorResUploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+                      {tutorResUploading ? 'Uploading...' : 'Upload Tutor PDF/PPTX'}
+                    </label>
+                    {tutorResourceBlock?.fileUrl &&
+                      renderSmartFilePreview(tutorResourceBlock.fileUrl, tutorResourceBlock.fileName, () =>
+                        setBlocks((prev) => prev.filter((b) => b.localKey !== tutorResourceBlock.localKey))
+                      )}
+                  </div>
+                </div>
+
+                {/* 4 LSRW Cards */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {LSRW_KINDS.map((skill) => {
+                    const meta = LSRW_META[skill];
                     const Icon = meta.icon;
+                    const drafts = lsrwDrafts[skill].length > 0 ? lsrwDrafts[skill] : [emptyLsrwDraft()];
+
                     return (
-                      <div key={blk.localKey} className={`rounded-2xl border p-4 space-y-3 ${meta.cardClass}`}>
+                      <div key={skill} className={`rounded-none sm:rounded-2xl border border-x-0 sm:border-x p-3 sm:p-4 space-y-3 min-w-0 ${meta.cardClass}`}>
                         <div className="flex items-center justify-between gap-2">
-                          <span className={`px-2.5 py-0.5 rounded-md text-[10px] font-extrabold inline-flex items-center gap-1 ${meta.badgeClass}`}>
-                            <Icon className="w-3 h-3" />
-                            <span>{meta.label}</span>
-                          </span>
+                          <div className="flex items-center gap-2">
+                            <span className={`p-2 rounded-xl ${meta.badgeClass}`}>
+                              <Icon className="w-4 h-4" />
+                            </span>
+                            <div>
+                              <h3 className={`text-sm font-bold ${meta.accentText}`}>{meta.label}</h3>
+                              <p className="text-[11px] text-slate-500">{meta.subtitle}</p>
+                            </div>
+                          </div>
                           <button
                             type="button"
-                            onClick={() => deleteBlock(blk.localKey)}
-                            className="p-1.5 rounded-lg border border-rose-200 bg-white text-rose-600 hover:bg-rose-50 cursor-pointer"
+                            onClick={() =>
+                              setLsrwDrafts((prev) => ({
+                                ...prev,
+                                [skill]: [...prev[skill], emptyLsrwDraft()],
+                              }))
+                            }
+                            className="min-h-[36px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/90 hover:bg-white border border-slate-200 text-xs font-semibold text-slate-700 cursor-pointer shrink-0"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Plus className="w-3.5 h-3.5" /> Add {meta.label}
                           </button>
                         </div>
-                        <input
-                          type="text"
-                          value={blk.title}
-                          onChange={(e) => updateBlock(blk.localKey, { title: e.target.value })}
-                          placeholder="Resource title..."
-                          className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-[#0B2447] focus:outline-none focus:border-[#0052CC]"
-                        />
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                          <label className="flex items-center justify-center gap-2 px-3 py-2 rounded-xl border border-dashed border-slate-300 bg-white text-xs font-bold text-slate-700 cursor-pointer hover:bg-slate-50">
-                            <Upload className="w-3.5 h-3.5 text-[#0052CC]" />
-                            <span>{blk.uploading ? 'Uploading...' : blk.fileName || 'Upload File (PDF / Audio / Image)'}</span>
-                            <input
-                              type="file"
-                              className="hidden"
-                              onChange={(e) => {
-                                const f = e.target.files?.[0];
-                                if (f) handleFileUpload(blk.localKey, f);
-                              }}
-                            />
-                          </label>
-                          <input
-                            type="url"
-                            value={blk.videoUrl || blk.assignmentLink}
-                            onChange={(e) =>
-                              updateBlock(
-                                blk.localKey,
-                                blk.kind === 'VIDEO'
-                                  ? { videoUrl: e.target.value }
-                                  : { assignmentLink: e.target.value }
-                              )
-                            }
-                            placeholder={blk.kind === 'VIDEO' ? 'Video URL (YouTube / Vimeo / MP4)...' : 'External Resource Link...'}
-                            className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:border-[#0052CC]"
-                          />
+
+                        <div className="space-y-3">
+                          {drafts.map((draft, idx) => {
+                            const tts = ttsStateByKey[draft.localKey] || { text: '', generating: false, error: null };
+                            const canRemove = drafts.length > 1 || isLsrwPopulated(draft);
+
+                            return (
+                              <div
+                                key={draft.localKey}
+                                className="rounded-xl border border-slate-200/80 bg-white/60 p-2.5 space-y-2.5"
+                              >
+                                {(drafts.length > 1 || canRemove) && (
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="text-[11px] font-bold text-slate-600">
+                                      {meta.label} #{idx + 1}
+                                    </span>
+                                    {canRemove && (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          if (draft.dbId) {
+                                            setDeletedLsrwIds((prev) =>
+                                              prev.includes(draft.dbId!) ? prev : [...prev, draft.dbId!]
+                                            );
+                                          }
+                                          setLsrwDrafts((prev) => {
+                                            const remaining = prev[skill].filter((item) => item.localKey !== draft.localKey);
+                                            return {
+                                              ...prev,
+                                              [skill]: remaining.length > 0 ? remaining : [emptyLsrwDraft()],
+                                            };
+                                          });
+                                        }}
+                                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-600 hover:text-rose-700 cursor-pointer"
+                                        title={`Remove ${meta.label} #${idx + 1}`}
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5" /> Remove
+                                      </button>
+                                    )}
+                                  </div>
+                                )}
+
+                                {/* Text-to-MP3 for Listening */}
+                                {skill === 'LISTENING' && (
+                                  <div className="rounded-xl border border-violet-200 bg-white/90 p-3 space-y-2">
+                                    <div className="flex items-center justify-between">
+                                      <span className="text-xs font-bold text-violet-800 flex items-center gap-1">
+                                        <Sparkles className="w-3.5 h-3.5" /> Text-to-MP3 Generator
+                                      </span>
+                                    </div>
+                                    <textarea
+                                      rows={2}
+                                      value={tts.text}
+                                      onChange={(e) =>
+                                        setTtsStateByKey((prev) => ({
+                                          ...prev,
+                                          [draft.localKey]: { ...tts, text: e.target.value, error: null },
+                                        }))
+                                      }
+                                      placeholder="Paste dialogue or script to generate MP3..."
+                                      className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-violet-400"
+                                    />
+                                    {tts.error && <p className="text-[11px] text-rose-600">{tts.error}</p>}
+                                    <button
+                                      type="button"
+                                      disabled={tts.generating}
+                                      onClick={() => handleGenerateListeningTts(draft.localKey)}
+                                      className="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                                    >
+                                      {tts.generating ? (
+                                        <>
+                                          <Loader2 className="w-3.5 h-3.5 animate-spin" /> Generating MP3...
+                                        </>
+                                      ) : (
+                                        <>
+                                          <Sparkles className="w-3.5 h-3.5" /> Generate MP3
+                                        </>
+                                      )}
+                                    </button>
+                                  </div>
+                                )}
+
+                                {/* File Upload */}
+                                <label className="min-h-[44px] flex items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-white/80 hover:bg-white p-2.5 cursor-pointer text-xs font-semibold text-slate-700">
+                                  <input
+                                    type="file"
+                                    accept={ACCEPTED_MEDIA_DOCS}
+                                    className="hidden"
+                                    onChange={(e) => {
+                                      const f = e.target.files?.[0];
+                                      if (f) handleLsrwFileUpload(skill, draft.localKey, f);
+                                    }}
+                                  />
+                                  {draft.uploading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+                                  {draft.uploading ? 'Uploading...' : `Upload ${meta.label} File`}
+                                </label>
+
+                                {draft.fileUrl &&
+                                  renderSmartFilePreview(draft.fileUrl, draft.fileName, () =>
+                                    setLsrwDrafts((prev) => ({
+                                      ...prev,
+                                      [skill]: prev[skill].map((item) =>
+                                        item.localKey === draft.localKey ? { ...item, fileUrl: '', fileName: '' } : item
+                                      ),
+                                    }))
+                                  )}
+
+                                {/* Notes / Prompt */}
+                                <textarea
+                                  rows={2}
+                                  value={skill === 'SPEAKING' ? draft.speakingPrompt : draft.content}
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    setLsrwDrafts((prev) => ({
+                                      ...prev,
+                                      [skill]: prev[skill].map((item) =>
+                                        item.localKey === draft.localKey
+                                          ? skill === 'SPEAKING'
+                                            ? { ...item, speakingPrompt: val }
+                                            : { ...item, content: val }
+                                          : item
+                                      ),
+                                    }));
+                                  }}
+                                  placeholder={
+                                    skill === 'SPEAKING'
+                                      ? 'Speaking prompt or roleplay instructions...'
+                                      : `${meta.label} instructions or text...`
+                                  }
+                                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                                />
+
+                                {/* Reference Audio (e.g. for Reading) */}
+                                {skill === 'READING' && (
+                                  <div className="rounded-xl border border-slate-200 bg-white/80 p-2.5 space-y-2">
+                                    <div className="flex items-center justify-between gap-2">
+                                      <span className="text-[11px] font-bold text-slate-700">
+                                        Reference Audio (Optional)
+                                      </span>
+                                      <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold cursor-pointer">
+                                        <input
+                                          type="file"
+                                          accept="audio/*"
+                                          className="hidden"
+                                          onChange={async (e) => {
+                                            const f = e.target.files?.[0];
+                                            if (!f) return;
+                                            setLsrwDrafts((prev) => ({
+                                              ...prev,
+                                              [skill]: prev[skill].map((item) =>
+                                                item.localKey === draft.localKey
+                                                  ? { ...item, referenceAudioUploading: true }
+                                                  : item
+                                              ),
+                                            }));
+                                            try {
+                                              const uploaded = await uploadFileToPortal(f);
+                                              if (uploaded) {
+                                                setLsrwDrafts((prev) => ({
+                                                  ...prev,
+                                                  [skill]: prev[skill].map((item) =>
+                                                    item.localKey === draft.localKey
+                                                      ? {
+                                                          ...item,
+                                                          referenceAudioUrl: uploaded.url,
+                                                          referenceAudioName: uploaded.fileName,
+                                                          referenceAudioUploading: false,
+                                                        }
+                                                      : item
+                                                  ),
+                                                }));
+                                              }
+                                            } catch (err) {
+                                              setErrorMsg(
+                                                err instanceof Error ? err.message : 'Reference audio upload failed'
+                                              );
+                                              setLsrwDrafts((prev) => ({
+                                                ...prev,
+                                                [skill]: prev[skill].map((item) =>
+                                                  item.localKey === draft.localKey
+                                                    ? { ...item, referenceAudioUploading: false }
+                                                    : item
+                                                ),
+                                              }));
+                                            }
+                                          }}
+                                        />
+                                        {draft.referenceAudioUploading ? (
+                                          <Loader2 className="w-3 h-3 animate-spin" />
+                                        ) : (
+                                          <Upload className="w-3 h-3" />
+                                        )}
+                                        {draft.referenceAudioUploading ? 'Uploading...' : 'Attach Audio'}
+                                      </label>
+                                    </div>
+                                    {draft.referenceAudioUrl &&
+                                      renderSmartFilePreview(
+                                        draft.referenceAudioUrl,
+                                        draft.referenceAudioName || 'Reference Audio',
+                                        () =>
+                                          setLsrwDrafts((prev) => ({
+                                            ...prev,
+                                            [skill]: prev[skill].map((item) =>
+                                              item.localKey === draft.localKey
+                                                ? { ...item, referenceAudioUrl: '', referenceAudioName: '' }
+                                                : item
+                                            ),
+                                          }))
+                                      )}
+                                  </div>
+                                )}
+
+                                {/* Assessments & Activities Builder */}
+                                <div className="rounded-xl border border-slate-200 bg-white/80 p-2.5 space-y-2">
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <span className="text-[11px] font-bold text-slate-700">
+                                      Assessments &amp; Activities ({draft.questions.length})
+                                    </span>
+                                    <div className="flex items-center gap-1.5">
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setLsrwDrafts((prev) => ({
+                                            ...prev,
+                                            [skill]: prev[skill].map((item) =>
+                                              item.localKey === draft.localKey
+                                                ? {
+                                                    ...item,
+                                                    questions: [
+                                                      ...item.questions,
+                                                      {
+                                                        id: makeLocalKey(),
+                                                        type: 'MCQ',
+                                                        prompt: '',
+                                                        options: ['', '', '', ''],
+                                                        correctIndex: 0,
+                                                      },
+                                                    ],
+                                                  }
+                                                : item
+                                            ),
+                                          }))
+                                        }
+                                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-[11px] font-semibold border border-blue-200 cursor-pointer"
+                                      >
+                                        <Plus className="w-3 h-3" /> Add MCQ
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setLsrwDrafts((prev) => ({
+                                            ...prev,
+                                            [skill]: prev[skill].map((item) =>
+                                              item.localKey === draft.localKey
+                                                ? {
+                                                    ...item,
+                                                    questions: [
+                                                      ...item.questions,
+                                                      {
+                                                        id: makeLocalKey(),
+                                                        type: 'WRITTEN',
+                                                        prompt: '',
+                                                      },
+                                                    ],
+                                                  }
+                                                : item
+                                            ),
+                                          }))
+                                        }
+                                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-semibold border border-emerald-200 cursor-pointer"
+                                      >
+                                        <Plus className="w-3 h-3" /> Add Written Activity
+                                      </button>
+                                    </div>
+                                  </div>
+
+                                  {draft.questions.map((q, qIdx) => (
+                                    <div
+                                      key={q.id}
+                                      className="rounded-lg border border-slate-200 bg-slate-50/70 p-2 space-y-2"
+                                    >
+                                      <div className="flex items-center justify-between gap-2">
+                                        <span className="text-[11px] font-bold text-slate-700">
+                                          Q{qIdx + 1} • {q.type === 'MCQ' ? 'MCQ' : 'Written / Speaking'}
+                                        </span>
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            setLsrwDrafts((prev) => ({
+                                              ...prev,
+                                              [skill]: prev[skill].map((item) =>
+                                                item.localKey === draft.localKey
+                                                  ? {
+                                                      ...item,
+                                                      questions: item.questions.filter((x) => x.id !== q.id),
+                                                    }
+                                                  : item
+                                              ),
+                                            }))
+                                          }
+                                          className="text-[11px] font-semibold text-rose-600 hover:text-rose-700 cursor-pointer"
+                                        >
+                                          Remove
+                                        </button>
+                                      </div>
+
+                                      <input
+                                        type="text"
+                                        value={q.prompt}
+                                        onChange={(e) => {
+                                          const val = e.target.value;
+                                          setLsrwDrafts((prev) => ({
+                                            ...prev,
+                                            [skill]: prev[skill].map((item) =>
+                                              item.localKey === draft.localKey
+                                                ? {
+                                                    ...item,
+                                                    questions: item.questions.map((x) =>
+                                                      x.id === q.id ? { ...x, prompt: val } : x
+                                                    ),
+                                                  }
+                                                : item
+                                            ),
+                                          }));
+                                        }}
+                                        placeholder={
+                                          q.type === 'MCQ'
+                                            ? 'Enter MCQ question prompt...'
+                                            : 'Enter written or speaking activity prompt...'
+                                        }
+                                        className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                                      />
+
+                                      {q.type === 'MCQ' && (
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                                          {(['A', 'B', 'C', 'D'] as const).map((letter, optIdx) => {
+                                            const opts = q.options || ['', '', '', ''];
+                                            const isCorrect = (q.correctIndex ?? 0) === optIdx;
+                                            return (
+                                              <div
+                                                key={letter}
+                                                className={`flex items-center gap-1.5 rounded-lg border px-2 py-1 bg-white ${
+                                                  isCorrect ? 'border-emerald-400 ring-1 ring-emerald-200' : 'border-slate-200'
+                                                }`}
+                                              >
+                                                <input
+                                                  type="radio"
+                                                  name={`correct-${q.id}`}
+                                                  checked={isCorrect}
+                                                  onChange={() =>
+                                                    setLsrwDrafts((prev) => ({
+                                                      ...prev,
+                                                      [skill]: prev[skill].map((item) =>
+                                                        item.localKey === draft.localKey
+                                                          ? {
+                                                              ...item,
+                                                              questions: item.questions.map((x) =>
+                                                                x.id === q.id ? { ...x, correctIndex: optIdx } : x
+                                                              ),
+                                                            }
+                                                          : item
+                                                      ),
+                                                    }))
+                                                  }
+                                                  title={`Mark ${letter} as correct`}
+                                                  className="cursor-pointer accent-emerald-600"
+                                                />
+                                                <span className="text-[11px] font-bold text-slate-500">{letter}</span>
+                                                <input
+                                                  type="text"
+                                                  value={opts[optIdx] || ''}
+                                                  onChange={(e) => {
+                                                    const val = e.target.value;
+                                                    setLsrwDrafts((prev) => ({
+                                                      ...prev,
+                                                      [skill]: prev[skill].map((item) =>
+                                                        item.localKey === draft.localKey
+                                                          ? {
+                                                              ...item,
+                                                              questions: item.questions.map((x) => {
+                                                                if (x.id !== q.id) return x;
+                                                                const nextOpts = [...(x.options || ['', '', '', ''])];
+                                                                nextOpts[optIdx] = val;
+                                                                return { ...x, options: nextOpts };
+                                                              }),
+                                                            }
+                                                          : item
+                                                      ),
+                                                    }));
+                                                  }}
+                                                  placeholder={`Option ${letter}`}
+                                                  className="w-full text-xs text-slate-800 focus:outline-none"
+                                                />
+                                              </div>
+                                            );
+                                          })}
+                                        </div>
+                                      )}
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            );
+                          })}
                         </div>
-                        {blk.fileUrl && renderSmartFilePreview(blk.fileUrl, blk.fileName, () => updateBlock(blk.localKey, { fileUrl: '', fileName: '' }))}
                       </div>
                     );
                   })}
+                </div>
               </div>
             )}
-          </section>
+          </div>
         )}
 
-        {/* Bottom Action Bar (Session Planner & Other Resources only) */}
-        {activeTab !== 'LSRW' && (
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs px-5 py-3.5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+        {/* STEP 4: Review & Publish */}
+        {step === 4 && (
+          <div className="bg-white rounded-none sm:rounded-2xl border border-x-0 sm:border-x border-slate-200/80 p-3 sm:p-6 shadow-xs space-y-5">
+            <div>
+              <h2 className="text-base font-bold text-slate-900">Review &amp; Publish</h2>
+              <p className="text-xs text-slate-500 mt-0.5">Verify your curriculum details before saving.</p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+              <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3.5">
+                <div className="text-xs font-semibold text-slate-500">Course &amp; Level</div>
+                <div className="font-bold text-slate-900 mt-0.5">
+                  {activeCourse?.code} — {activeCourse?.name}
+                </div>
+                <div className="text-xs text-blue-700 font-semibold mt-1">
+                  Level: {selectedLevel} • Planned Sessions: {manualSessionTarget || activeCourse?.totalSessions || 1}
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3.5">
+                <div className="text-xs font-semibold text-slate-500">Syllabus</div>
+                <div className="font-bold text-slate-900 mt-0.5 truncate">
+                  {syllabusPdfUrl ? syllabusPdfName || 'PDF Attached' : 'No PDF uploaded'}
+                </div>
+                <div className="flex items-center justify-between gap-2 mt-1.5">
+                  <span className="text-xs text-slate-600">{syllabusModules.length} blueprint module(s)</span>
+                  {syllabusPdfUrl && (
+                    <a
+                      href={syllabusPdfUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold border border-blue-200"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      Preview PDF
+                    </a>
+                  )}
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 sm:col-span-2">
+                <div className="text-xs font-semibold text-slate-500">Master Session Planner</div>
+                <div className="flex items-center justify-between gap-2 mt-1">
+                  <div className="font-bold text-slate-900 truncate">
+                    {masterPlannerUrl ? masterPlannerName || 'File Attached' : 'No file uploaded'}
+                  </div>
+                  {masterPlannerUrl && (
+                    <a
+                      href={masterPlannerUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold border border-blue-200 shrink-0"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      Preview
+                    </a>
+                  )}
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 sm:col-span-2 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-semibold text-slate-500">Student &amp; Tutor Preview — Active Session</div>
+                    <div className="font-bold text-slate-900 mt-0.5">
+                      Session {activeSessionNumber}: {sessionTitle || `Session ${activeSessionNumber}`}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Session Resource PDF / PPTX Preview */}
+                {blocks.filter((b) => b.fileUrl).length > 0 && (
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Session Materials</div>
+                    <div className="flex flex-wrap gap-2">
+                      {blocks.filter((b) => b.fileUrl).map((b) => {
+                        const isPpt = /\.(ppt|pptx)(\?|$)/i.test(b.fileName || b.fileUrl || '');
+                        const viewerUrl = isPpt
+                          ? `https://view.officeapps.live.com/op/view.aspx?src=${encodeURIComponent(b.fileUrl || '')}`
+                          : b.fileUrl;
+                        return (
+                          <a
+                            key={b.localKey}
+                            href={viewerUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-blue-50 text-slate-800 hover:text-blue-700 border border-slate-200 text-xs font-semibold"
+                          >
+                            <Eye className="w-3.5 h-3.5 text-blue-600" />
+                            <span>{b.fileName || b.title || 'View Material'}</span>
+                          </a>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* LSRW Preview Cards */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {LSRW_KINDS.map((skill) => {
+                    const items = lsrwDrafts[skill].filter(isLsrwPopulated);
+                    return (
+                      <div
+                        key={skill}
+                        className={`rounded-xl border p-3 space-y-2 ${
+                          items.length > 0 ? 'bg-white border-emerald-200' : 'bg-slate-50 border-slate-200 opacity-70'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold text-slate-800">{LSRW_META[skill].label}</span>
+                          <span className={`text-[11px] font-semibold ${items.length > 0 ? 'text-emerald-700' : 'text-slate-400'}`}>
+                            {items.length > 0 ? `${items.length} Ready` : 'Empty'}
+                          </span>
+                        </div>
+                        {items.map((item, idx) => (
+                          <div key={item.localKey} className="space-y-1.5 pt-1 border-t border-slate-100">
+                            {item.fileUrl && (item.fileUrl.startsWith('data:audio') || /\.(mp3|wav|ogg|m4a)(\?|$)/i.test(item.fileName || item.fileUrl)) ? (
+                              <audio controls src={item.fileUrl} className="w-full h-9" />
+                            ) : item.fileUrl ? (
+                              <a
+                                href={/\.(ppt|pptx)(\?|$)/i.test(item.fileName || item.fileUrl) ? `https://view.officeapps.live.com/op/view.aspx?src=${encodeURIComponent(item.fileUrl)}` : item.fileUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold"
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                                <span>Preview {item.fileName || `File ${idx + 1}`}</span>
+                              </a>
+                            ) : (
+                              <p className="text-xs text-slate-600 line-clamp-2">{item.instructions || item.title}</p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end">
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={handleSaveAndPublish}
+                className="min-h-[44px] w-full sm:w-auto justify-center inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-xs cursor-pointer disabled:opacity-50"
+              >
+                {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                {submitting ? 'Saving & Publishing...' : 'Save & Publish'}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Bottom Wizard Navigation */}
+        <div className="flex items-center justify-between gap-3 pt-2 px-3 sm:px-0">
           <button
             type="button"
-            disabled={activeSessionNumber <= 1 || !activeCourse}
-            onClick={() => setActiveSessionNumber((n) => Math.max(1, n - 1))}
-            className="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-40 text-xs font-bold text-[#0B2447] inline-flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed"
+            disabled={step === 1}
+            onClick={() => setStep((s) => Math.max(1, s - 1))}
+            className="min-h-[44px] min-w-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Previous Session</span>
+            <ArrowLeft className="w-4 h-4" /> Back
           </button>
-          <div className="flex items-center gap-2.5">
+
+          {step < 4 && (
             <button
               type="button"
-              disabled={submitting || !activeCourse}
-              onClick={() => saveCurrentSession(false)}
-              className="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-60 text-xs font-extrabold text-[#0B2447] cursor-pointer"
+              disabled={!canGoNext}
+              onClick={() => setStep((s) => Math.min(4, s + 1))}
+              className="min-h-[44px] min-w-0 inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             >
-              {submitting ? 'Saving...' : `Save Session ${activeSessionNumber}`}
+              Next <ArrowRight className="w-4 h-4" />
             </button>
-            <button
-              type="button"
-              disabled={submitting || !activeCourse}
-              onClick={() => saveCurrentSession(true)}
-              className="px-5 py-2 rounded-xl bg-[#0052CC] hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
-            >
-              <span>Save &amp; Next Session</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
+          )}
         </div>
-        )}
       </div>
-      )}
     </div>
   );
 }

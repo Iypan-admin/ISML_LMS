@@ -246,8 +246,7 @@ function LoginPageContent() {
           batchCode: 'BAT-SAMPLE-MRNG',
           portalRoute: '/dashboard',
         };
-        localStorage.setItem('isml_token', 'local_amer_student_token_2026');
-        localStorage.setItem('isml_user', JSON.stringify(amerStudent));
+        setTabSession('local_amer_student_token_2026', amerStudent);
         router.push(role.portal);
         return;
       }
@@ -262,8 +261,7 @@ function LoginPageContent() {
           studentRollNo: 'AMER-COL-STD-23',
           portalRoute: '/parent/dashboard',
         };
-        localStorage.setItem('isml_token', 'local_parent_token_2026');
-        localStorage.setItem('isml_user', JSON.stringify(parentUser));
+        setTabSession('local_parent_token_2026', parentUser);
         router.push(role.portal);
         return;
       }
@@ -278,8 +276,7 @@ function LoginPageContent() {
           primaryLanguage: 'French',
           portalRoute: '/tutor/dashboard',
         };
-        localStorage.setItem('isml_token', 'local_tutor_token_2026');
-        localStorage.setItem('isml_user', JSON.stringify(tutorUser));
+        setTabSession('local_tutor_token_2026', tutorUser);
         router.push(role.portal);
         return;
       }
@@ -292,8 +289,7 @@ function LoginPageContent() {
         role: role.id,
         portalRoute: role.portal,
       };
-      localStorage.setItem('isml_token', `local_token_${role.id}`);
-      localStorage.setItem('isml_user', JSON.stringify(adminUser));
+      setTabSession(`local_token_${role.id}`, adminUser);
       localStorage.setItem('isml_admin_user', JSON.stringify(adminUser));
       router.push(role.portal);
     }, 400);
@@ -380,8 +376,7 @@ function LoginPageContent() {
               batchCode: studentBatchCode,
               portalRoute: '/dashboard',
             };
-            localStorage.setItem('isml_token', `local_token_${studentRollNo}`);
-            localStorage.setItem('isml_user', JSON.stringify(amerStudent));
+            setTabSession(`local_token_${studentRollNo}`, amerStudent);
             setSuccessMessage(`Verified! Welcome ${studentName}. Redirecting to Student Portal...`);
             setTimeout(() => router.push('/dashboard'), 400);
             return;
@@ -398,8 +393,7 @@ function LoginPageContent() {
               institutionName: 'The American College',
               portalRoute: '/parent/dashboard',
             };
-            localStorage.setItem('isml_token', 'local_parent_token_2026');
-            localStorage.setItem('isml_user', JSON.stringify(parentUser));
+            setTabSession('local_parent_token_2026', parentUser);
             setSuccessMessage('Verified! Welcome Dr. S. Sundararajan. Redirecting to Parent Portal...');
             setTimeout(() => router.push('/parent/dashboard'), 400);
             return;
@@ -414,8 +408,7 @@ function LoginPageContent() {
               designation: 'Foreign Language Faculty & Master Trainer',
               portalRoute: '/tutor/dashboard',
             };
-            localStorage.setItem('isml_token', 'local_joy_tutor_token_2026');
-            localStorage.setItem('isml_user', JSON.stringify(tutorUser));
+            setTabSession('local_joy_tutor_token_2026', tutorUser);
             setSuccessMessage('Verified! Welcome Master Trainer Joy JK. Redirecting to Tutor Portal...');
             setTimeout(() => router.push('/tutor/dashboard'), 400);
             return;
@@ -429,8 +422,7 @@ function LoginPageContent() {
             role: verifyJson.user?.role || matchedRole?.id || 'SUPER_ADMIN',
             portalRoute: targetPortal,
           };
-          localStorage.setItem('isml_token', `token_${Date.now()}`);
-          localStorage.setItem('isml_user', JSON.stringify(adminUser));
+          setTabSession(`token_${Date.now()}`, adminUser);
           localStorage.setItem('isml_admin_user', JSON.stringify(adminUser));
           setSuccessMessage(`Verified! Redirecting to ${adminUser.name} Portal...`);
           setTimeout(() => router.push(targetPortal), 400);
@@ -516,115 +508,198 @@ function LoginPageContent() {
   const currentRoleObj = platformRoles.find((r) => r.id === selectedRole) || null;
 
   return (
-    <div 
-      className="min-h-screen w-full bg-[#F4F6F9] text-slate-800 flex flex-col justify-between items-center px-4 py-8 relative overflow-x-hidden font-sans"
-    >
-      {/* Soft Ambient Background Elements */}
-      <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="absolute -top-32 -left-32 w-[600px] h-[600px] rounded-full bg-blue-100/70 blur-3xl" />
-        <div className="absolute -bottom-32 -right-32 w-[600px] h-[600px] rounded-full bg-indigo-100/60 blur-3xl" />
-      </div>
+    <div className="min-h-screen w-full bg-[#FFFDF7] text-[#0B1B3D] flex flex-col font-sans relative overflow-x-hidden">
+      {/* Subtle Pastel Background Accents */}
+      <div className="pointer-events-none fixed -top-24 -left-24 w-80 h-80 rounded-full bg-[#FEF3C7]/70 blur-3xl" />
+      <div className="pointer-events-none fixed top-1/3 -right-24 w-80 h-80 rounded-full bg-[#EDE9FE]/70 blur-3xl" />
+      <div className="pointer-events-none fixed -bottom-24 left-1/4 w-72 h-72 rounded-full bg-[#DCFCE7]/60 blur-3xl" />
 
-      {/* Top Header Minimal Badge */}
-      <header className="relative z-10 pt-2 shrink-0">
-        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/90 backdrop-blur-md border border-slate-200/80 text-xs font-semibold text-blue-700 shadow-xs">
-          <ShieldCheck className="w-4 h-4 text-blue-600" />
-          <span>AiYpan College & School Multi-Portal SSO</span>
+      {/* Top Navigation Bar */}
+      <header className="relative z-10 w-full border-b-2 border-[#0B1B3D] bg-[#FFFDF7]/95 backdrop-blur-sm">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 h-16 sm:h-20 flex items-center justify-between gap-4">
+          <Link href="/" className="flex items-center gap-3 group">
+            <div className="relative w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-white border-2 border-[#0B1B3D] shadow-[3px_3px_0px_#0B1B3D] p-1 group-hover:translate-x-[1px] group-hover:translate-y-[1px] group-hover:shadow-[2px_2px_0px_#0B1B3D] transition-all">
+              <Image src="/logo.png" alt="AiYpan Logo" fill unoptimized className="object-contain p-1" priority />
+            </div>
+            <div>
+              <p className="text-lg sm:text-xl font-black tracking-tight text-[#0B1B3D] leading-none">AiYpan</p>
+              <p className="text-[11px] font-bold text-[#0B1B3D]/70 mt-0.5">Learning Management System</p>
+            </div>
+          </Link>
+
+          <div className="flex items-center gap-3">
+            <span className="hidden sm:inline-block text-xs font-bold text-[#0B1B3D]/75">
+              New retail student?
+            </span>
+            <Link
+              href="/register"
+              className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-extrabold px-4 py-2 rounded-xl bg-[#FEF3C7] text-[#0B1B3D] border-2 border-[#0B1B3D] shadow-[3px_3px_0px_#0B1B3D] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[1px_1px_0px_#0B1B3D] transition-all"
+            >
+              Create Account
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
         </div>
       </header>
 
-      {/* Centered Single-Column Login Form */}
-      <main className="relative z-10 w-full max-w-md mx-auto px-4 sm:px-6 my-auto py-6 sm:py-10">
-          <div className="bg-white/95 backdrop-blur-xl border border-slate-200/80 rounded-3xl p-6 sm:p-8 shadow-[0_20px_50px_-12px_rgba(15,23,42,0.12)] ring-1 ring-slate-900/5 space-y-6">
-            {/* Brand Header */}
-            <div className="text-center space-y-2">
-              <div className="relative w-14 h-14 mx-auto mb-2 rounded-2xl bg-slate-50 border border-slate-100 p-2 shadow-xs">
-                <Image src="/logo.png" alt="AiYpan Logo" fill className="object-contain p-1.5" priority />
+      {/* Main Content */}
+      <div className="relative z-10 flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-10 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-center">
+        {/* Left Hero & Pastel Feature Cards */}
+        <aside className="order-2 lg:order-1 lg:col-span-6 space-y-5">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#FFE4EC] border-2 border-[#0B1B3D] shadow-[3px_3px_0px_#0B1B3D] text-xs font-extrabold text-[#0B1B3D]">
+            <Sparkles className="w-3.5 h-3.5 text-[#0B1B3D]" />
+            AiYpan Multi-Portal SSO
+          </div>
+
+          <div className="space-y-3">
+            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-[1.1] text-[#0B1B3D]">
+              Welcome Back to <span className="inline-block bg-[#FEF3C7] px-2.5 py-0.5 rounded-xl border-2 border-[#0B1B3D] shadow-[3px_3px_0px_#0B1B3D]">AiYpan</span>
+            </h1>
+            <p className="text-sm sm:text-base font-medium text-[#0B1B3D]/80 leading-relaxed max-w-xl">
+              Access your live classes, interactive LSRW labs, batch schedules, and academic progress from one unified portal.
+            </p>
+          </div>
+
+          {/* 4 Pastel Feature Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+            <div className="p-4 rounded-2xl bg-[#FEF3C7] border-2 border-[#0B1B3D] shadow-[4px_4px_0px_#0B1B3D] flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-white border-2 border-[#0B1B3D] flex items-center justify-center shrink-0">
+                <GraduationCap className="w-5 h-5 text-[#0B1B3D]" />
               </div>
-              <h2 className="text-2xl sm:text-[26px] font-black text-slate-900 tracking-tight">
+              <div>
+                <p className="text-sm font-extrabold text-[#0B1B3D]">Student &amp; Faculty Hub</p>
+                <p className="text-xs font-medium text-[#0B1B3D]/80 mt-0.5">Seamless access for learners, tutors, and academic teams.</p>
+              </div>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-[#DCFCE7] border-2 border-[#0B1B3D] shadow-[4px_4px_0px_#0B1B3D] flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-white border-2 border-[#0B1B3D] flex items-center justify-center shrink-0">
+                <ShieldCheck className="w-5 h-5 text-[#0B1B3D]" />
+              </div>
+              <div>
+                <p className="text-sm font-extrabold text-[#0B1B3D]">Secure Role Access</p>
+                <p className="text-xs font-medium text-[#0B1B3D]/80 mt-0.5">Encrypted authentication with instant portal routing.</p>
+              </div>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-[#EDE9FE] border-2 border-[#0B1B3D] shadow-[4px_4px_0px_#0B1B3D] flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-white border-2 border-[#0B1B3D] flex items-center justify-center shrink-0">
+                <BookOpen className="w-5 h-5 text-[#0B1B3D]" />
+              </div>
+              <div>
+                <p className="text-sm font-extrabold text-[#0B1B3D]">Interactive LSRW Labs</p>
+                <p className="text-xs font-medium text-[#0B1B3D]/80 mt-0.5">Practice listening, speaking, reading &amp; writing daily.</p>
+              </div>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-[#FFE4EC] border-2 border-[#0B1B3D] shadow-[4px_4px_0px_#0B1B3D] flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-white border-2 border-[#0B1B3D] flex items-center justify-center shrink-0">
+                <Zap className="w-5 h-5 text-[#0B1B3D]" />
+              </div>
+              <div>
+                <p className="text-sm font-extrabold text-[#0B1B3D]">Live Batch Tracking</p>
+                <p className="text-xs font-medium text-[#0B1B3D]/80 mt-0.5">Real-time timetables, attendance &amp; progress insights.</p>
+              </div>
+            </div>
+          </div>
+        </aside>
+
+        {/* Right Login Card */}
+        <main className="order-1 lg:order-2 lg:col-span-6 flex flex-col items-center justify-center w-full">
+          <div className="w-full max-w-md bg-[#FFFFFF] border-2 border-[#0B1B3D] rounded-3xl p-6 sm:p-7 shadow-[6px_6px_0px_#0B1B3D] space-y-5">
+            {/* Brand Header */}
+            <div className="space-y-1.5">
+              <span className="inline-block text-xs font-extrabold uppercase tracking-wider text-[#0B1B3D] bg-[#EDE9FE] border-2 border-[#0B1B3D] px-3 py-1 rounded-full mb-1.5">
+                Portal Sign In
+              </span>
+              <h2 className="text-2xl sm:text-3xl font-black text-[#0B1B3D] tracking-tight">
                 Sign In to Your Account
               </h2>
-              <p className="text-xs sm:text-[13px] text-slate-500 font-medium max-w-xs mx-auto">
-                Enter your email and password to continue
+              <p className="text-sm font-medium text-[#0B1B3D]/70">
+                Enter your email and password to continue to AiYpan.
               </p>
             </div>
 
             {/* Error Banner */}
             {errorMessage && (
-              <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-2xl flex items-start gap-2.5 text-xs text-rose-700 animate-in fade-in">
-                <AlertCircle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
-                <div className="flex-1 font-medium leading-relaxed">{errorMessage}</div>
+              <div className="p-3.5 bg-[#FFE4EC] border-2 border-[#0B1B3D] shadow-[3px_3px_0px_#0B1B3D] rounded-2xl flex items-start gap-2.5 text-xs text-[#0B1B3D]">
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                <div className="flex-1 font-bold leading-relaxed">{errorMessage}</div>
               </div>
             )}
 
             {/* Success Banner */}
             {successMessage && (
-              <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-start gap-2.5 text-xs text-emerald-800 animate-in fade-in">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                <div className="flex-1 font-medium leading-relaxed">{successMessage}</div>
+              <div className="p-3.5 bg-[#DCFCE7] border-2 border-[#0B1B3D] shadow-[3px_3px_0px_#0B1B3D] rounded-2xl flex items-start gap-2.5 text-xs text-[#0B1B3D]">
+                <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+                <div className="flex-1 font-bold leading-relaxed">{successMessage}</div>
               </div>
             )}
 
             {/* Form */}
             <form onSubmit={handleSubmit} className="space-y-4">
-              {/* Email / Login ID Input */}
-              <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-slate-700">
-                  Email / Login ID
-                </label>
-                <div className="relative flex items-center group">
-                  <User className="w-4 h-4 text-slate-400 group-focus-within:text-blue-600 transition-colors absolute left-3.5 pointer-events-none" />
-                  <input
-                    type="text"
-                    value={studentId}
-                    onChange={(e) => setStudentId(e.target.value)}
-                    required
-                    placeholder="name@isml.edu"
-                    className="w-full bg-slate-50/80 border border-slate-200 rounded-xl pl-10 pr-4 py-3 text-sm text-slate-900 placeholder-slate-400 outline-none focus:bg-white focus:border-blue-600 focus:ring-4 focus:ring-blue-500/10 transition-all font-medium"
-                  />
-                </div>
-              </div>
-
-              {/* Password Input */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <label className="block text-xs font-bold text-slate-700">
-                    Password
+              <div className="rounded-2xl bg-[#FFFDF7] border-2 border-[#0B1B3D] p-4 sm:p-5 space-y-4">
+                {/* Email / Login ID Input */}
+                <div className="space-y-1.5">
+                  <label className="block text-sm font-extrabold text-[#0B1B3D]">
+                    Email / Login ID
                   </label>
-                  <span className="text-[10px] text-blue-600 font-mono font-semibold truncate">
-                    {currentRoleObj ? `Default: ${currentRoleObj.defaultPwd}` : 'Enter your password'}
-                  </span>
+                  <div className="relative flex items-center group">
+                    <User className="w-4 h-4 text-[#0B1B3D] transition-colors absolute left-3.5 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={studentId}
+                      onChange={(e) => setStudentId(e.target.value)}
+                      required
+                      placeholder="you@example.com"
+                      className="w-full h-11 bg-white border-2 border-[#0B1B3D] rounded-xl pl-10 pr-4 text-sm text-[#0B1B3D] placeholder-[#0B1B3D]/40 outline-none focus:bg-[#FEF3C7]/30 focus:shadow-[3px_3px_0px_#0B1B3D] transition-all font-semibold"
+                    />
+                  </div>
                 </div>
-                <div className="relative flex items-center group">
-                  <Lock className="w-4 h-4 text-slate-400 group-focus-within:text-blue-600 transition-colors absolute left-3.5 pointer-events-none" />
-                  <input
-                    type={showPwd ? 'text' : 'password'}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    required
-                    placeholder="••••••••"
-                    className="w-full bg-slate-50/80 border border-slate-200 rounded-xl pl-10 pr-11 py-3 text-sm text-slate-900 placeholder-slate-400 outline-none focus:bg-white focus:border-blue-600 focus:ring-4 focus:ring-blue-500/10 transition-all font-mono"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPwd(!showPwd)}
-                    className="absolute right-3 text-slate-400 hover:text-slate-600 cursor-pointer"
-                  >
-                    {showPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
+
+                {/* Password Input */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="block text-sm font-extrabold text-[#0B1B3D]">
+                      Password
+                    </label>
+                    {currentRoleObj && (
+                      <span className="text-[11px] text-[#0B1B3D] bg-[#FEF3C7] border border-[#0B1B3D] px-2 py-0.5 rounded-md font-mono font-bold truncate">
+                        Default: {currentRoleObj.defaultPwd}
+                      </span>
+                    )}
+                  </div>
+                  <div className="relative flex items-center group">
+                    <Lock className="w-4 h-4 text-[#0B1B3D] transition-colors absolute left-3.5 pointer-events-none" />
+                    <input
+                      type={showPwd ? 'text' : 'password'}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      required
+                      placeholder="••••••••"
+                      className="w-full h-11 bg-white border-2 border-[#0B1B3D] rounded-xl pl-10 pr-11 text-sm text-[#0B1B3D] placeholder-[#0B1B3D]/40 outline-none focus:bg-[#FEF3C7]/30 focus:shadow-[3px_3px_0px_#0B1B3D] transition-all font-mono font-semibold"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPwd(!showPwd)}
+                      className="absolute right-3 text-[#0B1B3D]/70 hover:text-[#0B1B3D] cursor-pointer"
+                    >
+                      {showPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
                 </div>
               </div>
 
               {/* Remember Me */}
-              <div className="flex items-center justify-between text-xs text-slate-600">
+              <div className="flex items-center justify-between text-xs text-[#0B1B3D] px-1">
                 <label className="flex items-center gap-2 cursor-pointer select-none">
                   <input
                     type="checkbox"
                     checked={rememberMe}
                     onChange={(e) => setRememberMe(e.target.checked)}
-                    className="w-4 h-4 rounded bg-white border-slate-300 text-blue-600 focus:ring-0 cursor-pointer"
+                    className="w-4 h-4 rounded bg-white border-2 border-[#0B1B3D] accent-[#FF9500] cursor-pointer"
                   />
-                  <span className="font-medium">Keep me signed in</span>
+                  <span className="font-bold">Keep me signed in</span>
                 </label>
               </div>
 
@@ -632,40 +707,39 @@ function LoginPageContent() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold text-sm shadow-md hover:from-blue-700 hover:to-indigo-700 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                className="w-full h-11 px-5 rounded-xl bg-[#FF9500] hover:bg-[#F59E0B] text-[#0B1B3D] font-black text-sm border-2 border-[#0B1B3D] shadow-[4px_4px_0px_#0B1B3D] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[2px_2px_0px_#0B1B3D] active:translate-x-[4px] active:translate-y-[4px] active:shadow-none transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
               >
                 {loading ? (
                   <span>Authenticating...</span>
                 ) : (
                   <>
                     <span>{currentRoleObj ? `Sign In to ${currentRoleObj.name}` : 'Sign In'}</span>
-                    <ArrowRight className="w-4 h-4" />
+                    <ArrowRight className="w-4 h-4 stroke-[2.5]" />
                   </>
                 )}
               </button>
 
               {/* Direct Link to Registration */}
-              <div className="pt-2 text-center border-t border-slate-100 flex items-center justify-center gap-1.5 text-xs text-slate-500 font-medium">
-                <span>New student or institution?</span>
+              <div className="pt-3 text-center border-t-2 border-[#0B1B3D]/10 flex items-center justify-center gap-1.5 text-xs text-[#0B1B3D]/75 font-semibold">
+                <span>New retail student?</span>
                 <Link
                   href="/register"
-                  className="font-bold text-blue-600 hover:text-blue-700 hover:underline cursor-pointer"
+                  className="font-extrabold text-[#0B1B3D] underline decoration-2 decoration-[#FF9500] underline-offset-4 hover:text-[#FF9500] cursor-pointer"
                 >
-                  Sign Up / Register Here →
+                  Create Student Account →
                 </Link>
               </div>
             </form>
           </div>
 
-      </main>
-
-      {/* Footer */}
-      <footer className="relative z-10 text-center text-[11px] text-slate-500 pt-4">
-        © 2026 AiYpan Education Systems. All rights reserved.
-      </footer>
+          <footer className="text-center text-xs font-bold text-[#0B1B3D]/60 pt-6">
+            © 2026 AiYpan. All rights reserved.
+          </footer>
+        </main>
+      </div>
     </div>
   );
 }
 
 
-export default function LoginPage() { return <Suspense fallback={<div className="p-8 text-center text-white">Loading...</div>}><LoginPageContent /></Suspense>; }
+export default function LoginPage() { return <Suspense fallback={<div className="min-h-screen bg-[#FFFDF7] p-8 text-center text-[#0B1B3D] font-bold">Loading...</div>}><LoginPageContent /></Suspense>; }

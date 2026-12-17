@@ -32,6 +32,7 @@ import {
 import Breadcrumbs from '@/components/common/Breadcrumbs';
 import { useToast } from '@/context/ToastContext';
 import { initiateRazorpayPayment } from '@/lib/razorpayClient';
+import { getTabToken } from '@/lib/tabSession';
 import StatusBadge from '@/components/common/StatusBadge';
 
 export default function StudentFeesPage() {
@@ -41,10 +42,13 @@ export default function StudentFeesPage() {
     rollNo: '',
     name: 'Student',
     email: '',
-    collegeName: 'The American College',
-    courseName: 'Sample Course',
-    batchName: 'Morning Batch',
+    collegeName: '',
+    courseName: '',
+    batchName: '',
   });
+
+  const [isRetail, setIsRetail] = useState(false);
+  const [retailFeePaid, setRetailFeePaid] = useState(false);
 
   const [allCourses, setAllCourses] = useState<any[]>([]);
   const [selectedCourseId, setSelectedCourseId] = useState<string>('');
@@ -59,7 +63,8 @@ export default function StudentFeesPage() {
     let roll = '';
     let sId = '';
     let sName = '';
-    let sCourse = 'Sample Course';
+    let sCourse = '';
+    let sCollege = '';
 
     try {
       const stored = localStorage.getItem('isml_user') || localStorage.getItem('isml_student_profile');
@@ -68,28 +73,65 @@ export default function StudentFeesPage() {
         roll = u.rollNo || u.studentId || '';
         sId = u.id || u.studentId || '';
         sName = u.name || 'Student';
-        sCourse = u.enrolledCourseName || u.courseName || 'Sample Course';
+        sCourse = u.enrolledCourseName || u.courseName || '';
+        sCollege = u.campusName || u.tenantName || u.collegeName || '';
 
         setStudent({
           id: sId,
           rollNo: roll,
           name: sName,
-          email: u.email || 'student@AiYpan.edu',
-          collegeName: u.campusName || u.tenantName || u.collegeName || 'The American College',
+          email: u.email || '',
+          collegeName: sCollege,
           courseName: sCourse,
-          batchName: u.batchName || 'Morning Batch',
+          batchName: u.batchName || '',
         });
       }
     } catch {}
 
-    // 2. Fetch all courses and student fee ledgers
+    // 2. Fetch retail status, all courses, and student fee ledgers
+    const token = getTabToken();
+    const authHeaders: HeadersInit = token ? { Authorization: `Bearer ${token}` } : {};
+
     Promise.all([
-      fetch('/api/portals/courses').then((r) => r.json()).catch(() => ({ data: [] })),
-      fetch('/api/portals/student-fees').then((r) => r.json()).catch(() => ({ data: [] }))
-    ]).then(([coursesRes, feesRes]) => {
+      fetch('/api/portals/retail-status', { cache: 'no-store', headers: authHeaders }).then((r) => (r.ok ? r.json() : ({} as any))).catch(() => ({} as any)),
+      fetch('/api/portals/courses', { cache: 'no-store', headers: authHeaders }).then((r) => (r.ok ? r.json() : { data: [] })).catch(() => ({ data: [] })),
+      fetch('/api/portals/public/retail-catalog', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : { courses: [] })).catch(() => ({ courses: [] })),
+      fetch('/api/portals/student-fees', { cache: 'no-store', headers: authHeaders }).then((r) => (r.ok ? r.json() : { data: [] })).catch(() => ({ data: [] }))
+    ]).then(([retailRes, coursesRes, catalogRes, feesRes]) => {
       setLoading(false);
-      const coursesList = coursesRes?.data || [];
-      const feesList = feesRes?.data || [];
+      const retailData = retailRes?.data || retailRes || {};
+      const retailFlag = Boolean(retailData?.isRetail);
+      const rFeePaid = Boolean(retailData?.feePaid);
+      setIsRetail(retailFlag);
+      setRetailFeePaid(rFeePaid);
+
+      if (retailFlag) {
+        setStudent((prev: any) => ({ ...prev, collegeName: 'AiYpan Retail' }));
+      }
+
+      const catalogCourses = Array.isArray(catalogRes?.data?.courses)
+        ? catalogRes.data.courses
+        : Array.isArray(catalogRes?.courses)
+        ? catalogRes.courses
+        : [];
+      const apiCourses = Array.isArray(coursesRes?.data)
+        ? coursesRes.data
+        : Array.isArray(coursesRes?.data?.courses)
+        ? coursesRes.data.courses
+        : Array.isArray(coursesRes?.courses)
+        ? coursesRes.courses
+        : [];
+      const rawCourses = apiCourses.length > 0 ? apiCourses : catalogCourses;
+      const enrolledCourse = retailData?.enrolledCourse;
+      const coursesList =
+        rawCourses.length > 0
+          ? enrolledCourse && !rawCourses.some((c: any) => c.id === enrolledCourse.id)
+            ? [{ ...enrolledCourse, displayName: enrolledCourse.name }, ...rawCourses]
+            : rawCourses
+          : enrolledCourse
+          ? [{ ...enrolledCourse, displayName: enrolledCourse.name }]
+          : [];
+      const feesList = Array.isArray(feesRes?.data) ? feesRes.data : [];
 
       setAllCourses(coursesList);
       setFeeRecords(feesList);
@@ -104,12 +146,14 @@ export default function StudentFeesPage() {
 
       // Default selected course
       const initialCourse = coursesList.find((c: any) => 
-        c.name?.toLowerCase().trim() === sCourse.toLowerCase().trim() ||
-        c.displayName?.toLowerCase().trim() === sCourse.toLowerCase().trim()
+        sCourse && (
+          c.name?.toLowerCase().trim() === sCourse.toLowerCase().trim() ||
+          c.displayName?.toLowerCase().trim() === sCourse.toLowerCase().trim()
+        )
       ) || coursesList[0] || {
         id: 'crs-default',
-        name: sCourse,
-        displayName: sCourse,
+        name: sCourse || 'Enrolled Course',
+        displayName: sCourse || 'Enrolled Course',
         courseFee: 0,
         duration: '80 Hours'
       };
@@ -125,23 +169,24 @@ export default function StudentFeesPage() {
       if (matchedLedger) {
         setActiveLedger(matchedLedger);
       } else {
+        const fee = Number(initialCourse.courseFee || 0);
         // Fallback default ledger
         setActiveLedger({
-          rollNo: roll || 'AMER-2026-918',
-          name: sName || 'jk',
-          collegeName: student.collegeName || 'The American College',
+          rollNo: roll || '',
+          name: sName || 'Student',
+          collegeName: retailFlag ? 'AiYpan Retail' : sCollege,
           program: initialCourse.displayName || initialCourse.name,
-          totalFees: initialCourse.courseFee || 0,
-          paidAmount: 0,
-          outstandingBalance: initialCourse.courseFee || 0,
-          paymentStatus: 'UNPAID',
+          totalFees: fee,
+          paidAmount: rFeePaid ? fee : 0,
+          outstandingBalance: rFeePaid ? 0 : fee,
+          paymentStatus: rFeePaid ? 'PAID' : 'UNPAID',
           installments: [
             {
               number: 1,
               title: 'Full Program Tuition & Lifetime Lab Access Fee',
-              amount: initialCourse.courseFee || 0,
+              amount: fee,
               dueDate: new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0],
-              status: 'UNPAID',
+              status: rFeePaid ? 'PAID' : 'UNPAID',
             },
           ],
         });
@@ -164,22 +209,23 @@ export default function StudentFeesPage() {
     if (matchedLedger) {
       setActiveLedger(matchedLedger);
     } else {
+      const fee = Number(course.courseFee || 0);
       setActiveLedger({
-        rollNo: student.rollNo || 'AMER-2026-918',
+        rollNo: student.rollNo || '',
         name: student.name || 'Student',
-        collegeName: student.collegeName || 'The American College',
+        collegeName: isRetail ? 'AiYpan Retail' : (student.collegeName || ''),
         program: course.displayName || course.name,
-        totalFees: course.courseFee || 0,
-        paidAmount: 0,
-        outstandingBalance: course.courseFee || 0,
-        paymentStatus: 'UNPAID',
+        totalFees: fee,
+        paidAmount: retailFeePaid ? fee : 0,
+        outstandingBalance: retailFeePaid ? 0 : fee,
+        paymentStatus: retailFeePaid ? 'PAID' : 'UNPAID',
         installments: [
           {
             number: 1,
             title: 'Full Program Tuition & Lifetime Lab Access Fee',
-            amount: course.courseFee || 0,
+            amount: fee,
             dueDate: new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0],
-            status: 'UNPAID',
+            status: retailFeePaid ? 'PAID' : 'UNPAID',
           },
         ],
       });
@@ -189,7 +235,8 @@ export default function StudentFeesPage() {
   const totalFee = activeLedger?.totalFees || 0;
   const paidAmt = activeLedger?.paidAmount || 0;
   const pendingAmt = Math.max(0, totalFee - paidAmt);
-  const isPaid = pendingAmt === 0 || activeLedger?.paymentStatus === 'PAID';
+  const isPaid = retailFeePaid || (activeLedger?.paymentStatus === 'PAID' && totalFee > 0 && pendingAmt === 0);
+  const settledPercent = totalFee > 0 ? Math.round((paidAmt / totalFee) * 100) : 0;
 
   const handlePayNow = () => {
     if (isPaid || pendingAmt <= 0) {
@@ -212,20 +259,39 @@ export default function StudentFeesPage() {
         setReceiptOverride(receipt.receiptNo);
 
         // Notify server API
-        await fetch('/api/portals/student-fees', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'PAY_FEE',
-            studentId: student.id,
-            rollNo: student.rollNo,
-            studentName: student.name,
-            studentEmail: student.email,
-            amountPaid: pendingAmt,
-            receiptNo: receipt.receiptNo,
-            paymentRefId: receipt.transactionRef || receipt.paymentId,
-          }),
-        }).catch(() => {});
+        const token = getTabToken();
+        const authHeaders: HeadersInit = {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        };
+
+        await Promise.all([
+          fetch('/api/portals/student-fees', {
+            method: 'POST',
+            headers: authHeaders,
+            body: JSON.stringify({
+              action: 'PAY_FEE',
+              studentId: student.id,
+              rollNo: student.rollNo,
+              studentName: student.name,
+              studentEmail: student.email,
+              amountPaid: pendingAmt,
+              receiptNo: receipt.receiptNo,
+              paymentRefId: receipt.transactionRef || receipt.paymentId,
+            }),
+          }).catch(() => {}),
+          fetch('/api/portals/retail-fee-paid', {
+            method: 'POST',
+            headers: authHeaders,
+            body: JSON.stringify({
+              amountPaid: pendingAmt,
+              receiptNo: receipt.receiptNo,
+              paymentRefId: receipt.transactionRef || receipt.paymentId,
+            }),
+          }).catch(() => {}),
+        ]);
+
+        setRetailFeePaid(true);
 
         // Update local state
         setActiveLedger((prev: any) => ({
@@ -262,30 +328,30 @@ export default function StudentFeesPage() {
       {/* ─── Breadcrumb ─── */}
       <Breadcrumbs items={[{ label: 'Dashboard', href: '/dashboard' }, { label: 'Tuition Fees' }]} />
 
-      {/* ─── Top Enterprise Banner ─── */}
-      <div className="bg-white p-4 sm:p-6 rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div className="flex items-center gap-3.5">
+      {/* ─── Top Clean Banner ─── */}
+      <div className="bg-gradient-to-r from-blue-50/80 via-white to-indigo-50/70 p-5 sm:p-6 rounded-2xl sm:rounded-3xl border border-blue-200/70 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div className="flex items-center gap-4">
           <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 border shadow-xs ${
-            isPaid ? 'bg-emerald-50 text-emerald-600 border-emerald-200' : 'bg-blue-50 text-blue-600 border-blue-200'
+            isPaid ? 'bg-emerald-50 text-emerald-600 border-emerald-200' : 'bg-blue-600 text-white border-blue-600'
           }`}>
             <Wallet className="w-6 h-6" />
           </div>
           <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-base sm:text-lg font-black text-slate-900 tracking-tight">
-                Student Tuition Fee Ledger
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <h1 className="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">
+                Fees &amp; Plan
               </h1>
               <StatusBadge status={isPaid ? 'PAID' : activeLedger?.paymentStatus || 'UNPAID'} />
             </div>
-            <p className="text-xs text-slate-500 mt-0.5 font-medium">
-              Roll No: <span className="font-mono font-bold text-slate-800">{student.rollNo || 'AMER-2026-918'}</span> • {student.collegeName}
+            <p className="text-xs sm:text-sm text-slate-500 mt-0.5 font-medium">
+              {student.name || 'Student'} • <span className="text-slate-700 font-semibold">AiYpan</span>
             </p>
           </div>
         </div>
 
-        <div>
+        <div className="w-full md:w-auto">
           {isPaid ? (
-            <div className="px-4 py-2 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-bold flex items-center gap-2">
+            <div className="px-4 py-2.5 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-bold flex items-center justify-center md:justify-start gap-2">
               <CheckCircle2 className="w-4 h-4 text-emerald-600" />
               <span>Full Access Unlocked (Zero Dues)</span>
             </div>
@@ -293,10 +359,10 @@ export default function StudentFeesPage() {
             <button
               onClick={handlePayNow}
               disabled={isProcessing}
-              className="px-6 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl text-xs font-black shadow-sm shadow-blue-500/20 transition-all active:scale-95 flex items-center gap-2 cursor-pointer disabled:opacity-50"
+              className="w-full md:w-auto px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl text-xs sm:text-sm font-bold shadow-md shadow-blue-500/20 transition-all active:scale-95 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
             >
               <CreditCard className="w-4 h-4" />
-              <span>{isProcessing ? 'Processing...' : `Pay Course Tuition Fee (₹${pendingAmt.toLocaleString()})`}</span>
+              <span>{isProcessing ? 'Processing...' : `Pay Course Fee (₹${pendingAmt.toLocaleString()})`}</span>
             </button>
           )}
         </div>
@@ -372,7 +438,7 @@ export default function StudentFeesPage() {
               <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
                 isPaid ? 'bg-emerald-100 text-emerald-800' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
               }`}>
-                {Math.round((paidAmt / totalFee) * 100)}% Settled
+                {settledPercent}% Settled
               </span>
             </div>
             <span className="text-xl sm:text-2xl font-black text-emerald-700 font-mono mt-1 block">
@@ -430,7 +496,7 @@ export default function StudentFeesPage() {
             <p className="text-[11px] text-slate-500 font-medium">Direct single payment • Official verified finance records • Instant lifetime certification access.</p>
           </div>
           <span className="text-[11px] font-mono text-slate-400 bg-slate-100 px-2.5 py-1 rounded-lg self-start sm:self-auto">
-            10.0 Hours Free Pass Policy
+            Standard Tuition Policy
           </span>
         </div>
 
@@ -441,7 +507,7 @@ export default function StudentFeesPage() {
               <StatusBadge status={isPaid ? 'PAID' : 'UNPAID'} />
             </div>
             <p className="text-[11px] text-slate-500 font-medium">
-              Due Date: <span className="font-mono text-slate-700">Upon 10 Hours Free Access Expiry</span>
+              Due Date: <span className="font-mono text-slate-700">Immediate Enrollment</span>
               {receiptOverride && <span className="text-emerald-700 ml-2 font-mono font-bold">• Receipt: #{receiptOverride}</span>}
             </p>
           </div>

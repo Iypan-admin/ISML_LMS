@@ -6,7 +6,8 @@
 
 "use client";
 
-import React, { createContext, useContext, useState, useMemo, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useMemo, useEffect, useLayoutEffect, useCallback } from 'react';
+import { getTabUser } from '@/lib/tabSession';
 import {
   FacultyMember,
   FacultyAllocationItem,
@@ -43,16 +44,22 @@ export function TutorProvider({ children }: { children: React.ReactNode }) {
   const [allAllocations, setAllAllocations] = useState<FacultyAllocationItem[]>([]);
   const [isMounted, setIsMounted] = useState(false);
 
-  // 1. Initial Load: Check logged in user from localStorage
-  useEffect(() => {
+  // 1. Hydrate from localStorage cache + tab user synchronously before paint (0ms)
+  useLayoutEffect(() => {
+    try {
+      const cached = localStorage.getItem('isml_tutor_allocations_cache');
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setAllAllocations(parsed);
+        }
+      }
+    } catch {}
     setIsMounted(true);
     try {
-      const stored = localStorage.getItem('isml_user');
-      if (stored) {
-        const u = JSON.parse(stored);
-        if (u && u.id) {
-          setActiveFacultyId(u.id);
-        }
+      const u = getTabUser();
+      if (u && u.id) {
+        setActiveFacultyId(u.id);
       }
     } catch {}
   }, []);
@@ -64,7 +71,32 @@ export function TutorProvider({ children }: { children: React.ReactNode }) {
         const facs: FacultyMember[] = json.data || [];
         const allocs: FacultyAllocationItem[] = json.allocations || [];
         setFacultyList(facs);
-        setAllAllocations(allocs);
+        if (allocs.length > 0) {
+          setAllAllocations(allocs);
+          try { localStorage.setItem('isml_tutor_allocations_cache', JSON.stringify(allocs)); } catch {}
+        } else {
+          fastFetch('/api/portals/batches', (bJson) => {
+            const batchesList = Array.isArray(bJson?.data) ? bJson.data : [];
+            if (batchesList.length > 0) {
+              const u = getTabUser();
+              const mapped: FacultyAllocationItem[] = batchesList.map((b: any) => ({
+                id: b.id,
+                batchId: b.id,
+                batchName: b.name || 'Batch',
+                courseName: b.courseName || b.course?.name || 'Course',
+                subjectName: b.courseName || b.course?.name || 'Course',
+                facultyId: u?.id || facs[0]?.id || '',
+                facultyName: u?.name || facs[0]?.name || 'Tutor',
+                facultyEmail: u?.email || facs[0]?.email || '',
+                tutorRole: 'LEAD_TRAINER',
+                studentCount: Number(b.studentsCount ?? b.enrolledStudentsCount ?? 0),
+                scheduleSlots: Array.isArray(b.scheduleSlots) ? b.scheduleSlots : [],
+              }));
+              setAllAllocations(mapped);
+              try { localStorage.setItem('isml_tutor_allocations_cache', JSON.stringify(mapped)); } catch {}
+            }
+          });
+        }
 
         // If no active faculty is set, or current id not in list, auto-select matching user
         setActiveFacultyId((prev) => {
@@ -72,9 +104,8 @@ export function TutorProvider({ children }: { children: React.ReactNode }) {
             return prev;
           }
           try {
-            const stored = localStorage.getItem('isml_user');
-            if (stored) {
-              const u = JSON.parse(stored);
+            const u = getTabUser();
+            if (u) {
               const found = facs.find((f) => f.id === u.id || f.email?.toLowerCase() === u.email?.toLowerCase());
               if (found) return found.id;
             }
@@ -117,11 +148,10 @@ export function TutorProvider({ children }: { children: React.ReactNode }) {
     const found = facultyList.find((f) => f.id === activeFacultyId);
     if (found) return found;
 
-    // Check if logged in user in localStorage
+    // Check if logged in user in tab session
     try {
-      const stored = localStorage.getItem('isml_user');
-      if (stored) {
-        const u = JSON.parse(stored);
+      const u = getTabUser();
+      if (u) {
         const fallback: FacultyMember = {
           id: u.id || 'fac-user',
           name: u.name || 'Tutor Faculty',

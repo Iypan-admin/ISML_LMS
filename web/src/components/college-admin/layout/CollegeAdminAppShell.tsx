@@ -136,7 +136,9 @@ export default function CollegeAdminAppShell({ children }: { children: React.Rea
         {/* Brand Header */}
         <div className="h-16 px-5 border-b border-slate-800 flex items-center justify-between">
           <Link href="/college-admin/dashboard" className="flex items-center gap-2.5">
-            <img src="/logo.png" alt="AiYpan" className="w-8 h-8 rounded-lg object-cover shrink-0" />
+            <div className="w-8 h-8 rounded-lg bg-white p-1 shadow-xs shrink-0 flex items-center justify-center">
+              <img src="/aiypan-icon.png" alt="AiYpan" className="w-full h-full object-contain" />
+            </div>
             <div>
               <div className="flex items-center gap-1.5">
                 <span className="font-black text-sm text-white tracking-tight">AiYpan</span>
@@ -147,22 +149,6 @@ export default function CollegeAdminAppShell({ children }: { children: React.Rea
               <p className="text-[10px] text-slate-400 leading-tight">Campus Management Console</p>
             </div>
           </Link>
-        </div>
-
-        {/* Active Campus Header */}
-        <div className="p-4 border-b border-slate-800 bg-slate-900/60">
-          <div className="flex items-center gap-2">
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1">
-              <Building2 className="w-3 h-3 text-blue-400" />
-              <span>Campus</span>
-            </span>
-            <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-              {activeCollege.code}
-            </span>
-          </div>
-          <p className="text-xs font-bold text-white mt-1 leading-snug line-clamp-2">
-            {activeCollege.name}
-          </p>
         </div>
 
         {/* Navigation Sections */}

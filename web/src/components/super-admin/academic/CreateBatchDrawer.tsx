@@ -104,6 +104,12 @@ export default function CreateBatchDrawer({
 
   const activePresetTimings = isSchoolMode ? SCHOOL_PRESET_TIMINGS : COLLEGE_PRESET_TIMINGS;
   const isEditMode = Boolean(editBatch);
+  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) setStep(1);
+  }, [isOpen]);
 
   // Form states
   const [name, setName] = useState('');
@@ -155,6 +161,7 @@ export default function CreateBatchDrawer({
   // Fetch real students matching institution / category
   useEffect(() => {
     if (!isOpen) return;
+    let cancelled = false;
     setLoadingStudents(true);
     const instParam = targetInstitutionId !== 'ALL' ? `?collegeId=${encodeURIComponent(targetInstitutionId)}` : '';
 
@@ -206,9 +213,11 @@ export default function CreateBatchDrawer({
           );
         }
 
+        if (cancelled) return;
         setAvailableStudents(list);
         setSelectedStudentIds(list.map((s: any) => s.id));
       } catch {
+        if (cancelled) return;
         try {
           const fallbackStudents = ([] as any[]);
           if (Array.isArray(fallbackStudents)) {
@@ -231,10 +240,11 @@ export default function CreateBatchDrawer({
           setSelectedStudentIds([]);
         }
       } finally {
-        setLoadingStudents(false);
+        if (!cancelled) setLoadingStudents(false);
       }
     };
     fetchStudents();
+    return () => { cancelled = true; };
   }, [isOpen, targetInstitutionId, instCategory]);
 
   // Fetch real faculty / tutors based on institution
@@ -455,8 +465,9 @@ export default function CreateBatchDrawer({
     );
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (step !== 4 || isSubmitting) return;
     if (!name.trim()) {
       showError('Please provide batch cohort title.');
       return;
@@ -548,6 +559,7 @@ export default function CreateBatchDrawer({
       id: newBatch.id,
       name: newBatch.name,
       code: newBatch.code,
+      tenantId: targetInstitutionId !== 'ALL' ? targetInstitutionId : newBatch.institutionId,
       institutionId: newBatch.institutionId,
       institutionName: newBatch.institutionName,
       programId: newBatch.programId,
@@ -645,13 +657,36 @@ export default function CreateBatchDrawer({
       }).catch(() => null);
     }
 
-    fetch('/api/portals/batches', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(batchPayload),
-    }).catch(() => null);
+    setIsSubmitting(true);
+    try {
+      const token = typeof window !== 'undefined'
+        ? (sessionStorage.getItem('isml_token') || localStorage.getItem('isml_token') || localStorage.getItem('token') || '')
+        : '';
+      const batchRes = await fetch('/api/portals/batches', {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify(batchPayload),
+      });
 
-    // 2. Submit approval request directly to Approval Center API (/api/portals/approvals)
+      if (!batchRes.ok) {
+        let errorMessage = `Failed to create batch cohort (HTTP ${batchRes.status}).`;
+        try {
+          const errData = await batchRes.json();
+          if (errData?.error || errData?.message) {
+            errorMessage = errData.error || errData.message;
+          }
+        } catch {
+          // ignore JSON parse failure
+        }
+        showError(errorMessage);
+        return;
+      }
+
+      // 2. Submit approval request directly to Approval Center API (/api/portals/approvals)
     const approvalPayload = {
       id: `REQ-BAT-${newBatch.id.slice(0, 8)}`,
       requestType: 'BATCH_CREATION',
@@ -719,47 +754,98 @@ export default function CreateBatchDrawer({
       console.warn('Could not dispatch notification:', e);
     }
 
-    onBatchCreated(newBatch);
-    showSuccess(`Batch cohort "${newBatch.name}" created in DRAFT and submitted to Super Admin for approval.`);
-    onClose();
+      await Promise.resolve(onBatchCreated(newBatch));
+      showSuccess(`Batch cohort "${newBatch.name}" created in DRAFT and submitted to Super Admin for approval.`);
+      onClose();
+    } catch (err) {
+      showError(err instanceof Error ? err.message : 'Network error while saving batch cohort.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden font-sans">
-      <div
-        className="absolute inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity duration-300"
-        onClick={onClose}
-      />
-
-      <div className="fixed inset-y-0 right-0 max-w-full flex pl-6 sm:pl-10">
-        <div className="w-screen max-w-xl bg-white shadow-2xl flex flex-col transform transition-transform ease-out duration-300 border-l border-slate-200">
-          {/* Header */}
-          <div className="p-4 sm:p-6 bg-slate-900 text-white flex items-center justify-between border-b border-slate-800">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-blue-500/20 border border-blue-400/30 flex items-center justify-center text-blue-400 shrink-0">
-                <Layers className="w-4 h-4 sm:w-5 sm:h-5" />
-              </div>
-              <div>
-                <h2 className="text-sm sm:text-base font-bold text-white tracking-tight">
-                  {isEditMode ? 'Edit Batch Cohort' : 'Create Batch Cohort'}
-                </h2>
-                <p className="text-[11px] sm:text-xs text-slate-400">
-                  Select course curriculum, timing & seat capacity
-                </p>
-              </div>
-            </div>
-            <button
-              onClick={onClose}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
-            >
-              <X className="w-4 h-4 sm:w-5 sm:h-5" />
-            </button>
+    <div className="fixed inset-0 lg:left-64 z-50 flex flex-col bg-slate-50/95 backdrop-blur-sm font-sans overflow-hidden">
+      {/* Header */}
+      <div className="bg-white border-b border-slate-200 px-4 sm:px-6 py-3.5 flex items-center justify-between shrink-0">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-xl bg-indigo-50 border border-indigo-200/80 flex items-center justify-center text-indigo-600 shrink-0">
+            <Layers className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
+          <div>
+            <h2 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight">
+              {isEditMode ? 'Edit Batch Cohort' : 'Create Batch Cohort'}
+            </h2>
+            <p className="text-[11px] sm:text-xs text-slate-500">
+              4-step cohort setup: curriculum, schedule, roster &amp; review
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+        >
+          <X className="w-4 h-4 sm:w-5 sm:h-5" />
+        </button>
+      </div>
 
-          {/* Form */}
-          <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 sm:p-8 space-y-6">
+      {/* Top Stepper Bar */}
+      <div className="bg-white/80 border-b border-slate-200/80 px-3 sm:px-6 py-2.5 shrink-0 overflow-x-auto">
+        <div className="w-full max-w-none flex items-center gap-1.5 sm:gap-2 min-w-max">
+          {[
+            { num: 1 as const, label: '1. Course & Batch' },
+            { num: 2 as const, label: '2. Timings & Calendar' },
+            { num: 3 as const, label: '3. Faculty & Students' },
+            { num: 4 as const, label: '4. Review & Create' },
+          ].map((item, idx) => {
+            const isStep1Valid = Boolean(selectedCourseId && name.trim());
+            const isStep2Valid =
+              selectedDays.length > 0 && Boolean(scheduleStartDate) && Boolean(scheduleEndDate);
+            const isStep3Valid = Boolean(leadFacultyId);
+            const canAccessStep =
+              item.num === 1 ||
+              (item.num === 2 && isStep1Valid) ||
+              (item.num === 3 && isStep1Valid && isStep2Valid) ||
+              (item.num === 4 && isStep1Valid && isStep2Valid && isStep3Valid);
+            const isActive = step === item.num;
+            const isCompleted = step > item.num;
+            return (
+              <React.Fragment key={item.num}>
+                <button
+                  type="button"
+                  disabled={!canAccessStep}
+                  onClick={() => {
+                    if (canAccessStep) setStep(item.num);
+                  }}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 ${
+                    !canAccessStep ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
+                  } ${
+                    isActive
+                      ? 'bg-indigo-50 text-indigo-700 border border-indigo-200 shadow-xs'
+                      : isCompleted
+                      ? 'bg-emerald-50/80 text-emerald-700 border border-emerald-200/70'
+                      : 'bg-slate-100/70 text-slate-500 border border-transparent hover:bg-slate-100'
+                  }`}
+                >
+                  {isCompleted && <Check className="w-3.5 h-3.5 text-emerald-600" />}
+                  <span>{item.label}</span>
+                </button>
+                {idx < 3 && <span className="text-slate-300 text-xs">→</span>}
+              </React.Fragment>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Form */}
+      <form noValidate onSubmit={handleSubmit} className="flex-1 flex flex-col overflow-hidden">
+        <div className="flex-1 overflow-y-auto py-4 sm:py-6">
+          <div className="w-full max-w-none px-3 sm:px-6 space-y-6">
+            {step === 1 && (
+              <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs space-y-5">
             {/* ─── 2. SELECT COURSE CURRICULUM ─── */}
             <div className="pb-4 border-b border-slate-100 space-y-2">
               <label className="block text-xs font-extrabold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
@@ -815,10 +901,57 @@ export default function CreateBatchDrawer({
                 placeholder="e.g. French A1 — Morning Cohort Alpha"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:bg-white focus:ring-2 focus:ring-[#0052CC] outline-none"
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none"
               />
             </div>
 
+            {/* Academic Year, Sections, Students Cap */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-100">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  Academic Year
+                </label>
+                <input
+                  type="text"
+                  value={academicYear}
+                  onChange={(e) => setAcademicYear(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  Sections
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  max="10"
+                  value={sectionsCount}
+                  onChange={(e) => setSectionsCount(Number(e.target.value))}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  Students Cap
+                </label>
+                <input
+                  type="number"
+                  min="1"
+                  max="500"
+                  value={studentsCount}
+                  onChange={(e) => setStudentsCount(Number(e.target.value))}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none"
+                />
+              </div>
+            </div>
+              </div>
+            )}
+
+            {step === 2 && (
+              <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs space-y-5">
             {/* ─── 3. CLASS TIMINGS & SCHEDULE DAYS ─── */}
             <div className="pb-4 border-b border-slate-100 space-y-3">
               <div className="flex items-center justify-between">
@@ -899,36 +1032,85 @@ export default function CreateBatchDrawer({
                   <label className="block text-[11px] font-bold text-slate-700">
                     Schedule Days
                   </label>
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1 flex-wrap">
                     {[
-                      { label: 'MWF', days: ['MON', 'WED', 'FRI'] },
-                      { label: 'TTS', days: ['TUE', 'THU', 'SAT'] },
-                      { label: 'Weekdays', days: ['MON', 'TUE', 'WED', 'THU', 'FRI'] },
-                      { label: 'Weekend', days: ['SAT', 'SUN'] },
-                    ].map((preset) => (
-                      <button
-                        key={preset.label}
-                        type="button"
-                        onClick={() => setSelectedDays(preset.days)}
-                        className="px-1.5 py-0.5 rounded bg-white border border-indigo-200 text-[9px] font-bold text-indigo-700 hover:bg-indigo-50 cursor-pointer"
-                      >
-                        {preset.label}
-                      </button>
-                    ))}
+                      {
+                        label: 'MWF',
+                        days: ['MON', 'WED', 'FRI'],
+                        activeCls: 'bg-emerald-100 border-emerald-400 text-emerald-800 shadow-2xs',
+                        idleCls: 'bg-emerald-50/60 border-emerald-200 text-emerald-700 hover:bg-emerald-100/80',
+                      },
+                      {
+                        label: 'TTS',
+                        days: ['TUE', 'THU', 'SAT'],
+                        activeCls: 'bg-violet-100 border-violet-400 text-violet-800 shadow-2xs',
+                        idleCls: 'bg-violet-50/60 border-violet-200 text-violet-700 hover:bg-violet-100/80',
+                      },
+                      {
+                        label: 'Weekdays',
+                        days: ['MON', 'TUE', 'WED', 'THU', 'FRI'],
+                        activeCls: 'bg-sky-100 border-sky-400 text-sky-800 shadow-2xs',
+                        idleCls: 'bg-sky-50/60 border-sky-200 text-sky-700 hover:bg-sky-100/80',
+                      },
+                      {
+                        label: 'Weekend',
+                        days: ['SAT', 'SUN'],
+                        activeCls: 'bg-amber-100 border-amber-400 text-amber-800 shadow-2xs',
+                        idleCls: 'bg-amber-50/60 border-amber-200 text-amber-700 hover:bg-amber-100/80',
+                      },
+                    ].map((preset) => {
+                      const isPresetActive =
+                        preset.days.length === selectedDays.length &&
+                        preset.days.every((d) => selectedDays.includes(d));
+                      return (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          onClick={() => setSelectedDays(preset.days)}
+                          className={`px-2 py-0.5 rounded-md border text-[10px] font-bold transition-all cursor-pointer ${
+                            isPresetActive ? preset.activeCls : preset.idleCls
+                          }`}
+                        >
+                          {preset.label}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
-                <div className="grid grid-cols-7 gap-1">
+                <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
                   {WEEK_DAYS.map((d) => {
                     const isSelected = selectedDays.includes(d.id);
+                    const isWeekendDay = d.id === 'SAT' || d.id === 'SUN';
+                    const isWeekendMode =
+                      selectedDays.length > 0 &&
+                      selectedDays.every((id) => id === 'SAT' || id === 'SUN');
+                    const isWeekdayMode =
+                      selectedDays.length === 5 &&
+                      ['MON', 'TUE', 'WED', 'THU', 'FRI'].every((id) => selectedDays.includes(id));
+                    const isDayDisabled =
+                      (isWeekendMode && !isWeekendDay) || (isWeekdayMode && isWeekendDay);
+                    const dayColors: Record<string, string> = {
+                      MON: 'bg-sky-100 text-sky-800 border-sky-300 shadow-2xs',
+                      TUE: 'bg-indigo-100 text-indigo-800 border-indigo-300 shadow-2xs',
+                      WED: 'bg-emerald-100 text-emerald-800 border-emerald-300 shadow-2xs',
+                      THU: 'bg-violet-100 text-violet-800 border-violet-300 shadow-2xs',
+                      FRI: 'bg-teal-100 text-teal-800 border-teal-300 shadow-2xs',
+                      SAT: 'bg-amber-100 text-amber-800 border-amber-300 shadow-2xs',
+                      SUN: 'bg-orange-100 text-orange-800 border-orange-300 shadow-2xs',
+                    };
                     return (
                       <button
                         key={d.id}
                         type="button"
+                        disabled={isDayDisabled}
                         onClick={() => toggleDay(d.id)}
-                        className={`py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer text-center ${isSelected
-                            ? 'bg-indigo-600 text-white shadow-2xs'
-                            : 'bg-white text-slate-600 border border-slate-200 hover:border-indigo-300'
-                          }`}
+                        className={`py-1.5 rounded-lg text-[11px] font-bold border transition-all text-center ${
+                          isDayDisabled
+                            ? 'bg-slate-100 text-slate-300 border-slate-200 cursor-not-allowed opacity-50'
+                            : isSelected
+                              ? `${dayColors[d.id] || 'bg-indigo-100 text-indigo-800 border-indigo-300'} cursor-pointer`
+                              : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300 hover:bg-slate-50 cursor-pointer'
+                        }`}
                       >
                         {d.label}
                       </button>
@@ -980,6 +1162,11 @@ export default function CreateBatchDrawer({
               />
             </div>
 
+              </div>
+            )}
+
+            {step === 3 && (
+              <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs space-y-6">
             {/* ─── 4. TUTOR & FACULTY ASSIGNMENT (Lead, Substitute, Doubt Solver) ─── */}
             <div className="pb-5 border-b border-slate-100 space-y-4">
               <div className="flex items-center justify-between">
@@ -1085,6 +1272,9 @@ export default function CreateBatchDrawer({
                   <div>
                     <h3 className="text-xs font-bold text-slate-900 tracking-tight">Student Enrollment Roster</h3>
                     <p className="text-[11px] text-slate-500">Pick eligible students admitted under this institution scope</p>
+                    <p className="text-[11px] text-amber-700 font-semibold mt-0.5">
+                      Note: Retail (Individual) learners can also enroll and join this batch anytime directly.
+                    </p>
                   </div>
                 </div>
 
@@ -1123,13 +1313,7 @@ export default function CreateBatchDrawer({
                     className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500 shadow-2xs"
                   >
                     {(() => {
-                      const selCourse: any = coursesList.find((c: any) => c.id === selectedCourseId);
-                      const allowedIds: string[] = selCourse
-                        ? Array.isArray(selCourse.collegeIds) && selCourse.collegeIds.length > 0
-                          ? selCourse.collegeIds
-                          : [selCourse.collegeId || selCourse.institutionId || selCourse.tenantId].filter(Boolean)
-                        : [];
-                      const scopedInsts = institutions.filter((i) => allowedIds.includes(i.id));
+                      const scopedInsts = institutions;
                       return (
                         <>
                           {scopedInsts.length > 1 && <option value="ALL">🏛️ All Course Institutes</option>}
@@ -1236,89 +1420,141 @@ export default function CreateBatchDrawer({
               )}
             </div>
 
-            {/* ─── 5. Admission Cycle & Student Capacity ─── */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1 flex items-center gap-1">
-                  <Calendar className="w-3.5 h-3.5 text-blue-600" />
-                  <span>Academic Year *</span>
-                </label>
-                <select
-                  value={academicYear}
-                  onChange={(e) => {
-                    const ay = e.target.value;
-                    setAcademicYear(ay);
-                    const years = ay.match(/\d{4}/g);
-                    if (years && years.length >= 2) {
-                      setAdmissionYear(Number(years[0]));
-                      setGraduationYear(Number(years[1]));
-                    }
-                  }}
-                  className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:bg-white focus:ring-2 focus:ring-[#0052CC] outline-none"
-                >
-                  <option value="2026–2027">2026–2027 (Current)</option>
-                  <option value="2025–2026">2025–2026</option>
-                  <option value="2027–2028">2027–2028</option>
-                  <option value="2028–2029">2028–2029</option>
-                </select>
               </div>
+            )}
 
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                  Sections
-                </label>
-                <input
-                  type="number"
-                  min="1"
-                  max="10"
-                  value={sectionsCount}
-                  onChange={(e) => setSectionsCount(Number(e.target.value))}
-                  className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:bg-white focus:ring-2 focus:ring-[#0052CC] outline-none"
-                />
+            {step === 4 && (
+              <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs space-y-5">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900">Review &amp; Confirm Batch Cohort</h3>
+                    <p className="text-xs text-slate-500">Verify all cohort details before submitting</p>
+                  </div>
+                  <span className="px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 text-[11px] font-bold border border-indigo-200/70">
+                    Ready to Submit
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 space-y-1">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Course Curriculum</span>
+                    <p className="font-bold text-slate-800">
+                      {coursesList.find((c) => c.id === selectedCourseId)?.name || 'Not selected'}
+                    </p>
+                  </div>
+                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 space-y-1">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Batch Cohort Title</span>
+                    <p className="font-bold text-slate-800">{name || 'Untitled Batch'}</p>
+                  </div>
+                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 space-y-1">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Academic Cycle &amp; Capacity</span>
+                    <p className="font-semibold text-slate-800">
+                      {academicYear} • {sectionsCount} Section(s) • Cap {studentsCount}
+                    </p>
+                  </div>
+                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 space-y-1">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Timings &amp; Days</span>
+                    <p className="font-semibold text-slate-800">
+                      {effectiveTiming} ({selectedDays.join(', ')})
+                    </p>
+                  </div>
+                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 space-y-1">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Schedule Dates</span>
+                    <p className="font-semibold text-slate-800">
+                      {scheduleStartDate || 'TBD'} → {scheduleEndDate || 'TBD'}
+                    </p>
+                  </div>
+                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 space-y-1">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Faculty &amp; Students</span>
+                    <p className="font-semibold text-slate-800">
+                      Lead: {availableFaculty.find((f) => f.id === leadFacultyId)?.name || 'Default'} • {selectedStudentIds.length} Student(s)
+                    </p>
+                  </div>
+                </div>
+
+                <div className="p-3 bg-indigo-50/70 border border-indigo-200/80 rounded-xl text-[11px] text-indigo-800 leading-relaxed flex items-start gap-2">
+                  <Info className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
+                  <span>
+                    Batch will be submitted as <strong>DRAFT</strong> awaiting Super Admin authorization. Scheduled sessions: <strong>{effectiveTiming}</strong> ({selectedDays.join(', ')}).
+                  </span>
+                </div>
               </div>
+            )}
+          </div>
+        </div>
 
-              <div className="col-span-2 sm:col-span-1">
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                  Students Cap
-                </label>
-                <input
-                  type="number"
-                  min="1"
-                  max="500"
-                  value={studentsCount}
-                  onChange={(e) => setStudentsCount(Number(e.target.value))}
-                  className="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:bg-white focus:ring-2 focus:ring-[#0052CC] outline-none"
-                />
-              </div>
-            </div>
-
-            <div className="p-3 bg-blue-50/70 border border-blue-200/80 rounded-xl text-[11px] text-blue-800 leading-relaxed flex items-start gap-2">
-              <Info className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
-              <span>
-                Batch will be submitted as <strong>DRAFT</strong> awaiting Super Admin authorization. Scheduled sessions: <strong>{effectiveTiming}</strong> ({selectedDays.join(', ')}).
-              </span>
-            </div>
-
-            {/* Actions */}
-            <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-2.5">
+        {/* Sticky Footer */}
+        <div className="bg-white border-t border-slate-200 px-4 sm:px-6 py-3.5 flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 border border-slate-200 text-slate-600 rounded-xl text-xs font-semibold hover:bg-slate-50 transition-colors cursor-pointer"
+            >
+              Cancel
+            </button>
+            {step > 1 && (
               <button
                 type="button"
-                onClick={onClose}
-                className="px-4 py-2 border border-slate-200 text-slate-600 rounded-xl text-xs font-semibold hover:bg-slate-50 transition-colors cursor-pointer"
+                onClick={() => setStep((s) => (s - 1) as 1 | 2 | 3 | 4)}
+                className="px-4 py-2 border border-slate-200 text-slate-700 bg-slate-50 rounded-xl text-xs font-semibold hover:bg-slate-100 transition-colors cursor-pointer"
               >
-                Cancel
+                Back
               </button>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2">
+            {step < 4 ? (
+              (() => {
+                const canProceedCurrentStep =
+                  (step === 1 && Boolean(selectedCourseId && name.trim())) ||
+                  (step === 2 &&
+                    selectedDays.length > 0 &&
+                    Boolean(scheduleStartDate) &&
+                    Boolean(scheduleEndDate)) ||
+                  (step === 3 && Boolean(leadFacultyId));
+                return (
+                  <button
+                    type="button"
+                    disabled={!canProceedCurrentStep}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      if (!canProceedCurrentStep) return;
+                      setStep((s) => (s < 4 ? ((s + 1) as 1 | 2 | 3 | 4) : 4));
+                    }}
+                    className={`px-5 py-2 bg-indigo-600 text-white rounded-xl text-xs font-bold transition-all shadow-sm ${
+                      !canProceedCurrentStep
+                        ? 'opacity-50 cursor-not-allowed'
+                        : 'hover:bg-indigo-700 cursor-pointer'
+                    }`}
+                  >
+                    Next Step →
+                  </button>
+                );
+              })()
+            ) : (
               <button
                 type="submit"
-                className="px-5 py-2 bg-[#0052CC] hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all shadow-md flex items-center gap-1.5 cursor-pointer"
+                disabled={isSubmitting}
+                className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 disabled:cursor-not-allowed text-white rounded-xl text-xs font-bold transition-all shadow-md flex items-center gap-1.5 cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
-                <span>{isEditMode ? 'Update Batch Cohort' : 'Create Batch Cohort'}</span>
+                <span>
+                  {isSubmitting
+                    ? isEditMode
+                      ? 'Saving...'
+                      : 'Creating...'
+                    : isEditMode
+                    ? 'Save Changes'
+                    : 'Create Batch Cohort'}
+                </span>
               </button>
-            </div>
-          </form>
+            )}
+          </div>
         </div>
-      </div>
+      </form>
     </div>
   );
 }

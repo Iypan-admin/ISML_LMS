@@ -1,1043 +1,703 @@
-// ============================================================================
-// AiYpan — PUBLIC MULTI-TIER REGISTRATION HUB (/register)
-// Clean, Bright, Premium Professional SaaS Theme (White & Slate Blue)
-// 2-WAY ARCHITECTURE:
-// 1. INSTITUTIONAL MoUs (College Deans & School Admins Bulk Batch Upload)
-// 2. INDIVIDUAL DIRECT APPLICANTS (Student & Parent Direct Enrolment)
-// Supports Instant School vs College Scope Switching + Live Invoice Breakdown
-// ============================================================================
-
 "use client";
 
-import React, { useState } from 'react';
-import Image from 'next/image';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import React, { Suspense, useEffect, useMemo, useState } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
-  GraduationCap,
-  School,
-  Building2,
-  BookOpen,
-  User,
-  Users,
-  CheckCircle2,
+  AlertCircle,
+  ArrowLeft,
   ArrowRight,
-  ChevronLeft,
-  CreditCard,
-  Lock,
+  BookOpen,
+  Calendar,
+  CheckCircle2,
+  ChevronDown,
   Clock,
-  Sparkles,
-  MapPin,
-  QrCode,
-  FileCheck,
-  Upload,
-  FileSpreadsheet,
-  Download,
-  Trash2,
-  Plus,
-  ShieldCheck,
+  Globe,
+  GraduationCap,
+  Loader2,
   Mail,
   Phone,
-  Printer,
-  Copy,
-  Check,
-  AlertCircle,
-  FileText,
-} from 'lucide-react';
-import { salesStore } from '@/mock/salesData';
+  ShieldCheck,
+  Sparkles,
+  User,
+  Users,
+} from "lucide-react";
 
-const colleges = [
-  {
-    id: 'inst-01',
-    name: 'Loyola College (Autonomous)',
-    code: 'LOYOLA-CHE',
-    campusArea: 'Sterling Road, Nungambakkam',
-    city: 'Chennai',
-    state: 'Tamil Nadu',
-    pincode: '600034',
-    coordinator: 'Dr. K. Sivakumar (Language Dean)',
-    mouRef: 'MOU-2026-LOY-004',
-    agreedRate: 14500,
-  },
-  {
-    id: 'inst-02',
-    name: 'Madras Christian College (Autonomous)',
-    code: 'MCC-CHE',
-    campusArea: 'Tambaram East Main Campus',
-    city: 'Chennai',
-    state: 'Tamil Nadu',
-    pincode: '600059',
-    coordinator: 'Prof. Mary Joseph (Dean of Humanities)',
-    mouRef: 'MOU-2026-MCC-012',
-    agreedRate: 15000,
-  },
-  {
-    id: 'inst-03',
-    name: 'Stella Maris College (Autonomous)',
-    code: 'SMC-CHE',
-    campusArea: 'Cathedral Road, Teynampet',
-    city: 'Chennai',
-    state: 'Tamil Nadu',
-    pincode: '600086',
-    coordinator: 'Dr. Sr. Rosy (Academic VP)',
-    mouRef: 'MOU-2026-SMC-008',
-    agreedRate: 14000,
-  },
-  {
-    id: 'inst-04',
-    name: 'PSG College of Technology',
-    code: 'PSG-CBE',
-    campusArea: 'Avinashi Road, Peelamedu',
-    city: 'Coimbatore',
-    state: 'Tamil Nadu',
-    pincode: '641004',
-    coordinator: 'Dr. R. Venkatraman (International Cell)',
-    mouRef: 'MOU-2026-PSG-019',
-    agreedRate: 15500,
-  },
+interface CourseOption {
+  id: string;
+  name: string;
+  language?: string;
+  level?: string;
+}
+
+interface BatchOption {
+  id: string;
+  name: string;
+  courseId?: string;
+  schedule?: string;
+}
+
+const COUNTRY_CODES = [
+  { code: "+91", iso: "in", name: "India", minDigits: 10, maxDigits: 10 },
+  { code: "+1", iso: "us", name: "United States", minDigits: 10, maxDigits: 10 },
+  { code: "+44", iso: "gb", name: "United Kingdom", minDigits: 10, maxDigits: 10 },
+  { code: "+971", iso: "ae", name: "UAE", minDigits: 9, maxDigits: 9 },
+  { code: "+65", iso: "sg", name: "Singapore", minDigits: 8, maxDigits: 8 },
+  { code: "+61", iso: "au", name: "Australia", minDigits: 9, maxDigits: 9 },
+  { code: "+33", iso: "fr", name: "France", minDigits: 9, maxDigits: 9 },
+  { code: "+49", iso: "de", name: "Germany", minDigits: 10, maxDigits: 11 },
+  { code: "+81", iso: "jp", name: "Japan", minDigits: 10, maxDigits: 10 },
+  { code: "+82", iso: "kr", name: "South Korea", minDigits: 9, maxDigits: 10 },
+  { code: "+34", iso: "es", name: "Spain", minDigits: 9, maxDigits: 9 },
 ];
 
-const schools = [
-  {
-    id: 'school-01',
-    name: 'Delhi Public School (DPS International Campus)',
-    code: 'DPS-INT-CHE',
-    campusArea: 'Greenways Road, R.A. Puram',
-    city: 'Chennai',
-    state: 'Tamil Nadu',
-    pincode: '600028',
-    principalContact: 'Mrs. Radhika Sundaram (Vice Principal)',
-    mouRef: 'MOU-2026-DPS-007',
-    agreedRate: 10500,
-  },
-  {
-    id: 'school-02',
-    name: 'National Public School (NPS Senior Wing)',
-    code: 'NPS-SR-CHE',
-    board: 'CBSE',
-    campusArea: 'Harrington Road, Chetpet',
-    city: 'Chennai',
-    state: 'Tamil Nadu',
-    pincode: '600031',
-    principalContact: 'Mr. Venkatesh Raghavan (Academic Coordinator)',
-    mouRef: 'MOU-2026-NPS-014',
-    agreedRate: 11000,
-  },
-  {
-    id: 'school-03',
-    name: 'DAV Senior Secondary Academy',
-    code: 'DAV-SSA-CHE',
-    board: 'CBSE',
-    campusArea: 'Anna Nagar West 2nd Avenue',
-    city: 'Chennai',
-    state: 'Tamil Nadu',
-    pincode: '600040',
-    principalContact: 'Dr. Anandhakumar V. (Head of Languages)',
-    mouRef: 'MOU-2026-DAV-022',
-    agreedRate: 11500,
-  },
+const FALLBACK_LANGUAGES = ["French", "German", "Japanese", "Korean", "Spanish"];
+
+const LANGUAGE_META: Record<
+  string,
+  { bg: string; badge: string; tagline: string }
+> = {
+  French: { bg: "bg-white", badge: "FR", tagline: "CEFR A1–C1" },
+  German: { bg: "bg-[#FEF3C7]", badge: "DE", tagline: "Goethe Prep" },
+  Japanese: { bg: "bg-[#FFE4EC]", badge: "JP", tagline: "JLPT N5–N1" },
+  Korean: { bg: "bg-[#DCFCE7]", badge: "KR", tagline: "TOPIK I–II" },
+  Spanish: { bg: "bg-[#EDE9FE]", badge: "ES", tagline: "DELE A1–B2" },
+};
+
+const FALLBACK_COURSES: CourseOption[] = [
+  { id: "course-fr-a1", name: "French CEFR A1 (Beginner)", language: "French", level: "A1" },
+  { id: "course-de-a1", name: "German Goethe A1 Prep", language: "German", level: "A1" },
+  { id: "course-jp-n5", name: "Japanese JLPT N5 Elementary", language: "Japanese", level: "N5" },
+  { id: "course-ko-1", name: "Korean TOPIK I Beginner", language: "Korean", level: "Level 1" },
+  { id: "course-es-a1", name: "Spanish DELE A1 Diploma", language: "Spanish", level: "A1" },
 ];
 
-const collegeLanguages = [
-  { lang: 'French', level: 'CEFR A1 (Beginner to DELF A1)', fee: 18500, time: 'Mon/Wed/Fri — 6:00 PM IST' },
-  { lang: 'German', level: 'Goethe A1 Prep', fee: 19500, time: 'Mon/Wed/Fri — 7:00 PM IST' },
-  { lang: 'Japanese', level: 'JLPT N5 Elementary', fee: 19000, time: 'Tue/Thu/Sat — 6:30 PM IST' },
-  { lang: 'Spanish', level: 'DELE A1 Diploma', fee: 17500, time: 'Sat/Sun Weekend — 10:00 AM IST' },
+const FALLBACK_BATCHES: BatchOption[] = [
+  { id: "batch-wd-morn", name: "Weekday Morning", schedule: "07:30 AM – 09:00 AM IST (MON, WED, FRI)" },
+  { id: "batch-wd-eve", name: "Weekday Evening", schedule: "06:30 PM – 08:00 PM IST (TUE, THU, SAT)" },
+  { id: "batch-we-morn", name: "Weekend Morning", schedule: "10:00 AM – 12:00 PM IST (SAT, SUN)" },
 ];
 
-const schoolTracks = [
-  { name: 'French Junior CEFR A1 Track', fee: 12000, desc: 'CBSE Class 8–10 French Syllabus & DELF Junior Exam' },
-  { name: 'German Fit in Deutsch A1 Track', fee: 13500, desc: 'Goethe-Institut Fit in Deutsch 1 Certification' },
-  { name: 'Japanese Elementary Kanji & Culture', fee: 14000, desc: 'Japan Foundation Junior Standard' },
-];
+function formatBatchLabel(batch: BatchOption): string {
+  if (batch.schedule && batch.schedule.trim()) {
+    return `${batch.name} • ${batch.schedule.trim()}`;
+  }
+  return batch.name;
+}
 
-export default function PublicRegistrationPage() {
-  const router = useRouter();
+function RetailRegisterContent() {
+  const searchParams = useSearchParams();
+  const paramLanguage = searchParams.get("language") || "";
+  const paramCourseId = searchParams.get("courseId") || "";
+  const paramBatchId = searchParams.get("batchId") || "";
 
-  // 1. Institution Category: College vs School
-  const [category, setCategory] = useState<'COLLEGE' | 'SCHOOL'>('COLLEGE');
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
+  const [countryCode, setCountryCode] = useState("+91");
+  const [showCountryMenu, setShowCountryMenu] = useState(false);
+  const [phone, setPhone] = useState("");
+  const [language, setLanguage] = useState(paramLanguage || "French");
+  const [courseId, setCourseId] = useState(paramCourseId || "");
+  const [batchId, setBatchId] = useState(paramBatchId || "");
 
-  // 2. Admission Entry Type: Institutional Partner MoU (Bulk) vs Individual Direct Student
-  const [entryType, setEntryType] = useState<'INSTITUTION_BATCH' | 'INDIVIDUAL_STUDENT'>('INSTITUTION_BATCH');
+  const [courses, setCourses] = useState<CourseOption[]>(FALLBACK_COURSES);
+  const [batches, setBatches] = useState<BatchOption[]>(FALLBACK_BATCHES);
+  const [loadingOptions, setLoadingOptions] = useState(true);
 
-  // Shared Institution Selection
-  const [selectedCollegeId, setSelectedCollegeId] = useState('inst-01');
-  const [selectedSchoolId, setSelectedSchoolId] = useState('school-01');
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [submitted, setSubmitted] = useState(false);
 
-  // Individual Student State
-  const [fullName, setFullName] = useState('');
-  const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
-  const [rollNo, setRollNo] = useState('');
-  const [deptOrGrade, setDeptOrGrade] = useState('Computer Science');
-  const [parentName, setParentName] = useState('');
-  const [selectedLang, setSelectedLang] = useState('French');
+  useEffect(() => {
+    let active = true;
 
-  // Institutional Admin Batch State (No dummy students in public page)
-  const [mouRefNumber, setMouRefNumber] = useState(() => `MOU-2026-${Math.floor(1000 + Math.random() * 9000)}`);
-  const [signatoryName, setSignatoryName] = useState('');
-  const [adminOfficialEmail, setAdminOfficialEmail] = useState('');
-  const [adminPhone, setAdminPhone] = useState('');
-  const [batchCount, setBatchCount] = useState<number>(0);
-  const [batchDepartment, setBatchDepartment] = useState('Computer Science & IT');
-  const [batchProgramTrack, setBatchProgramTrack] = useState('French Language (CEFR A1)');
-  const [uploadedRosterName, setUploadedRosterName] = useState<string | null>(null);
+    async function loadOptions() {
+      try {
+        const res = await fetch("/api/portals/public/retail-catalog").catch(() => null);
+        if (!active) return;
 
-  // Submission State
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [submittedData, setSubmittedData] = useState<any | null>(null);
+        if (res && res.ok) {
+          const json = await res.json().catch(() => null);
+          const rawCourses = Array.isArray(json?.courses) ? json.courses : [];
+          const rawBatches = Array.isArray(json?.batches) ? json.batches : [];
 
-  const activeCollege = colleges.find((c) => c.id === selectedCollegeId) || colleges[0];
-  const activeSchool = schools.find((s) => s.id === selectedSchoolId) || schools[0];
-  const activeLangObj = collegeLanguages.find((l) => l.lang === selectedLang) || collegeLanguages[0];
+          if (rawCourses.length > 0) {
+            const mappedCourses: CourseOption[] = rawCourses.map((c: any) => ({
+              id: String(c.id || c.code || c.name),
+              name: String(c.name || c.title || c.courseName || "Course"),
+              language: c.language ? String(c.language) : undefined,
+              level: c.level ? String(c.level) : undefined,
+            }));
+            setCourses(mappedCourses);
+          }
 
-  // File Upload Handler (Simulated)
-  const handleUploadRoster = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      setUploadedRosterName(e.target.files[0].name);
-    } else {
-      setUploadedRosterName(category === 'COLLEGE' ? 'College_Student_Roster_2026.xlsx' : 'School_Pupil_Roster_2026.xlsx');
-    }
-  };
-
-  // Submit Handler
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSubmitting(true);
-
-    setTimeout(() => {
-      const isCollege = category === 'COLLEGE';
-      const instName = isCollege ? activeCollege.name : activeSchool.name;
-      const instId = isCollege ? activeCollege.id : activeSchool.id;
-      const instRate = isCollege ? activeCollege.agreedRate : activeSchool.agreedRate;
-
-      if (entryType === 'INSTITUTION_BATCH') {
-        const batchRef = `BATCH-PUB-${Math.floor(1000 + Math.random() * 9000)}`;
-
-        // Register batch intake record in sales store
-        salesStore.addApplication({
-          category,
-          institutionId: instId,
-          institutionName: instName,
-          fullName: `${instName} Cohort - ${signatoryName}`,
-          email: adminOfficialEmail || 'coordinator@institution.edu',
-          phone: adminPhone || '+91 98401 22334',
-          dob: isCollege ? '2005-04-12' : '2012-07-20',
-          gender: 'MALE',
-          bloodGroup: 'B+',
-          address: {
-            street: isCollege ? activeCollege.campusArea : activeSchool.campusArea,
-            city: 'Chennai',
-            state: 'Tamil Nadu',
-            pincode: isCollege ? activeCollege.pincode : activeSchool.pincode,
-          },
-          collegeDetails: isCollege ? {
-            enrollmentMode: 'INSTITUTION_PARTNER',
-            collegeName: instName,
-            collegeCode: activeCollege.code,
-            department: batchDepartment,
-            degreeProgram: 'Institutional Batch Program',
-            semester: 'Semester 1',
-            currentRollNumber: `BATCH-${batchCount}-ROSTER`,
-            languageSelected: batchProgramTrack,
-            proficiencyLevel: 'CEFR A1',
-            preferredBatchTiming: 'Integrated Timetable Period',
-            hostelDayScholar: 'DAY_SCHOLAR',
-          } : undefined,
-          schoolDetails: !isCollege ? {
-            enrollmentMode: 'INSTITUTION_PARTNER',
-            schoolName: instName,
-            schoolCode: activeSchool.code,
-            boardAffiliation: 'CBSE',
-            gradeClass: batchDepartment,
-            section: 'Cohort Alpha',
-            academicYear: '2026–2027',
-            parentFatherName: signatoryName,
-            parentMotherName: 'Institutional Head',
-            parentEmergencyPhone: adminPhone || '+91 98401 22334',
-            languageTrack: batchProgramTrack,
-            schoolBatchSlot: 'School Integrated Slot',
-            transportMode: 'SCHOOL_BUS',
-          } : undefined,
-          courseFee: (isCollege ? 18500 : 12000) * batchCount,
-          discountScholarship: (isCollege ? 4000 : 1500) * batchCount,
-          finalPayable: instRate * batchCount,
-          amountPaid: instRate * batchCount,
-          paymentStatus: 'PAID',
-          paymentRefId: `MOU-TXN-${batchRef}`,
-          stage: 'ENROLLED',
-          source: isCollege ? 'COLLEGE_PARTNER' : 'SCHOOL_MOU',
-          assignedSalesOfficer: isCollege ? 'Priya Dharshini' : 'Arun Kumar V.',
-          assignedOfficerEmail: isCollege ? 'priya.sales@AiYpan.edu' : 'arun.schools@AiYpan.edu',
-          leadScore: 100,
-          notes: [
-            `Public Institutional Batch registered by ${signatoryName} (${adminOfficialEmail}).`,
-            `Batch Reference: ${batchRef}. Enrolled Total: ${batchCount} students.`,
-            `Attached Roster: ${uploadedRosterName || 'Institutional Signed Roster Attachment'}.`,
-          ],
-        });
-
-        const institutionalPayload = {
-          category,
-          type: category,
-          code: isCollege ? activeCollege.code : activeSchool.code,
-          name: instName,
-          institutionName: instName,
-          adminName: signatoryName,
-          adminEmail: adminOfficialEmail,
-          adminMobile: adminPhone,
-          studentsTarget: batchCount,
-          batchProgramTrack,
-          batchDepartment,
-          mouRefNumber,
-        };
-
-        // 1. Send directly to Super Admin Approval Center (/super-admin/approvals)
-        fetch('/api/portals/approvals', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            id: `appr-inst-${Date.now()}`,
-            requestType: 'INSTITUTION_CREATION',
-            module: 'Institutions',
-            title: `Institutional Onboarding: ${instName} (${category})`,
-            description: `Public MoU Batch intake for ${instName} submitted by ${signatoryName}. Target: ${batchCount} students.`,
-            entityType: 'INSTITUTION',
-            priority: 'HIGH',
-            institutionId: instId,
-            institutionName: instName,
-            submittedPayload: institutionalPayload,
-          }),
-        }).catch(() => null);
-
-        // 2. Dispatch Institutional Onboarding Request to Super Admin API
-        fetch('/api/portals/institutions/request', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(institutionalPayload),
-        }).catch(() => null);
-
-        setIsSubmitting(false);
-        setSubmittedData({
-          mode: 'BATCH',
-          batchRef,
-          institution: instName,
-          count: batchCount,
-          signatory: signatoryName,
-          totalAmount: instRate * batchCount,
-        });
-      } else {
-        const txn = `TXN-PUB-${Math.floor(100000 + Math.random() * 900000)}`;
-        const baseFee = isCollege ? activeLangObj.fee : 12000;
-        const rebate = isCollege ? 2000 : 1500;
-        const net = baseFee - rebate;
-
-        const newApp = salesStore.addApplication({
-          category,
-          institutionId: instId,
-          institutionName: instName,
-          fullName: fullName || 'Direct Applicant',
-          email: email || 'applicant@AiYpan.edu',
-          phone: phone || '+91 98840 00000',
-          dob: isCollege ? '2005-04-12' : '2012-07-20',
-          gender: 'MALE',
-          bloodGroup: 'B+',
-          address: {
-            street: 'Permanent Residential Address',
-            city: 'Chennai',
-            state: 'Tamil Nadu',
-            pincode: '600034',
-          },
-          collegeDetails: isCollege ? {
-            enrollmentMode: 'INDIVIDUAL_STUDENT',
-            collegeName: instName,
-            collegeCode: activeCollege.code,
-            department: deptOrGrade,
-            degreeProgram: 'Degree Program',
-            semester: 'Semester 1',
-            currentRollNumber: rollNo || 'REG-2026',
-            languageSelected: selectedLang,
-            proficiencyLevel: activeLangObj.level,
-            preferredBatchTiming: activeLangObj.time,
-            hostelDayScholar: 'DAY_SCHOLAR',
-          } : undefined,
-          schoolDetails: !isCollege ? {
-            enrollmentMode: 'INDIVIDUAL_STUDENT',
-            schoolName: instName,
-            schoolCode: activeSchool.code,
-            boardAffiliation: 'CBSE',
-            gradeClass: deptOrGrade || 'Class 8',
-            section: 'Section Alpha',
-            academicYear: '2026–2027',
-            parentFatherName: parentName || 'Parent Name',
-            parentMotherName: 'Parent Name',
-            parentEmergencyPhone: phone || '+91 98840 00000',
-            languageTrack: selectedLang,
-            schoolBatchSlot: 'Slot S1 (08:30 AM to 09:30 AM)',
-            transportMode: 'SCHOOL_BUS',
-          } : undefined,
-          courseFee: baseFee,
-          discountScholarship: rebate,
-          finalPayable: net,
-          amountPaid: net,
-          paymentStatus: 'PAID',
-          paymentRefId: txn,
-          stage: 'ENROLLED',
-          source: 'WEBSITE_FORM',
-          assignedSalesOfficer: isCollege ? 'Priya Dharshini' : 'Arun Kumar V.',
-          assignedOfficerEmail: isCollege ? 'priya.sales@AiYpan.edu' : 'arun.schools@AiYpan.edu',
-          leadScore: 95,
-          notes: [
-            `Direct individual registration via Public Enrolment Portal.`,
-            `Paid ₹${net.toLocaleString()} via Instant Online Gateway (Ref: ${txn}).`,
-          ],
-        });
-
-        // Dispatch student registration request to Super Admin
-        const studentRegPayload = {
-          applicationNumber: newApp.applicationNumber,
-          fullName: newApp.fullName,
-          firstName: (fullName || 'Direct Applicant').split(' ')[0],
-          lastName: (fullName || '').split(' ').slice(1).join(' ') || 'Student',
-          email: newApp.email,
-          phone: newApp.phone,
-          mobileNumber: newApp.phone,
-          category,
-          institutionId: instId,
-          institutionName: instName,
-          course: selectedLang,
-          courseName: selectedLang,
-          targetLanguage: selectedLang.toUpperCase(),
-          amountPaid: net,
-          admissionType: isCollege ? 'COLLEGE_STUDENT' : 'SCHOOL_STUDENT',
-          rollNo: rollNo || `REG-${Date.now().toString().slice(-4)}`,
-          department: deptOrGrade || 'Department of Languages',
-        };
-
-        // 1. Send directly to Super Admin Approval Center (/super-admin/approvals)
-        fetch('/api/portals/approvals', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            id: `appr-std-${Date.now()}`,
-            requestType: 'STUDENT_ADMISSION',
-            module: 'Admissions',
-            title: `New Student Registration: ${newApp.fullName} (${selectedLang})`,
-            description: `Public registration received from ${newApp.fullName} for ${selectedLang} at ${instName}. Tuition fee ₹${net.toLocaleString()} initiated.`,
-            entityType: 'STUDENT',
-            priority: 'HIGH',
-            institutionId: instId,
-            institutionName: instName,
-            submittedPayload: studentRegPayload,
-          }),
-        }).catch(() => null);
-
-        // 2. Dispatch to local Admissions API
-        fetch('/api/portals/admissions', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(studentRegPayload),
-        }).catch(() => null);
-
-        // 3. Dispatch to remote backend if online
-        fetch('/api/portals/admissions/register', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(studentRegPayload),
-        }).catch(() => null);
-
-        setIsSubmitting(false);
-        setSubmittedData({
-          mode: 'INDIVIDUAL',
-          appNo: newApp.applicationNumber,
-          fullName: newApp.fullName,
-          institution: instName,
-          course: selectedLang,
-          amountPaid: net,
-        });
+          if (rawBatches.length > 0) {
+            const mappedBatches: BatchOption[] = rawBatches.map((b: any) => ({
+              id: String(b.id || b.code || b.name),
+              name: String(b.name || b.batchName || b.title || "Batch"),
+              courseId: b.courseId ? String(b.courseId) : undefined,
+              schedule: b.schedule ? String(b.schedule) : undefined,
+            }));
+            setBatches(mappedBatches);
+          }
+        }
+      } finally {
+        if (active) setLoadingOptions(false);
       }
-    }, 800);
-  };
+    }
+
+    loadOptions();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const languageOptions = useMemo(() => {
+    const fromCourses = courses
+      .map((c) => c.language)
+      .filter((l): l is string => Boolean(l));
+    return Array.from(new Set([...FALLBACK_LANGUAGES, ...fromCourses]));
+  }, [courses]);
+
+  // Sync URL ?language=... if it matches an available language
+  useEffect(() => {
+    if (paramLanguage) {
+      const match = languageOptions.find(
+        (l) => l.toLowerCase() === paramLanguage.trim().toLowerCase()
+      );
+      if (match) setLanguage(match);
+    }
+  }, [paramLanguage, languageOptions]);
+
+  const filteredCourses = useMemo(() => {
+    const byLang = courses.filter(
+      (c) => !c.language || c.language.toLowerCase() === language.toLowerCase()
+    );
+    return byLang.length > 0 ? byLang : courses;
+  }, [courses, language]);
+
+  useEffect(() => {
+    if (filteredCourses.length === 0) return;
+    if (paramCourseId && filteredCourses.some((c) => c.id === paramCourseId)) {
+      setCourseId(paramCourseId);
+      return;
+    }
+    if (!filteredCourses.some((c) => c.id === courseId)) {
+      setCourseId(filteredCourses[0].id);
+    }
+  }, [filteredCourses, courseId, paramCourseId]);
+
+  const filteredBatches = useMemo(() => {
+    const byCourse = batches.filter((b) => !b.courseId || b.courseId === courseId);
+    return byCourse.length > 0 ? byCourse : batches;
+  }, [batches, courseId]);
+
+  useEffect(() => {
+    if (filteredBatches.length === 0) return;
+    if (paramBatchId && filteredBatches.some((b) => b.id === paramBatchId)) {
+      setBatchId(paramBatchId);
+      return;
+    }
+    if (!filteredBatches.some((b) => b.id === batchId)) {
+      setBatchId(filteredBatches[0].id);
+    }
+  }, [filteredBatches, batchId, paramBatchId]);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+
+    const trimmedName = fullName.trim();
+    const trimmedEmail = email.trim().toLowerCase();
+    const phoneDigits = phone.replace(/[^\d]/g, "");
+
+    const selectedCountry = COUNTRY_CODES.find((c) => c.code === countryCode) || COUNTRY_CODES[0];
+
+    if (trimmedName.length < 2) {
+      setError("Please enter your full name (at least 2 characters).");
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setError("Please enter a valid email address.");
+      return;
+    }
+    if (phoneDigits.length < selectedCountry.minDigits || phoneDigits.length > selectedCountry.maxDigits) {
+      const reqText =
+        selectedCountry.minDigits === selectedCountry.maxDigits
+          ? `${selectedCountry.minDigits}-digit`
+          : `${selectedCountry.minDigits}–${selectedCountry.maxDigits} digit`;
+      setError(`Please enter a valid ${reqText} mobile number for ${selectedCountry.name} (${selectedCountry.code}).`);
+      return;
+    }
+    if (!language || !courseId || !batchId) {
+      setError("Please select your language, course, and batch.");
+      return;
+    }
+
+    const fullPhone = `${countryCode}${phoneDigits}`;
+    const selectedCourse = courses.find((c) => c.id === courseId);
+    const selectedBatch = batches.find((b) => b.id === batchId);
+
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/portals/retail-register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: trimmedName,
+          fullName: trimmedName,
+          email: trimmedEmail,
+          phone: fullPhone,
+          language,
+          courseId,
+          courseName: selectedCourse?.name,
+          batchId,
+          batchName: selectedBatch?.name,
+        }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data?.message || data?.error || `HTTP ${res.status}`);
+      }
+
+      setSubmitted(true);
+    } catch (err: any) {
+      setError(toFriendlyError(err?.message || ""));
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/40 to-indigo-50/30 text-slate-900 flex flex-col justify-between font-sans selection:bg-[#0052CC] selection:text-white">
-      {/* ─── Top Public Navigation (Clean White Bar) ─── */}
-      <header className="h-16 border-b border-slate-200/80 px-4 sm:px-8 lg:px-12 flex items-center justify-between bg-white/95 backdrop-blur-md sticky top-0 z-40 shadow-2xs">
-        <div className="flex items-center gap-3">
-          <img src="/logo.png" alt="AiYpan" className="w-9 h-9 rounded-xl object-cover shrink-0 shadow-xs" />
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-sm sm:text-base font-black tracking-tight text-[#0B2447]">AiYpan</h1>
-              <span className="text-[10px] bg-blue-50 text-[#0052CC] font-bold px-2.5 py-0.5 rounded-full border border-blue-200">
-                Partner Onboarding
-              </span>
+    <div className="min-h-screen w-full bg-[#FFFDF7] text-[#0B1B3D] flex flex-col">
+      {/* Top Navigation Bar */}
+      <header className="w-full border-b-2 border-[#0B1B3D] bg-[#FFFDF7]">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+          <Link href="/" className="flex items-center gap-3 group">
+            <div className="relative w-10 h-10 rounded-xl bg-white border-2 border-[#0B1B3D] shadow-[3px_3px_0px_#0B1B3D] overflow-hidden transition-transform group-hover:-translate-y-0.5">
+              <Image src="/logo.png" alt="AiYpan Logo" fill unoptimized className="object-contain p-1" priority />
             </div>
-            <p className="text-[11px] text-slate-500 hidden sm:block font-medium">College &amp; School Enrolment Portal • AY 2026–2027</p>
-          </div>
-        </div>
+            <div>
+              <p className="text-base font-extrabold tracking-tight text-[#0B1B3D] leading-none">
+                AiYpan
+              </p>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[#0B1B3D]/70 mt-0.5">
+                Language Quest
+              </p>
+            </div>
+          </Link>
 
-        <div className="flex items-center gap-3">
           <Link
             href="/login"
-            className="text-xs text-white bg-[#0B2447] hover:bg-[#133366] flex items-center gap-1.5 px-4 py-2 rounded-xl font-bold transition-all shadow-xs"
+            className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold px-3.5 py-2 rounded-xl bg-white border-2 border-[#0B1B3D] shadow-[3px_3px_0px_#0B1B3D] hover:-translate-y-0.5 active:translate-y-0 transition-transform text-[#0B1B3D]"
           >
-            <span>Portal Login</span>
-            <ArrowRight className="w-3.5 h-3.5" />
+            <ArrowLeft className="w-4 h-4" />
+            Sign in
           </Link>
         </div>
       </header>
 
-      {/* ─── Main Public Form Hub (Full-Screen Fluid Layout) ─── */}
-      <main className="flex-1 w-full px-4 sm:px-8 lg:px-12 py-6 sm:py-8 flex flex-col justify-start">
-        {submittedData ? (
-          <div className="bg-white border border-slate-200 rounded-3xl p-8 sm:p-10 text-center space-y-5 shadow-xl animate-in zoom-in-95 duration-200">
-            <div className="w-16 h-16 rounded-2xl bg-emerald-100 text-emerald-700 border border-emerald-200 flex items-center justify-center mx-auto shadow-xs">
-              <CheckCircle2 className="w-9 h-9" />
+      {/* Main Content */}
+      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-10 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-start">
+        {/* Left Hero / Benefits Panel */}
+        <aside className="order-2 lg:order-1 lg:col-span-5 space-y-5 lg:pt-2">
+          <div className="bg-gradient-to-br from-[#FEF3C7] via-[#FFE4EC] to-[#EDE9FE] border-2 border-[#0B1B3D] rounded-3xl p-6 sm:p-7 shadow-[5px_5px_0px_#0B1B3D] space-y-4">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border-2 border-[#0B1B3D] text-xs font-extrabold text-[#0B1B3D] shadow-[2px_2px_0px_#0B1B3D]">
+              <Sparkles className="w-3.5 h-3.5 text-[#FF9500]" />
+              Live Instructor-Led Batches
             </div>
 
-            {submittedData.mode === 'BATCH' ? (
-              <>
-                <span className="text-[11px] font-black uppercase tracking-wider text-emerald-800 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">
-                  Institutional MoU Batch Confirmed
-                </span>
-                <h2 className="text-3xl font-black text-[#0B2447]">{submittedData.institution} Batch Registered!</h2>
-                <p className="text-xs text-slate-600 max-w-md mx-auto">
-                  Batch reference <strong className="text-blue-700 font-mono">{submittedData.batchRef}</strong> with <strong>{submittedData.count} students</strong> has been enrolled and authorized by <strong>{submittedData.signatory}</strong>.
-                </p>
-                <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 max-w-sm mx-auto text-left text-xs space-y-2">
-                  <div className="flex justify-between">
-                    <span className="text-slate-500">Total Students:</span>
-                    <span className="font-bold text-slate-900">{submittedData.count}</span>
-                  </div>
-                  <div className="flex justify-between border-t border-slate-200 pt-2">
-                    <span className="text-slate-500">Total Billed:</span>
-                    <span className="font-black text-emerald-700 text-sm">₹{submittedData.totalAmount.toLocaleString()}</span>
-                  </div>
-                </div>
-              </>
-            ) : (
-              <>
-                <span className="text-[11px] font-black uppercase tracking-wider text-blue-800 bg-blue-50 px-3 py-1 rounded-full border border-blue-200">
-                  Individual Student Enrolled
-                </span>
-                <h2 className="text-3xl font-black text-[#0B2447]">Admission & Seat Confirmed!</h2>
-                <p className="text-xs text-slate-600 max-w-md mx-auto">
-                  Application <strong className="text-blue-700 font-mono">{submittedData.appNo}</strong> for {submittedData.fullName} at {submittedData.institution} has been confirmed.
-                </p>
-                <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 max-w-sm mx-auto text-left text-xs space-y-2">
-                  <div className="flex justify-between">
-                    <span className="text-slate-500">Course Track:</span>
-                    <span className="font-bold text-slate-900">{submittedData.course}</span>
-                  </div>
-                  <div className="flex justify-between border-t border-slate-200 pt-2">
-                    <span className="text-slate-500">Fees Paid:</span>
-                    <span className="font-black text-emerald-700 text-sm">₹{submittedData.amountPaid.toLocaleString()}</span>
-                  </div>
-                </div>
-              </>
-            )}
+            <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight leading-[1.15] text-[#0B1B3D]">
+              Start Your Global Language Quest
+            </h1>
+            <p className="text-sm sm:text-base font-medium text-[#0B1B3D]/80 leading-relaxed">
+              Join structured, interactive AiYpan batches built for real-world fluency and international certifications.
+            </p>
 
-            <div className="flex justify-center gap-3 pt-3">
-              <button
-                type="button"
-                onClick={() => {
-                  setSubmittedData(null);
-                  setFullName('');
-                  setEmail('');
-                  setPhone('');
-                  setRollNo('');
-                }}
-                className="px-6 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs"
-              >
-                Submit Another Registration
-              </button>
-              <Link
-                href="/login"
-                className="px-6 py-2.5 rounded-xl bg-[#0052CC] hover:bg-blue-700 text-white font-bold text-xs shadow-md shadow-blue-600/20"
-              >
-                Go to Portal Login
-              </Link>
+            <div className="flex flex-wrap gap-2 pt-1">
+              {[
+                { code: "FR", name: "French", bg: "bg-white" },
+                { code: "DE", name: "German", bg: "bg-[#FEF3C7]" },
+                { code: "JP", name: "Japanese", bg: "bg-[#FFE4EC]" },
+                { code: "KR", name: "Korean", bg: "bg-[#DCFCE7]" },
+                { code: "ES", name: "Spanish", bg: "bg-[#EDE9FE]" },
+              ].map((item) => (
+                <span
+                  key={item.code}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full ${item.bg} border-2 border-[#0B1B3D] text-xs font-extrabold text-[#0B1B3D] shadow-[2px_2px_0px_#0B1B3D]`}
+                >
+                  <span>{item.code}</span>
+                  <span className="font-semibold">{item.name}</span>
+                </span>
+              ))}
             </div>
           </div>
-        ) : (
-          <div className="space-y-6">
-            {/* ─── 1. TOP SWITCHER: COLLEGE vs SCHOOL (Bright Clean Pill) ─── */}
-            {false && (
-            <div className="flex items-center justify-center">
-              <div className="bg-white p-1 rounded-2xl border border-slate-200 flex items-center gap-1 shadow-2xs">
-                <button
-                  type="button"
-                  onClick={() => setCategory('COLLEGE')}
-                  className={`px-4 sm:px-6 py-2.5 rounded-xl text-xs font-extrabold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap ${
-                    category === 'COLLEGE'
-                      ? 'bg-[#0052CC] text-white shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  <GraduationCap className="w-4 h-4 shrink-0" />
-                  <span>College Admission</span>
-                </button>
 
-                <button
-                  type="button"
-                  onClick={() => setCategory('SCHOOL')}
-                  className={`px-4 sm:px-6 py-2.5 rounded-xl text-xs font-extrabold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap ${
-                    category === 'SCHOOL'
-                      ? 'bg-emerald-600 text-white shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  <School className="w-4 h-4 shrink-0" />
-                  <span>School Admission</span>
-                </button>
+          <div className="space-y-3">
+            <div className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-[#FFE4EC]/65 border-2 border-[#0B1B3D]">
+              <div className="w-9 h-9 rounded-xl bg-white border-2 border-[#0B1B3D] flex items-center justify-center shrink-0">
+                <Users className="w-4.5 h-4.5 text-[#0B1B3D]" />
               </div>
-            </div>
-            )}
-
-            {/* ─── 2. CLEAN SECTION HEADER (CENTERED) ─── */}
-            <div className="text-center space-y-1 pb-1">
-              <h2 className="text-xl sm:text-2xl font-black text-[#0B2447] tracking-tight">
-                {category === 'COLLEGE' ? 'Partner College Registration' : 'Partner School Registration'}
-              </h2>
-              <p className="text-xs sm:text-sm text-slate-500">
-                Submit institutional details and MoU authorization for campus onboarding.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4">
-              {false && (
-              <div
-                onClick={() => setEntryType('INSTITUTION_BATCH')}
-                className={`p-5 rounded-3xl border cursor-pointer transition-all ${
-                  entryType === 'INSTITUTION_BATCH'
-                    ? category === 'COLLEGE'
-                      ? 'bg-blue-50/70 border-[#0052CC] ring-2 ring-[#0052CC] shadow-md'
-                      : 'bg-emerald-50/70 border-emerald-600 ring-2 ring-emerald-600 shadow-md'
-                    : 'bg-white border-slate-200 hover:border-slate-300'
-                }`}
-              >
-                <div className="flex items-center justify-between mb-2">
-                  <div className="flex items-center gap-2.5">
-                    <div className={`p-2 rounded-xl ${
-                      entryType === 'INSTITUTION_BATCH'
-                        ? category === 'COLLEGE' ? 'bg-[#0052CC] text-white' : 'bg-emerald-600 text-white'
-                        : 'bg-slate-100 text-slate-600'
-                    }`}>
-                      <Building2 className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <h3 className="font-extrabold text-sm text-[#0B2447]">
-                        {category === 'COLLEGE' ? 'College-Signed MoU Batch' : 'School-Signed MoU Batch'}
-                      </h3>
-                      <p className="text-[11px] text-slate-500">Official institutional batch with bulk Excel upload</p>
-                    </div>
-                  </div>
-                  <span className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-full ${
-                    category === 'COLLEGE' ? 'bg-blue-100 text-blue-700' : 'bg-emerald-100 text-emerald-800'
-                  }`}>
-                    Bulk Roster
-                  </span>
-                </div>
-                <p className="text-xs text-slate-600 mt-2">
-                  College Dean / School Principal signs batch authorization with bulk student Excel upload and institutional invoice.
+              <div>
+                <p className="text-sm font-extrabold text-[#0B1B3D]">Small-Group Live Batches</p>
+                <p className="text-xs font-medium text-[#0B1B3D]/75">
+                  Interactive speaking practice with certified trainers.
                 </p>
               </div>
-              )}
-
-              {false && (
-              <div
-                onClick={() => setEntryType('INDIVIDUAL_STUDENT')}
-                className={`p-5 rounded-3xl border cursor-pointer transition-all ${
-                  entryType === 'INDIVIDUAL_STUDENT'
-                    ? category === 'COLLEGE'
-                      ? 'bg-blue-50/70 border-[#0052CC] ring-2 ring-[#0052CC] shadow-md'
-                      : 'bg-emerald-50/70 border-emerald-600 ring-2 ring-emerald-600 shadow-md'
-                    : 'bg-white border-slate-200 hover:border-slate-300'
-                }`}
-              >
-                <div className="flex items-center justify-between mb-2">
-                  <div className="flex items-center gap-2.5">
-                    <div className={`p-2 rounded-xl ${
-                      entryType === 'INDIVIDUAL_STUDENT'
-                        ? category === 'COLLEGE' ? 'bg-[#0052CC] text-white' : 'bg-emerald-600 text-white'
-                        : 'bg-slate-100 text-slate-600'
-                    }`}>
-                      <User className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <h3 className="font-extrabold text-sm text-[#0B2447]">
-                        {category === 'COLLEGE' ? 'Individual College Student' : 'Individual School Pupil'}
-                      </h3>
-                      <p className="text-[11px] text-slate-500">Direct student / parent online admission</p>
-                    </div>
-                  </div>
-                  <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700">
-                    Single Form
-                  </span>
-                </div>
-                <p className="text-xs text-slate-600 mt-2">
-                  Single applicant self-enrollment for live webinar classes, printed workbook kits, and instant gateway fee settlement.
-                </p>
-              </div>
-              )}
             </div>
 
-            {/* ─── 3. FORM CONTAINER (Crisp White Card with Clean Inputs) ─── */}
-            <div className="bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-sm space-y-6">
-              {/* Institution Select */}
-              {false && (
-              <div className="space-y-4">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                  <h2 className="text-sm font-bold text-[#0B2447] flex items-center gap-2">
-                    <Building2 className={`w-4 h-4 ${category === 'COLLEGE' ? 'text-blue-600' : 'text-emerald-600'}`} />
-                    <span>Select {category === 'COLLEGE' ? 'Partner College Campus' : 'Partner School Campus'}</span>
+            <div className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-[#DCFCE7]/65 border-2 border-[#0B1B3D]">
+              <div className="w-9 h-9 rounded-xl bg-white border-2 border-[#0B1B3D] flex items-center justify-center shrink-0">
+                <Clock className="w-4.5 h-4.5 text-[#0B1B3D]" />
+              </div>
+              <div>
+                <p className="text-sm font-extrabold text-[#0B1B3D]">Flexible Weekday &amp; Weekend Slots</p>
+                <p className="text-xs font-medium text-[#0B1B3D]/75">
+                  Pick a batch schedule that fits your routine.
+                </p>
+              </div>
+            </div>
+          </div>
+        </aside>
+
+        {/* Right Registration Card */}
+        <section className="order-1 lg:order-2 lg:col-span-7 flex justify-center lg:justify-end">
+          <div className="max-w-xl w-full bg-white border-2 border-[#0B1B3D] rounded-3xl p-5 sm:p-7 shadow-[6px_6px_0px_#0B1B3D]">
+            {submitted ? (
+              <div className="py-8 text-center space-y-5">
+                <div className="w-16 h-16 rounded-2xl bg-[#DCFCE7] border-2 border-[#0B1B3D] shadow-[4px_4px_0px_#0B1B3D] flex items-center justify-center mx-auto">
+                  <CheckCircle2 className="w-8 h-8 text-[#0B1B3D]" />
+                </div>
+                <div className="space-y-2 max-w-md mx-auto">
+                  <h2 className="text-2xl font-extrabold text-[#0B1B3D]">
+                    Registration Submitted!
                   </h2>
-                  <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${
-                    category === 'COLLEGE' ? 'bg-blue-50 text-blue-700 border border-blue-200' : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                  }`}>
-                    MoU Rate: ₹{(category === 'COLLEGE' ? activeCollege.agreedRate : activeSchool.agreedRate).toLocaleString()}
-                  </span>
+                  <p className="text-sm font-medium text-[#0B1B3D]/80 leading-relaxed">
+                    Thank you, <span className="font-extrabold text-[#0B1B3D]">{fullName}</span>! Your{" "}
+                    <span className="font-extrabold text-[#0B1B3D]">{language}</span> batch registration has been received. Our admissions team will review and email your AiYpan Student Portal credentials shortly.
+                  </p>
                 </div>
-
-                <div className="grid grid-cols-1 gap-4">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                      {category === 'COLLEGE' ? 'Affiliated College *' : 'Affiliated School *'}
-                    </label>
-                    <select
-                      value={category === 'COLLEGE' ? selectedCollegeId : selectedSchoolId}
-                      onChange={(e) => {
-                        if (category === 'COLLEGE') {
-                          setSelectedCollegeId(e.target.value);
-                          const col = colleges.find((c) => c.id === e.target.value);
-                          if (col) {
-                            setMouRefNumber(col.mouRef);
-                            setSignatoryName(col.coordinator);
-                          }
-                        } else {
-                          setSelectedSchoolId(e.target.value);
-                          const sch = schools.find((s) => s.id === e.target.value);
-                          if (sch) {
-                            setMouRefNumber(sch.mouRef);
-                            setSignatoryName(sch.principalContact);
-                          }
-                        }
-                      }}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0052CC]"
-                    >
-                      {category === 'COLLEGE' ? (
-                        colleges.map((col) => (
-                          <option key={col.id} value={col.id}>
-                            {col.name} ({col.code})
-                          </option>
-                        ))
-                      ) : (
-                        schools.map((sch) => (
-                          <option key={sch.id} value={sch.id}>
-                            {sch.name} ({sch.code})
-                          </option>
-                        ))
-                      )}
-                    </select>
-                  </div>
-
-                  <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-1 text-xs">
-                    <span className="text-slate-500 block">Campus Address:</span>
-                    <span className="font-bold text-slate-800 block">
-                      {category === 'COLLEGE'
-                        ? `${activeCollege.campusArea}, ${activeCollege.city} - ${activeCollege.pincode}`
-                        : `${activeSchool.campusArea}, ${activeSchool.city} - ${activeSchool.pincode}`}
-                    </span>
-                    <span className="text-emerald-700 text-[11px] block pt-0.5 font-semibold">
-                      ✓ Authorized MoU Campus Center
-                    </span>
-                  </div>
+                <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
+                  <Link
+                    href="/login"
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#FF9500] hover:bg-[#F59E0B] text-[#0B1B3D] text-sm font-extrabold border-2 border-[#0B1B3D] shadow-[4px_4px_0px_#0B1B3D] hover:-translate-y-0.5 transition-transform"
+                  >
+                    Go to Student Login
+                    <ArrowRight className="w-4 h-4" />
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSubmitted(false);
+                      setFullName("");
+                      setEmail("");
+                      setPhone("");
+                      setError(null);
+                    }}
+                    className="w-full sm:w-auto inline-flex items-center justify-center px-5 py-3 rounded-xl bg-[#FFFDF7] hover:bg-[#FEF3C7] text-[#0B1B3D] text-sm font-bold border-2 border-[#0B1B3D] shadow-[3px_3px_0px_#0B1B3D] transition-colors"
+                  >
+                    Register another student
+                  </button>
                 </div>
               </div>
-              )}
+            ) : (
+              <form onSubmit={handleSubmit} className="space-y-3.5">
+                <div className="space-y-0.5">
+                  <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#0B1B3D]">
+                    Student Registration
+                  </h2>
+                  <p className="text-xs sm:text-sm font-medium text-[#0B1B3D]/75">
+                    Pick your language quest, choose a live batch, and reserve your seat.
+                  </p>
+                </div>
 
-              {/* ══════════ OPTION A: INSTITUTIONAL MoU BATCH UPLOAD (No dummy records exposed) ══════════ */}
-              {entryType === 'INSTITUTION_BATCH' && (
-                <form onSubmit={handleSubmit} className="space-y-6">
+                {error && (
+                  <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-[#FFE4EC] border-2 border-[#0B1B3D] text-sm font-bold text-[#0B1B3D] shadow-[3px_3px_0px_#0B1B3D]">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>{error}</span>
+                  </div>
+                )}
+
+                {/* Language, Course & Batch */}
+                <div className="space-y-3.5">
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                      Institution Category *
+                    <label
+                      htmlFor="fullName"
+                      className="block text-xs font-bold text-[#0B1B3D] mb-1.5"
+                    >
+                      Full Name *
                     </label>
-                    <select
-                      value={category}
-                      onChange={(e) => setCategory(e.target.value as 'COLLEGE' | 'SCHOOL')}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0052CC] cursor-pointer"
-                    >
-                      <option value="COLLEGE">College Admission</option>
-                      <option value="SCHOOL">School Admission</option>
-                    </select>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                        MoU Reference Code *
-                      </label>
+                    <div className="relative">
+                      <User className="w-4 h-4 text-[#0B1B3D]/60 absolute left-3.5 top-1/2 -translate-y-1/2" />
                       <input
+                        id="fullName"
                         type="text"
                         required
-                        disabled
-                        value={mouRefNumber}
-                        placeholder="Auto-generated MoU Reference"
-                        className="w-full bg-slate-100 border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-mono font-bold text-slate-500 cursor-not-allowed"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                        Authorizing Dean / Principal *
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={signatoryName}
-                        onChange={(e) => setSignatoryName(e.target.value)}
-                        placeholder="Dr. Name / Principal"
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0052CC]"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                        Official Campus Email *
-                      </label>
-                      <input
-                        type="email"
-                        required
-                        value={adminOfficialEmail}
-                        onChange={(e) => setAdminOfficialEmail(e.target.value)}
-                        placeholder="dean.academics@institution.edu"
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0052CC]"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                        Coordinator Mobile *
-                      </label>
-                      <input
-                        type="tel" maxLength={10} pattern="[0-9]{10}" inputMode="numeric"
-                        required
-                        value={adminPhone}
-                        onChange={(e) => setAdminPhone(e.target.value)}
-                        placeholder="+91 98401 22334"
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0052CC]"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                        {category === 'COLLEGE' ? 'College Legal Name *' : 'School Legal Name *'}
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        placeholder={category === 'COLLEGE' ? 'e.g. The American College' : 'e.g. Sivakasi Lions School'}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0052CC]"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                        City / Campus Location *
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        placeholder="e.g. Madurai, Tamil Nadu"
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0052CC]"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                        {category === 'COLLEGE' ? 'University Affiliation' : 'School Board'}
-                      </label>
-                      <input
-                        type="text"
-                        placeholder={category === 'COLLEGE' ? 'e.g. Autonomous • NAAC A+' : 'e.g. CBSE / Matriculation'}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0052CC]"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                        Enrolled Students Count *
-                      </label>
-                      <input
-                        type="number"
-                        min={5}
-                        max={1000}
-                        required
-                        placeholder="e.g. 50"
-                        value={batchCount || ''}
-                        onChange={(e) => setBatchCount(Number(e.target.value))}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0052CC]"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Submit Bar */}
-                  <div className="pt-2 flex justify-end">
-                    <button
-                      type="submit"
-                      disabled={isSubmitting}
-                      className={`w-full sm:w-auto px-8 py-3 rounded-xl font-bold text-xs text-white shadow-md flex items-center justify-center gap-2 cursor-pointer ${
-                        category === 'COLLEGE' ? 'bg-[#0052CC] hover:bg-blue-700 shadow-blue-600/20' : 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/20'
-                      }`}
-                    >
-                      <CheckCircle2 className="w-4 h-4" />
-                      <span>{isSubmitting ? 'Submitting...' : 'Submit Institutional MoU'}</span>
-                    </button>
-                  </div>
-                </form>
-              )}
-
-              {/* ══════════ OPTION B: INDIVIDUAL DIRECT STUDENT ══════════ */}
-              {entryType === 'INDIVIDUAL_STUDENT' && (
-                <form onSubmit={handleSubmit} className="space-y-5">
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                        Applicant Full Legal Name *
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        placeholder="e.g. Bharathi M."
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0052CC]"
+                        placeholder="e.g. Aarav Sharma"
+                        className="w-full h-11 pl-10 pr-4 rounded-xl bg-[#FFFDF7] border-2 border-[#0B1B3D] text-sm font-semibold text-[#0B1B3D] placeholder:text-[#0B1B3D]/40 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FF9500]"
                       />
                     </div>
+                  </div>
 
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                      <label
+                        htmlFor="email"
+                        className="block text-xs font-bold text-[#0B1B3D] mb-1.5"
+                      >
                         Email Address *
                       </label>
-                      <input
-                        type="email"
-                        required
-                        placeholder="student@AiYpan.edu"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0052CC]"
-                      />
+                      <div className="relative">
+                        <Mail className="w-4 h-4 text-[#0B1B3D]/60 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                        <input
+                          id="email"
+                          type="email"
+                          required
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          placeholder="you@example.com"
+                          className="w-full h-11 pl-10 pr-4 rounded-xl bg-[#FFFDF7] border-2 border-[#0B1B3D] text-sm font-semibold text-[#0B1B3D] placeholder:text-[#0B1B3D]/40 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FF9500]"
+                        />
+                      </div>
                     </div>
 
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                        WhatsApp Mobile No *
-                      </label>
-                      <input
-                        type="tel" maxLength={10} pattern="[0-9]{10}" inputMode="numeric"
-                        required
-                        placeholder="+91 98840 12345"
-                        value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0052CC]"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                        {category === 'COLLEGE' ? 'College Roll No' : 'Class Roll / Section'}
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="26-CS-042"
-                        value={rollNo}
-                        onChange={(e) => setRollNo(e.target.value)}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0052CC]"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                        {category === 'COLLEGE' ? 'Department / Stream' : 'Pupil Grade (6–10)'}
-                      </label>
-                      <input
-                        type="text"
-                        placeholder={category === 'COLLEGE' ? 'Computer Science' : 'Class 8'}
-                        value={deptOrGrade}
-                        onChange={(e) => setDeptOrGrade(e.target.value)}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#0052CC]"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                        Foreign Language Track
-                      </label>
-                      <select
-                        value={selectedLang}
-                        onChange={(e) => setSelectedLang(e.target.value)}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-800 font-bold focus:outline-none focus:ring-2 focus:ring-[#0052CC]"
+                      <label
+                        htmlFor="phone"
+                        className="block text-xs font-bold text-[#0B1B3D] mb-1.5"
                       >
-                        <option value="French">French Language (CEFR A1)</option>
-                        <option value="German">German (Goethe A1)</option>
-                        <option value="Japanese">Japanese (JLPT N5)</option>
-                        <option value="Spanish">Spanish (DELE A1)</option>
-                      </select>
+                        Phone / WhatsApp *
+                      </label>
+                      <div className="flex gap-2">
+                        <div className="relative shrink-0">
+                          <button
+                            type="button"
+                            aria-label="Country Code"
+                            onClick={() => setShowCountryMenu((prev) => !prev)}
+                            className="h-11 px-2.5 rounded-xl bg-[#FEF3C7]/70 border-2 border-[#0B1B3D] text-xs font-extrabold text-[#0B1B3D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FF9500] cursor-pointer inline-flex items-center gap-1.5"
+                          >
+                            <img
+                              src={`https://flagcdn.com/w40/${(COUNTRY_CODES.find((c) => c.code === countryCode) || COUNTRY_CODES[0]).iso}.png`}
+                              alt={countryCode}
+                              className="w-5 h-3.5 object-cover rounded-[2px] border border-[#0B1B3D]/30 shrink-0"
+                            />
+                            <span>{countryCode}</span>
+                            <ChevronDown className="w-3.5 h-3.5 text-[#0B1B3D]" />
+                          </button>
+
+                          {showCountryMenu && (
+                            <div className="absolute left-0 top-12 z-30 w-48 max-h-56 overflow-y-auto rounded-xl bg-white border-2 border-[#0B1B3D] shadow-[4px_4px_0px_#0B1B3D] py-1">
+                              {COUNTRY_CODES.map((c) => (
+                                <button
+                                  key={c.code}
+                                  type="button"
+                                  onClick={() => {
+                                    setCountryCode(c.code);
+                                    setPhone((prev) => prev.replace(/[^\d]/g, "").slice(0, c.maxDigits));
+                                    setShowCountryMenu(false);
+                                  }}
+                                  className={`w-full px-3 py-2 text-left text-xs font-bold flex items-center gap-2.5 hover:bg-[#FEF3C7] transition-colors ${
+                                    countryCode === c.code ? "bg-[#FEF3C7]/70 text-[#0B1B3D]" : "text-[#0B1B3D]"
+                                  }`}
+                                >
+                                  <img
+                                    src={`https://flagcdn.com/w40/${c.iso}.png`}
+                                    alt={c.name}
+                                    className="w-5 h-3.5 object-cover rounded-[2px] border border-[#0B1B3D]/30 shrink-0"
+                                  />
+                                  <span className="flex-1 truncate">{c.name}</span>
+                                  <span className="font-extrabold">{c.code}</span>
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                        <div className="relative flex-1 min-w-0">
+                          <Phone className="w-4 h-4 text-[#0B1B3D]/60 absolute left-3 top-1/2 -translate-y-1/2" />
+                          <input
+                            id="phone"
+                            type="tel"
+                            inputMode="numeric"
+                            required
+                            maxLength={(COUNTRY_CODES.find((c) => c.code === countryCode) || COUNTRY_CODES[0]).maxDigits}
+                            value={phone}
+                            onChange={(e) => {
+                              const max = (COUNTRY_CODES.find((c) => c.code === countryCode) || COUNTRY_CODES[0]).maxDigits;
+                              setPhone(e.target.value.replace(/[^\d]/g, "").slice(0, max));
+                            }}
+                            placeholder="9876543210"
+                            className="w-full h-11 pl-9 pr-3 rounded-xl bg-[#FFFDF7] border-2 border-[#0B1B3D] text-sm font-semibold text-[#0B1B3D] placeholder:text-[#0B1B3D]/40 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FF9500]"
+                          />
+                        </div>
+                      </div>
                     </div>
                   </div>
 
-                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between text-xs">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <div>
-                      <span className="text-slate-500 block">Net Admission Fee:</span>
-                      <span className="font-black text-emerald-700 text-sm">
-                        ₹{(category === 'COLLEGE' ? activeLangObj.fee - 2000 : 12000 - 1500).toLocaleString()} (Rebate Applied)
-                      </span>
+                      <label
+                        htmlFor="language"
+                        className="block text-xs font-bold text-[#0B1B3D] mb-1.5"
+                      >
+                        Language *
+                      </label>
+                      <div className="relative">
+                        <Globe className="w-4 h-4 text-[#0B1B3D]/70 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <select
+                          id="language"
+                          value={language}
+                          onChange={(e) => setLanguage(e.target.value)}
+                          className="w-full h-11 pl-10 pr-10 appearance-none rounded-xl bg-[#FEF3C7]/75 border-2 border-[#0B1B3D] text-sm font-bold text-[#0B1B3D] shadow-[2px_2px_0px_#0B1B3D] focus:bg-[#FEF3C7] focus:outline-none focus:ring-2 focus:ring-[#FF9500] cursor-pointer"
+                        >
+                          {languageOptions.map((lang) => (
+                            <option key={lang} value={lang} className="bg-white text-[#0B1B3D] font-semibold">
+                              {lang}
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDown className="w-4 h-4 text-[#0B1B3D] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      </div>
                     </div>
 
-                    <button
-                      type="submit"
-                      disabled={isSubmitting}
-                      className={`px-8 py-3 rounded-xl font-bold text-xs text-white shadow-md flex items-center gap-2 cursor-pointer ${
-                        category === 'COLLEGE' ? 'bg-[#0052CC] hover:bg-blue-700 shadow-blue-600/20' : 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/20'
-                      }`}
-                    >
-                      <CheckCircle2 className="w-4 h-4" />
-                      <span>{isSubmitting ? 'Confirming...' : 'Pay Fee & Enrol Now'}</span>
-                    </button>
+                    <div>
+                      <label
+                        htmlFor="course"
+                        className="block text-xs font-bold text-[#0B1B3D] mb-1.5"
+                      >
+                        Course / Level *
+                      </label>
+                      <div className="relative">
+                        <BookOpen className="w-4 h-4 text-[#0B1B3D]/70 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <select
+                          id="course"
+                          value={courseId}
+                          onChange={(e) => setCourseId(e.target.value)}
+                          disabled={loadingOptions}
+                          className="w-full h-11 pl-10 pr-10 appearance-none rounded-xl bg-[#EDE9FE]/75 border-2 border-[#0B1B3D] text-sm font-bold text-[#0B1B3D] shadow-[2px_2px_0px_#0B1B3D] focus:bg-[#EDE9FE] focus:outline-none focus:ring-2 focus:ring-[#FF9500] disabled:opacity-60 cursor-pointer"
+                        >
+                          {filteredCourses.map((course) => (
+                            <option key={course.id} value={course.id} className="bg-white text-[#0B1B3D] font-semibold">
+                              {course.name}
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDown className="w-4 h-4 text-[#0B1B3D] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      </div>
+                    </div>
                   </div>
-                </form>
-              )}
-            </div>
 
-            {/* ─── 4. SIMPLE LOGIN LINK ─── */}
-            <p className="text-center text-xs text-slate-500 pt-1">
-              Already have an account?{' '}
-              <Link href="/login" className="font-bold text-[#0052CC] hover:underline">
-                Sign in here →
-              </Link>
-            </p>
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label
+                        htmlFor="batch"
+                        className="block text-xs font-bold text-[#0B1B3D]"
+                      >
+                        Preferred Batch &amp; Timings *
+                      </label>
+                      {loadingOptions && (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0B1B3D]/70">
+                          <Loader2 className="w-3 h-3 animate-spin" />
+                          Loading...
+                        </span>
+                      )}
+                    </div>
+                    <div className="relative">
+                      <Calendar className="w-4 h-4 text-[#0B1B3D]/70 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <select
+                        id="batch"
+                        value={batchId}
+                        onChange={(e) => setBatchId(e.target.value)}
+                        disabled={loadingOptions}
+                        className="w-full h-11 pl-10 pr-10 appearance-none rounded-xl bg-[#DCFCE7]/75 border-2 border-[#0B1B3D] text-sm font-bold text-[#0B1B3D] shadow-[2px_2px_0px_#0B1B3D] focus:bg-[#DCFCE7] focus:outline-none focus:ring-2 focus:ring-[#FF9500] disabled:opacity-60 cursor-pointer"
+                      >
+                        {filteredBatches.map((batch) => (
+                          <option key={batch.id} value={batch.id} className="bg-white text-[#0B1B3D] font-semibold">
+                            {formatBatchLabel(batch)}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown className="w-4 h-4 text-[#0B1B3D] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Submit CTA */}
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-6 rounded-xl bg-[#FF9500] hover:bg-[#F59E0B] text-[#0B1B3D] text-base font-extrabold border-2 border-[#0B1B3D] shadow-[4px_4px_0px_#0B1B3D] hover:-translate-y-0.5 active:translate-y-0 transition-all disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                  {submitting ? (
+                    <>
+                      <Loader2 className="w-5 h-5 animate-spin" />
+                      Submitting Registration...
+                    </>
+                  ) : (
+                    <>
+                      Complete Registration
+                      <ArrowRight className="w-5 h-5" />
+                    </>
+                  )}
+                </button>
+
+                <p className="text-center text-xs font-medium text-[#0B1B3D]/70">
+                  Already registered?{" "}
+                  <Link
+                    href="/login"
+                    className="font-extrabold text-[#0B1B3D] underline decoration-2 underline-offset-2 hover:text-[#FF9500]"
+                  >
+                    Sign in to AiYpan Portal
+                  </Link>
+                </p>
+              </form>
+            )}
           </div>
-        )}
+        </section>
       </main>
-
-      {/* Footer */}
-      <footer className="text-center text-xs text-slate-500 py-4 border-t border-slate-200/80 bg-white">
-        <div className="flex items-center justify-center gap-4 text-slate-500 mb-1">
-          <span>AiYpan Learning Management System © 2026–2027</span>
-          <span>•</span>
-          <Link href="/login" className="font-semibold text-slate-700 hover:text-[#0052CC] underline">
-            Direct Portal Login
-          </Link>
-          <span>•</span>
-          <a href="tel:+919840122334" className="hover:text-slate-700">Admissions Helpdesk: +91 98401 22334</a>
-        </div>
-        <p className="text-[11px] text-slate-400">Official Public Enrollment Center for Colleges & Partner Schools</p>
-      </footer>
     </div>
+  );
+}
+
+function toFriendlyError(raw: string): string {
+  const msg = raw.toLowerCase();
+  if (msg.includes("email") && msg.includes("already exists")) {
+    return "This email address is already registered. Please sign in or use a different email.";
+  }
+  if ((msg.includes("mobile") || msg.includes("phone")) && msg.includes("already exists")) {
+    return "This mobile number is already registered. Please use a different number.";
+  }
+  if (
+    msg.includes("fetch failed") ||
+    msg.includes("failed to fetch") ||
+    msg.includes("networkerror") ||
+    msg.includes("econnrefused") ||
+    msg.includes("502") ||
+    msg.includes("503") ||
+    msg.includes("bad gateway") ||
+    msg.includes("internal server error")
+  ) {
+    return "We're having trouble connecting to the server right now. Please try again in a moment.";
+  }
+  return raw || "Something went wrong. Please try again.";
+}
+
+export default function RetailRegisterPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen w-full bg-[#FFFDF7] flex items-center justify-center">
+          <div className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border-2 border-[#0B1B3D] shadow-[4px_4px_0px_#0B1B3D] text-sm font-extrabold text-[#0B1B3D]">
+            <Loader2 className="w-4 h-4 animate-spin" />
+            Loading registration...
+          </div>
+        </div>
+      }
+    >
+      <RetailRegisterContent />
+    </Suspense>
   );
 }

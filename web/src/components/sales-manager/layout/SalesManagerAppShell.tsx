@@ -73,7 +73,9 @@ export function SalesManagerSidebar({ onClose, isMobile = false }: { onClose?: (
       {/* 1. Header & Logo */}
       <div className="px-4 py-3 bg-[#071730] border-b border-[#1E3A8A] flex items-center justify-between shrink-0">
         <Link href="/sales-manager/dashboard" className="flex items-center gap-2.5">
-          <img src="/logo.png" alt="AiYpan" className="w-8 h-8 rounded-lg object-cover shrink-0" />
+          <div className="w-8 h-8 rounded-lg bg-white p-1 shadow-xs shrink-0 flex items-center justify-center">
+            <img src="/aiypan-icon.png" alt="AiYpan" className="w-full h-full object-contain" />
+          </div>
           <div>
             <div className="flex items-center gap-1.5">
               <span className="font-extrabold text-sm text-white tracking-tight">AiYpan</span>
@@ -93,23 +95,6 @@ export function SalesManagerSidebar({ onClose, isMobile = false }: { onClose?: (
             <X className="w-5 h-5" />
           </button>
         )}
-      </div>
-
-      {/* 2. Institutional Scope Header */}
-      <div className="px-4 py-2.5 bg-[#071730]/60 border-b border-[#1E3A8A] flex items-center justify-between shrink-0">
-        <div className="flex items-center gap-2.5 overflow-hidden">
-          <div className="p-1.5 rounded-lg bg-[#0052CC]/20 border border-cyan-500/30 text-cyan-400 shrink-0">
-            <Building2 className="w-4 h-4" />
-          </div>
-          <div className="truncate">
-            <p className="text-[10px] text-cyan-400 uppercase tracking-wider font-extrabold flex items-center gap-1">
-              <span>Campus Scope</span>
-            </p>
-            <p className="text-xs font-bold text-slate-100 truncate">
-              {isOverall ? 'Overall Network' : selectedCollege?.name || 'Central Network'}
-            </p>
-          </div>
-        </div>
       </div>
 
       {/* 3. Navigation Sections */}

@@ -46,6 +46,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (isAuthPage) return;
+    if (pathname.startsWith("/tutor") || pathname.startsWith("/academic-manager")) return;
 
     const enforcePortalRole = () => {
       try {

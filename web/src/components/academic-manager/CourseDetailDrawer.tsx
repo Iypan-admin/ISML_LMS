@@ -62,7 +62,13 @@ export default function CourseDetailDrawer({
 
     const targetUrl = `/api/portals/students?courseId=${encodeURIComponent(course.id || '')}&courseCode=${encodeURIComponent(course.code || '')}&collegeId=${encodeURIComponent(course.collegeId || '')}&collegeName=${encodeURIComponent(course.collegeName || '')}`;
 
-    fetch(targetUrl)
+    const token = typeof window !== 'undefined'
+      ? (sessionStorage.getItem('isml_token') || localStorage.getItem('isml_token') || localStorage.getItem('token') || '')
+      : '';
+    fetch(targetUrl, {
+      credentials: 'include',
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    })
       .then((res) => res.json())
       .then((res) => {
         if (!isMounted) return;
@@ -298,48 +304,6 @@ export default function CourseDetailDrawer({
                   </div>
                 </div>
 
-                {/* Teaching, Hours & Continuous Assessment Matrix */}
-                <div className="bg-white rounded-xl p-4 border border-slate-200/90 shadow-2xs space-y-3">
-                  <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5 text-blue-600" />
-                    <span>Curriculum Delivery Specifications</span>
-                  </h3>
-
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                    <div className="p-3 bg-blue-50/70 border border-blue-100 rounded-lg text-center">
-                      <Clock className="w-4 h-4 text-blue-600 mx-auto mb-1" />
-                      <span className="text-base font-black text-blue-900 block">
-                        {course.teachingHours || 80}h
-                      </span>
-                      <span className="text-[10px] font-bold text-blue-700 uppercase">Teaching Hours</span>
-                    </div>
-
-                    <div className="p-3 bg-indigo-50/70 border border-indigo-100 rounded-lg text-center">
-                      <FileText className="w-4 h-4 text-indigo-600 mx-auto mb-1" />
-                      <span className="text-base font-black text-indigo-900 block">
-                        {course.assessmentsCount || 4}
-                      </span>
-                      <span className="text-[10px] font-bold text-indigo-700 uppercase">Assessments</span>
-                    </div>
-
-                    <div className="p-3 bg-purple-50/70 border border-purple-100 rounded-lg text-center">
-                      <Mic className="w-4 h-4 text-purple-600 mx-auto mb-1" />
-                      <span className="text-base font-black text-purple-900 block">
-                        {course.humanSpeakingMinutes || 10}m
-                      </span>
-                      <span className="text-[10px] font-bold text-purple-700 uppercase">Human Viva</span>
-                    </div>
-
-                    <div className="p-3 bg-emerald-50/70 border border-emerald-100 rounded-lg text-center">
-                      <Bot className="w-4 h-4 text-emerald-600 mx-auto mb-1" />
-                      <span className="text-base font-black text-emerald-900 block">
-                        {course.aiSpeakingTimesPerDay || 3}x
-                      </span>
-                      <span className="text-[10px] font-bold text-emerald-700 uppercase">AI Practice / Day</span>
-                    </div>
-                  </div>
-                </div>
-
                 {/* Faculty & Academic Staff Allocation */}
                 <div className="bg-white rounded-xl p-4 border border-slate-200/90 shadow-2xs space-y-3">
                   <div className="flex items-center justify-between">
@@ -394,16 +358,16 @@ export default function CourseDetailDrawer({
                       </div>
                     )}
 
-                    {/* Doubt Clearing Support */}
+                    {/* Moderator */}
                     <div className="flex items-center justify-between p-3 bg-slate-50 rounded-lg border border-slate-100">
                       <div>
-                        <span className="text-[10px] text-slate-400 font-bold uppercase block">Doubt Clearing Support</span>
+                        <span className="text-[10px] text-slate-400 font-bold uppercase block">Moderator</span>
                         <span className="font-semibold text-slate-700 text-xs">
                           {course.doubtSupportTutor || 'Prof. Antoine Martin'}
                         </span>
                       </div>
                       <span className="px-2.5 py-1 rounded bg-purple-100 text-purple-800 text-[10px] font-bold">
-                        Doubt Support
+                        Moderator
                       </span>
                     </div>
                   </div>
@@ -518,11 +482,9 @@ export default function CourseDetailDrawer({
                         className="p-3 bg-white hover:bg-blue-50/30 rounded-xl border border-slate-200 transition-all flex items-center justify-between gap-3 shadow-2xs"
                       >
                         <div className="flex items-center gap-3 min-w-0">
-                          <img
-                            src={learner.avatarUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150'}
-                            alt={learner.name}
-                            className="w-9 h-9 rounded-full object-cover border border-slate-200 shrink-0"
-                          />
+                          <div className="w-9 h-9 rounded-full bg-indigo-100 text-indigo-700 font-bold text-xs flex items-center justify-center border border-indigo-200 shrink-0">
+                            {(learner.name || 'S').charAt(0).toUpperCase()}
+                          </div>
                           <div className="min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
                               <span className="font-bold text-xs text-slate-900 truncate">
@@ -533,9 +495,7 @@ export default function CourseDetailDrawer({
                               </span>
                             </div>
                             <p className="text-[11px] text-slate-500 truncate flex items-center gap-1 mt-0.5">
-                              <span>{course.name || learner.programName || 'Degree Immersion'}</span>
-                              <span>•</span>
-                              <span>Sem {learner.semesterNumber || course.semester || 1}</span>
+                              <span>{course.name || learner.programName || 'Course'}</span>
                             </p>
                             <p className="text-[10px] text-slate-400 font-mono truncate">
                               {learner.email}
@@ -547,7 +507,7 @@ export default function CourseDetailDrawer({
                           <div className="hidden sm:block">
                             <span className="text-[10px] text-slate-400 font-bold block uppercase">Attendance</span>
                             <span className="text-xs font-black text-emerald-600">
-                              {learner.attendancePercentage || 92}%
+                              {learner.attendancePercentage ?? 0}%
                             </span>
                           </div>
                           <span

@@ -128,8 +128,8 @@ export function AcademicManagerSidebar() {
       {/* Brand Header */}
       <div className="px-4 py-3 bg-[#041226] border-b border-[#153460] flex items-center justify-between shrink-0">
         <Link href="/academic-manager/dashboard" className="flex items-center gap-2.5">
-          <div className="relative w-7 h-7 shrink-0">
-            <Image src="/brand/aiypan-icon.png" unoptimized alt="AiYpan Logo" fill sizes="28px" className="object-contain" priority />
+          <div className="relative w-8 h-8 shrink-0 rounded-lg bg-white p-1 shadow-xs">
+            <Image src="/aiypan-icon.png" unoptimized alt="AiYpan Logo" fill sizes="28px" className="object-contain p-0.5" priority />
           </div>
           <div className="flex items-center gap-1.5">
             <span className="font-extrabold text-sm text-white tracking-tight">AiYpan</span>
@@ -138,23 +138,6 @@ export function AcademicManagerSidebar() {
             </span>
           </div>
         </Link>
-      </div>
-
-      {/* College Institution Scope Box */}
-      <div className="px-4 py-3 bg-[#0a2347]/60 border-b border-[#153460] flex items-center justify-between shrink-0">
-        <div className="flex items-center gap-2.5 overflow-hidden">
-          <div className="p-1.5 rounded-lg bg-blue-500/20 border border-blue-400/30 text-blue-400 shrink-0">
-            <Building2 className="w-4 h-4" />
-          </div>
-          <div className="truncate">
-            <p className="text-[10px] text-blue-400 uppercase tracking-wider font-extrabold flex items-center gap-1">
-              <span>{isOverall ? 'Global Scope' : 'Assigned Campus'}</span>
-            </p>
-            <p className="text-xs font-bold text-slate-100 truncate" title={isOverall ? 'All Colleges (Consolidated)' : selectedCollege?.name}>
-              {isOverall ? 'All Campuses (Consolidated)' : selectedCollege?.name}
-            </p>
-          </div>
-        </div>
       </div>
 
       {/* Role Pill Banner */}
@@ -301,7 +284,7 @@ export function AcademicManagerHeader() {
               <select
                 id="am-header-segment-select"
                 value={institutionCategory}
-                onChange={(e) => setInstitutionCategory(e.target.value as 'ALL' | 'COLLEGE' | 'SCHOOL')}
+                onChange={(e) => setInstitutionCategory(e.target.value as any)}
                 className={`px-2 py-1 rounded-lg text-[11px] font-bold outline-none cursor-pointer border transition-colors ${
                   institutionCategory === 'COLLEGE'
                     ? 'bg-[#0052CC] text-white border-[#0052CC]'
@@ -316,6 +299,7 @@ export function AcademicManagerHeader() {
                 <option value="ALL" className="bg-white text-slate-800">All</option>
                 <option value="COLLEGE" className="bg-white text-slate-800">College</option>
                 <option value="SCHOOL" className="bg-white text-slate-800">School</option>
+                <option value="RETAIL" className="bg-white text-slate-800">Retail</option>
               </select>
 
               {institutionCategory !== 'ALL' && (

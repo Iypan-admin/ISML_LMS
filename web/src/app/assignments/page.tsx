@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import SpeakingPronunciationLab from "@/components/assignments/SpeakingPronunciationLab";
+import VirtualLanguageKeyboard from "@/components/assignments/VirtualLanguageKeyboard";
 import { fastFetch, resilientFetch } from "@/lib/fastCache";
 import {
   Headphones,
@@ -25,6 +26,14 @@ import {
 
 type LsrwKey = "listening" | "reading" | "writing" | "speaking";
 
+interface AssessmentQuestion {
+  id?: string;
+  type: "MCQ" | "WRITTEN";
+  prompt: string;
+  options?: string[];
+  correctIndex?: number;
+}
+
 interface LsrwItem {
   id: string;
   title?: string;
@@ -32,8 +41,11 @@ interface LsrwItem {
   instructions?: string;
   contentHtml?: string;
   mediaUrl?: string;
+  fileUrl?: string;
+  referenceAudioUrl?: string;
   mediaType?: string;
   speakingPrompt?: string;
+  questions?: AssessmentQuestion[];
 }
 
 interface CurriculumSession {
@@ -132,6 +144,7 @@ export default function StudentAssignmentsStudioPage() {
   const [selectedSessionId, setSelectedSessionId] = useState<string>("");
   const [activeLab, setActiveLab] = useState<LsrwKey>("listening");
   const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [mcqAnswers, setMcqAnswers] = useState<Record<string, Record<number, number>>>({});
   const [uploadedFiles, setUploadedFiles] = useState<Record<string, string>>({});
   const [uploadingKey, setUploadingKey] = useState<string | null>(null);
   const [submittingKey, setSubmittingKey] = useState<string | null>(null);
@@ -166,7 +179,8 @@ export default function StudentAssignmentsStudioPage() {
         const unlockedUpTo = Math.max(
           1,
           Number(
-            payload.unlockedUpTo ??
+            payload.unlockedSessionNumber ??
+              payload.unlockedUpTo ??
               payload.completedLiveClasses ??
               payload.completedClasses ??
               payload.currentDay ??
@@ -219,6 +233,18 @@ export default function StudentAssignmentsStudioPage() {
               skillKey === "speaking") &&
             !(skillKey === "reading" && isJsonBlockArray(rawContent))
           ) {
+            let parsedQuestions: AssessmentQuestion[] = [];
+            if (Array.isArray(row.questions)) {
+              parsedQuestions = row.questions;
+            } else if (typeof row.questions === "string" && row.questions.trim().startsWith("[")) {
+              try {
+                const q = JSON.parse(row.questions);
+                if (Array.isArray(q)) parsedQuestions = q;
+              } catch {
+                // ignore invalid JSON
+              }
+            }
+
             session.skillItems[skillKey].push({
               id: String(row.id ?? row._id ?? `${sessionNumber}-${skillKey}-${idx}`),
               title: row.title ?? `${skillKey.charAt(0).toUpperCase() + skillKey.slice(1)} Lab`,
@@ -226,15 +252,18 @@ export default function StudentAssignmentsStudioPage() {
               instructions: row.instructions ?? "",
               contentHtml: String(rawContent ?? ""),
               mediaUrl: row.fileUrl ?? row.mediaUrl ?? row.audioUrl ?? row.videoUrl ?? "",
+              fileUrl: row.fileUrl ?? row.mediaUrl ?? "",
+              referenceAudioUrl: row.referenceAudioUrl ?? "",
               mediaType: row.mediaType ?? (skillKey === "listening" ? "audio" : ""),
               speakingPrompt: row.speakingPrompt ?? "",
+              questions: parsedQuestions,
             });
           }
         });
 
-        const normalized = Array.from(grouped.values()).sort(
-          (a, b) => a.sessionNumber - b.sessionNumber
-        );
+        const normalized = Array.from(grouped.values())
+          .filter((s) => s.isUnlocked || s.sessionNumber <= unlockedUpTo)
+          .sort((a, b) => a.sessionNumber - b.sessionNumber);
 
         setSessions(normalized);
         const firstUnlocked = normalized.find((s) => s.isUnlocked) ?? normalized[0];
@@ -367,8 +396,22 @@ export default function StudentAssignmentsStudioPage() {
     if (!activeSession) return;
     const key = `${activeSession.id}:${skill}`;
     if (submittedKeys[key] || submittingKey === key || submitIdemKeyRef.current[key]) return;
-    const answerText = answers[key] ?? "";
+    const rawAnswerText = answers[key] ?? "";
     const fileUrl = uploadedFiles[key] ?? "";
+    const selectedMcqs = mcqAnswers[key] ?? {};
+    const mcqEntries = Object.entries(selectedMcqs);
+
+    const answerText =
+      rawAnswerText.trim() || mcqEntries.length > 0
+        ? [
+            mcqEntries.length > 0
+              ? `MCQ Responses: ${mcqEntries.map(([qIdx, optIdx]) => `Q${Number(qIdx) + 1}=Option ${optIdx + 1}`).join(", ")}`
+              : "",
+            rawAnswerText.trim(),
+          ]
+            .filter(Boolean)
+            .join("\n\n")
+        : "";
 
     if (!answerText.trim() && !fileUrl) {
       setToast({
@@ -689,8 +732,7 @@ export default function StudentAssignmentsStudioPage() {
                   </div>
                 ) : (
                   <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-8 text-center text-sm text-slate-500">
-                    Complete the {activeLab} practice activity for Session{" "}
-                    {activeSession.sessionNumber}.
+                    No LSRW assessments available yet. Complete a live class or check back after your Academic Manager publishes session tasks.
                   </div>
                 )}
               </section>
@@ -748,8 +790,9 @@ export default function StudentAssignmentsStudioPage() {
                         ""
                       }
                       referenceAudioUrl={
-                        (activeItems[0] as any)?.mediaUrl ||
-                        (activeItems[0] as any)?.fileUrl ||
+                        activeItems[0]?.referenceAudioUrl ||
+                        activeItems[0]?.mediaUrl ||
+                        activeItems[0]?.fileUrl ||
                         null
                       }
                       onResultReady={(summary, recordedAudioUrl) => {
@@ -768,6 +811,90 @@ export default function StudentAssignmentsStudioPage() {
                       }}
                     />
                   )}
+
+                  {/* Session Assessment Questions (MCQ with instant feedback & Written prompts) */}
+                  {activeItems.some((item) => (item.questions?.length ?? 0) > 0) && (() => {
+                    const allQuestions = activeItems.flatMap((item) => item.questions ?? []);
+                    const mcqQuestions = allQuestions.filter((q) => q.type === "MCQ" && Array.isArray(q.options));
+                    const selectedMap = mcqAnswers[labKey] ?? {};
+                    const answeredMcqCount = mcqQuestions.filter((_, idx) => selectedMap[idx] !== undefined).length;
+                    const correctMcqCount = mcqQuestions.filter(
+                      (q, idx) => selectedMap[idx] !== undefined && selectedMap[idx] === q.correctIndex
+                    ).length;
+
+                    return (
+                      <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                        <div className="flex items-center justify-between">
+                          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                            Assessment Questions ({allQuestions.length})
+                          </h3>
+                          {mcqQuestions.length > 0 && answeredMcqCount > 0 && (
+                            <span className="rounded-full bg-indigo-100 px-2.5 py-0.5 text-xs font-bold text-indigo-700">
+                              MCQ Score: {correctMcqCount} / {mcqQuestions.length}
+                            </span>
+                          )}
+                        </div>
+                        <div className="space-y-3">
+                          {allQuestions.map((q, qIdx) => {
+                            if (q.type === "MCQ" && Array.isArray(q.options)) {
+                              const mcqIdx = mcqQuestions.indexOf(q);
+                              const chosen = selectedMap[mcqIdx];
+                              const isAnswered = chosen !== undefined;
+                              const isCorrect = isAnswered && chosen === q.correctIndex;
+                              return (
+                                <div key={q.id || qIdx} className="space-y-2 rounded-lg border border-slate-200 bg-white p-3">
+                                  <p className="text-sm font-semibold text-slate-900">
+                                    {qIdx + 1}. {q.prompt}
+                                  </p>
+                                  <div className="space-y-1.5">
+                                    {q.options.map((opt, optIdx) => {
+                                      const isSelected = chosen === optIdx;
+                                      const showCorrect = isAnswered && optIdx === q.correctIndex;
+                                      const showWrong = isSelected && !isCorrect;
+                                      return (
+                                        <button
+                                          key={optIdx}
+                                          type="button"
+                                          disabled={submittedKeys[labKey]}
+                                          onClick={() =>
+                                            setMcqAnswers((prev) => ({
+                                              ...prev,
+                                              [labKey]: { ...(prev[labKey] ?? {}), [mcqIdx]: optIdx },
+                                            }))
+                                          }
+                                          className={`flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left text-xs font-medium transition ${
+                                            showCorrect
+                                              ? "border-emerald-400 bg-emerald-50 text-emerald-900"
+                                              : showWrong
+                                              ? "border-rose-400 bg-rose-50 text-rose-900"
+                                              : isSelected
+                                              ? "border-indigo-400 bg-indigo-50 text-indigo-900"
+                                              : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                                          }`}
+                                        >
+                                          <span>{opt}</span>
+                                          {showCorrect && <CheckCircle2 className="h-4 w-4 text-emerald-600" />}
+                                          {showWrong && <AlertCircle className="h-4 w-4 text-rose-600" />}
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              );
+                            }
+                            return (
+                              <div key={q.id || qIdx} className="rounded-lg border border-amber-200 bg-amber-50/60 p-3">
+                                <p className="text-xs font-bold uppercase tracking-wider text-amber-800">
+                                  Written Prompt {qIdx + 1}
+                                </p>
+                                <p className="mt-1 text-sm font-medium text-slate-900">{q.prompt}</p>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })()}
 
                   {/* Textarea */}
                   <div>
@@ -804,6 +931,23 @@ export default function StudentAssignmentsStudioPage() {
                       }
                       className="mt-2 w-full rounded-xl border border-slate-300 bg-white p-3.5 text-sm leading-relaxed text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
                     />
+                    {activeLab === "writing" && (
+                      <VirtualLanguageKeyboard
+                        courseLanguage={meta.language}
+                        onInsert={(text) =>
+                          setAnswers((prev) => ({
+                            ...prev,
+                            [labKey]: (prev[labKey] ?? "") + text,
+                          }))
+                        }
+                        onBackspace={() =>
+                          setAnswers((prev) => ({
+                            ...prev,
+                            [labKey]: (prev[labKey] ?? "").slice(0, -1),
+                          }))
+                        }
+                      />
+                    )}
                   </div>
 
                   {/* Drag-and-Drop File Upload + Take Photo (Camera) — Writing only */}

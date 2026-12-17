@@ -103,7 +103,7 @@ export default function TutorBatchesPage() {
   const [coursesPortfolio, setCoursesPortfolio] = useState<CoursePortfolioItem[]>(() => {
     if (typeof window !== 'undefined') {
       try {
-        const cached = sessionStorage.getItem('isml_tutor_batches_cache');
+        const cached = sessionStorage.getItem('isml_tutor_batches_cache') || localStorage.getItem('isml_tutor_batches_cache');
         if (cached) return JSON.parse(cached);
       } catch {}
     }

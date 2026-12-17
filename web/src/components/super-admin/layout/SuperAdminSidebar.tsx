@@ -204,8 +204,8 @@ export default function SuperAdminSidebar() {
       {/* Brand Logo & Name Header */}
       <div className="px-4 py-3 bg-[#071730] border-b border-[#1E3A8A] flex items-center justify-between shrink-0">
         <Link href="/super-admin/dashboard" className="flex items-center gap-2.5">
-          <div className="relative w-7 h-7 shrink-0">
-            <Image src="/brand/aiypan-icon.png" unoptimized alt="AiYpan Logo" fill sizes="28px" className="object-contain" priority />
+          <div className="relative w-8 h-8 shrink-0 rounded-lg bg-white p-1 shadow-xs">
+            <Image src="/aiypan-icon.png" unoptimized alt="AiYpan Logo" fill sizes="28px" className="object-contain p-0.5" priority />
           </div>
           <div className="flex items-center gap-1.5">
             <span className="font-extrabold text-sm text-white tracking-tight">AiYpan</span>
@@ -214,23 +214,6 @@ export default function SuperAdminSidebar() {
             </span>
           </div>
         </Link>
-      </div>
-
-      {/* College Institution Context Header */}
-      <div className="px-4 py-2.5 bg-[#071730]/60 border-b border-[#1E3A8A] flex items-center justify-between shrink-0">
-        <div className="flex items-center gap-2.5 overflow-hidden">
-          <div className="p-1.5 rounded-lg bg-[#0052CC]/20 border border-cyan-500/30 text-cyan-400 shrink-0">
-            <Building2 className="w-4 h-4" />
-          </div>
-          <div className="truncate">
-            <p className="text-[10px] text-cyan-400 uppercase tracking-wider font-extrabold flex items-center gap-1">
-              <span>{isOverall ? 'Global Scope' : 'Campus Scope'}</span>
-            </p>
-            <p className="text-xs font-bold text-slate-100 truncate" title={isOverall ? 'Overall (All Colleges)' : selectedCollege?.name}>
-              {isOverall ? 'Overall (All Colleges)' : selectedCollege?.name}
-            </p>
-          </div>
-        </div>
       </div>
 
       {/* Role Indicator Banner */}

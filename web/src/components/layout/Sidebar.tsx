@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import Image from 'next/image';
+import { getTabToken } from '@/lib/tabSession';
 import {
   LayoutDashboard,
   BookOpen,
@@ -31,7 +32,7 @@ import {
 const currentStudent = {
   name: 'Student',
   rollNo: '',
-  avatarUrl: '/brand/aiypan-icon.png',
+  avatarUrl: '/aiypan-icon.png',
   collegeName: 'AiYpan',
   enrolledCourse: 'Language Program',
   batchName: '',
@@ -75,6 +76,10 @@ export default function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const [showSignOutModal, setShowSignOutModal] = useState(false);
+  const [retailStatus, setRetailStatus] = useState<{ isRetail: boolean; feePaid: boolean }>({
+    isRetail: false,
+    feePaid: true,
+  });
   const [student, setStudent] = useState({
     name: currentStudent.name,
     rollNo: currentStudent.rollNo,
@@ -125,6 +130,23 @@ export default function Sidebar() {
       }
     } catch { }
 
+    const token = getTabToken() || (typeof window !== 'undefined' ? (sessionStorage.getItem('isml_token') || localStorage.getItem('isml_token') || '') : '');
+    fetch('/api/portals/retail-status', {
+      cache: 'no-store',
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        const data = json?.data || json;
+        if (data && data.isRetail) {
+          setRetailStatus({
+            isRetail: true,
+            feePaid: Boolean(data.feePaid),
+          });
+        }
+      })
+      .catch(() => { });
+
     if (hasLocalUser) return;
     fetch('/api/portals/student/profile')
       .then((r) => (r.ok ? r.json() : null))
@@ -154,8 +176,8 @@ export default function Sidebar() {
       {/* Brand Logo & Name Header */}
       <div className="px-4 py-3 bg-[#071730] border-b border-[#1E3A8A] flex items-center justify-between shrink-0">
         <Link href="/dashboard" className="flex items-center gap-2.5">
-          <div className="relative w-7 h-7 shrink-0">
-            <Image src="/brand/aiypan-icon.png" alt="AiYpan Logo" fill sizes="28px" className="object-contain" unoptimized priority />
+          <div className="relative w-8 h-8 shrink-0 rounded-lg bg-white p-1 shadow-xs">
+            <Image src="/aiypan-icon.png" alt="AiYpan Logo" fill sizes="28px" className="object-contain p-0.5" unoptimized priority />
           </div>
           <div className="flex items-center gap-1.5">
             <span className="font-extrabold text-sm text-white tracking-tight">AiYpan</span>
@@ -166,23 +188,6 @@ export default function Sidebar() {
             </span>
           </div>
         </Link>
-      </div>
-
-      {/* Dynamic Institution Badge (School vs College) */}
-      <div className="px-3.5 py-2.5 bg-[#071730]/70 border-b border-[#1E3A8A] flex items-center gap-2.5 shrink-0">
-        <div className={`p-1.5 rounded-lg shrink-0 ${
-          student.isSchool ? 'bg-amber-500/20 border border-amber-500/30 text-amber-400' : 'bg-[#0052CC]/20 border border-cyan-500/30 text-cyan-400'
-        }`}>
-          <ShieldCheck className="w-4 h-4" />
-        </div>
-        <div className="min-w-0 flex-1 truncate">
-          <p className="text-[10px] text-cyan-400 font-extrabold uppercase tracking-wider truncate">
-            {student.isSchool ? 'Enrolled School' : 'Enrolled College'}
-          </p>
-          <p className="text-xs font-bold text-slate-100 truncate" title={student.collegeName}>
-            {student.collegeName}
-          </p>
-        </div>
       </div>
 
       {/* Clean, Grouped Crisp Navigation */}
@@ -217,6 +222,29 @@ export default function Sidebar() {
                 </Link>
               );
             })}
+            {group.groupTitle === 'Records & Credentials' && retailStatus.isRetail && (() => {
+              const isActive = pathname === '/student/fees' || pathname.startsWith('/student/fees');
+              return (
+                <Link
+                  href="/student/fees"
+                  className={`flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium transition-all ${
+                    isActive
+                      ? 'bg-[#0052CC] text-white font-semibold shadow-md shadow-blue-900/50 border-l-4 border-cyan-400'
+                      : 'text-slate-300 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5 truncate">
+                    <CreditCard className={`w-4 h-4 shrink-0 ${isActive ? 'text-cyan-300' : 'text-slate-400'}`} />
+                    <span className="truncate">Fees & Plan</span>
+                  </div>
+                  {!retailStatus.feePaid && (
+                    <span className="px-1.5 py-0.5 text-[8px] font-extrabold bg-amber-500 text-slate-950 rounded-full uppercase tracking-wider">
+                      UNPAID
+                    </span>
+                  )}
+                </Link>
+              );
+            })()}
           </div>
         ))}
       </div>

@@ -8,7 +8,7 @@ interface StudentAdmissionModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccess?: () => void;
-  defaultCampusType?: 'COLLEGE' | 'SCHOOL';
+  defaultCampusType?: 'COLLEGE' | 'SCHOOL' | 'RETAIL';
 }
 
 export default function StudentAdmissionModal({
@@ -18,7 +18,7 @@ export default function StudentAdmissionModal({
   defaultCampusType = 'COLLEGE',
 }: StudentAdmissionModalProps) {
   const [mode, setMode] = useState<'single' | 'bulk'>('single');
-  const [campusType, setCampusType] = useState<'COLLEGE' | 'SCHOOL'>(defaultCampusType);
+  const [campusType, setCampusType] = useState<'COLLEGE' | 'SCHOOL' | 'RETAIL'>(defaultCampusType);
   const [institutions, setInstitutions] = useState<any[]>([]);
   const [courses, setCourses] = useState<any[]>([]);
   const [batches, setBatches] = useState<any[]>([]);
@@ -127,8 +127,8 @@ export default function StudentAdmissionModal({
           email: email.trim(),
           phone: phone.trim(),
           campusType,
-          institutionId: institutionId || selectedInst?.id,
-          institutionName: selectedInst?.name || '',
+          institutionId: campusType === 'RETAIL' ? undefined : (institutionId || selectedInst?.id),
+          institutionName: campusType === 'RETAIL' ? 'Retail (Individual)' : (selectedInst?.name || ''),
           courseId: courseId || undefined,
           courseName: selectedCourse?.name || '',
           batchId: batchId || undefined,
@@ -347,6 +347,18 @@ export default function StudentAdmissionModal({
               >
                 School
               </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setCampusType('RETAIL');
+                  setInstitutionId('');
+                }}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${
+                  campusType === 'RETAIL' ? 'bg-amber-600 text-white' : 'text-slate-600'
+                }`}
+              >
+                Retail (Individual)
+              </button>
             </div>
           </div>
 
@@ -365,6 +377,7 @@ export default function StudentAdmissionModal({
 
           {/* Campus, Course & Batch */}
           <div className="space-y-3 bg-slate-50/70 p-4 rounded-2xl border border-slate-200/80">
+            {campusType !== 'RETAIL' && (
             <div>
               <label className="text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
                 <Building2 className="w-3.5 h-3.5 text-blue-600" />
@@ -383,6 +396,7 @@ export default function StudentAdmissionModal({
                 ))}
               </select>
             </div>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>

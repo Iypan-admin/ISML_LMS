@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { CheckCircle2, Clock, Users, Video, XCircle, Search } from 'lucide-react';
 
 interface LiveClassItem {
@@ -36,11 +36,34 @@ export default function TutorAutoAttendancePage() {
   const [loading, setLoading] = useState(true);
   const [attendanceMap, setAttendanceMap] = useState<Record<string, { minutes: number; status: 'PRESENT' | 'ABSENT' }>>({});
 
+  useLayoutEffect(() => {
+    try {
+      const cached = localStorage.getItem('isml_tutor_attendance_cache');
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed?.classes)) setClasses(parsed.classes);
+        if (Array.isArray(parsed?.batches)) {
+          setBatches(parsed.batches);
+          if (parsed.batches.length > 0) setSelectedBatch(parsed.batches[0].name);
+        }
+        if (Array.isArray(parsed?.students)) setStudents(parsed.students);
+        if (parsed?.classes?.length > 0) setSelectedClassId(parsed.classes[0].id);
+        setLoading(false);
+      }
+    } catch {}
+  }, []);
+
   useEffect(() => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 6000);
+    const token = typeof window !== 'undefined'
+      ? (sessionStorage.getItem('isml_token') || localStorage.getItem('isml_token') || localStorage.getItem('token') || '')
+      : '';
+    const headers: HeadersInit = token ? { Authorization: `Bearer ${token}` } : {};
     Promise.all([
-      fetch('/api/live-classes', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : { data: [] })).catch(() => ({ data: [] })),
-      fetch('/api/portals/batches', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : { data: [] })).catch(() => ({ data: [] })),
-      fetch('/api/portals/students', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : { data: [] })).catch(() => ({ data: [] })),
+      fetch('/api/live-classes', { cache: 'no-store', credentials: 'include', headers, signal: controller.signal }).then((r) => (r.ok ? r.json() : { data: [] })).catch(() => ({ data: [] })),
+      fetch('/api/portals/batches', { cache: 'no-store', credentials: 'include', headers, signal: controller.signal }).then((r) => (r.ok ? r.json() : { data: [] })).catch(() => ({ data: [] })),
+      fetch('/api/portals/students', { cache: 'no-store', credentials: 'include', headers, signal: controller.signal }).then((r) => (r.ok ? r.json() : { data: [] })).catch(() => ({ data: [] })),
     ])
       .then(([cJson, bJson, sJson]) => {
         const cls = Array.isArray(cJson?.data) ? cJson.data : [];
@@ -51,8 +74,18 @@ export default function TutorAutoAttendancePage() {
         setStudents(stds);
         if (bts.length > 0) setSelectedBatch(bts[0].name);
         if (cls.length > 0) setSelectedClassId(cls[0].id);
+        try {
+          localStorage.setItem('isml_tutor_attendance_cache', JSON.stringify({ classes: cls, batches: bts, students: stds }));
+        } catch {}
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        clearTimeout(timer);
+        setLoading(false);
+      });
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, []);
 
   const activeClass = useMemo(
@@ -62,6 +95,23 @@ export default function TutorAutoAttendancePage() {
 
   const sessionDuration = activeClass?.durationMinutes || 60;
   const requiredMinutes = Math.ceil(sessionDuration * 0.5);
+
+  useLayoutEffect(() => {
+    try {
+      const cached = localStorage.getItem('isml_tutor_attendance_cache');
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed?.classes)) setClasses(parsed.classes);
+        if (Array.isArray(parsed?.batches)) {
+          setBatches(parsed.batches);
+          if (parsed.batches.length > 0) setSelectedBatch(parsed.batches[0].name);
+        }
+        if (Array.isArray(parsed?.students)) setStudents(parsed.students);
+        if (parsed?.classes?.length > 0) setSelectedClassId(parsed.classes[0].id);
+        setLoading(false);
+      }
+    } catch {}
+  }, []);
 
   useEffect(() => {
     if (!selectedClassId) return;

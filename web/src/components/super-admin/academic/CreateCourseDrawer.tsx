@@ -1,8 +1,8 @@
 // ============================================================================
-// AiYpan LMS — CREATE / EDIT COURSE SLIDE-OVER DRAWER
+// AiYpan LMS â€” CREATE / EDIT COURSE SLIDE-OVER DRAWER
 // Duration & Days-Based Course Delivery (3 Months, 6 Months, 1 Year, or Custom Days)
 // Primary Faculty Incharge, Substitute Tutors & Doubt Resolution Tutors
-// Pure Course Creation — Batches removed, Fees managed in Finance module
+// Pure Course Creation â€” Batches removed, Fees managed in Finance module
 // ============================================================================
 
 "use client";
@@ -37,6 +37,7 @@ import { useCollege } from '@/context/CollegeContext';
 type CourseSummaryWithEmi = CourseSummary & {
   emiEnabled?: boolean;
   emiMonths?: number;
+  feeType?: string;
 };
 
 interface CreateCourseDrawerProps {
@@ -114,9 +115,7 @@ export default function CreateCourseDrawer({
   const isEditMode = Boolean(editCourse);
 
   // Institution Track Tab (School vs College)
-  const [instTypeFilter, setInstTypeFilter] = useState<'ALL' | 'COLLEGE' | 'SCHOOL'>(
-    globalIsSchool ? 'SCHOOL' : 'COLLEGE'
-  );
+  const [instTypeFilter, setInstTypeFilter] = useState<'ALL' | 'COLLEGE' | 'SCHOOL' | 'RETAIL'>('ALL');
 
   // Filtered institutions based on School vs College
   const availableInstitutions = useMemo(() => {
@@ -137,7 +136,7 @@ export default function CreateCourseDrawer({
   const [collegeName, setCollegeName] = useState(defaultInst?.name || 'Loyola College');
   const [selectedCollegeIds, setSelectedCollegeIds] = useState<string[]>(defaultInst?.id ? [defaultInst.id] : []);
   const [department, setDepartment] = useState('Foreign Languages');
-  const [academicYear, setAcademicYear] = useState('2026–2027');
+  const [academicYear, setAcademicYear] = useState('2026â€“2027');
 
   // Real Database Tutors from Backend
   const [dbTutors, setDbTutors] = useState<Array<{ id: string; name: string; designation?: string }>>([]);
@@ -167,6 +166,8 @@ export default function CreateCourseDrawer({
   // Faculty Leads & Substitute Support Tutors
   const [primaryFaculty, setPrimaryFaculty] = useState('');
   const [courseFee, setCourseFee] = useState('');
+  const [feeType, setFeeType] = useState('One-Time');
+  const [installmentCount, setInstallmentCount] = useState<number>(3);
   const [emiEnabled, setEmiEnabled] = useState(false);
   const [emiMonths, setEmiMonths] = useState('3');
   const [substituteTutors, setSubstituteTutors] = useState<string[]>([]);
@@ -176,6 +177,16 @@ export default function CreateCourseDrawer({
   const [newSubTutorInput, setNewSubTutorInput] = useState('');
 
   const [status, setStatus] = useState<'PUBLISHED' | 'DRAFT'>('PUBLISHED');
+
+  // 3-Step Wizard State
+  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [audienceSearch, setAudienceSearch] = useState('');
+  const [language, setLanguage] = useState('French');
+  const [proficiencyLevel, setProficiencyLevel] = useState('A1 (Beginner)');
+  const [totalSessions, setTotalSessions] = useState('36');
+  const [scheduleFormat, setScheduleFormat] = useState<'Weekday' | 'Weekend' | 'Both'>('Weekday');
+  const [retailAccess, setRetailAccess] = useState<'1st Course Free' | 'Paid'>('Paid');
 
   // Helper functions for Date manipulation
   const getTodayStr = () => {
@@ -250,6 +261,8 @@ export default function CreateCourseDrawer({
 
   useEffect(() => {
     if (isOpen) {
+      setStep(editCourse ? 2 : 1);
+      setAudienceSearch('');
       if (editCourse) {
         setName(editCourse.name);
         setCode(editCourse.code);
@@ -263,7 +276,7 @@ export default function CreateCourseDrawer({
               : []
         );
         setDepartment(editCourse.department);
-        setAcademicYear(editCourse.academicYear || '2026–2027');
+        setAcademicYear(editCourse.academicYear || '2026â€“2027');
         setPrimaryFaculty(editCourse.facultyName || 'Joy Jk');
         setSubstituteTutors(editCourse.substituteTutors || ['Ms. Ananya Sharma (TA)']);
         setDoubtSupportTutor(editCourse.doubtSupportTutor || 'Mr. Karthik Sundaram (TA)');
@@ -287,7 +300,7 @@ export default function CreateCourseDrawer({
         setCollegeName(defaultInst?.name || 'Loyola College');
         setSelectedCollegeIds(defaultInst?.id ? [defaultInst.id] : []);
         setDepartment('Foreign Languages');
-        setAcademicYear('2026–2027');
+        setAcademicYear('2026â€“2027');
         setPrimaryFaculty('');
         setSubstituteTutors(['JK Faculty']);
         setDoubtSupportTutor('Prof. Antoine Martin');
@@ -328,21 +341,71 @@ export default function CreateCourseDrawer({
     setSubstituteTutors((prev) => prev.filter((_, idx) => idx !== index));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (step !== 3) return;
+    if (isSubmitting) return;
     if (!name.trim()) {
       showError('Please enter course title.');
       return;
     }
-    if (!code.trim()) {
-      showError('Please enter course code.');
-      return;
-    }
 
-    if (isEditMode && editCourse) {
-      const updatedCourse: CourseSummaryWithEmi = {
-        ...editCourse,
-        code: code.toUpperCase(),
+    const resolvedCode = code.trim()
+      ? code.trim().toUpperCase()
+      : `CRS-${Date.now().toString(36).toUpperCase().slice(-5)}`;
+
+    setIsSubmitting(true);
+    try {
+      if (isEditMode && editCourse) {
+        const updatedCourse: CourseSummaryWithEmi = {
+          ...editCourse,
+          code: resolvedCode,
+          name,
+          collegeId,
+          emiEnabled,
+          emiMonths: emiEnabled ? Number(emiMonths) : 0,
+          collegeName,
+          department,
+          academicYear: academicYear.trim(),
+          program: durationLabel,
+          semester: 1,
+          duration: durationLabel,
+          durationDays: effectiveDays,
+          durationType,
+          facultyName: primaryFaculty,
+          substituteTutors,
+          doubtSupportTutor,
+          assignedCollegeTutor,
+          campusTutors,
+          startDate,
+          endDate,
+          courseFee: Number(courseFee) || editCourse.courseFee,
+          feeType,
+          status,
+        };
+
+        const res = await fetch('/api/portals/courses', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(updatedCourse),
+        });
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          showError(errData?.error || `Failed to update course (${res.status}).`);
+          return;
+        }
+
+        if (onCourseUpdated) {
+          onCourseUpdated(updatedCourse);
+        }
+        showSuccess(`Course "${name}" (${durationLabel} • AY ${academicYear}) updated successfully.`);
+        onClose();
+        return;
+      }
+
+      const newCourse: CourseSummaryWithEmi = {
+        id: `course-${Date.now().toString().slice(-4)}`,
+        code: resolvedCode,
         name,
         collegeId,
         emiEnabled,
@@ -362,455 +425,621 @@ export default function CreateCourseDrawer({
         campusTutors,
         startDate,
         endDate,
-        courseFee: Number(courseFee) || editCourse.courseFee,
-        status,
+        enrolledStudents: 0,
+        completionRate: 0,
+        courseFee: Number(courseFee) || 0,
+        batchIds: [],
+        batchNames: [],
+        status: 'DRAFT', // Courses start in DRAFT until authorized by Super Admin
       };
-      if (onCourseUpdated) {
-        onCourseUpdated(updatedCourse);
+
+      // Persist new course to centralized backend
+      const res = await fetch('/api/portals/courses', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          code: resolvedCode,
+          name,
+          collegeId,
+          courseFee: Number(courseFee) || 0,
+          feeType,
+          emiEnabled,
+          emiMonths: emiEnabled ? Number(emiMonths) : 0,
+          collegeName,
+          department,
+          academicYear: academicYear.trim(),
+          program: durationLabel,
+          duration: durationLabel,
+          durationDays: effectiveDays,
+          durationType,
+          facultyName: primaryFaculty,
+          substituteTutors,
+          doubtSupportTutor,
+          assignedCollegeTutor,
+          campusTutors,
+          startDate,
+          endDate,
+          language,
+          proficiencyLevel,
+          totalSessions: Number(totalSessions) || 36,
+          scheduleFormat,
+          retailAccess,
+          status: 'DRAFT',
+        }),
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        showError(errData?.error || `Failed to create course (${res.status}).`);
+        return;
       }
-      showSuccess(`Course "${name}" (${durationLabel} • AY ${academicYear}) updated successfully.`);
+
+      onCourseCreated(newCourse);
+      showSuccess(`Course "${name}" created in DRAFT status and submitted to Super Admin for authorization.`);
       onClose();
-      return;
+    } catch (err) {
+      showError(err instanceof Error ? err.message : 'Network error while saving course.');
+    } finally {
+      setIsSubmitting(false);
     }
-
-    const newCourse: CourseSummaryWithEmi = {
-      id: `course-${Date.now().toString().slice(-4)}`,
-      code: code.toUpperCase(),
-      name,
-      collegeId,
-      emiEnabled,
-      emiMonths: emiEnabled ? Number(emiMonths) : 0,
-      collegeName,
-      department,
-      academicYear: academicYear.trim(),
-      program: durationLabel,
-      semester: 1,
-      duration: durationLabel,
-      durationDays: effectiveDays,
-      durationType,
-      facultyName: primaryFaculty,
-      substituteTutors,
-      doubtSupportTutor,
-      assignedCollegeTutor,
-      campusTutors,
-      startDate,
-      endDate,
-      enrolledStudents: 0,
-      completionRate: 0,
-      courseFee: Number(courseFee) || 0,
-      batchIds: [],
-      batchNames: [],
-      status: 'DRAFT', // Courses start in DRAFT until authorized by Super Admin
-    };
-
-    // Persist new course to centralized backend
-    fetch('/api/portals/courses', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        code: code.toUpperCase(),
-        name,
-        collegeId,
-      courseFee: Number(courseFee) || 0,
-      emiEnabled,
-      emiMonths: emiEnabled ? Number(emiMonths) : 0,
-        collegeName,
-        department,
-        academicYear: academicYear.trim(),
-        program: durationLabel,
-        duration: durationLabel,
-        durationDays: effectiveDays,
-        durationType,
-        facultyName: primaryFaculty,
-        substituteTutors,
-        doubtSupportTutor,
-        assignedCollegeTutor,
-        campusTutors,
-        startDate,
-        endDate,
-        status: 'DRAFT',
-      }),
-    }).catch(() => null);
-
-    onCourseCreated(newCourse);
-    showSuccess(`Course "${name}" created in DRAFT status and submitted to Super Admin for authorization.`);
-    onClose();
   };
+
+  const filteredInstitutions = useMemo(() => {
+    const q = audienceSearch.trim().toLowerCase();
+    if (!q) return availableInstitutions;
+    return availableInstitutions.filter(
+      (i) =>
+        i.name.toLowerCase().includes(q) ||
+        i.code.toLowerCase().includes(q)
+    );
+  }, [availableInstitutions, audienceSearch]);
 
   if (!isOpen) return null;
 
-  return (
-    <div className="fixed inset-0 z-[100] flex justify-end font-sans">
-      <div
-        className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity"
-        onClick={onClose}
-      />
+  const handleSelectAudience = (type: 'COLLEGE' | 'SCHOOL' | 'RETAIL' | 'ALL') => {
+    setInstTypeFilter(type);
+    setAudienceSearch('');
+    if (type === 'RETAIL') {
+      setCollegeId('RETAIL');
+      setCollegeName('Retail (Individual)');
+      setSelectedCollegeIds([]);
+    } else if (type === 'ALL') {
+      setCollegeId('ALL_INSTITUTIONS');
+      setCollegeName('All Campuses');
+      setSelectedCollegeIds(institutions.map((i) => i.id));
+    } else {
+      const list = institutions.filter((i) =>
+        type === 'SCHOOL'
+          ? i.type === 'SCHOOL' || i.code.includes('DPS') || i.name.toLowerCase().includes('school')
+          : i.type !== 'SCHOOL' && !i.code.includes('DPS') && !i.name.toLowerCase().includes('school')
+      );
+      if (list[0]) {
+        setCollegeId(list[0].id);
+        setCollegeName(list[0].name);
+        setSelectedCollegeIds([list[0].id]);
+      }
+    }
+  };
 
-      <div className="relative w-full max-w-lg bg-white shadow-2xl flex flex-col h-full z-10 animate-in slide-in-from-right duration-300">
+  const canProceedStep1 =
+    instTypeFilter === 'RETAIL' ||
+    instTypeFilter === 'ALL' ||
+    Boolean(collegeId);
+
+  const canProceedStep2 = Boolean(name.trim());
+
+  const steps = [
+    { num: 1 as const, label: 'Audience' },
+    { num: 2 as const, label: 'Course & Schedule' },
+    { num: 3 as const, label: 'Review & Create' },
+  ];
+
+  return (
+    <div className="fixed inset-0 lg:left-64 z-[100] flex font-sans overflow-hidden">
+      <div className="relative w-full h-full bg-white flex flex-col z-10 overflow-hidden rounded-none">
         {/* Header */}
-        <div className="px-4 sm:px-6 py-4 border-b border-slate-200 bg-gradient-to-r from-slate-900 via-[#0B2447] to-[#19376D] text-white flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-white/10 flex items-center justify-center shrink-0 border border-white/20">
-              <BookOpen className="w-4 h-4 sm:w-5 sm:h-5 text-blue-200" />
+        <div className="px-4 sm:px-6 py-4 bg-gradient-to-r from-indigo-50/90 via-sky-50/70 to-emerald-50/70 border-b border-slate-200/80 flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
+              <BookOpen className="w-5 h-5" />
             </div>
-            <div>
-              <h2 className="text-sm sm:text-base font-bold text-white tracking-tight">
-                {isEditMode ? 'Edit Teaching Course' : 'Create Teaching Course'}
+            <div className="min-w-0">
+              <h2 className="text-base sm:text-lg font-bold text-slate-900 truncate">
+                {isEditMode ? 'Edit Course' : 'Create New Course'}
               </h2>
-              <p className="text-[11px] sm:text-xs text-blue-200 mt-0.5">
-                Define duration days (3M, 6M, 1Y or Custom), primary lead & substitute tutors
+              <p className="text-xs text-slate-500 truncate">
+                3-Step Course Wizard • {durationLabel}
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 text-slate-300 hover:text-white hover:bg-white/10 rounded-lg cursor-pointer"
+            aria-label="Close drawer"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-500 hover:text-slate-800 hover:bg-white/80 transition-colors cursor-pointer"
           >
-            <X className="w-4 h-4 sm:w-5 sm:h-5" />
+            <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Form Body */}
-        <form onSubmit={handleSubmit} className="flex-1 flex flex-col justify-between overflow-hidden">
-          <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4">
-            {/* College & School Scoping */}
-            <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                  <Building2 className="w-3.5 h-3.5 text-[#0052CC]" />
-                  <span>Target Institution Type <span className="text-rose-500">*</span></span>
-                </label>
+        {/* Top Stepper Bar */}
+        <div className="px-4 sm:px-6 py-3 bg-slate-50/80 border-b border-slate-200/80 shrink-0">
+          <div className="grid grid-cols-3 gap-2">
+            {steps.map((s) => {
+              const isActive = step === s.num;
+              const isDone = step > s.num;
+              return (
+                <button
+                  key={s.num}
+                  type="button"
+                  onClick={() => {
+                    if (s.num === 1) setStep(1);
+                    else if (s.num === 2 && canProceedStep1) setStep(2);
+                    else if (s.num === 3 && canProceedStep1 && canProceedStep2) setStep(3);
+                  }}
+                  className={`min-h-[44px] px-2.5 py-2 rounded-xl border text-left transition-all flex items-center gap-2 cursor-pointer ${
+                    isActive
+                      ? 'bg-indigo-50 border-indigo-300 text-indigo-900 shadow-2xs'
+                      : isDone
+                        ? 'bg-emerald-50/70 border-emerald-200 text-emerald-800'
+                        : 'bg-white border-slate-200 text-slate-500'
+                  }`}
+                >
+                  <span
+                    className={`w-6 h-6 rounded-full text-xs font-bold flex items-center justify-center shrink-0 ${
+                      isActive
+                        ? 'bg-indigo-600 text-white'
+                        : isDone
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-slate-200 text-slate-600'
+                    }`}
+                  >
+                    {isDone ? 'âœ“' : s.num}
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider opacity-75">
+                      Step {s.num}
+                    </div>
+                    <div className="text-xs font-bold truncate">{s.label}</div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
-                {/* College vs School Segmented Control */}
-                <div className="flex items-center p-0.5 bg-slate-200/80 rounded-xl text-[11px] font-bold">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setInstTypeFilter('COLLEGE');
-                      const col = institutions.find((i) => i.type !== 'SCHOOL' && !i.code.includes('DPS') && !i.name.toLowerCase().includes('school')) || institutions[0];
-                      if (col) {
-                        setCollegeId(col.id);
-                        setCollegeName(col.name);
-                      }
-                    }}
-                    className={`px-2.5 py-1 rounded-lg transition-all flex items-center gap-1 cursor-pointer ${
-                      instTypeFilter === 'COLLEGE'
-                        ? 'bg-white text-[#0052CC] shadow-2xs font-extrabold'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    <GraduationCap className="w-3 h-3" />
-                    <span>Colleges</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setInstTypeFilter('SCHOOL');
-                      const sch = institutions.find((i) => i.type === 'SCHOOL' || i.code.includes('DPS') || i.name.toLowerCase().includes('school')) || institutions[0];
-                      if (sch) {
-                        setCollegeId(sch.id);
-                        setCollegeName(sch.name);
-                      }
-                    }}
-                    className={`px-2.5 py-1 rounded-lg transition-all flex items-center gap-1 cursor-pointer ${
-                      instTypeFilter === 'SCHOOL'
-                        ? 'bg-white text-emerald-600 shadow-2xs font-extrabold'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    <School className="w-3 h-3" />
-                    <span>Schools</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setInstTypeFilter('ALL')}
-                    className={`px-2 py-1 rounded-lg transition-all cursor-pointer ${
-                      instTypeFilter === 'ALL'
-                        ? 'bg-white text-slate-900 shadow-2xs font-extrabold'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    All
-                  </button>
+        {/* Body */}
+        <form onSubmit={handleSubmit} className="flex-1 flex flex-col min-h-0 overflow-hidden">
+          <div className="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6 space-y-5">
+            {/* STEP 1: TARGET AUDIENCE */}
+            {step === 1 && (
+              <div className="space-y-4">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">Select Target Audience</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Choose who this course is designed for.
+                  </p>
                 </div>
-              </div>
 
-              <div className="space-y-2">
-                <div className="max-h-40 overflow-y-auto border border-slate-200 rounded-xl p-2 bg-slate-50/50 space-y-1">
-                  {availableInstitutions.map((inst) => {
-                    const checked = selectedCollegeIds.includes(inst.id);
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {[
+                    {
+                      id: 'ALL' as const,
+                      title: 'All Campuses',
+                      desc: 'Publish across all partner institutions',
+                      icon: Layers,
+                      pastel: 'bg-sky-50/80 border-sky-200 text-sky-900 hover:bg-sky-100/70',
+                      activePastel: 'bg-sky-100 border-sky-400 ring-2 ring-sky-300 text-sky-950',
+                      iconBg: 'bg-sky-200/70 text-sky-700',
+                    },
+                    {
+                      id: 'COLLEGE' as const,
+                      title: 'Colleges',
+                      desc: 'Higher-ed & university campuses',
+                      icon: Building2,
+                      pastel: 'bg-indigo-50/80 border-indigo-200 text-indigo-900 hover:bg-indigo-100/70',
+                      activePastel: 'bg-indigo-100 border-indigo-400 ring-2 ring-indigo-300 text-indigo-950',
+                      iconBg: 'bg-indigo-200/70 text-indigo-700',
+                    },
+                    {
+                      id: 'SCHOOL' as const,
+                      title: 'Schools',
+                      desc: 'K-12 & partner school campuses',
+                      icon: School,
+                      pastel: 'bg-emerald-50/80 border-emerald-200 text-emerald-900 hover:bg-emerald-100/70',
+                      activePastel: 'bg-emerald-100 border-emerald-400 ring-2 ring-emerald-300 text-emerald-950',
+                      iconBg: 'bg-emerald-200/70 text-emerald-700',
+                    },
+                    {
+                      id: 'RETAIL' as const,
+                      title: 'Retail (Individual)',
+                      desc: 'Direct-to-learner individual enrollments',
+                      icon: Users,
+                      pastel: 'bg-amber-50/80 border-amber-200 text-amber-900 hover:bg-amber-100/70',
+                      activePastel: 'bg-amber-100 border-amber-400 ring-2 ring-amber-300 text-amber-950',
+                      iconBg: 'bg-amber-200/70 text-amber-700',
+                    },
+                  ].map((card) => {
+                    const Icon = card.icon;
+                    const selected = instTypeFilter === card.id;
                     return (
-                      <label
-                        key={inst.id}
-                        className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition ${
-                          checked ? 'bg-blue-50 text-[#0052CC]' : 'hover:bg-white text-slate-700'
+                      <button
+                        key={card.id}
+                        type="button"
+                        onClick={() => handleSelectAudience(card.id)}
+                        className={`min-h-[72px] p-4 rounded-2xl border text-left transition-all flex items-center gap-3.5 cursor-pointer ${
+                          selected ? card.activePastel : card.pastel
                         }`}
                       >
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() => {
-                            const next = checked
-                              ? selectedCollegeIds.filter((id) => id !== inst.id)
-                              : [...selectedCollegeIds, inst.id];
-                            setSelectedCollegeIds(next);
-                            if (next.length > 0) {
-                              setCollegeId(next[0]);
-                              const names = next
-                                .map((id) => institutions.find((i) => i.id === id)?.name)
-                                .filter(Boolean)
-                                .join(', ');
-                              setCollegeName(names);
-                            } else {
-                              setCollegeId('');
-                              setCollegeName('');
-                            }
-                          }}
-                          className="rounded border-slate-300 text-[#0052CC] focus:ring-[#0052CC]"
-                        />
-                        <span className="truncate">{inst.name}</span>
-                      </label>
+                        <div className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${card.iconBg}`}>
+                          <Icon className="w-5 h-5" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="text-sm font-bold">{card.title}</div>
+                          <div className="text-xs opacity-75 truncate">{card.desc}</div>
+                        </div>
+                        {selected && (
+                          <CheckCircle2 className="w-5 h-5 shrink-0 opacity-90" />
+                        )}
+                      </button>
                     );
                   })}
                 </div>
-                {selectedCollegeIds.length > 0 && (
-                  <p className="text-[11px] font-bold text-[#0052CC]">
-                    Selected ({selectedCollegeIds.length}): {collegeName}
-                  </p>
-                )}
-              </div>
-              <div className="hidden">
-                <select
-                  value={collegeId}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setCollegeId(val);
-                    if (val === 'ALL_COLLEGES') {
-                      setCollegeName('All Affiliated Colleges');
-                    } else if (val === 'ALL_SCHOOLS') {
-                      setCollegeName('All Registered Schools');
-                    } else if (val === 'ALL_INSTITUTIONS') {
-                      setCollegeName('All Institutions (Colleges & Schools)');
-                    } else {
-                      const inst = institutions.find((i) => i.id === val);
-                      if (inst) setCollegeName(inst.name);
-                    }
-                  }}
-                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0052CC]"
-                >
-                  {/* Universal Multi-Institution Option */}
-                  {instTypeFilter === 'COLLEGE' && (
-                    <option value="ALL_COLLEGES">
-                      🌐 All Colleges (Universal Across All Campuses)
-                    </option>
-                  )}
-                  {instTypeFilter === 'SCHOOL' && (
-                    <option value="ALL_SCHOOLS">
-                      🏫 All Schools (Universal Across All K-12 Campuses)
-                    </option>
-                  )}
-                  {instTypeFilter === 'ALL' && (
-                    <>
-                      <option value="ALL_INSTITUTIONS">
-                        🌐 All Institutions (Colleges & Schools)
-                      </option>
-                      <option value="ALL_COLLEGES">
-                        🎓 All Colleges
-                      </option>
-                      <option value="ALL_SCHOOLS">
-                        🏫 All Schools
-                      </option>
-                    </>
-                  )}
 
-                  {availableInstitutions.map((inst) => (
-                    <option key={inst.id} value={inst.id}>
-                      {inst.type === 'SCHOOL' || inst.code.includes('DPS') || inst.name.toLowerCase().includes('school') ? '🏫' : '🎓'} {inst.name} ({inst.code})
-                    </option>
-                  ))}
-                </select>
-                <p className="text-[11px] text-slate-500 mt-1">
-                  Selected: <span className="font-semibold text-slate-700">{collegeName}</span>
-                </p>
-              </div>
-            </div>
-
-            {/* Course Title & Code Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Course Title <span className="text-rose-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g. French A1 Intensive Certification"
-                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0052CC]"
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Course Code <span className="text-rose-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  value={code}
-                  disabled
-                  placeholder="Auto-generated"
-                  className="w-full px-3 py-2 font-mono uppercase font-bold border border-slate-200 bg-slate-100 rounded-xl text-xs text-slate-500 cursor-not-allowed"
-                  required
-                />
-              </div>
-            </div>
-
-            {/* ─── COURSE SCHEDULE: START DATE & END DATE ─── */}
-            <div className="p-4 bg-gradient-to-br from-blue-50/80 via-white to-indigo-50/40 border border-blue-200/90 rounded-2xl space-y-3 shadow-2xs">
-              <div className="flex items-center justify-between">
-                <label className="text-xs font-extrabold text-[#0052CC] flex items-center gap-1.5">
-                  <Calendar className="w-4 h-4 text-[#0052CC]" />
-                  <span>Course Start Date & End Date</span>
-                  <span className="text-rose-500">*</span>
-                </label>
-                <span className="text-[10px] font-mono font-bold bg-blue-100 text-[#0052CC] px-2.5 py-0.5 rounded-full">
-                  {effectiveDays} Days ({Math.ceil(effectiveDays / 7)} Weeks)
-                </span>
-              </div>
-
-              {/* Exact Start Date & End Date Pickers */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="p-2.5 bg-white border border-slate-200 rounded-xl space-y-1">
-                  <label className="block text-[11px] font-bold text-slate-700 flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 text-[#0052CC]">
-                      <Calendar className="w-3.5 h-3.5" />
-                      <span>Start Date (From)</span>
-                    </span>
-                    <span className="text-[10px] font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
-                      Kick-off
-                    </span>
-                  </label>
-                  <input
-                    type="date"
-                    value={startDate}
-                    onChange={(e) => {
-                      const newStart = e.target.value;
-                      setStartDate(newStart);
-                      if (newStart && endDate && new Date(newStart) > new Date(endDate)) {
-                        setEndDate(addDaysToStr(newStart, 90));
-                      }
-                    }}
-                    required
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0052CC]"
-                  />
-                  <p className="text-[10px] text-slate-400">Class lectures and student access commence on this date.</p>
-                </div>
-
-                <div className="p-2.5 bg-white border border-slate-200 rounded-xl space-y-1">
-                  <label className="block text-[11px] font-bold text-slate-700 flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 text-indigo-600">
-                      <Clock className="w-3.5 h-3.5" />
-                      <span>End Date (To)</span>
-                    </span>
-                    <span className="text-[10px] font-semibold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-md border border-indigo-200">
-                      Completion
-                    </span>
-                  </label>
-                  <input
-                    type="date"
-                    value={endDate}
-                    min={startDate}
-                    onChange={(e) => setEndDate(e.target.value)}
-                    required
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0052CC]"
-                  />
-                  <p className="text-[10px] text-slate-400">Final viva assessment and course conclusion date.</p>
-                </div>
-              </div>
-
-              {/* Dynamic Live Timeline Preview Badge */}
-              <div className="p-3 bg-blue-100/70 border border-blue-200 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-                <span className="font-semibold text-slate-800 flex items-center gap-1.5">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>
-                    Course Schedule: <strong className="text-[#0B2447]">{formatDatePreview(startDate)} ➔ {formatDatePreview(endDate)}</strong>
-                  </span>
-                </span>
-                <span className="text-[11px] font-bold text-[#0052CC] bg-white px-2.5 py-1 rounded-md border border-blue-200 shrink-0 shadow-2xs">
-                  {effectiveDays} Days Duration (~{Math.ceil(effectiveDays / 7)} Weeks)
-                </span>
-              </div>
-            </div>
-
-
-
-            {/* ─── PRIMARY FACULTY INCHARGE ─── */}
-            {/* Course Fee (INR) & Optional EMI */}
-            <div className="space-y-2.5">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Course Fee (₹) <span className="text-rose-500">*</span>
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  value={courseFee}
-                  onChange={(e) => setCourseFee(e.target.value)}
-                  placeholder="e.g. 15000"
-                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0052CC]"
-                  required
-                />
-              </div>
-              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
-                <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-700">
-                  <input
-                    type="checkbox"
-                    checked={emiEnabled}
-                    onChange={(e) => setEmiEnabled(e.target.checked)}
-                    className="w-4 h-4 rounded accent-[#0052CC] cursor-pointer"
-                  />
-                  <span>Enable EMI / Installments (Optional)</span>
-                </label>
-                {emiEnabled && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200">
-                    <div className="flex items-center gap-2">
-                      <span className="text-[11px] font-bold text-slate-600">Installments:</span>
-                      <input
-                        type="number"
-                        min={2}
-                        max={24}
-                        value={emiMonths}
-                        onChange={(e) => setEmiMonths(e.target.value)}
-                        className="w-20 px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-xs font-bold text-[#0B2447] focus:outline-none focus:border-[#0052CC]"
-                      />
+                {/* Searchable Institution List for Colleges or Schools */}
+                {(instTypeFilter === 'COLLEGE' || instTypeFilter === 'SCHOOL') && (
+                  <div className="pt-2 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="text-xs font-bold text-slate-700">
+                        Select {instTypeFilter === 'SCHOOL' ? 'School' : 'College'}
+                      </label>
+                      <span className="text-[11px] text-slate-500">
+                        {filteredInstitutions.length} available
+                      </span>
                     </div>
-                    <span className="px-2.5 py-1 rounded-lg bg-blue-50 text-[#0052CC] text-xs font-extrabold border border-blue-100">
-                      ₹{Math.round((Number(courseFee) || 0) / Math.max(1, Number(emiMonths) || 1)).toLocaleString()} / installment
+                    <input
+                      type="text"
+                      value={audienceSearch}
+                      onChange={(e) => setAudienceSearch(e.target.value)}
+                      placeholder={`Search ${instTypeFilter === 'SCHOOL' ? 'schools' : 'colleges'} by name or code...`}
+                      className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-300 focus:bg-white"
+                    />
+                    <div className="max-h-52 overflow-y-auto space-y-1.5 pr-1">
+                      {filteredInstitutions.length === 0 ? (
+                        <div className="p-4 text-center text-xs text-slate-500 bg-slate-50 rounded-xl border border-slate-200">
+                          No matching institutions found.
+                        </div>
+                      ) : (
+                        filteredInstitutions.map((inst) => {
+                          const isSelected = collegeId === inst.id;
+                          return (
+                            <button
+                              key={inst.id}
+                              type="button"
+                              onClick={() => {
+                                setCollegeId(inst.id);
+                                setCollegeName(inst.name);
+                                setSelectedCollegeIds([inst.id]);
+                              }}
+                              className={`w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border text-left flex items-center justify-between gap-2 transition-all cursor-pointer ${
+                                isSelected
+                                  ? 'bg-indigo-50 border-indigo-300 text-indigo-900 font-semibold'
+                                  : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                              }`}
+                            >
+                              <span className="text-sm truncate">
+                                {inst.name}
+                              </span>
+                              <span className="text-[11px] px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 shrink-0">
+                                {inst.code}
+                              </span>
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {instTypeFilter === 'RETAIL' && (
+                  <div className="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200 text-xs text-amber-900 flex items-center gap-2.5">
+                    <CheckCircle2 className="w-4 h-4 text-amber-600 shrink-0" />
+                    <span>
+                      <strong>Retail (Individual)</strong> auto-assigned. Institution selection skipped.
                     </span>
                   </div>
                 )}
               </div>
-            </div>
+            )}
 
+            {/* STEP 2: COURSE DETAILS & SCHEDULE */}
+            {step === 2 && (
+              <div className="space-y-4">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">Course Details & Schedule</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Configure course identity, proficiency, schedule format, and retail access.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                      Course Name *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="e.g. French A1 Foundation"
+                      className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-300 focus:bg-white"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                      Language
+                    </label>
+                    <select
+                      value={language}
+                      onChange={(e) => {
+                        setLanguage(e.target.value);
+                        setDepartment(e.target.value);
+                      }}
+                      className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-300 focus:bg-white"
+                    >
+                      {['French', 'German', 'Japanese', 'Spanish', 'Korean', 'English'].map((lang) => (
+                        <option key={lang} value={lang}>{lang}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                      Proficiency Level
+                    </label>
+                    <select
+                      value={proficiencyLevel}
+                      onChange={(e) => setProficiencyLevel(e.target.value)}
+                      className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-300 focus:bg-white"
+                    >
+                      {[
+                        'A1 (Beginner)',
+                        'A2 (Elementary)',
+                        'B1 (Intermediate)',
+                        'B2 (Upper Intermediate)',
+                        'C1 (Advanced)',
+                        'N5 (JLPT)',
+                        'N4 (JLPT)',
+                      ].map((lvl) => (
+                        <option key={lvl} value={lvl}>{lvl}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                      Total Sessions
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={365}
+                      value={totalSessions}
+                      onChange={(e) => setTotalSessions(e.target.value)}
+                      className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-300 focus:bg-white"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                      Start Date
+                    </label>
+                    <input
+                      type="date"
+                      value={startDate}
+                      onChange={(e) => setStartDate(e.target.value)}
+                      className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-300 focus:bg-white"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                      End Date
+                    </label>
+                    <input
+                      type="date"
+                      value={endDate}
+                      min={startDate}
+                      onChange={(e) => setEndDate(e.target.value)}
+                      className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-300 focus:bg-white"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                      Course Fee (₹)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={courseFee}
+                      onChange={(e) => setCourseFee(e.target.value)}
+                      placeholder="e.g. 15000"
+                      className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-300 focus:bg-white"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                      Fee Structure
+                    </label>
+                    <select
+                      value={feeType}
+                      onChange={(e) => setFeeType(e.target.value)}
+                      className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-300 focus:bg-white"
+                    >
+                      {['One-Time', 'Installment'].map((ft) => (
+                        <option key={ft} value={ft}>{ft}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {feeType === 'Installment' && (
+                  <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-3.5 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-indigo-900">Auto Installment Split</span>
+                      <div className="flex items-center gap-2">
+                        <label className="text-[11px] font-semibold text-slate-600">Installments:</label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={36}
+                          value={installmentCount}
+                          onChange={(e) => setInstallmentCount(Math.max(1, Number(e.target.value) || 1))}
+                          className="w-16 px-2 py-1 text-xs font-bold text-center bg-white border border-indigo-200 rounded-lg"
+                        />
+                      </div>
+                    </div>
+                    <div className="rounded-lg bg-white border border-indigo-200/80 p-2.5 flex items-center justify-between text-xs">
+                      <span className="font-semibold text-slate-600">
+                        {installmentCount} × Monthly Installment
+                      </span>
+                      <span className="font-black text-indigo-800">
+                        ₹{Math.round(Number(courseFee || 0) / Math.max(1, installmentCount)).toLocaleString('en-IN')} / mo
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                {/* Schedule Format */}
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                    Schedule Format
+                  </label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {(['Weekday', 'Weekend', 'Both'] as const).map((fmt) => (
+                      <button
+                        key={fmt}
+                        type="button"
+                        onClick={() => setScheduleFormat(fmt)}
+                        className={`min-h-[44px] px-3 py-2 rounded-xl border text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+                          scheduleFormat === fmt
+                            ? 'bg-sky-100 border-sky-400 text-sky-900'
+                            : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                        }`}
+                      >
+                        {fmt}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+              </div>
+            )}
+
+            {/* STEP 3: REVIEW & CREATE */}
+            {step === 3 && (
+              <div className="space-y-4">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">Review & Create</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Verify your course configuration before creating.
+                  </p>
+                </div>
+
+                <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-indigo-50/70 via-white to-emerald-50/60 border border-slate-200 space-y-3">
+                  <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-200/80">
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-indigo-600 uppercase tracking-wider">
+                        {code || 'NO-CODE'}
+                      </div>
+                      <div className="text-base sm:text-lg font-bold text-slate-900 truncate">
+                        {name || 'Untitled Course'}
+                      </div>
+                    </div>
+                    <span className="px-2.5 py-1 rounded-lg bg-indigo-100 text-indigo-800 text-xs font-bold shrink-0">
+                      {language}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3 text-xs">
+                    <div>
+                      <div className="text-slate-500">Target Audience</div>
+                      <div className="font-bold text-slate-800 mt-0.5 truncate">{collegeName}</div>
+                    </div>
+                    <div>
+                      <div className="text-slate-500">Proficiency Level</div>
+                      <div className="font-bold text-slate-800 mt-0.5">{proficiencyLevel}</div>
+                    </div>
+                    <div>
+                      <div className="text-slate-500">Total Sessions</div>
+                      <div className="font-bold text-slate-800 mt-0.5">{totalSessions} Sessions</div>
+                    </div>
+                    <div>
+                      <div className="text-slate-500">Schedule Format</div>
+                      <div className="font-bold text-slate-800 mt-0.5">{scheduleFormat}</div>
+                    </div>
+                    <div>
+                      <div className="text-slate-500">Duration</div>
+                      <div className="font-bold text-slate-800 mt-0.5">{durationLabel}</div>
+                    </div>
+                    <div>
+                      <div className="text-slate-500">Schedule Dates</div>
+                      <div className="font-bold text-slate-800 mt-0.5">{startDate} → {endDate}</div>
+                    </div>
+                    <div>
+                      <div className="text-slate-500">Course Fee</div>
+                      <div className="font-bold text-slate-800 mt-0.5">
+                        {courseFee ? `₹${Number(courseFee).toLocaleString('en-IN')} (${feeType})` : `Free / Not set (${feeType})`}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
 
-          {/* Footer Actions */}
-          <div className="px-4 sm:px-6 py-3.5 sm:py-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between shrink-0">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-3 sm:px-4 py-1.5 sm:py-2 border border-slate-300 text-slate-700 hover:bg-white rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-semibold cursor-pointer"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="px-3.5 sm:px-5 py-1.5 sm:py-2 bg-[#0052CC] hover:bg-blue-700 text-white rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-bold transition-all shadow-2xs flex items-center gap-1.5 cursor-pointer"
-            >
-              <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-              <span>{isEditMode ? 'Update Course' : 'Create Course'}</span>
-            </button>
+          {/* Footer Navigation */}
+          <div className="px-4 sm:px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-3 shrink-0">
+            {step > 1 ? (
+              <button
+                type="button"
+                onClick={() => setStep((prev) => (prev === 3 ? 2 : 1))}
+                className="min-h-[44px] px-4 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-sm font-bold hover:bg-slate-100 transition-colors cursor-pointer"
+              >
+                Back
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onClose}
+                className="min-h-[44px] px-4 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-sm font-bold hover:bg-slate-100 transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+            )}
+
+            {step < 3 ? (
+              <button
+                type="button"
+                disabled={step === 1 ? !canProceedStep1 : !canProceedStep2}
+                onClick={() => setStep((prev) => (prev === 1 ? 2 : 3))}
+                className="min-h-[44px] px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-bold transition-colors cursor-pointer"
+              >
+                Next
+              </button>
+            ) : (
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="min-h-[44px] px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-bold transition-colors flex items-center gap-2 cursor-pointer"
+              >
+                <Sparkles className="w-4 h-4" />
+                <span>{isSubmitting ? 'Saving...' : isEditMode ? 'Update Course' : 'Create Course'}</span>
+              </button>
+            )}
           </div>
         </form>
       </div>

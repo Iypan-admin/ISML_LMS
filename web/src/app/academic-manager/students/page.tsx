@@ -85,12 +85,22 @@ export default function AcademicManagerStudentsPage() {
         s.departmentName?.toLowerCase().includes('school') ||
         s.collegeId === 'c37b62d5-6ca4-47cb-bed7-899ad75a3144';
 
-      if (institutionCategory === 'SCHOOL' && !isStudentSchool) return false;
-      if (institutionCategory === 'COLLEGE' && isStudentSchool) return false;
+      if (String(institutionCategory) === 'RETAIL') {
+        const isRetailStudent =
+          !s.collegeId ||
+          s.collegeId === '' ||
+          (s as any).enrollmentType === 'INDIVIDUAL' ||
+          s.collegeName?.toLowerCase().includes('retail') ||
+          s.collegeName?.toLowerCase().includes('individual');
+        if (!isRetailStudent) return false;
+      } else {
+        if (institutionCategory === 'SCHOOL' && !isStudentSchool) return false;
+        if (institutionCategory === 'COLLEGE' && isStudentSchool) return false;
 
-      // 2. Specific Institution Filter (if not Overall)
-      if (!isOverall && s.collegeId !== selectedCollegeId && (s as any).tenantId !== selectedCollegeId) {
-        return false;
+        // 2. Specific Institution Filter (if not Overall)
+        if (!isOverall && s.collegeId !== selectedCollegeId && (s as any).tenantId !== selectedCollegeId) {
+          return false;
+        }
       }
 
       // 3. User Dropdown Filters

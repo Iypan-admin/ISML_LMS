@@ -20,9 +20,10 @@ import { fastFetch } from '@/lib/fastCache';
 
 export default function AcademicManagerBatchesPage() {
   const { showSuccess } = useToast();
-  const { selectedCollegeId, isOverall } = useCollege();
+  const { selectedCollegeId, isOverall, institutionCategory } = useCollege();
   const [batches, setBatches] = useState<Batch[]>([]);
   const [courses, setCourses] = useState<any[]>([]);
+  const [scheduleFilter, setScheduleFilter] = useState<'ALL' | 'WEEKDAY' | 'WEEKEND'>('ALL');
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [editBatch, setEditBatch] = useState<Batch | null>(null);
   const [viewBatchDetail, setViewBatchDetail] = useState<Batch | null>(null);
@@ -90,8 +91,26 @@ export default function AcademicManagerBatchesPage() {
     };
   }, [fetchLiveBatches]);
 
+  const isRetailBatch = (b: any) =>
+    !b.institutionId ||
+    b.institutionId === '' ||
+    b.targetSegment === 'RETAIL' ||
+    String(b.institutionName || '').toLowerCase().includes('retail') ||
+    String(b.institutionName || '').toLowerCase().includes('individual');
+
+  const isWeekendBatch = (b: any) => {
+    const days = Array.isArray(b.scheduleDays) ? b.scheduleDays.map((d: string) => d.toUpperCase()) : [];
+    return days.length > 0 && days.every((d: string) => d === 'SAT' || d === 'SUN');
+  };
+
   const displayBatches = useMemo(() => {
     return batches.filter((b: any) => {
+      if (scheduleFilter === 'WEEKEND' && !isWeekendBatch(b)) return false;
+      if (scheduleFilter === 'WEEKDAY' && isWeekendBatch(b)) return false;
+
+      if (String(institutionCategory) === 'RETAIL') {
+        return isRetailBatch(b);
+      }
       if (isOverall) return true;
       if (b.institutionId && (b.institutionId === selectedCollegeId || b.institutionId === 'inst-01')) return true;
       const linkedCourse = courses.find(
@@ -103,7 +122,7 @@ export default function AcademicManagerBatchesPage() {
       }
       return false;
     });
-  }, [batches, courses, isOverall, selectedCollegeId]);
+  }, [batches, courses, isOverall, selectedCollegeId, institutionCategory, scheduleFilter]);
 
   const handleBatchCreated = (newBatch: Batch) => {
     setBatches((prev) => [newBatch, ...prev]);
@@ -144,9 +163,17 @@ export default function AcademicManagerBatchesPage() {
           <p className="text-xs font-semibold text-slate-800 line-clamp-1">
             {row.programName || row.courseNames?.[0] || 'Language Certification'}
           </p>
-          <div className="flex items-center gap-1 text-[11px] text-slate-500 font-medium">
+          <div className="flex items-center gap-1 text-[11px] text-slate-500 font-medium flex-wrap">
             <Clock className="w-3 h-3 text-slate-400 shrink-0" />
             <span className="truncate">{row.batchTiming || '10:00 AM – 11:30 AM'}</span>
+            <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase ${isWeekendBatch(row) ? 'bg-purple-50 text-purple-700 border border-purple-200' : 'bg-slate-100 text-slate-600 border border-slate-200'}`}>
+              {isWeekendBatch(row) ? 'Weekend' : 'Weekday'}
+            </span>
+            {isRetailBatch(row) && (
+              <span className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-amber-50 text-amber-700 border border-amber-200">
+                Retail (Individual)
+              </span>
+            )}
           </div>
         </div>
       ),
@@ -250,6 +277,22 @@ export default function AcademicManagerBatchesPage() {
           <Plus className="w-4 h-4" />
           <span>Create Cohort Batch</span>
         </button>
+      </div>
+
+      <div className="flex items-center gap-2 flex-wrap">
+        {(['ALL', 'WEEKDAY', 'WEEKEND'] as const).map((sched) => (
+          <button
+            key={sched}
+            onClick={() => setScheduleFilter(sched)}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer border ${
+              scheduleFilter === sched
+                ? 'bg-[#0B2447] text-white border-[#0B2447]'
+                : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+            }`}
+          >
+            {sched === 'ALL' ? 'All Schedules' : sched === 'WEEKDAY' ? 'Weekday' : 'Weekend'}
+          </button>
+        ))}
       </div>
 
       <DataTable<Batch>

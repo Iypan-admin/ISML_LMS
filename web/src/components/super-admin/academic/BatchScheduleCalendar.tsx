@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Calendar as CalendarIcon } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 interface BatchScheduleCalendarProps {
   selectedDays: string[];
@@ -84,37 +84,36 @@ export default function BatchScheduleCalendar({
   }, [year, month, daysInMonth, firstDayOfWeek]);
 
   return (
-    <div className="bg-white border border-indigo-200 rounded-xl p-3 space-y-2.5 shadow-2xs">
+    <div className="rounded-3xl bg-white p-5 border border-slate-200/80 shadow-2xs space-y-4">
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-1.5 text-xs font-extrabold text-indigo-950">
-          <CalendarIcon className="w-3.5 h-3.5 text-indigo-600" />
-          <span>{monthLabel}</span>
-        </div>
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => setViewDate(new Date(year, month - 1, 1))}
-            className="p-1 rounded-lg hover:bg-slate-100 text-slate-600 cursor-pointer"
-          >
-            <ChevronLeft className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewDate(new Date(year, month + 1, 1))}
-            className="p-1 rounded-lg hover:bg-slate-100 text-slate-600 cursor-pointer"
-          >
-            <ChevronRight className="w-3.5 h-3.5" />
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => setViewDate(new Date(year, month - 1, 1))}
+          aria-label="Previous month"
+          className="p-1.5 rounded-xl hover:bg-slate-100 text-slate-500 hover:text-slate-800 transition cursor-pointer"
+        >
+          <ChevronLeft className="w-4 h-4" />
+        </button>
+        <span className="text-sm font-bold text-slate-900 tracking-tight">{monthLabel}</span>
+        <button
+          type="button"
+          onClick={() => setViewDate(new Date(year, month + 1, 1))}
+          aria-label="Next month"
+          className="p-1.5 rounded-xl hover:bg-slate-100 text-slate-500 hover:text-slate-800 transition cursor-pointer"
+        >
+          <ChevronRight className="w-4 h-4" />
+        </button>
       </div>
 
-      <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-slate-400">
-        {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map((d) => (
-          <div key={d}>{d}</div>
+      <div className="grid grid-cols-7 gap-1.5 text-center text-[11px] font-bold text-slate-400">
+        {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => (
+          <div key={i} className="py-1">
+            {d}
+          </div>
         ))}
       </div>
 
-      <div className="grid grid-cols-7 gap-1">
+      <div className="grid grid-cols-7 gap-1.5">
         {cells.map((cell, idx) => {
           if (!cell) return <div key={`empty-${idx}`} />;
           const { dateStr, dayNum } = cell;
@@ -132,47 +131,48 @@ export default function BatchScheduleCalendar({
             'Click to toggle class',
           ].filter(Boolean);
 
+          const cellStyle = holidayTitle
+            ? 'bg-rose-50 text-rose-700 hover:bg-rose-100/80'
+            : isScheduled
+              ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100/80'
+              : dayEvents.length > 0
+                ? 'bg-amber-50 text-amber-700 hover:bg-amber-100/80'
+                : 'text-slate-700 hover:bg-slate-50';
+
+          const dotColor = holidayTitle
+            ? 'bg-rose-500'
+            : isScheduled
+              ? 'bg-emerald-500'
+              : dayEvents.length > 0
+                ? 'bg-amber-500'
+                : null;
+
           return (
             <button
               key={dateStr}
               type="button"
               title={tooltipParts.join(' | ')}
               onClick={() => onToggleDate(dateStr, isAuto)}
-              className={`h-7 rounded-lg text-[11px] font-bold transition relative flex items-center justify-center cursor-pointer ${
-                holidayTitle
-                  ? isScheduled
-                    ? 'bg-amber-500 text-white ring-1 ring-amber-600'
-                    : 'bg-rose-50 text-rose-600 border border-rose-200'
-                  : isScheduled
-                    ? 'bg-indigo-600 text-white shadow-2xs'
-                    : dayEvents.length > 0
-                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                      : 'bg-slate-50 text-slate-600 hover:bg-slate-100'
-              }`}
+              className={`h-10 sm:h-11 rounded-xl text-xs font-semibold transition flex flex-col items-center justify-center gap-0.5 cursor-pointer ${cellStyle}`}
             >
-              {dayNum}
-              {holidayTitle && (
-                <span className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-rose-500" />
-              )}
-              {!holidayTitle && dayEvents.length > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-emerald-500" />
-              )}
+              <span>{dayNum}</span>
+              {dotColor && <span className={`w-1.5 h-1.5 rounded-full ${dotColor}`} />}
             </button>
           );
         })}
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 pt-1 text-[10px] font-semibold text-slate-500 border-t border-slate-100">
-        <span className="flex items-center gap-1">
-          <span className="w-2.5 h-2.5 rounded bg-indigo-600 inline-block" /> Class Day
+      <div className="flex flex-wrap items-center gap-4 pt-3 text-[11px] font-medium text-slate-600 border-t border-slate-100">
+        <span className="flex items-center gap-1.5">
+          <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" /> Class Day
         </span>
-        <span className="flex items-center gap-1">
-          <span className="w-2.5 h-2.5 rounded bg-rose-100 border border-rose-300 inline-block" /> Holiday
+        <span className="flex items-center gap-1.5">
+          <span className="w-2 h-2 rounded-full bg-rose-500 inline-block" /> Holiday
         </span>
-        <span className="flex items-center gap-1">
-          <span className="w-2.5 h-2.5 rounded bg-emerald-100 border border-emerald-300 inline-block" /> Academic Event
+        <span className="flex items-center gap-1.5">
+          <span className="w-2 h-2 rounded-full bg-amber-500 inline-block" /> Academic Event
         </span>
-        <span className="text-slate-400 ml-auto">Click any date to customize</span>
+        <span className="text-slate-400 sm:ml-auto">Click any date to customize</span>
       </div>
     </div>
   );
