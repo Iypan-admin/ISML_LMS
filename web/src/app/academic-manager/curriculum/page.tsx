@@ -26,6 +26,9 @@ import {
   GraduationCap,
   Layers,
   Send,
+  UserCheck,
+  XCircle,
+  RefreshCw,
 } from 'lucide-react';
 import JSZip from 'jszip';
 import {
@@ -453,8 +456,91 @@ function renderSmartFilePreview(url: string, fileName: string, onRemove?: () => 
 export default function AcademicManagerCurriculumPage() {
   const { selectedCollegeId, isOverall } = useCollege();
 
-  // Wizard step
+  // Wizard step & top-level tab
+  const [activeTab, setActiveTab] = useState<'curriculum' | 'approvals'>('curriculum');
   const [step, setStep] = useState<number>(1);
+
+  // Retail Student Approvals
+  const [retailApprovals, setRetailApprovals] = useState<Array<{
+    id: string;
+    title?: string;
+    type?: string;
+    requesterRole?: string;
+    requestedBy?: string;
+    studentName?: string;
+    name?: string;
+    email?: string;
+    studentEmail?: string;
+    phone?: string;
+    mobile?: string;
+    studentPhone?: string;
+    courseName?: string;
+    course?: string | { name?: string };
+    batchName?: string;
+    batch?: string | { name?: string };
+    status?: string;
+    currentStatus?: string;
+    createdAt?: string;
+    details?: Record<string, any>;
+    metadata?: Record<string, any>;
+  }>>([]);
+  const [approvalsLoading, setApprovalsLoading] = useState(false);
+  const [approvalBusyId, setApprovalBusyId] = useState<string | null>(null);
+
+  const fetchRetailApprovals = useCallback(async () => {
+    setApprovalsLoading(true);
+    try {
+      const res = await fetch('/api/portals/approvals', { cache: 'no-store' });
+      const json = await res.json();
+      const raw = Array.isArray(json?.data) ? json.data : [];
+      const pendingRetail = raw.filter((item: any) => {
+        const typeStr = (item.type || '').toUpperCase();
+        const roleStr = (item.requesterRole || '').toUpperCase();
+        const titleStr = (item.title || '').toUpperCase();
+        const isRetail =
+          typeStr === 'RETAIL_STUDENT' ||
+          typeStr.includes('RETAIL') ||
+          roleStr === 'RETAIL_STUDENT' ||
+          titleStr.includes('RETAIL STUDENT');
+        const st = (item.currentStatus || item.status || 'PENDING').toUpperCase();
+        const isPending = st === 'PENDING' || st === 'PENDING_APPROVAL';
+        return isRetail && isPending;
+      });
+      setRetailApprovals(pendingRetail);
+    } catch {
+      // ignore
+    } finally {
+      setApprovalsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchRetailApprovals();
+  }, [fetchRetailApprovals]);
+
+  const handleRetailApprovalAction = async (id: string, action: 'APPROVED' | 'REJECTED') => {
+    setApprovalBusyId(id);
+    try {
+      const res = await fetch(`/api/portals/approvals/${encodeURIComponent(id)}/action`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action }),
+      });
+      if (!res.ok) {
+        throw new Error(`Failed to ${action.toLowerCase()} registration`);
+      }
+      setSavedToast(
+        action === 'APPROVED'
+          ? 'Retail student registration approved.'
+          : 'Retail student registration rejected.'
+      );
+      await fetchRetailApprovals();
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Failed to process approval action');
+    } finally {
+      setApprovalBusyId(null);
+    }
+  };
 
   // Courses & selection
   const [courses, setCourses] = useState<CourseItem[]>([]);
@@ -1495,6 +1581,139 @@ export default function AcademicManagerCurriculumPage() {
           )}
         </div>
 
+        {/* Top-Level Tab Switcher */}
+        <div className="flex flex-wrap items-center gap-2 px-3 sm:px-0">
+          <button
+            type="button"
+            onClick={() => setActiveTab('curriculum')}
+            className={`min-h-[42px] inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold border transition-all cursor-pointer ${
+              activeTab === 'curriculum'
+                ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+            }`}
+          >
+            <BookOpen className="w-4 h-4" />
+            <span>Curriculum Builder</span>
+          </button>
+        </div>
+
+        {activeTab === 'approvals' && (
+          <div className="bg-white rounded-none sm:rounded-2xl border border-x-0 sm:border-x border-slate-200/80 p-3 sm:p-6 shadow-xs space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div>
+                <h2 className="text-base sm:text-lg font-bold text-slate-900">
+                  Pending Retail Student Registrations
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Review and approve or reject incoming retail student registration requests.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={fetchRetailApprovals}
+                disabled={approvalsLoading}
+                className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer disabled:opacity-50 self-start sm:self-auto"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${approvalsLoading ? 'animate-spin' : ''}`} />
+                Refresh
+              </button>
+            </div>
+
+            {approvalsLoading && retailApprovals.length === 0 ? (
+              <div className="flex items-center justify-center gap-2 py-12 text-sm text-slate-500">
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>Loading pending retail student registrations...</span>
+              </div>
+            ) : retailApprovals.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 py-12 px-4 text-center space-y-1.5">
+                <UserCheck className="w-8 h-8 text-slate-300 mx-auto" />
+                <p className="text-sm font-semibold text-slate-700">No pending retail student registrations</p>
+                <p className="text-xs text-slate-500">All retail student requests have been processed.</p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto rounded-xl border border-slate-200">
+                <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                  <thead>
+                    <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
+                      <th className="py-3 px-4">Name</th>
+                      <th className="py-3 px-4">Email</th>
+                      <th className="py-3 px-4">Phone</th>
+                      <th className="py-3 px-4">Course</th>
+                      <th className="py-3 px-4">Batch</th>
+                      <th className="py-3 px-4">Requested At</th>
+                      <th className="py-3 px-4 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {retailApprovals.map((item) => {
+                      const name = item.studentName || item.name || item.requestedBy || item.title || '—';
+                      const email = item.email || item.studentEmail || item.details?.email || item.metadata?.email || '—';
+                      const phone = item.phone || item.mobile || item.studentPhone || item.details?.phone || item.metadata?.phone || '—';
+                      const course =
+                        item.courseName ||
+                        (typeof item.course === 'string' ? item.course : item.course?.name) ||
+                        item.details?.courseName ||
+                        item.metadata?.courseName ||
+                        '—';
+                      const batch =
+                        item.batchName ||
+                        (typeof item.batch === 'string' ? item.batch : item.batch?.name) ||
+                        item.details?.batchName ||
+                        item.metadata?.batchName ||
+                        '—';
+                      const requestedAt = item.createdAt ? new Date(item.createdAt).toLocaleString() : '—';
+                      const isBusy = approvalBusyId === item.id;
+
+                      return (
+                        <tr key={item.id} className="hover:bg-slate-50/70 transition-colors">
+                          <td className="py-3 px-4 font-semibold text-slate-900 whitespace-nowrap">{name}</td>
+                          <td className="py-3 px-4 text-slate-600 whitespace-nowrap">{email}</td>
+                          <td className="py-3 px-4 text-slate-600 whitespace-nowrap">{phone}</td>
+                          <td className="py-3 px-4 text-slate-700 whitespace-nowrap">{course}</td>
+                          <td className="py-3 px-4 text-slate-700 whitespace-nowrap">{batch}</td>
+                          <td className="py-3 px-4 text-slate-500 whitespace-nowrap">{requestedAt}</td>
+                          <td className="py-3 px-4 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center gap-2">
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => handleRetailApprovalAction(item.id, 'APPROVED')}
+                                className="min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                              >
+                                {isBusy ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                  <CheckCircle2 className="w-3.5 h-3.5" />
+                                )}
+                                Approve
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => handleRetailApprovalAction(item.id, 'REJECTED')}
+                                className="min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                              >
+                                {isBusy ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                  <XCircle className="w-3.5 h-3.5" />
+                                )}
+                                Reject
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+
+        {activeTab === 'curriculum' && (
+          <>
         {/* Top Stepper Bar */}
         <div className="bg-white rounded-none sm:rounded-2xl border border-x-0 sm:border-x border-slate-200/80 p-3 sm:p-4 shadow-xs">
           <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
@@ -2695,6 +2914,8 @@ export default function AcademicManagerCurriculumPage() {
             </button>
           )}
         </div>
+          </>
+        )}
       </div>
     </div>
   );

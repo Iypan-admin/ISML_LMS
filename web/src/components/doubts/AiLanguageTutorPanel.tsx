@@ -1,0 +1,706 @@
+"use client";
+
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  Bot,
+  Check,
+  Copy,
+  Globe2,
+  GraduationCap,
+  Send,
+  ShieldAlert,
+  Sparkles,
+  Trash2,
+} from 'lucide-react';
+import { getTabToken } from '@/lib/tabSession';
+import { useToast } from '@/context/ToastContext';
+
+export type TutorLanguage = 'French' | 'German' | 'Japanese' | 'Korean' | 'Spanish';
+export type TutorLevel = 'A1/N5' | 'A2/N4' | 'B1/N3' | 'B2/N2' | 'C1/N1';
+
+export interface AiChatMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  language: TutorLanguage;
+  level: TutorLevel;
+  intent?: string;
+  guardrailTriggered?: boolean;
+  model?: string | null;
+  isError?: boolean;
+  createdAt: string;
+}
+
+interface PersistedAiChatState {
+  language: TutorLanguage;
+  level: TutorLevel;
+  messages: AiChatMessage[];
+}
+
+const STORAGE_KEY = 'isml_ai_tutor_chat_v1';
+const CHAT_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours auto-expiry
+
+const LANGUAGES: { value: TutorLanguage; code: string; accent: string }[] = [
+  { value: 'French', code: 'FR', accent: 'bg-blue-50 text-blue-700 border-blue-200' },
+  { value: 'German', code: 'DE', accent: 'bg-amber-50 text-amber-700 border-amber-200' },
+  { value: 'Japanese', code: 'JP', accent: 'bg-rose-50 text-rose-700 border-rose-200' },
+  { value: 'Korean', code: 'KR', accent: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+  { value: 'Spanish', code: 'ES', accent: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+];
+
+const LEVELS: { value: TutorLevel; label: string }[] = [
+  { value: 'A1/N5', label: 'A1 / N5 • Beginner' },
+  { value: 'A2/N4', label: 'A2 / N4 • Elementary' },
+  { value: 'B1/N3', label: 'B1 / N3 • Intermediate' },
+  { value: 'B2/N2', label: 'B2 / N2 • Upper Int.' },
+  { value: 'C1/N1', label: 'C1 / N1 • Advanced' },
+];
+
+const STARTER_CHIPS: Record<TutorLanguage, string[]> = {
+  French: [
+    'Explain passé composé vs imparfait with examples',
+    "How do I use 'y' and 'en' pronouns?",
+    'DELF speaking tips for self-introduction',
+    'Common false friends between French and English',
+  ],
+  German: [
+    'Explain der, die, das and Akkusativ vs Dativ',
+    'Word order in German subordinate clauses (weil, dass)',
+    'Goethe-Zertifikat email writing structure',
+    'Separable vs inseparable verbs with examples',
+  ],
+  Japanese: [
+    'Difference between は (wa) and が (ga) particles',
+    'How to conjugate verbs into て-form (te-form)',
+    'Polite (です/ます) vs casual form usage',
+    'When to use に (ni) vs で (de) for locations',
+  ],
+  Korean: [
+    'Difference between 은/는 and 이/가 particles',
+    'Polite (-아/어요) vs formal (-습니다) endings',
+    'TOPIK essential grammar connectors',
+    'How to use 안 vs -지 않다 for negation',
+  ],
+  Spanish: [
+    'Por vs Para: when to use each with examples',
+    'Ser vs Estar: key rules and tricky cases',
+    'Preterite vs Imperfect past tense usage',
+    'DELE subjunctive mood starter guide',
+  ],
+};
+
+function isValidLanguage(val: unknown): val is TutorLanguage {
+  return (
+    val === 'French' ||
+    val === 'German' ||
+    val === 'Japanese' ||
+    val === 'Korean' ||
+    val === 'Spanish'
+  );
+}
+
+function isValidLevel(val: unknown): val is TutorLevel {
+  return (
+    val === 'A1/N5' ||
+    val === 'A2/N4' ||
+    val === 'B1/N3' ||
+    val === 'B2/N2' ||
+    val === 'C1/N1'
+  );
+}
+
+/**
+ * SWR-style persisted chat state hook backed by localStorage so refreshing
+ * preserves the student's AI Language Tutor conversation and selections.
+ */
+function usePersistedAiTutorChat() {
+  const [language, setLanguage] = useState<TutorLanguage>('French');
+  const [level, setLevel] = useState<TutorLevel>('A1/N5');
+  const [messages, setMessages] = useState<AiChatMessage[]>([]);
+  const [hydrated, setHydrated] = useState(false);
+
+  useLayoutEffect(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<PersistedAiChatState> & { expiresAt?: number };
+        if (typeof parsed.expiresAt === 'number' && Date.now() > parsed.expiresAt) {
+          localStorage.removeItem(STORAGE_KEY);
+        } else {
+          if (isValidLanguage(parsed.language)) setLanguage(parsed.language);
+          if (isValidLevel(parsed.level)) setLevel(parsed.level);
+          if (Array.isArray(parsed.messages)) {
+            setMessages(
+              parsed.messages.filter(
+                (m): m is AiChatMessage =>
+                  Boolean(m && typeof m.id === 'string' && typeof m.content === 'string')
+              )
+            );
+          }
+        }
+      }
+    } catch {
+      // Ignore malformed localStorage cache
+    } finally {
+      setHydrated(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      const state = { language, level, messages, expiresAt: Date.now() + CHAT_TTL_MS };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [language, level, messages, hydrated]);
+
+  const clearMessages = () => {
+    setMessages([]);
+    try {
+      const state: PersistedAiChatState = { language, level, messages: [] };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {
+      // Ignore
+    }
+  };
+
+  return {
+    language,
+    setLanguage,
+    level,
+    setLevel,
+    messages,
+    setMessages,
+    clearMessages,
+    hydrated,
+  };
+}
+
+function renderInlineFormatting(text: string): React.ReactNode[] {
+  // Split by **bold** and `code` segments cleanly
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return (
+        <strong key={idx} className="font-bold text-slate-900">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
+      return (
+        <code
+          key={idx}
+          className="px-1.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700 font-mono text-[11px]"
+        >
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+}
+
+function StructuredTutorContent({ content }: { content: string }) {
+  const lines = content.split(/\r?\n/);
+
+  return (
+    <div className="space-y-1.5 text-xs sm:text-[13px] text-slate-700 leading-relaxed">
+      {lines.map((rawLine, idx) => {
+        const line = rawLine.trim();
+        if (!line) {
+          return <div key={idx} className="h-1" />;
+        }
+
+        // Markdown headings (## or ###)
+        const headingMatch = line.match(/^#{1,3}\s+(.+)$/);
+        if (headingMatch) {
+          return (
+            <h4
+              key={idx}
+              className="text-xs font-extrabold text-indigo-900 pt-1.5 pb-0.5 flex items-center gap-1.5"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0" />
+              <span>{renderInlineFormatting(headingMatch[1])}</span>
+            </h4>
+          );
+        }
+
+        // Bullet points (- or * or •)
+        const bulletMatch = line.match(/^[-*•]\s+(.+)$/);
+        if (bulletMatch) {
+          return (
+            <div key={idx} className="flex items-start gap-2 pl-1">
+              <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-sky-400 shrink-0" />
+              <p className="flex-1">{renderInlineFormatting(bulletMatch[1])}</p>
+            </div>
+          );
+        }
+
+        // Numbered list (1. 2. etc.)
+        const numMatch = line.match(/^(\d+)\.\s+(.+)$/);
+        if (numMatch) {
+          return (
+            <div key={idx} className="flex items-start gap-2 pl-1">
+              <span className="text-[11px] font-extrabold text-indigo-600 min-w-[1.1rem] pt-0.5">
+                {numMatch[1]}.
+              </span>
+              <p className="flex-1">{renderInlineFormatting(numMatch[2])}</p>
+            </div>
+          );
+        }
+
+        return <p key={idx}>{renderInlineFormatting(line)}</p>;
+      })}
+    </div>
+  );
+}
+
+export default function AiLanguageTutorPanel() {
+  const { showError, showSuccess } = useToast();
+  const {
+    language,
+    setLanguage,
+    level,
+    setLevel,
+    messages,
+    setMessages,
+    clearMessages,
+  } = usePersistedAiTutorChat();
+
+  const [input, setInput] = useState('');
+  const [isSending, setIsSending] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const bottomRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages, isSending]);
+
+  const activeLangMeta =
+    LANGUAGES.find((l) => l.value === language) || LANGUAGES[0];
+  const starterChips = STARTER_CHIPS[language];
+
+  const handleCopy = async (id: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedId(id);
+      showSuccess('Response copied to clipboard.');
+      setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1800);
+    } catch {
+      showError('Could not copy text.');
+    }
+  };
+
+  const handleSend = async (overrideText?: string) => {
+    const text = (overrideText ?? input).trim();
+    if (!text || isSending) return;
+
+    const userMsg: AiChatMessage = {
+      id: `user-${Date.now()}`,
+      role: 'user',
+      content: text,
+      language,
+      level,
+      createdAt: new Date().toISOString(),
+    };
+
+    const recentHistory = messages
+      .filter((m) => !m.isError)
+      .slice(-8)
+      .map((m) => ({
+        role: m.role,
+        content: m.content,
+      }));
+
+    setMessages((prev) => [...prev, userMsg]);
+    if (!overrideText) setInput('');
+    setIsSending(true);
+
+    try {
+      const token = getTabToken();
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+      };
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+      }
+
+      const res = await fetch('/api/portals/ai-chatbot', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          message: text,
+          language,
+          level,
+          history: recentHistory,
+        }),
+      });
+
+      const json = await res.json().catch(() => null);
+      if (!res.ok || json?.status === 'error') {
+        const errMsg =
+          json?.message ||
+          'The AI Language Tutor could not respond right now. Please try again.';
+        throw new Error(errMsg);
+      }
+
+      const data = json?.data && typeof json.data === 'object' ? json.data : json;
+      const replyText =
+        typeof data?.reply === 'string' && data.reply.trim()
+          ? data.reply.trim()
+          : 'I could not generate an explanation for that. Please rephrase your language question.';
+
+      const aiMsg: AiChatMessage = {
+        id: `ai-${Date.now()}`,
+        role: 'assistant',
+        content: replyText,
+        language,
+        level,
+        intent: typeof data?.intent === 'string' ? data.intent : undefined,
+        guardrailTriggered: Boolean(data?.guardrailTriggered),
+        model: typeof data?.model === 'string' ? data.model : null,
+        createdAt: new Date().toISOString(),
+      };
+
+      setMessages((prev) => [...prev, aiMsg]);
+    } catch (err: unknown) {
+      const errMessage =
+        err instanceof Error
+          ? err.message
+          : 'Unable to reach the AI Language Tutor right now.';
+      showError(errMessage);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `err-${Date.now()}`,
+          role: 'assistant',
+          content: errMessage,
+          language,
+          level,
+          isError: true,
+          createdAt: new Date().toISOString(),
+        },
+      ]);
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  return (
+    <div className="flex-1 flex flex-col min-h-0 bg-gradient-to-b from-indigo-50/40 via-slate-50/60 to-sky-50/40">
+      {/* Controls Bar: Language Selector, Level Selector & Clear Chat */}
+      <div className="px-4 sm:px-6 py-3 bg-white/95 backdrop-blur-xs border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+          {/* Language Selector */}
+          <div className="flex items-center gap-1.5">
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-500">
+              <Globe2 className="w-3.5 h-3.5 text-indigo-500" />
+              <span className="hidden sm:inline">Language:</span>
+            </span>
+            <select
+              aria-label="Select target language"
+              value={language}
+              onChange={(e) => setLanguage(e.target.value as TutorLanguage)}
+              className="px-2.5 py-1.5 text-xs font-bold text-slate-800 bg-indigo-50/60 border border-indigo-200/80 rounded-xl focus:outline-none focus:border-indigo-500 cursor-pointer"
+            >
+              {LANGUAGES.map((lang) => (
+                <option key={lang.value} value={lang.value}>
+                  {lang.code} • {lang.value}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Level Selector */}
+          <div className="flex items-center gap-1.5">
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-500">
+              <GraduationCap className="w-3.5 h-3.5 text-violet-500" />
+              <span className="hidden sm:inline">Level:</span>
+            </span>
+            <select
+              aria-label="Select proficiency level"
+              value={level}
+              onChange={(e) => setLevel(e.target.value as TutorLevel)}
+              className="px-2.5 py-1.5 text-xs font-bold text-slate-800 bg-violet-50/60 border border-violet-200/80 rounded-xl focus:outline-none focus:border-violet-500 cursor-pointer"
+            >
+              {LEVELS.map((lvl) => (
+                <option key={lvl.value} value={lvl.value}>
+                  {lvl.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {/* Right Status & Clear Chat */}
+        <div className="flex items-center gap-2">
+          <span
+            className={`hidden md:inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[11px] font-bold ${activeLangMeta.accent}`}
+          >
+            {activeLangMeta.code} • {level}
+          </span>
+          {messages.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                if (window.confirm('Are you sure you want to clear this AI Language Tutor chat?')) {
+                  clearMessages();
+                }
+                showSuccess('AI Tutor chat cleared.');
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-200 hover:text-rose-700 text-slate-600 text-[11px] font-bold transition-colors cursor-pointer"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Clear Chat</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Chat Messages Area */}
+      <div
+        className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4"
+        style={{
+          backgroundImage: 'radial-gradient(rgba(79, 70, 229, 0.05) 1px, transparent 1px)',
+          backgroundSize: '20px 20px',
+        }}
+      >
+        {messages.length === 0 ? (
+          <div className="max-w-2xl mx-auto py-6 sm:py-10 flex flex-col items-center text-center">
+            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-indigo-500 via-violet-500 to-sky-500 text-white flex items-center justify-center shadow-md mb-4">
+              <Sparkles className="w-7 h-7" />
+            </div>
+            <h2 className="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight">
+              24/7 AI {language} Tutor ({level})
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-600 mt-1.5 max-w-lg leading-relaxed">
+              Ask any {language} grammar, vocabulary, pronunciation, translation, or exam-prep
+              question anytime—day or night—and get structured examples tailored to{' '}
+              <span className="font-bold text-indigo-700">{level}</span>.
+            </p>
+
+            {/* Quick-ask Starter Chips */}
+            <div className="w-full mt-6">
+              <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-3">
+                Quick-Ask {language} Starters
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-left">
+                {starterChips.map((chip) => (
+                  <button
+                    key={chip}
+                    type="button"
+                    disabled={isSending}
+                    onClick={() => handleSend(chip)}
+                    className="group p-3 rounded-xl bg-white hover:bg-indigo-50/70 border border-slate-200/90 hover:border-indigo-300 shadow-2xs transition-all flex items-start gap-2.5 text-left cursor-pointer disabled:opacity-50"
+                  >
+                    <Sparkles className="w-4 h-4 text-indigo-500 shrink-0 mt-0.5 group-hover:scale-110 transition-transform" />
+                    <span className="text-xs font-semibold text-slate-700 group-hover:text-indigo-950 leading-snug">
+                      {chip}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="max-w-4xl mx-auto space-y-4">
+            {/* Compact Starter Chips Bar when conversation has started */}
+            <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 shrink-0">
+                Try:
+              </span>
+              {starterChips.slice(0, 3).map((chip) => (
+                <button
+                  key={chip}
+                  type="button"
+                  disabled={isSending}
+                  onClick={() => handleSend(chip)}
+                  className="px-3 py-1 rounded-full bg-white/90 hover:bg-indigo-50 border border-slate-200 hover:border-indigo-300 text-[11px] font-semibold text-slate-600 hover:text-indigo-700 whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  {chip}
+                </button>
+              ))}
+            </div>
+
+            {messages.map((m) => {
+              if (m.role === 'user') {
+                return (
+                  <div key={m.id} className="flex justify-end">
+                    <div className="max-w-[85%] sm:max-w-[72%] rounded-2xl rounded-br-sm px-4 py-3 bg-gradient-to-br from-[#0052CC] to-indigo-600 text-white shadow-xs">
+                      <div className="flex items-center justify-between gap-3 mb-1">
+                        <span className="text-[10px] font-bold text-blue-100">
+                          You • {m.language} ({m.level})
+                        </span>
+                        <span className="text-[10px] text-blue-100/90">
+                          {new Date(m.createdAt).toLocaleTimeString([], {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </span>
+                      </div>
+                      <p className="text-xs sm:text-[13px] leading-relaxed whitespace-pre-wrap">
+                        {m.content}
+                      </p>
+                    </div>
+                  </div>
+                );
+              }
+
+              // Error card
+              if (m.isError) {
+                return (
+                  <div key={m.id} className="flex justify-start">
+                    <div className="max-w-[90%] sm:max-w-[78%] rounded-2xl rounded-bl-sm p-4 bg-rose-50/90 border border-rose-200 shadow-2xs space-y-1.5">
+                      <div className="flex items-center gap-2 text-rose-700">
+                        <ShieldAlert className="w-4 h-4 shrink-0" />
+                        <span className="text-xs font-extrabold">
+                          AI Tutor Temporarily Unavailable
+                        </span>
+                      </div>
+                      <p className="text-xs text-rose-700/90 leading-relaxed">{m.content}</p>
+                    </div>
+                  </div>
+                );
+              }
+
+              // Guardrail or Structured AI Response Card
+              return (
+                <div key={m.id} className="flex justify-start">
+                  <div
+                    className={`max-w-[92%] sm:max-w-[80%] rounded-2xl rounded-bl-sm overflow-hidden shadow-xs border ${
+                      m.guardrailTriggered
+                        ? 'bg-amber-50/70 border-amber-200'
+                        : 'bg-white border-indigo-100'
+                    }`}
+                  >
+                    {/* Card Header */}
+                    <div
+                      className={`px-4 py-2.5 border-b flex flex-wrap items-center justify-between gap-2 ${
+                        m.guardrailTriggered
+                          ? 'bg-amber-100/60 border-amber-200/80'
+                          : 'bg-gradient-to-r from-indigo-50/80 via-violet-50/60 to-sky-50/70 border-indigo-100/80'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <div
+                          className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${
+                            m.guardrailTriggered
+                              ? 'bg-amber-500 text-white'
+                              : 'bg-gradient-to-br from-indigo-600 to-violet-600 text-white'
+                          }`}
+                        >
+                          {m.guardrailTriggered ? (
+                            <ShieldAlert className="w-3.5 h-3.5" />
+                          ) : (
+                            <Bot className="w-3.5 h-3.5" />
+                          )}
+                        </div>
+                        <span className="text-xs font-extrabold text-slate-900 truncate">
+                          {m.guardrailTriggered
+                            ? 'Language Learning Guardrail'
+                            : `AI ${m.language} Tutor`}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full bg-white/90 border border-slate-200/80 text-[10px] font-bold text-slate-600">
+                          {m.level}
+                        </span>
+                        {m.intent && !m.guardrailTriggered && (
+                          <span className="hidden sm:inline-block px-2 py-0.5 rounded-full bg-indigo-100/80 text-indigo-700 text-[10px] font-bold capitalize">
+                            {m.intent.replace(/[_-]+/g, ' ')}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <span className="text-[10px] text-slate-400">
+                          {new Date(m.createdAt).toLocaleTimeString([], {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleCopy(m.id, m.content)}
+                          aria-label="Copy AI response"
+                          className="p-1 rounded-lg text-slate-400 hover:text-indigo-700 hover:bg-white/80 transition-colors cursor-pointer"
+                        >
+                          {copiedId === m.id ? (
+                            <Check className="w-3.5 h-3.5 text-emerald-600" />
+                          ) : (
+                            <Copy className="w-3.5 h-3.5" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Guardrail Notice Banner if triggered */}
+                    {m.guardrailTriggered && (
+                      <div className="px-4 py-1.5 bg-amber-100/40 border-b border-amber-200/60 text-[11px] font-semibold text-amber-800">
+                        Off-topic or restricted query detected — redirected to {m.language} learning.
+                      </div>
+                    )}
+
+                    {/* Structured Response Body */}
+                    <div className="p-4">
+                      <StructuredTutorContent content={m.content} />
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+
+            {/* Loading / Typing Indicator */}
+            {isSending && (
+              <div className="flex justify-start">
+                <div className="rounded-2xl rounded-bl-sm px-4 py-3 bg-white border border-indigo-100 shadow-xs flex items-center gap-3">
+                  <div className="w-6 h-6 rounded-lg bg-gradient-to-br from-indigo-600 to-violet-600 text-white flex items-center justify-center shrink-0">
+                    <Sparkles className="w-3.5 h-3.5 animate-pulse" />
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-indigo-400 animate-bounce [animation-delay:-0.3s]" />
+                    <span className="w-2 h-2 rounded-full bg-violet-400 animate-bounce [animation-delay:-0.15s]" />
+                    <span className="w-2 h-2 rounded-full bg-sky-400 animate-bounce" />
+                  </div>
+                  <span className="text-[11px] font-semibold text-slate-500">
+                    Gemini AI is crafting your {language} explanation...
+                  </span>
+                </div>
+              </div>
+            )}
+
+            <div ref={bottomRef} />
+          </div>
+        )}
+      </div>
+
+      {/* Bottom Composer */}
+      <div className="p-3 sm:p-4 bg-white border-t border-slate-200 shrink-0">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            handleSend();
+          }}
+          className="max-w-4xl mx-auto flex items-center gap-2.5"
+        >
+          <input
+            type="text"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder={`Ask a ${language} (${level}) grammar, vocabulary, or exam question...`}
+            className="flex-1 px-4 py-2.5 text-xs sm:text-[13px] bg-slate-50 border border-slate-200 rounded-full focus:outline-none focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/15 transition-all"
+          />
+          <button
+            type="submit"
+            disabled={!input.trim() || isSending}
+            aria-label="Send question to AI Language Tutor"
+            className="w-10 h-10 bg-gradient-to-br from-indigo-600 via-violet-600 to-[#0052CC] hover:scale-105 active:scale-95 disabled:opacity-50 disabled:hover:scale-100 text-white rounded-full flex items-center justify-center shrink-0 transition-all shadow-xs cursor-pointer"
+          >
+            <Send className="w-4 h-4" />
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}

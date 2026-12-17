@@ -14,10 +14,20 @@ if os.name == 'posix':
     except RuntimeError:
         pass
 
+from fastapi import FastAPI
+
 from app.core import windows_compat  # Apply compatibility bootstrap before any livekit import
 from app.config.settings import get_settings
 from app.observability.logger import setup_logging
 from app.agent.worker import SpeakingAgentWorker
+from app.ai_chatbot.router import router as ai_chatbot_router
+
+app = FastAPI(
+    title="ISML Speaking Agent & AI Chatbot",
+    version="1.0.0",
+    description="Unified service for LiveKit speaking coaching and AI language-learning chatbot.",
+)
+app.include_router(ai_chatbot_router)
 
 
 def main():

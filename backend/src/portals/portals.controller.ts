@@ -158,8 +158,8 @@ export class PortalsDataController {
   @Post('approvals/:id/action')
   async reviewApproval(@Req() req: any, @Param('id') id: string, @Body() body: { action: any; remarks?: string }) {
     const userRole = (req.user?.role || '').toUpperCase();
-    if (!['SUPER_ADMIN', 'ADMIN_HEAD'].includes(userRole)) {
-      throw new ForbiddenException('Only super administrators can review approval requests.');
+    if (!['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole)) {
+      throw new ForbiddenException('Only super administrators or academic managers can review approval requests.');
     }
     let item: any = null;
     try {
@@ -169,6 +169,13 @@ export class PortalsDataController {
     }
     if (!item) {
       throw new NotFoundException('Approval request not found.');
+    }
+    if (
+      userRole === 'ACADEMIC_MANAGER' &&
+      item.entityType !== 'RETAIL_STUDENT' &&
+      (item.requestType as string) !== 'RETAIL_STUDENT'
+    ) {
+      throw new ForbiddenException('Academic managers can only review retail student approval requests.');
     }
 
     const rawAction = String(body?.action || '').toUpperCase();

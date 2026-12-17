@@ -35,6 +35,13 @@ export const ACADEMIC_MANAGER_NAV_SECTIONS: AcademicMenuSection[] = [
         iconName: 'Calendar',
         description: 'Schedule term dates, exams, batch launches, and campus holidays',
       },
+      {
+        id: 'AM_APPROVAL_CENTER',
+        label: 'Approval Center',
+        route: '/academic-manager/approvals',
+        iconName: 'CheckCircle2',
+        description: 'Review and approve pending retail student registrations',
+      },
     ],
   },
   {

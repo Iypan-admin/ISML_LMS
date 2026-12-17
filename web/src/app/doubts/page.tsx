@@ -4,8 +4,10 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import {
   ArrowLeft,
   BookOpen,
+  Bot,
   Check,
   CheckCheck,
+  Clock,
   Copy,
   Loader2,
   MessageSquare,
@@ -17,6 +19,7 @@ import {
 } from 'lucide-react';
 import { fastFetch, resilientFetch } from '@/lib/fastCache';
 import { useToast } from '@/context/ToastContext';
+import AiLanguageTutorPanel from '@/components/doubts/AiLanguageTutorPanel';
 
 interface RagCitation {
   id: string;
@@ -76,6 +79,7 @@ interface TutorContact {
 
 export default function StudentDoubtsMessengerPage() {
   const { showError, showSuccess } = useToast();
+  const [activeTab, setActiveTab] = useState<'tutor' | 'ai'>('tutor');
   const [contacts, setContacts] = useState<TutorContact[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeId, setActiveId] = useState<string>('');
@@ -203,6 +207,10 @@ export default function StudentDoubtsMessengerPage() {
 
   useLayoutEffect(() => {
     try {
+      const savedTab = localStorage.getItem('isml_doubts_active_tab');
+      if (savedTab === 'tutor' || savedTab === 'ai') {
+        setActiveTab(savedTab);
+      }
       const cached = localStorage.getItem('isml_doubts_cache');
       if (cached) {
         const parsed = JSON.parse(cached);
@@ -349,26 +357,146 @@ export default function StudentDoubtsMessengerPage() {
     showSuccess('Copied to tutor chat composer.');
   };
 
+  const handleTabChange = (tab: 'tutor' | 'ai') => {
+    setActiveTab(tab);
+    try {
+      localStorage.setItem('isml_doubts_active_tab', tab);
+    } catch {}
+  };
+
   return (
     <div className="w-full h-[calc(100vh-5.5rem)] flex flex-col bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-      {/* Top Bar (Pure White Facebook Messenger Header) */}
-      <div className="px-4 sm:px-6 py-3.5 bg-white border-b border-slate-200 flex items-center justify-between gap-3 shrink-0">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-full bg-[#0084FF] flex items-center justify-center shadow-xs">
-            <MessageSquare className="w-4 h-4 text-white" />
+      {/* Top Bar + Responsive 2-Tab Switcher */}
+      <div className="px-4 sm:px-6 py-3 bg-white border-b border-slate-200 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 shrink-0">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div
+              className={`w-9 h-9 rounded-full flex items-center justify-center shadow-xs transition-colors ${
+                activeTab === 'ai'
+                  ? 'bg-gradient-to-br from-indigo-600 to-violet-600'
+                  : 'bg-[#0084FF]'
+              }`}
+            >
+              {activeTab === 'ai' ? (
+                <Bot className="w-4 h-4 text-white" />
+              ) : (
+                <MessageSquare className="w-4 h-4 text-white" />
+              )}
+            </div>
+            <div>
+              <h1 className="text-sm sm:text-base font-extrabold text-slate-900 tracking-tight">
+                Doubt Support
+              </h1>
+              <p className="text-[11px] text-slate-500">
+                {activeTab === 'ai'
+                  ? '24/7 instant language-learning help powered by Gemini AI'
+                  : '1-on-1 chat with your batch tutor'}
+              </p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-sm sm:text-base font-extrabold text-slate-900 tracking-tight">Doubt Support</h1>
-            <p className="text-[11px] text-slate-500">1-on-1 chat with your batch tutor</p>
+
+          <div className="flex lg:hidden items-center gap-2 shrink-0">
+            {activeTab === 'tutor' ? (
+              <span className="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-700 whitespace-nowrap shrink-0 inline-flex items-center">
+                ● Live
+              </span>
+            ) : (
+              <span className="px-2.5 py-1 rounded-full bg-indigo-50 border border-indigo-200 text-[11px] font-bold text-indigo-700 whitespace-nowrap shrink-0 inline-flex items-center gap-1">
+                <Sparkles className="w-3 h-3" />
+                24/7 AI
+              </span>
+            )}
           </div>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <span className="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-700 whitespace-nowrap shrink-0 inline-flex items-center">
-            ● Live
-          </span>
+
+        {/* 2-Tab Switcher */}
+        <div className="flex items-center justify-between gap-3">
+          <div
+            role="tablist"
+            aria-label="Doubt support mode"
+            className="w-full lg:w-auto grid grid-cols-2 lg:inline-flex p-1 rounded-xl bg-slate-100/90 border border-slate-200/80 gap-1"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'tutor'}
+              onClick={() => handleTabChange('tutor')}
+              className={`px-2 sm:px-3.5 py-2 rounded-lg text-[11px] sm:text-xs font-bold transition-all flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 cursor-pointer ${
+                activeTab === 'tutor'
+                  ? 'bg-white text-slate-900 shadow-xs ring-1 ring-slate-200/70'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-white/50'
+              }`}
+            >
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                <MessageSquare
+                  className={`w-3.5 h-3.5 ${
+                    activeTab === 'tutor' ? 'text-[#0084FF]' : 'text-slate-400'
+                  }`}
+                />
+                <span>1-on-1 Tutor Support</span>
+              </span>
+              <span
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap ${
+                  activeTab === 'tutor'
+                    ? 'bg-blue-50 text-[#0052CC] border border-blue-200/80'
+                    : 'bg-slate-200/70 text-slate-600'
+                }`}
+              >
+                <Clock className="w-2.5 h-2.5" />
+                9:00 AM – 5:00 PM
+              </span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'ai'}
+              onClick={() => handleTabChange('ai')}
+              className={`px-2 sm:px-3.5 py-2 rounded-lg text-[11px] sm:text-xs font-bold transition-all flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 cursor-pointer ${
+                activeTab === 'ai'
+                  ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-white/50'
+              }`}
+            >
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                <Sparkles
+                  className={`w-3.5 h-3.5 ${
+                    activeTab === 'ai' ? 'text-amber-200' : 'text-indigo-500'
+                  }`}
+                />
+                <span>AI Language Tutor</span>
+              </span>
+              <span
+                className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap ${
+                  activeTab === 'ai'
+                    ? 'bg-white/20 text-white border border-white/25'
+                    : 'bg-indigo-50 text-indigo-700 border border-indigo-200/80'
+                }`}
+              >
+                24/7 Instant • Gemini AI
+              </span>
+            </button>
+          </div>
+
+          <div className="hidden lg:flex items-center gap-2 shrink-0">
+            {activeTab === 'tutor' ? (
+              <span className="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-700 whitespace-nowrap shrink-0 inline-flex items-center">
+                ● Live
+              </span>
+            ) : (
+              <span className="px-2.5 py-1 rounded-full bg-indigo-50 border border-indigo-200 text-[11px] font-bold text-indigo-700 whitespace-nowrap shrink-0 inline-flex items-center gap-1">
+                <Sparkles className="w-3 h-3" />
+                Always Online
+              </span>
+            )}
+          </div>
         </div>
       </div>
 
+      {activeTab === 'ai' ? (
+        <AiLanguageTutorPanel />
+      ) : (
+      <>
       {/* Messenger Split Body */}
       <div className="flex-1 flex min-h-0 relative">
         {/* Left Tutor Contact List */}
@@ -762,6 +890,8 @@ export default function StudentDoubtsMessengerPage() {
           </aside>
         )}
       </div>
+      </>
+      )}
     </div>
   );
 }
