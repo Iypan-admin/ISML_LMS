@@ -389,7 +389,7 @@ export default function StudentDoubtsMessengerPage() {
               </h1>
               <p className="text-[11px] text-[#0D1B3E]/70">
                 {activeTab === 'ai'
-                  ? '24/7 instant language-learning help powered by Gemini AI'
+                  ? '24/7 instant language-learning help anytime you need'
                   : '1-on-1 chat with your batch tutor'}
               </p>
             </div>
@@ -473,7 +473,7 @@ export default function StudentDoubtsMessengerPage() {
                     : 'bg-[#EDE9FE] text-[#0D1B3E] border border-[#0D1B3E]/15'
                 }`}
               >
-                24/7 Gemini AI
+                24/7 Instant Help
               </span>
             </button>
           </div>

@@ -600,7 +600,7 @@ export default function AiLanguageTutorPanel() {
                         </div>
                         <span className="text-xs font-extrabold text-[#0D1B3E] truncate">
                           {m.guardrailTriggered
-                            ? 'Language Learning Guardrail'
+                            ? 'Language Learning Guide'
                             : `AI ${m.language} Tutor`}
                         </span>
                         <span className="px-2 py-0.5 rounded-full bg-[#FFFDF5] border border-[#0D1B3E]/15 text-[10px] font-bold text-[#0D1B3E]">
@@ -664,7 +664,7 @@ export default function AiLanguageTutorPanel() {
                     <span className="w-2 h-2 rounded-full bg-[#0D1B3E]/40 animate-bounce" />
                   </div>
                   <span className="text-[11px] font-semibold text-[#0D1B3E]/70">
-                    Gemini AI is crafting your {language} explanation...
+                    Preparing your {language} explanation...
                   </span>
                 </div>
               </div>
