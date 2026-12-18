@@ -6736,6 +6736,7 @@ export class PortalsDataController {
       pincode?: string;
       parentName?: string;
       parentPhone?: string;
+      parentEmail?: string;
       parentRelation?: string;
       emergencyContact?: string;
       avatarUrl?: string;
@@ -6839,7 +6840,6 @@ export class PortalsDataController {
               name: body.parentName,
               phone: body.parentPhone,
               relationship: body.parentRelation || 'Parent',
-              ...(body?.parentEmail !== undefined ? { email: body.parentEmail } : {}),
               ...(body?.parentEmail !== undefined ? { email: body.parentEmail } : {}),
             },
           })
