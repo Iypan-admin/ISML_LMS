@@ -265,17 +265,17 @@ export default function SpeakingPracticePage() {
   const currentLang = SUPPORTED_LANGUAGES.find((l) => l.code === selectedLanguage) || SUPPORTED_LANGUAGES[0];
 
   return (
-    <div className="-m-4 sm:-m-6 min-h-[calc(100dvh-7.5rem)] sm:min-h-[calc(100dvh-4rem)] bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-slate-100 flex flex-col font-sans overflow-x-hidden">
+    <div className="min-h-[calc(100dvh-7.5rem)] sm:min-h-[calc(100dvh-4rem)] bg-[#FFFBEB] text-[#0D1B3E] flex flex-col font-sans overflow-x-hidden w-full">
       {/* Top Header Bar (only shown on launcher/history, hidden during active voice call) */}
       {!activeSession && (
-        <header className="border-b border-slate-800/80 bg-slate-900/80 backdrop-blur px-4 sm:px-6 py-3 flex items-center justify-between sticky top-0 z-30">
-        <div className="flex items-center space-x-2.5">
-          <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-tr from-cyan-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-cyan-500/20 shrink-0">
-            <Mic className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
+        <header className="border-b-2 border-[#0D1B3E] bg-[#FEF9E7] px-3 sm:px-6 py-3 flex items-center justify-between sticky top-0 z-30 w-full">
+        <div className="flex items-center space-x-3">
+          <div className="w-10 h-10 rounded-xl bg-[#F59E0B] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] flex items-center justify-center shrink-0">
+            <Mic className="w-5 h-5 text-[#0D1B3E]" />
           </div>
           <div className="min-w-0">
-            <h1 className="text-base sm:text-lg font-bold text-white tracking-tight truncate">AI Speaking Practice</h1>
-            <p className="hidden sm:block text-xs text-slate-400 truncate">
+            <h1 className="text-base sm:text-lg font-extrabold text-[#0D1B3E] tracking-tight truncate">AI Speaking Practice</h1>
+            <p className="hidden sm:block text-xs font-medium text-[#0D1B3E]/70 truncate">
               {student.name} • {student.campusName}
             </p>
           </div>
@@ -284,7 +284,7 @@ export default function SpeakingPracticePage() {
       )}
 
       {/* Main Content Area (Edge-to-Edge) */}
-      <main className="flex-1 w-full p-2 sm:p-4 flex flex-col">
+      <main className="flex-1 w-full px-3 sm:px-6 py-4 flex flex-col">
         {/* ACTIVE LIVEKIT WEBRTC SPEAKING ARENA */}
         {activeSession ? (
           <LiveKitRoom
@@ -294,7 +294,7 @@ export default function SpeakingPracticePage() {
             audio={false}
             video={false}
             onDisconnected={handleEndSession}
-            className="flex-1 flex flex-col"
+            className="flex-1 flex flex-col w-full"
           >
             <RoomAudioRenderer />
             <SpeakingArenaInner
@@ -305,28 +305,27 @@ export default function SpeakingPracticePage() {
           </LiveKitRoom>
         ) : activeTab === 'practice' ? (
           /* MINIMALIST VOICE AGENT LAUNCHER */
-          <div className="flex-1 flex flex-col items-center justify-center py-3 sm:py-8 px-1 sm:px-4 pb-20 sm:pb-8">
-            <div className="w-full max-w-xl bg-slate-900/90 border border-indigo-400/20 rounded-2xl sm:rounded-3xl p-5 sm:p-8 shadow-2xl flex flex-col items-center text-center space-y-4 sm:space-y-6">
-              {/* Glowing Voice Agent Icon */}
-              <div className="relative flex items-center justify-center w-20 h-20 sm:w-28 sm:h-28">
-                <div className="absolute inset-0 rounded-full bg-gradient-to-tr from-cyan-500/30 via-emerald-400/30 to-violet-500/30 blur-xl animate-pulse" />
-                <div className="relative w-16 h-16 sm:w-24 sm:h-24 rounded-full bg-gradient-to-tr from-emerald-500 via-teal-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-cyan-500/30 border border-white/20">
-                  <Mic className="w-7 h-7 sm:w-10 sm:h-10 text-white" />
+          <div className="flex-1 flex flex-col justify-start sm:justify-center pt-2 pb-24 sm:py-6 w-full">
+            <div className="w-full bg-[#FFFDF5] rounded-none border-0 shadow-none sm:rounded-3xl sm:border-2 sm:border-[#0D1B3E] sm:shadow-[4px_4px_0px_#0D1B3E] p-4 sm:p-8 flex flex-col items-center text-center space-y-4 sm:space-y-6">
+              {/* Voice Agent Icon */}
+              <div className="relative flex items-center justify-center w-20 h-20 sm:w-24 sm:h-24">
+                <div className="w-16 h-16 sm:w-24 sm:h-24 rounded-full bg-[#D1FAE5] border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] flex items-center justify-center">
+                  <Mic className="w-7 h-7 sm:w-10 sm:h-10 text-[#0D1B3E]" />
                 </div>
               </div>
 
               <div className="space-y-1">
-                <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
+                <h2 className="text-xl sm:text-2xl font-extrabold text-[#0D1B3E] tracking-tight">
                   AiYpan AI Voice Coach
                 </h2>
-                <p className="text-xs sm:text-sm text-slate-400">
+                <p className="text-xs sm:text-sm text-[#0D1B3E]/75 font-medium">
                   Speak naturally — ask any doubt, practice conversation, or get instant feedback.
                 </p>
               </div>
 
               {/* Compact Language Selector */}
               <div className="w-full space-y-2">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#0D1B3E]/70">
                   Language
                 </span>
                 <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
@@ -335,14 +334,14 @@ export default function SpeakingPracticePage() {
                       key={lang.code}
                       type="button"
                       onClick={() => setSelectedLanguage(lang.code)}
-                      className={`py-2.5 px-2 rounded-xl border text-center transition cursor-pointer ${
+                      className={`min-h-[44px] py-2.5 px-2 rounded-xl border-2 text-center transition cursor-pointer ${
                         selectedLanguage === lang.code
-                          ? 'bg-cyan-950/60 border-cyan-400 text-white shadow-sm'
-                          : 'bg-slate-800/50 border-slate-800 text-slate-400 hover:border-slate-700 hover:text-slate-200'
+                          ? 'bg-[#FEF3C7] border-[#0D1B3E] text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] font-bold'
+                          : 'bg-[#FFFBEB] border-[#0D1B3E]/30 text-[#0D1B3E]/75 hover:border-[#0D1B3E] hover:bg-[#FEF9E7]'
                       }`}
                     >
                       <div className="text-lg">{lang.flag}</div>
-                      <div className="text-[11px] font-medium mt-0.5 truncate">{lang.name}</div>
+                      <div className="text-[11px] font-bold mt-0.5 truncate">{lang.name}</div>
                     </button>
                   ))}
                 </div>
@@ -350,7 +349,7 @@ export default function SpeakingPracticePage() {
 
               {/* Compact Level Selector */}
               <div className="w-full space-y-2">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#0D1B3E]/70">
                   Level
                 </span>
                 <div className="flex flex-wrap justify-center gap-2">
@@ -359,10 +358,10 @@ export default function SpeakingPracticePage() {
                       key={lvl}
                       type="button"
                       onClick={() => setSelectedLevel(lvl)}
-                      className={`px-4 py-1.5 rounded-full text-xs font-bold border transition cursor-pointer ${
+                      className={`min-h-[44px] px-4 py-2 rounded-full text-xs font-extrabold border-2 transition cursor-pointer ${
                         selectedLevel === lvl
-                          ? 'bg-cyan-500 text-slate-950 border-cyan-400'
-                          : 'bg-slate-800/60 text-slate-300 border-slate-700 hover:border-slate-500'
+                          ? 'bg-[#E0F2FE] text-[#0D1B3E] border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]'
+                          : 'bg-[#FFFBEB] text-[#0D1B3E]/75 border-[#0D1B3E]/30 hover:border-[#0D1B3E]'
                       }`}
                     >
                       {lvl}
@@ -376,7 +375,7 @@ export default function SpeakingPracticePage() {
                 type="button"
                 onClick={startSpeakingSession}
                 disabled={isStarting}
-                className="w-full py-4 rounded-2xl bg-gradient-to-r from-cyan-500 via-teal-500 to-emerald-500 hover:from-cyan-400 hover:to-emerald-400 text-slate-950 font-bold text-base shadow-xl shadow-cyan-500/20 flex items-center justify-center space-x-2.5 transition-all cursor-pointer disabled:opacity-50"
+                className="w-full min-h-[48px] py-4 rounded-2xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none font-extrabold text-base flex items-center justify-center space-x-2.5 transition-all cursor-pointer disabled:opacity-50"
               >
                 {isStarting ? (
                   <>
@@ -394,16 +393,16 @@ export default function SpeakingPracticePage() {
           </div>
         ) : (
           /* PRACTICE HISTORY VIEW */
-          <div className="space-y-4 flex-1">
+          <div className="space-y-4 flex-1 w-full">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-lg font-bold text-white">Your Speaking Practice History</h2>
-                <p className="text-xs text-slate-400">Past sessions, turn evaluations, and AI feedback.</p>
+                <h2 className="text-lg font-extrabold text-[#0D1B3E]">Your Speaking Practice History</h2>
+                <p className="text-xs font-medium text-[#0D1B3E]/70">Past sessions, turn evaluations, and AI feedback.</p>
               </div>
               <button
                 type="button"
                 onClick={fetchHistory}
-                className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 rounded-lg flex items-center space-x-1.5 transition"
+                className="min-h-[44px] px-4 py-2 bg-[#FFFDF5] hover:bg-[#FEF3C7] text-xs font-bold text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] rounded-xl flex items-center space-x-1.5 transition cursor-pointer"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${loadingHistory ? 'animate-spin' : ''}`} />
                 <span>Refresh</span>
@@ -411,17 +410,17 @@ export default function SpeakingPracticePage() {
             </div>
 
             {loadingHistory ? (
-              <div className="p-12 text-center text-slate-500 text-sm">Loading speaking records...</div>
+              <div className="p-12 text-center text-[#0D1B3E]/70 text-sm font-medium">Loading speaking records...</div>
             ) : historyList.length === 0 ? (
-              <div className="p-12 text-center bg-slate-900 border border-slate-800 rounded-2xl text-slate-400 text-sm space-y-2">
-                <History className="w-8 h-8 text-slate-600 mx-auto" />
-                <p className="font-semibold text-slate-300">No speaking practice sessions yet.</p>
-                <p className="text-xs text-slate-500">
+              <div className="p-8 sm:p-12 text-center bg-[#FFFDF5] border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] rounded-2xl text-[#0D1B3E] text-sm space-y-2">
+                <History className="w-8 h-8 text-[#0D1B3E]/50 mx-auto" />
+                <p className="font-extrabold text-[#0D1B3E]">No speaking practice sessions yet.</p>
+                <p className="text-xs text-[#0D1B3E]/70">
                   Complete your first practice in the Speaking Arena to see your scores here.
                 </p>
                 <button
                   onClick={() => setActiveTab('practice')}
-                  className="mt-3 px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold rounded-lg transition"
+                  className="mt-3 min-h-[44px] px-5 py-2.5 bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] text-xs font-extrabold rounded-xl transition cursor-pointer"
                 >
                   Start First Practice
                 </button>
@@ -434,50 +433,50 @@ export default function SpeakingPracticePage() {
                   return (
                     <div
                       key={item.id}
-                      className="bg-slate-900 border border-slate-800 rounded-2xl p-5 hover:border-slate-700 transition space-y-3"
+                      className="bg-[#FFFDF5] border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] rounded-2xl p-5 transition space-y-3"
                     >
                       <div className="flex items-center justify-between">
                         <div className="flex items-center space-x-2">
                           <span className="text-xl">{lang?.flag || 'ðŸŒ'}</span>
                           <div>
-                            <span className="text-sm font-bold text-white">{lang?.name || item.language}</span>
-                            <span className="ml-2 px-2 py-0.5 rounded text-[10px] font-bold bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
+                            <span className="text-sm font-extrabold text-[#0D1B3E]">{lang?.name || item.language}</span>
+                            <span className="ml-2 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#E0F2FE] text-[#0D1B3E] border border-[#0D1B3E]">
                               {item.proficiencyLevel}
                             </span>
                           </div>
                         </div>
                         <div className="text-right">
-                          <span className="text-base font-extrabold text-cyan-400">{overallScore}%</span>
-                          <span className="block text-[10px] text-slate-500">Overall Score</span>
+                          <span className="text-base font-extrabold text-[#0D1B3E]">{overallScore}%</span>
+                          <span className="block text-[10px] font-semibold text-[#0D1B3E]/65">Overall Score</span>
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-4 gap-2 text-center bg-slate-950/60 p-2.5 rounded-xl border border-slate-800/80 text-[10px]">
+                      <div className="grid grid-cols-4 gap-2 text-center bg-[#FEF9E7] p-2.5 rounded-xl border border-[#0D1B3E]/25 text-[10px]">
                         <div>
-                          <span className="block text-slate-500">Pronun.</span>
-                          <span className="font-bold text-white">{Number(item.pronunciationScorePct) || 0}%</span>
+                          <span className="block text-[#0D1B3E]/65 font-semibold">Pronun.</span>
+                          <span className="font-extrabold text-[#0D1B3E]">{Number(item.pronunciationScorePct) || 0}%</span>
                         </div>
                         <div>
-                          <span className="block text-slate-500">Fluency</span>
-                          <span className="font-bold text-white">{Number(item.fluencyScorePct) || 0}%</span>
+                          <span className="block text-[#0D1B3E]/65 font-semibold">Fluency</span>
+                          <span className="font-extrabold text-[#0D1B3E]">{Number(item.fluencyScorePct) || 0}%</span>
                         </div>
                         <div>
-                          <span className="block text-slate-500">Grammar</span>
-                          <span className="font-bold text-white">{Number(item.grammarScorePct) || 0}%</span>
+                          <span className="block text-[#0D1B3E]/65 font-semibold">Grammar</span>
+                          <span className="font-extrabold text-[#0D1B3E]">{Number(item.grammarScorePct) || 0}%</span>
                         </div>
                         <div>
-                          <span className="block text-slate-500">Turns</span>
-                          <span className="font-bold text-cyan-400">{item.totalTurns || 0}</span>
+                          <span className="block text-[#0D1B3E]/65 font-semibold">Turns</span>
+                          <span className="font-extrabold text-[#0D1B3E]">{item.totalTurns || 0}</span>
                         </div>
                       </div>
 
                       {item.aiFeedbackText && (
-                        <p className="text-xs text-slate-300 bg-slate-800/30 p-3 rounded-lg border border-slate-800 italic leading-relaxed">
+                        <p className="text-xs text-[#0D1B3E]/85 bg-[#EDE9FE]/60 p-3 rounded-xl border border-[#0D1B3E]/20 italic leading-relaxed">
                           "{item.aiFeedbackText}"
                         </p>
                       )}
 
-                      <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1 border-t border-slate-800/60">
+                      <div className="flex items-center justify-between text-[11px] font-semibold text-[#0D1B3E]/65 pt-1 border-t border-[#0D1B3E]/15">
                         <span>{new Date(item.startedAt).toLocaleDateString()}</span>
                         <span className="capitalize">{item.scenario ? item.scenario.toLowerCase().replace('_', ' ') : 'Conversation'}</span>
                       </div>
@@ -497,12 +496,12 @@ function ScoreBar({ label, score }: { label: string; score: number }) {
   return (
     <div>
       <div className="flex justify-between text-xs mb-1">
-        <span className="text-slate-400">{label}</span>
-        <span className="text-white font-bold">{score}%</span>
+        <span className="text-[#0D1B3E]/75 font-semibold">{label}</span>
+        <span className="text-[#0D1B3E] font-extrabold">{score}%</span>
       </div>
-      <div className="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
+      <div className="w-full bg-[#FEF3C7] border border-[#0D1B3E] rounded-full h-2.5 overflow-hidden">
         <div
-          className="bg-gradient-to-r from-cyan-500 to-indigo-500 h-2 rounded-full transition-all duration-500"
+          className="bg-[#F59E0B] h-2.5 rounded-full transition-all duration-500"
           style={{ width: `${Math.min(100, Math.max(0, score))}%` }}
         />
       </div>
@@ -1295,18 +1294,18 @@ function SpeakingArenaInner({
   const isConnected = connectionState === ConnectionState.Connected;
 
   return (
-    <div className="flex-1 flex flex-col max-w-6xl w-full mx-auto gap-3">
+    <div className="flex-1 flex flex-col w-full gap-3">
       {/* Wrong Language Friendly Banner */}
       {wrongLangNotice && (
-        <div className="bg-amber-500/15 border border-amber-400/40 rounded-2xl px-4 py-2.5 flex items-center justify-between text-xs text-amber-100 shadow-md">
+        <div className="bg-[#FEF3C7] border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] rounded-2xl px-4 py-2.5 flex items-center justify-between text-xs text-[#0D1B3E]">
           <div className="flex items-center space-x-2.5">
-            <Globe2 className="w-4 h-4 text-amber-400 shrink-0" />
-            <span className="font-medium">{wrongLangNotice}</span>
+            <Globe2 className="w-4 h-4 text-[#0D1B3E] shrink-0" />
+            <span className="font-bold">{wrongLangNotice}</span>
           </div>
           <button
             type="button"
             onClick={() => setWrongLangNotice(null)}
-            className="text-amber-300 hover:text-white font-bold ml-3 shrink-0"
+            className="min-h-[44px] px-2 text-[#0D1B3E] hover:underline font-extrabold ml-3 shrink-0 cursor-pointer"
           >
             Got it
           </button>
@@ -1315,14 +1314,14 @@ function SpeakingArenaInner({
 
       {/* Mic Permission Alert Banner */}
       {micPermission === 'denied' && (
-        <div className="bg-rose-500/15 border border-rose-500/40 rounded-2xl p-4 flex items-center justify-between text-xs text-rose-200 shadow-lg">
+        <div className="bg-[#FCE7F3] border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] rounded-2xl p-4 flex items-center justify-between text-xs text-[#0D1B3E]">
           <div className="flex items-center space-x-3">
-            <div className="w-9 h-9 rounded-xl bg-rose-500/20 flex items-center justify-center text-rose-400 shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-[#F59E0B] border-2 border-[#0D1B3E] flex items-center justify-center text-[#0D1B3E] shrink-0">
               <MicOff className="w-5 h-5" />
             </div>
             <div>
-              <p className="font-bold text-white text-sm">Microphone Access is Blocked</p>
-              <p className="text-rose-300 text-xs mt-0.5">
+              <p className="font-extrabold text-[#0D1B3E] text-sm">Microphone Access is Blocked</p>
+              <p className="text-[#0D1B3E]/75 text-xs mt-0.5 font-medium">
                 Allow Microphone in your browser address bar, then click Retry.
               </p>
             </div>
@@ -1330,7 +1329,7 @@ function SpeakingArenaInner({
           <button
             type="button"
             onClick={requestMicPermission}
-            className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs rounded-xl shadow-md transition shrink-0 ml-3"
+            className="min-h-[44px] px-4 py-2 bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] font-extrabold text-xs rounded-xl transition shrink-0 ml-3 cursor-pointer"
           >
             Retry
           </button>
@@ -1338,12 +1337,12 @@ function SpeakingArenaInner({
       )}
 
       {speechError && micPermission !== 'denied' && (
-        <div className="bg-amber-500/15 border border-amber-500/40 rounded-xl px-4 py-2 flex items-center justify-between text-xs text-amber-200">
+        <div className="bg-[#FEF3C7] border-2 border-[#0D1B3E] rounded-xl px-4 py-2 flex items-center justify-between text-xs text-[#0D1B3E] font-medium">
           <span>{speechError}</span>
           <button
             type="button"
             onClick={() => setSpeechError(null)}
-            className="text-amber-400 font-bold hover:underline ml-2"
+            className="min-h-[44px] px-2 text-[#0D1B3E] font-extrabold hover:underline ml-2 cursor-pointer"
           >
             Dismiss
           </button>
@@ -1356,18 +1355,14 @@ function SpeakingArenaInner({
         <div
           className={`${
             showMobileTranscript ? 'hidden lg:flex' : 'flex'
-          } lg:col-span-5 bg-gradient-to-b from-indigo-950/90 via-slate-900/95 to-indigo-950/90 border border-indigo-400/25 rounded-2xl sm:rounded-3xl p-4 sm:p-6 flex-col justify-between items-center shadow-2xl shadow-indigo-950/50 relative overflow-hidden min-h-[calc(100dvh-1.5rem)] lg:min-h-0 lg:h-[calc(100dvh-2rem)]`}
+          } lg:col-span-5 bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl sm:rounded-3xl p-4 sm:p-6 flex-col justify-between items-center shadow-[4px_4px_0px_#0D1B3E] relative overflow-hidden min-h-[calc(100dvh-1.5rem)] lg:min-h-0 lg:h-[calc(100dvh-2rem)]`}
         >
-          {/* Ambient Cyan-Violet Light Streaks */}
-          <div className="absolute -top-20 -left-20 w-64 h-64 rounded-full bg-cyan-500/15 blur-3xl pointer-events-none" />
-          <div className="absolute -bottom-20 -right-20 w-64 h-64 rounded-full bg-violet-600/15 blur-3xl pointer-events-none" />
-
           {/* Top Minimal Pill */}
-          <div className="w-full flex items-center justify-between text-xs text-slate-400 z-10">
+          <div className="w-full flex items-center justify-between text-xs text-[#0D1B3E] z-10">
             <div className="flex items-center space-x-2">
               <span>{languageInfo.flag}</span>
-              <span className="font-semibold text-slate-200">{languageInfo.name}</span>
-              <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-400/30">
+              <span className="font-extrabold text-[#0D1B3E]">{languageInfo.name}</span>
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#E0F2FE] text-[#0D1B3E] border border-[#0D1B3E]">
                 {session.proficiencyLevel}
               </span>
             </div>
@@ -1378,9 +1373,9 @@ function SpeakingArenaInner({
                   const lastAi = [...messages].reverse().find((m) => m.sender === 'ai');
                   if (lastAi) speakAudio(lastAi.text);
                 }}
-                className="px-2.5 py-1 rounded-full bg-slate-800/70 hover:bg-slate-700 text-slate-300 text-[11px] font-medium flex items-center space-x-1 transition border border-slate-700/50"
+                className="min-h-[44px] px-3 py-1.5 rounded-full bg-[#FEF9E7] hover:bg-[#FEF3C7] text-[#0D1B3E] text-[11px] font-bold flex items-center space-x-1 transition border-2 border-[#0D1B3E] cursor-pointer"
               >
-                <RotateCcw className="w-3 h-3 text-cyan-400" />
+                <RotateCcw className="w-3.5 h-3.5 text-[#0D1B3E]" />
                 <span>Replay</span>
               </button>
               <button
@@ -1392,61 +1387,31 @@ function SpeakingArenaInner({
                     window.speechSynthesis?.cancel();
                   }
                 }}
-                className="p-1.5 rounded-full bg-slate-800/70 hover:bg-slate-700 text-slate-300 transition border border-slate-700/50"
+                className="min-h-[44px] min-w-[44px] p-2 rounded-full bg-[#FEF9E7] hover:bg-[#FEF3C7] text-[#0D1B3E] transition border-2 border-[#0D1B3E] flex items-center justify-center cursor-pointer"
                 title={isSpeechMuted ? 'Unmute AI Voice' : 'Mute AI Voice'}
               >
-                {isSpeechMuted ? <VolumeX className="w-3.5 h-3.5 text-rose-400" /> : <Volume2 className="w-3.5 h-3.5 text-cyan-400" />}
+                {isSpeechMuted ? <VolumeX className="w-4 h-4 text-[#0D1B3E]" /> : <Volume2 className="w-4 h-4 text-[#0D1B3E]" />}
               </button>
             </div>
           </div>
 
-          {/* Center Glowing AI Agent Orb + Reactive Waveform + Timer */}
+          {/* Center AI Agent Orb + Reactive Waveform + Timer */}
           <div className="flex flex-col items-center justify-center my-auto py-4 relative z-10 w-full">
             <div className="relative flex items-center justify-center w-48 h-48 sm:w-52 sm:h-52">
-              {/* Outer Ambient Aura */}
-              <div
-                className={`absolute inset-0 rounded-full blur-2xl transition-all duration-500 ${
-                  isSpeaking
-                    ? 'bg-gradient-to-tr from-fuchsia-500/50 via-violet-500/45 to-cyan-400/50 scale-115 animate-pulse'
-                    : isThinking
-                    ? 'bg-gradient-to-tr from-cyan-400/45 via-blue-500/45 to-indigo-500/45 scale-110 animate-pulse'
-                    : isCapturingVoice
-                    ? 'bg-gradient-to-tr from-emerald-400/45 via-cyan-400/45 to-blue-500/45 scale-110'
-                    : micActive
-                    ? 'bg-gradient-to-tr from-cyan-500/35 via-blue-500/30 to-violet-500/35 animate-pulse'
-                    : 'bg-rose-500/20'
-                }`}
-              />
-
               {/* Outer Dashed Orbital Ring */}
               <div
-                className={`absolute inset-1 rounded-full border border-dashed transition-all duration-500 ${
+                className={`absolute inset-1 rounded-full border-2 border-dashed transition-all duration-500 ${
                   isSpeaking
-                    ? 'border-fuchsia-400/60 animate-[spin_6s_linear_infinite]'
+                    ? 'border-[#0D1B3E] animate-[spin_6s_linear_infinite]'
                     : isThinking
-                    ? 'border-cyan-300/70 animate-[spin_2.5s_linear_infinite]'
+                    ? 'border-[#F59E0B] animate-[spin_2.5s_linear_infinite]'
                     : micActive
-                    ? 'border-cyan-400/40 animate-[spin_12s_linear_infinite]'
-                    : 'border-rose-500/30'
+                    ? 'border-[#0D1B3E]/40 animate-[spin_12s_linear_infinite]'
+                    : 'border-[#0D1B3E]/25'
                 }`}
               />
 
-              {/* Middle Counter-Rotating Neon Gradient Ring */}
-              <div
-                className={`absolute inset-3 rounded-full p-[2px] transition-all duration-300 ${
-                  isSpeaking
-                    ? 'bg-gradient-to-tr from-fuchsia-400 via-cyan-400 to-violet-500 animate-[spin_4s_linear_infinite_reverse]'
-                    : isThinking
-                    ? 'bg-gradient-to-tr from-cyan-400 via-sky-300 to-indigo-500 animate-[spin_2s_linear_infinite_reverse]'
-                    : micActive
-                    ? 'bg-gradient-to-tr from-cyan-400/90 via-blue-500/70 to-violet-500/90 animate-[spin_8s_linear_infinite_reverse]'
-                    : 'bg-rose-500/40'
-                }`}
-              >
-                <div className="w-full h-full rounded-full bg-slate-950/80 backdrop-blur-md" />
-              </div>
-
-              {/* Clickable Luminous AI Agent Core Orb (Reacts to Voice Volume) */}
+              {/* Clickable AI Agent Core Orb (Reacts to Voice Volume) */}
               <button
                 type="button"
                 onClick={handleOrbClick}
@@ -1457,33 +1422,31 @@ function SpeakingArenaInner({
                       ? `scale(${1 + Math.min(0.14, (micVolume / 100) * 0.14)})`
                       : undefined,
                 }}
-                className={`relative w-32 h-32 sm:w-36 sm:h-36 rounded-full flex items-center justify-center border border-white/25 backdrop-blur-xl cursor-pointer transition-all duration-150 hover:scale-105 active:scale-95 focus:outline-none shadow-2xl ${
+                className={`relative w-32 h-32 sm:w-36 sm:h-36 rounded-full flex items-center justify-center border-2 border-[#0D1B3E] cursor-pointer transition-all duration-150 hover:scale-105 active:scale-95 focus:outline-none shadow-[4px_4px_0px_#0D1B3E] ${
                   isSpeaking
-                    ? 'bg-gradient-to-tr from-fuchsia-600/80 via-violet-600/80 to-cyan-500/80 shadow-fuchsia-500/40 animate-pulse'
+                    ? 'bg-[#EDE9FE] animate-pulse'
                     : isThinking
-                    ? 'bg-gradient-to-tr from-cyan-500/80 via-blue-600/80 to-indigo-600/80 shadow-cyan-500/40'
+                    ? 'bg-[#FEF3C7]'
                     : isCapturingVoice
-                    ? 'bg-gradient-to-tr from-emerald-500/80 via-teal-500/80 to-cyan-500/80 shadow-emerald-500/40'
+                    ? 'bg-[#D1FAE5]'
                     : micActive
-                    ? 'bg-gradient-to-tr from-cyan-500/40 via-blue-600/45 to-violet-600/50 shadow-cyan-500/30'
-                    : 'bg-gradient-to-tr from-rose-600/40 to-slate-900/90 shadow-rose-500/20'
+                    ? 'bg-[#E0F2FE]'
+                    : 'bg-[#FCE7F3]'
                 }`}
               >
-                {/* Inner Specular Highlight */}
-                <div className="absolute inset-1 rounded-full bg-gradient-to-b from-white/20 to-transparent pointer-events-none" />
                 {isSpeaking ? (
-                  <Volume2 className="w-12 h-12 text-white drop-shadow-[0_0_16px_rgba(255,255,255,0.75)] animate-pulse relative z-10" />
+                  <Volume2 className="w-12 h-12 text-[#0D1B3E] animate-pulse relative z-10" />
                 ) : isThinking ? (
-                  <RefreshCw className="w-11 h-11 text-white drop-shadow-[0_0_16px_rgba(34,211,238,0.8)] animate-spin relative z-10" />
+                  <RefreshCw className="w-11 h-11 text-[#0D1B3E] animate-spin relative z-10" />
                 ) : micActive ? (
-                  <Mic className="w-12 h-12 text-white drop-shadow-[0_0_16px_rgba(56,189,248,0.85)] relative z-10" />
+                  <Mic className="w-12 h-12 text-[#0D1B3E] relative z-10" />
                 ) : (
-                  <MicOff className="w-12 h-12 text-rose-300 relative z-10" />
+                  <MicOff className="w-12 h-12 text-[#0D1B3E] relative z-10" />
                 )}
               </button>
             </div>
 
-            {/* Dynamic Multi-Bar Cyan-to-Violet Audio Waveform */}
+            {/* Dynamic Multi-Bar Audio Waveform */}
             <div className="flex items-center justify-center space-x-1 mt-4 h-10 px-4">
               {[0.25, 0.45, 0.7, 0.9, 1, 0.75, 0.95, 0.65, 0.85, 0.55, 0.9, 0.7, 0.45, 0.3].map((factor, idx) => {
                 const h = isSpeaking
@@ -1494,7 +1457,7 @@ function SpeakingArenaInner({
                 return (
                   <span
                     key={idx}
-                    className={`w-1 rounded-full bg-gradient-to-t from-cyan-400 via-blue-500 to-violet-500 transition-all duration-75 ${
+                    className={`w-1.5 rounded-full bg-[#0D1B3E] transition-all duration-75 ${
                       isSpeaking ? 'animate-pulse' : ''
                     }`}
                     style={{ height: `${h}px` }}
@@ -1505,10 +1468,10 @@ function SpeakingArenaInner({
 
             {/* Call Timer & Live Status */}
             <div className="mt-2 text-center space-y-1">
-              <div className="text-sm font-mono font-semibold text-slate-300 tracking-widest">
+              <div className="text-sm font-mono font-extrabold text-[#0D1B3E] tracking-widest">
                 {formatTimer(elapsedSeconds)}
               </div>
-              <p className="text-xs font-medium text-cyan-300/90">
+              <p className="text-xs font-bold text-[#0D1B3E]/75">
                 {isSpeaking
                   ? 'AI Coach Speaking...'
                   : isThinking
@@ -1523,7 +1486,7 @@ function SpeakingArenaInner({
 
             {/* Latest Live Caption Preview on Mobile */}
             {messages.length > 0 && (
-              <div className="lg:hidden mt-3 text-xs text-slate-300/90 text-center max-w-xs max-h-24 overflow-y-auto px-3.5 py-2 rounded-xl bg-slate-900/60 border border-slate-800/80 leading-relaxed">
+              <div className="lg:hidden mt-3 text-xs font-medium text-[#0D1B3E] text-center max-w-xs max-h-24 overflow-y-auto px-3.5 py-2 rounded-xl bg-[#FEF9E7] border-2 border-[#0D1B3E] leading-relaxed">
                 {messages[messages.length - 1].text}
               </div>
             )}
@@ -1534,10 +1497,10 @@ function SpeakingArenaInner({
             <button
               type="button"
               onClick={toggleMic}
-              className={`w-12 h-12 rounded-full flex items-center justify-center border transition shadow-lg ${
+              className={`w-12 h-12 rounded-full flex items-center justify-center border-2 border-[#0D1B3E] transition shadow-[2px_2px_0px_#0D1B3E] cursor-pointer ${
                 micActive
-                  ? 'bg-slate-800/80 border-slate-700 text-white hover:bg-slate-700'
-                  : 'bg-rose-500/20 border-rose-500/50 text-rose-300'
+                  ? 'bg-[#D1FAE5] text-[#0D1B3E] hover:bg-[#A7F3D0]'
+                  : 'bg-[#FCE7F3] text-[#0D1B3E]'
               }`}
               title={micActive ? 'Mute Mic' : 'Unmute Mic'}
             >
@@ -1547,7 +1510,7 @@ function SpeakingArenaInner({
             <button
               type="button"
               onClick={() => setShowMobileTranscript((v) => !v)}
-              className="w-12 h-12 rounded-full flex items-center justify-center bg-slate-800/80 border border-slate-700 text-cyan-300 hover:bg-slate-700 transition shadow-lg lg:hidden"
+              className="w-12 h-12 rounded-full flex items-center justify-center bg-[#E0F2FE] border-2 border-[#0D1B3E] text-[#0D1B3E] hover:bg-[#BAE6FD] transition shadow-[2px_2px_0px_#0D1B3E] lg:hidden cursor-pointer"
               title="Toggle Live Transcript"
             >
               <MessageSquare className="w-5 h-5" />
@@ -1556,7 +1519,7 @@ function SpeakingArenaInner({
             <button
               type="button"
               onClick={onEnd}
-              className="w-14 h-14 rounded-full flex items-center justify-center bg-gradient-to-tr from-rose-600 to-red-500 hover:from-rose-500 hover:to-red-400 text-white shadow-xl shadow-rose-600/30 transition transform hover:scale-105 active:scale-95"
+              className="w-14 h-14 rounded-full flex items-center justify-center bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] transition transform hover:scale-105 active:scale-95 cursor-pointer"
               title="End Call"
             >
               <PhoneOff className="w-6 h-6" />
@@ -1568,23 +1531,23 @@ function SpeakingArenaInner({
         <div
           className={`${
             showMobileTranscript ? 'flex' : 'hidden lg:flex'
-          } lg:col-span-7 bg-slate-900/60 backdrop-blur-xl border border-indigo-400/20 rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 flex-col justify-between shadow-2xl min-h-[calc(100dvh-1.5rem)] lg:min-h-0 lg:h-[calc(100dvh-2rem)]`}
+          } lg:col-span-7 bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 flex-col justify-between shadow-[4px_4px_0px_#0D1B3E] min-h-[calc(100dvh-1.5rem)] lg:min-h-0 lg:h-[calc(100dvh-2rem)]`}
         >
           {/* Transcript Header */}
-          <div className="flex items-center justify-between pb-3 border-b border-slate-800/80">
+          <div className="flex items-center justify-between pb-3 border-b-2 border-[#0D1B3E]/15">
             <div className="flex items-center space-x-2">
-              <MessageSquare className="w-4 h-4 text-cyan-400" />
-              <h2 className="text-sm font-bold text-white">Live Call Transcript</h2>
-              <span className="text-xs text-slate-400">({messages.length})</span>
+              <MessageSquare className="w-4 h-4 text-[#0D1B3E]" />
+              <h2 className="text-sm font-extrabold text-[#0D1B3E]">Live Call Transcript</h2>
+              <span className="text-xs font-bold text-[#0D1B3E]/65">({messages.length})</span>
             </div>
             <button
               type="button"
               onClick={() => setShowMobileTranscript(false)}
-              className="lg:hidden px-3 py-1 rounded-full bg-cyan-500/15 text-cyan-300 text-xs font-semibold border border-cyan-500/30"
+              className="lg:hidden min-h-[44px] px-3 py-1 rounded-full bg-[#E0F2FE] text-[#0D1B3E] text-xs font-extrabold border-2 border-[#0D1B3E] cursor-pointer"
             >
               Back to Call
             </button>
-            <span className="hidden lg:inline text-[11px] text-slate-500">Synchronized</span>
+            <span className="hidden lg:inline text-[11px] font-semibold text-[#0D1B3E]/60">Synchronized</span>
           </div>
 
           {/* Scrollable Dialogue History */}
@@ -1597,17 +1560,17 @@ function SpeakingArenaInner({
                   className={`flex flex-col ${isAi ? 'items-start' : 'items-end'}`}
                 >
                   <div className="flex items-center space-x-1.5 mb-1 px-1">
-                    <span className="text-[10px] font-bold text-slate-400">
+                    <span className="text-[10px] font-extrabold text-[#0D1B3E]/75">
                       {isAi ? `AI Coach (${languageInfo.name})` : 'You'}
                     </span>
-                    <span className="text-[9px] text-slate-600">• {m.timestamp}</span>
+                    <span className="text-[9px] font-semibold text-[#0D1B3E]/50">• {m.timestamp}</span>
                   </div>
 
                   <div
-                    className={`max-w-[85%] rounded-2xl p-3.5 text-xs leading-relaxed shadow-md flex items-start space-x-2.5 ${
+                    className={`max-w-[85%] rounded-2xl p-3.5 text-xs font-medium leading-relaxed border-2 border-[#0D1B3E] flex items-start space-x-2.5 ${
                       isAi
-                        ? 'bg-slate-800/90 text-slate-100 border border-slate-700/80 rounded-tl-sm'
-                        : 'bg-gradient-to-r from-cyan-600 to-indigo-600 text-white rounded-tr-sm'
+                        ? 'bg-[#EDE9FE] text-[#0D1B3E] rounded-tl-sm'
+                        : 'bg-[#FEF3C7] text-[#0D1B3E] rounded-tr-sm'
                     }`}
                   >
                     <div className="flex-1 whitespace-pre-wrap">{m.text}</div>
@@ -1615,10 +1578,10 @@ function SpeakingArenaInner({
                       <button
                         type="button"
                         onClick={() => speakAudio(m.text)}
-                        className="text-cyan-400 hover:text-white p-1 rounded hover:bg-slate-700 transition"
+                        className="text-[#0D1B3E] p-1.5 rounded-lg hover:bg-[#0D1B3E]/10 transition cursor-pointer shrink-0"
                         title="Listen"
                       >
-                        <Volume2 className="w-3.5 h-3.5" />
+                        <Volume2 className="w-4 h-4" />
                       </button>
                     )}
                   </div>
@@ -1628,11 +1591,11 @@ function SpeakingArenaInner({
 
             {isThinking && (
               <div className="flex flex-col items-start">
-                <div className="text-[10px] font-bold text-slate-400 mb-1 px-1">AI Coach is thinking...</div>
-                <div className="bg-slate-800/60 border border-slate-700/60 rounded-2xl rounded-tl-sm p-3.5 flex items-center space-x-2 text-xs text-cyan-300">
-                  <span className="w-2 h-2 rounded-full bg-cyan-400 animate-bounce" />
-                  <span className="w-2 h-2 rounded-full bg-indigo-400 animate-bounce [animation-delay:0.2s]" />
-                  <span className="w-2 h-2 rounded-full bg-fuchsia-400 animate-bounce [animation-delay:0.4s]" />
+                <div className="text-[10px] font-extrabold text-[#0D1B3E]/70 mb-1 px-1">AI Coach is thinking...</div>
+                <div className="bg-[#EDE9FE] border-2 border-[#0D1B3E] rounded-2xl rounded-tl-sm p-3.5 flex items-center space-x-2 text-xs text-[#0D1B3E]">
+                  <span className="w-2 h-2 rounded-full bg-[#0D1B3E] animate-bounce" />
+                  <span className="w-2 h-2 rounded-full bg-[#F59E0B] animate-bounce [animation-delay:0.2s]" />
+                  <span className="w-2 h-2 rounded-full bg-[#0D1B3E] animate-bounce [animation-delay:0.4s]" />
                 </div>
               </div>
             )}
@@ -1648,12 +1611,12 @@ function SpeakingArenaInner({
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
               disabled={isThinking}
-              className="flex-1 bg-slate-950/80 border border-slate-800 rounded-xl px-4 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 transition disabled:opacity-50"
+              className="flex-1 min-h-[44px] bg-[#FFFBEB] border-2 border-[#0D1B3E] rounded-xl px-4 py-2.5 text-xs font-medium text-[#0D1B3E] placeholder-[#0D1B3E]/50 focus:outline-none focus:bg-[#FEF9E7] transition disabled:opacity-50"
             />
             <button
               type="submit"
               disabled={!inputText.trim() || isThinking}
-              className="p-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white transition disabled:opacity-40 shadow-sm"
+              className="min-h-[44px] min-w-[44px] p-2.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] transition disabled:opacity-40 flex items-center justify-center cursor-pointer"
               title="Send"
             >
               <Send className="w-4 h-4" />

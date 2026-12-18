@@ -277,34 +277,34 @@ export default function ExamsPage() {
   const currentQ = currentQuestions[currentQuestionIndex];
 
   return (
-    <div className="w-full min-h-screen bg-slate-50 flex flex-col text-slate-900 font-sans">
+    <div className="w-full min-h-screen bg-[#FFFBEB] flex flex-col text-[#0D1B3E] font-sans overflow-x-hidden">
       {/* TOP HEADER */}
-      <header className="w-full bg-white border-b border-slate-200 sticky top-0 z-40 shadow-xs">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-4">
+      <header className="w-full bg-[#FFFDF5] border-b-2 border-[#0D1B3E] sticky top-0 z-40">
+        <div className="w-full px-3 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             {activeTestWorkspace ? (
               <button
                 onClick={() => setActiveTestWorkspace(null)}
-                className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors flex items-center gap-1.5 text-xs font-bold cursor-pointer"
+                className="min-h-[44px] px-3 py-2 rounded-xl bg-[#FEF3C7] hover:bg-[#FDE68A] text-[#0D1B3E] border-2 border-[#0D1B3E] transition-colors flex items-center gap-1.5 text-xs font-bold cursor-pointer"
                 title="Back to All Tests"
               >
                 <ArrowLeft className="w-4 h-4" /> Back to Assessments
               </button>
             ) : (
-              <div className="w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center text-white font-bold shadow-sm shadow-blue-500/20">
+              <div className="w-10 h-10 rounded-xl bg-[#F59E0B] border-2 border-[#0D1B3E] flex items-center justify-center text-[#0D1B3E] font-bold shadow-[2px_2px_0px_#0D1B3E]">
                 <GraduationCap className="w-5 h-5" />
               </div>
             )}
             <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-base sm:text-lg font-bold tracking-tight text-slate-900">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h1 className="text-base sm:text-lg font-extrabold tracking-tight text-[#0D1B3E]">
                   {activeTestWorkspace ? `Assessment Workspace • Test 0${activeTestWorkspace.sequenceNumber}` : 'Course Assessment Center'}
                 </h1>
-                <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-blue-50 text-blue-700 border border-blue-200">
+                <span className="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-[#E0F2FE] text-[#0D1B3E] border border-[#0D1B3E]">
                   Official Portal
                 </span>
               </div>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-[#0D1B3E]/75">
                 {activeTestWorkspace 
                   ? `${activeTestWorkspace.title} • Assigned Tutor: ${assignedTutor}`
                   : 'Complete your 4 continuous online assessments and final 1-on-1 speaking viva with assigned tutor'}
@@ -314,13 +314,13 @@ export default function ExamsPage() {
 
           {/* Right Controls: Mode Tabs (Assessments vs Speaking Exam) */}
           {!activeTestWorkspace && (
-            <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
+            <div className="flex items-center bg-[#FEF9E7] p-1 rounded-xl border-2 border-[#0D1B3E]">
               <button
                 onClick={() => setActiveTab('LRW')}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+                className={`px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-lg text-[11px] sm:text-xs font-bold transition-all flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap cursor-pointer ${
                   activeTab === 'LRW'
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-[#F59E0B] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]'
+                    : 'text-[#0D1B3E]/70 hover:text-[#0D1B3E]'
                 }`}
               >
                 <BookOpen className="w-3.5 h-3.5" />
@@ -328,10 +328,10 @@ export default function ExamsPage() {
               </button>
               <button
                 onClick={() => setActiveTab('SPEAKING')}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+                className={`px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-lg text-[11px] sm:text-xs font-bold transition-all flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap cursor-pointer ${
                   activeTab === 'SPEAKING'
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-[#F59E0B] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]'
+                    : 'text-[#0D1B3E]/70 hover:text-[#0D1B3E]'
                 }`}
               >
                 <Video className="w-3.5 h-3.5" />
@@ -341,20 +341,20 @@ export default function ExamsPage() {
           )}
 
           {activeTestWorkspace && (
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 flex-wrap">
               {/* Question Stepper Indicator Pill */}
-              <div className="hidden sm:flex items-center gap-1.5 px-3 py-1 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-slate-700">
+              <div className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FEF9E7] border-2 border-[#0D1B3E] text-xs font-bold text-[#0D1B3E]">
                 <span>Progress:</span>
-                <span className="text-blue-600">
+                <span className="text-[#0D1B3E] underline decoration-[#F59E0B] decoration-2">
                   {Object.keys(selectedAnswers).length + Object.keys(textAnswers).filter(k => textAnswers[k]?.trim()).length} / {currentQuestions.length} answered
                 </span>
               </div>
-              <span className="px-3 py-1 rounded-lg bg-blue-50 text-blue-700 font-bold text-xs border border-blue-200">
+              <span className="px-3 py-1.5 rounded-lg bg-[#D1FAE5] text-[#0D1B3E] font-bold text-xs border-2 border-[#0D1B3E]">
                 {activeTestWorkspace.totalMarks} Total Marks
               </span>
               <button
                 onClick={() => setActiveTestWorkspace(null)}
-                className="px-4 py-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl transition-all cursor-pointer flex items-center gap-1.5"
+                className="min-h-[44px] px-4 py-2 bg-[#0D1B3E] hover:bg-[#1E293B] text-[#FFFBEB] text-xs font-bold rounded-xl border-2 border-[#0D1B3E] transition-all cursor-pointer flex items-center gap-1.5"
                 title="Exit Workspace"
               >
                 <X className="w-3.5 h-3.5" />
@@ -367,32 +367,32 @@ export default function ExamsPage() {
 
       {/* VIEW 1: CLEAN INTERACTIVE CARDS (ONLINE ASSESSMENTS 1-4) */}
       {!activeTestWorkspace && activeTab === 'LRW' && (
-        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full space-y-6">
-          <div className="bg-white rounded-2xl border border-slate-200 p-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4 shadow-xs">
+        <main className="w-full px-3 sm:px-6 py-6 sm:py-8 space-y-6">
+          <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] p-5 sm:p-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             <div>
-              <h2 className="text-lg sm:text-xl font-bold text-slate-900">
+              <h2 className="text-lg sm:text-xl font-extrabold text-[#0D1B3E]">
                 Continuous Online Assessments
               </h2>
-              <p className="text-xs text-slate-500 mt-1">
+              <p className="text-xs text-[#0D1B3E]/75 mt-1">
                 Click on any assessment card below to enter the interactive dual-pane examination studio.
               </p>
             </div>
-            <div className="flex items-center gap-2 bg-slate-50 px-4 py-2 rounded-xl border border-slate-200 text-xs text-slate-700">
-              <Users className="w-4 h-4 text-blue-600" />
-              <span>Assigned Faculty Tutor: <strong className="text-slate-900">{assignedTutor}</strong></span>
+            <div className="flex items-center gap-2 bg-[#EDE9FE] px-4 py-2.5 rounded-xl border-2 border-[#0D1B3E] text-xs text-[#0D1B3E]">
+              <Users className="w-4 h-4 text-[#0D1B3E]" />
+              <span>Assigned Faculty Tutor: <strong className="font-extrabold">{assignedTutor}</strong></span>
             </div>
           </div>
 
           {/* 4 CARDS GRID (TEST 1, TEST 2, TEST 3, TEST 4) */}
           {lrwAssessments.length === 0 ? (
-            <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center shadow-xs">
-              <div className="w-16 h-16 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-4 border border-slate-200">
+            <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] p-10 sm:p-12 text-center">
+              <div className="w-16 h-16 rounded-2xl bg-[#FEF3C7] text-[#0D1B3E] flex items-center justify-center mx-auto mb-4 border-2 border-[#0D1B3E]">
                 <BookOpen className="w-8 h-8 stroke-[1.5]" />
               </div>
-              <h3 className="text-base font-bold text-slate-800 mb-1">
+              <h3 className="text-base font-extrabold text-[#0D1B3E] mb-1">
                 No Online Assessments Scheduled Yet
               </h3>
-              <p className="text-xs text-slate-500 max-w-sm mx-auto leading-relaxed">
+              <p className="text-xs text-[#0D1B3E]/75 max-w-sm mx-auto leading-relaxed">
                 Academic Manager or your assigned tutor innum online assessment create / schedule pannala. Avanga schedule panna udane inga real-time-la show aagum da.
               </p>
             </div>
@@ -409,62 +409,62 @@ export default function ExamsPage() {
                         setActiveTestWorkspace(test);
                       }
                     }}
-                    className={`rounded-2xl border transition-all p-6 flex flex-col justify-between ${
+                    className={`rounded-2xl border-2 border-[#0D1B3E] transition-all p-5 sm:p-6 flex flex-col justify-between ${
                       isCompleted
-                        ? 'bg-slate-50/80 border-slate-200 opacity-80 cursor-not-allowed shadow-none'
-                        : 'bg-white border-slate-200 hover:border-blue-500 hover:shadow-lg cursor-pointer group hover:-translate-y-1 duration-200'
+                        ? 'bg-[#FEF9E7] opacity-80 cursor-not-allowed'
+                        : 'bg-[#FFFDF5] shadow-[4px_4px_0px_#0D1B3E] hover:-translate-y-0.5 cursor-pointer group duration-200'
                     }`}
                   >
                     <div>
                       <div className="flex items-center justify-between mb-4">
                         <span
-                          className={`w-8 h-8 rounded-xl font-extrabold text-sm flex items-center justify-center shadow-md ${
+                          className={`w-9 h-9 rounded-xl font-extrabold text-sm flex items-center justify-center border-2 border-[#0D1B3E] ${
                             isCompleted
-                              ? 'bg-slate-300 text-slate-700 shadow-none'
-                              : 'bg-blue-600 text-white shadow-blue-500/20 group-hover:scale-110 transition-transform'
+                              ? 'bg-[#FEF3C7] text-[#0D1B3E]'
+                              : 'bg-[#F59E0B] text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] group-hover:scale-105 transition-transform'
                           }`}
                         >
                           0{test.sequenceNumber}
                         </span>
                         {isCompleted ? (
-                          <span className="px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-slate-200 text-slate-700 border border-slate-300 flex items-center gap-1">
-                            <CheckCircle2 className="w-3 h-3 text-slate-700" /> Completed
+                          <span className="px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-[#D1FAE5] text-[#0D1B3E] border border-[#0D1B3E] flex items-center gap-1">
+                            <CheckCircle2 className="w-3 h-3 text-[#0D1B3E]" /> Completed
                           </span>
                         ) : (
-                          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                          <span className="text-[11px] font-bold text-[#0D1B3E]/70 uppercase tracking-wider">
                             Assessment {test.sequenceNumber}
                           </span>
                         )}
                       </div>
 
                       <h3
-                        className={`text-base font-bold line-clamp-2 mb-2 leading-snug transition-colors ${
-                          isCompleted ? 'text-slate-500' : 'text-slate-900 group-hover:text-blue-600'
+                        className={`text-base font-extrabold line-clamp-2 mb-2 leading-snug transition-colors ${
+                          isCompleted ? 'text-[#0D1B3E]/60' : 'text-[#0D1B3E]'
                         }`}
                       >
                         {test.title.replace(/\((Listening|Reading|Writing|Listening & Writing)\):?/gi, '').trim()}
                       </h3>
 
-                      <p className={`text-xs line-clamp-3 leading-relaxed mb-4 ${isCompleted ? 'text-slate-400' : 'text-slate-500'}`}>
+                      <p className={`text-xs line-clamp-3 leading-relaxed mb-4 ${isCompleted ? 'text-[#0D1B3E]/55' : 'text-[#0D1B3E]/75'}`}>
                         {test.description}
                       </p>
                     </div>
 
-                    <div className="pt-4 border-t border-slate-100 space-y-3">
-                      <div className="flex items-center justify-between text-xs text-slate-500">
+                    <div className="pt-4 border-t-2 border-[#0D1B3E]/15 space-y-3">
+                      <div className="flex items-center justify-between text-xs text-[#0D1B3E]/80">
                         <span className="flex items-center gap-1">
-                          <Clock className="w-3.5 h-3.5 text-slate-400" /> {test.durationMins} Mins
+                          <Clock className="w-3.5 h-3.5 text-[#0D1B3E]" /> {test.durationMins} Mins
                         </span>
-                        <span className="font-bold text-slate-700">{test.totalMarks} Marks</span>
+                        <span className="font-extrabold text-[#0D1B3E]">{test.totalMarks} Marks</span>
                       </div>
 
                       {isCompleted ? (
-                        <div className="w-full py-2.5 px-4 rounded-xl bg-slate-200/90 text-slate-600 font-bold text-xs flex items-center justify-center gap-2 cursor-not-allowed">
+                        <div className="min-h-[44px] w-full py-2.5 px-4 rounded-xl bg-[#FEF3C7] text-[#0D1B3E]/70 border-2 border-[#0D1B3E]/40 font-bold text-xs flex items-center justify-center gap-2 cursor-not-allowed">
                           <Check className="w-3.5 h-3.5" />
                           <span>Completed (Under Evaluation)</span>
                         </div>
                       ) : (
-                        <div className="w-full py-2.5 px-4 rounded-xl bg-blue-50 group-hover:bg-blue-600 text-blue-700 group-hover:text-white font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-xs">
+                        <div className="min-h-[44px] w-full py-2.5 px-4 rounded-xl bg-[#F59E0B] group-hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-[2px_2px_0px_#0D1B3E]">
                           <Play className="w-3.5 h-3.5 fill-current" />
                           <span>Enter Assessment 0{test.sequenceNumber}</span>
                           <ChevronRight className="w-4 h-4 ml-auto" />
@@ -481,34 +481,34 @@ export default function ExamsPage() {
 
       {/* VIEW 2: DUAL-PANE LRW STUDIO WORKSPACE */}
       {activeTestWorkspace && activeTab === 'LRW' && (
-        <div className="flex-1 flex flex-col h-[calc(100vh-65px)] overflow-hidden bg-slate-100">
+        <div className="flex-1 flex flex-col min-h-[calc(100vh-65px)] lg:h-[calc(100vh-65px)] lg:overflow-hidden bg-[#FFFBEB]">
           {/* Active Sub-Bar */}
-          <div className="bg-white border-b border-slate-200 px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 shadow-xs">
+          <div className="bg-[#FEF9E7] border-b-2 border-[#0D1B3E] px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <span className="w-7 h-7 rounded-lg bg-blue-600 text-white font-bold text-xs flex items-center justify-center">
+              <span className="w-8 h-8 rounded-lg bg-[#F59E0B] border-2 border-[#0D1B3E] text-[#0D1B3E] font-extrabold text-xs flex items-center justify-center">
                 0{activeTestWorkspace.sequenceNumber}
               </span>
               <div>
-                <h2 className="text-sm font-bold text-slate-900 leading-tight">
+                <h2 className="text-sm font-extrabold text-[#0D1B3E] leading-tight">
                   {activeTestWorkspace.title.replace(/\((Listening|Reading|Writing|Listening & Writing)\):?/gi, '').trim()}
                 </h2>
-                <div className="flex items-center gap-3 text-xs text-slate-500 mt-0.5">
-                  <span>Assigned Tutor: <strong className="text-slate-700">{assignedTutor}</strong></span>
+                <div className="flex items-center gap-3 text-xs text-[#0D1B3E]/75 mt-0.5 flex-wrap">
+                  <span>Assigned Tutor: <strong className="text-[#0D1B3E]">{assignedTutor}</strong></span>
                   <span>•</span>
-                  <span>Duration: <strong className="text-slate-700">{activeTestWorkspace.durationMins} Mins</strong></span>
+                  <span>Duration: <strong className="text-[#0D1B3E]">{activeTestWorkspace.durationMins} Mins</strong></span>
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center gap-3">
-              <span className="px-3 py-1 rounded-lg bg-blue-50 text-blue-700 font-bold text-xs border border-blue-200">
+            <div className="flex items-center gap-3 flex-wrap">
+              <span className="px-3 py-1 rounded-lg bg-[#D1FAE5] text-[#0D1B3E] font-bold text-xs border-2 border-[#0D1B3E]">
                 {activeTestWorkspace.totalMarks} Total Marks
               </span>
               <span
-                className={`px-3 py-1 rounded-lg text-xs font-bold border ${
+                className={`px-3 py-1 rounded-lg text-xs font-bold border-2 border-[#0D1B3E] ${
                   activeTestWorkspace.status === 'COMPLETED'
-                    ? 'bg-blue-50 text-blue-700 border-blue-200'
-                    : 'bg-amber-50 text-amber-700 border-amber-200'
+                    ? 'bg-[#D1FAE5] text-[#0D1B3E]'
+                    : 'bg-[#FEF3C7] text-[#0D1B3E]'
                 }`}
               >
                 Status: {activeTestWorkspace.status}
@@ -517,21 +517,21 @@ export default function ExamsPage() {
           </div>
 
           {/* 50-50 DUAL-PANE SPLIT CONTAINER */}
-          <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
+          <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 lg:overflow-hidden">
             {/* LEFT PANE: QUESTIONS, DOCS, PDF & AUDIO PLAYER (OR INLINE DOCUMENT VIEWER) */}
-            <section className="lg:col-span-6 xl:col-span-7 border-r border-slate-200 overflow-y-auto p-6 sm:p-8 bg-white flex flex-col justify-between">
+            <section className="lg:col-span-6 xl:col-span-7 lg:border-r-2 border-b-2 lg:border-b-0 border-[#0D1B3E] overflow-y-auto p-4 sm:p-6 bg-[#FFFDF5] flex flex-col justify-between">
               <div>
                 {/* Header */}
-                <div className="flex items-center justify-between pb-3.5 border-b border-slate-200 mb-6">
+                <div className="flex items-center justify-between pb-3.5 border-b-2 border-[#0D1B3E]/15 mb-6 gap-2 flex-wrap">
                   <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold">
+                    <div className="w-8 h-8 rounded-xl bg-[#E0F2FE] border-2 border-[#0D1B3E] text-[#0D1B3E] flex items-center justify-center font-bold">
                       <BookOpen className="w-4 h-4" />
                     </div>
                     <div>
-                      <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800">
+                      <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#0D1B3E]">
                         {readingDocMode ? 'Document In-Pane Reader' : 'Section 1: Questions & Reference Material'}
                       </h3>
-                      <p className="text-[11px] text-slate-400">
+                      <p className="text-[11px] text-[#0D1B3E]/70">
                         {readingDocMode ? 'Reading attached brief directly inside left pane' : 'Audio playback, reference briefs & questions'}
                       </p>
                     </div>
@@ -540,12 +540,12 @@ export default function ExamsPage() {
                   {readingDocMode ? (
                     <button
                       onClick={() => setReadingDocMode(null)}
-                      className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                      className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[#0D1B3E] hover:bg-[#1E293B] text-[#FFFBEB] text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer border-2 border-[#0D1B3E]"
                     >
                       <ArrowLeft className="w-3.5 h-3.5" /> Back to Questions
                     </button>
                   ) : (
-                    <span className="text-xs font-semibold px-2.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">
+                    <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-[#FEF3C7] text-[#0D1B3E] border-2 border-[#0D1B3E]">
                       Question {currentQuestionIndex + 1} of {currentQuestions.length}
                     </span>
                   )}
@@ -554,24 +554,24 @@ export default function ExamsPage() {
                 {/* CONDITION 1: INLINE DOCUMENT READER INSIDE LEFT PANE (NO POPUP!) */}
                 {readingDocMode ? (
                   <div className="space-y-4 animate-in fade-in duration-150">
-                    <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+                    <div className="p-4 rounded-xl bg-[#FEF9E7] border-2 border-[#0D1B3E] flex items-center justify-between gap-2 flex-wrap">
                       <div>
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600 block">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#0D1B3E]/70 block">
                           Document Reader
                         </span>
-                        <h4 className="text-sm font-bold text-slate-900">{readingDocMode.title}</h4>
+                        <h4 className="text-sm font-extrabold text-[#0D1B3E]">{readingDocMode.title}</h4>
                       </div>
                       <a
                         href={readingDocMode.url}
                         download
-                        className="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold flex items-center gap-1.5 transition-colors"
+                        className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] text-xs font-bold flex items-center gap-1.5 transition-colors"
                       >
                         <Download className="w-3.5 h-3.5" /> Download
                       </a>
                     </div>
 
-                    <div className="bg-slate-50/70 border border-slate-200 rounded-xl p-6 space-y-4 text-xs sm:text-sm text-slate-700 leading-relaxed font-serif">
-                      <h5 className="font-sans font-bold text-slate-900 text-xs uppercase tracking-wide border-b border-slate-200 pb-2">
+                    <div className="bg-[#FEF9E7] border-2 border-[#0D1B3E] rounded-xl p-5 sm:p-6 space-y-4 text-xs sm:text-sm text-[#0D1B3E] leading-relaxed font-serif">
+                      <h5 className="font-sans font-extrabold text-[#0D1B3E] text-xs uppercase tracking-wide border-b-2 border-[#0D1B3E]/15 pb-2">
                         Official Reading Passage & Brief Excerpt
                       </h5>
                       <p>
@@ -580,7 +580,7 @@ export default function ExamsPage() {
                       <p>
                         Recent research by Dr. Evelyn Vance & Colleagues highlights that algorithmic feedback loops amplify outlier preferences within 7 to 10 days of continuous operation. Consequently, secondary acoustic and linguistic dampening protocols must be instituted to verify contextual accuracy across diverse regional dialects.
                       </p>
-                      <div className="p-3 bg-blue-50/80 rounded-lg border border-blue-100 text-[11px] font-sans text-blue-900">
+                      <div className="p-3 bg-[#E0F2FE] rounded-lg border-2 border-[#0D1B3E] text-[11px] font-sans text-[#0D1B3E]">
                         <strong>Evaluation Note:</strong> Review Section B requirements before completing your written submission on the right panel.
                       </div>
                     </div>
@@ -589,11 +589,11 @@ export default function ExamsPage() {
                   /* CONDITION 2: STANDARD QUESTION VIEW */
                   <div className="space-y-5">
                     {/* INSTRUCTIONS & GUIDELINES */}
-                    <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">
-                      <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider mb-1 flex items-center gap-1.5">
-                        <AlertCircle className="w-3.5 h-3.5 text-blue-600" /> Instructions & Guidelines
+                    <div className="bg-[#FEF3C7] border-2 border-[#0D1B3E] rounded-xl p-4">
+                      <h4 className="text-xs font-extrabold text-[#0D1B3E] uppercase tracking-wider mb-1 flex items-center gap-1.5">
+                        <AlertCircle className="w-3.5 h-3.5 text-[#0D1B3E]" /> Instructions & Guidelines
                       </h4>
-                      <p className="text-xs text-slate-600 leading-relaxed">
+                      <p className="text-xs text-[#0D1B3E]/85 leading-relaxed">
                         {activeTestWorkspace.description}
                       </p>
                     </div>
@@ -601,21 +601,21 @@ export default function ExamsPage() {
                     {/* ATTACHED PDF & DOCS CHIPS WITH IN-LEFT-PANE VIEW BUTTON */}
                     {(activeTestWorkspace.pdfUrl || activeTestWorkspace.docUrl) && (
                       <div>
-                        <span className="text-xs font-bold text-slate-700 uppercase tracking-wider block mb-2">
+                        <span className="text-xs font-extrabold text-[#0D1B3E] uppercase tracking-wider block mb-2">
                           Attached Examination Briefs & References
                         </span>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           {activeTestWorkspace.pdfUrl && (
-                            <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200">
+                            <div className="flex items-center justify-between p-3 rounded-xl bg-[#FEF9E7] border-2 border-[#0D1B3E] gap-2">
                               <div className="flex items-center gap-2.5">
-                                <div className="w-8 h-8 rounded-lg bg-blue-100 text-blue-700 font-bold text-xs flex items-center justify-center">
+                                <div className="w-8 h-8 rounded-lg bg-[#FCE7F3] border border-[#0D1B3E] text-[#0D1B3E] font-bold text-xs flex items-center justify-center">
                                   PDF
                                 </div>
                                 <div>
-                                  <p className="text-xs font-bold text-slate-800">
+                                  <p className="text-xs font-bold text-[#0D1B3E]">
                                     Exam Question Paper Brief
                                   </p>
-                                  <p className="text-[10px] text-slate-400">PDF Document</p>
+                                  <p className="text-[10px] text-[#0D1B3E]/70">PDF Document</p>
                                 </div>
                               </div>
                               <button
@@ -627,7 +627,7 @@ export default function ExamsPage() {
                                     url: activeTestWorkspace.pdfUrl!
                                   })
                                 }
-                                className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-blue-50 text-blue-600 border border-slate-200 hover:border-blue-300 transition-colors text-xs font-bold flex items-center gap-1 cursor-pointer"
+                                className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] transition-colors text-xs font-bold flex items-center gap-1 cursor-pointer"
                               >
                                 <Eye className="w-3.5 h-3.5" /> View
                               </button>
@@ -635,16 +635,16 @@ export default function ExamsPage() {
                           )}
 
                           {activeTestWorkspace.docUrl && (
-                            <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200">
+                            <div className="flex items-center justify-between p-3 rounded-xl bg-[#FEF9E7] border-2 border-[#0D1B3E] gap-2">
                               <div className="flex items-center gap-2.5">
-                                <div className="w-8 h-8 rounded-lg bg-blue-100 text-blue-700 font-bold text-xs flex items-center justify-center">
+                                <div className="w-8 h-8 rounded-lg bg-[#E0F2FE] border border-[#0D1B3E] text-[#0D1B3E] font-bold text-xs flex items-center justify-center">
                                   DOC
                                 </div>
                                 <div>
-                                  <p className="text-xs font-bold text-slate-800">
+                                  <p className="text-xs font-bold text-[#0D1B3E]">
                                     Reading Passages & Notes
                                   </p>
-                                  <p className="text-[10px] text-slate-400">Word Document</p>
+                                  <p className="text-[10px] text-[#0D1B3E]/70">Word Document</p>
                                 </div>
                               </div>
                               <button
@@ -656,7 +656,7 @@ export default function ExamsPage() {
                                     url: activeTestWorkspace.docUrl!
                                   })
                                 }
-                                className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-blue-50 text-blue-600 border border-slate-200 hover:border-blue-300 transition-colors text-xs font-bold flex items-center gap-1 cursor-pointer"
+                                className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] transition-colors text-xs font-bold flex items-center gap-1 cursor-pointer"
                               >
                                 <Eye className="w-3.5 h-3.5" /> View
                               </button>
@@ -668,22 +668,22 @@ export default function ExamsPage() {
 
                     {/* AT THE TIME ORU QUESTION MATTUM SHOW AAGUM */}
                     {currentQ && (
-                      <div className="border border-slate-200 rounded-2xl p-5 bg-slate-50/70 shadow-xs space-y-3">
-                        <div className="flex items-center justify-between border-b border-slate-200/80 pb-2.5">
-                          <span className="text-xs font-bold uppercase tracking-wider text-blue-600">
+                      <div className="border-2 border-[#0D1B3E] rounded-2xl p-5 bg-[#FEF9E7] shadow-[4px_4px_0px_#0D1B3E] space-y-3">
+                        <div className="flex items-center justify-between border-b-2 border-[#0D1B3E]/15 pb-2.5">
+                          <span className="text-xs font-extrabold uppercase tracking-wider text-[#0D1B3E]">
                             Question {currentQuestionIndex + 1} of {currentQuestions.length}
                           </span>
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-200 text-slate-700 uppercase">
+                          <span className="text-[10px] font-bold px-2.5 py-0.5 rounded bg-[#EDE9FE] text-[#0D1B3E] border border-[#0D1B3E] uppercase">
                             {currentQ.type === 'MCQ' ? 'Multiple Choice' : 'Written Essay'}
                           </span>
                         </div>
 
-                        <p className="text-sm font-semibold text-slate-900 leading-relaxed">
+                        <p className="text-sm font-bold text-[#0D1B3E] leading-relaxed">
                           {currentQ.text}
                         </p>
 
                         {/* CLEAN, LIGHT ENTERPRISE AUDIO PLAYER */}
-                        <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs my-3 space-y-3">
+                        <div className="bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl p-4 my-3 space-y-3">
                           <audio
                             ref={questionAudioRef}
                             src={currentQ.audioUrl || activeTestWorkspace.audioUrl || "https://actions.google.com/sounds/v1/ambiences/rain_heavy.ogg"}
@@ -693,21 +693,21 @@ export default function ExamsPage() {
                           />
 
                           {/* Top Row: Track Meta & Duration */}
-                          <div className="flex items-center justify-between pb-2.5 border-b border-slate-100">
+                          <div className="flex items-center justify-between pb-2.5 border-b border-[#0D1B3E]/15">
                             <div className="flex items-center gap-2">
-                              <div className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center font-bold">
+                              <div className="w-7 h-7 rounded-lg bg-[#E0F2FE] border border-[#0D1B3E] text-[#0D1B3E] flex items-center justify-center font-bold">
                                 <Volume2 className="w-3.5 h-3.5" />
                               </div>
                               <div>
-                                <span className="text-xs font-bold text-slate-800">
+                                <span className="text-xs font-bold text-[#0D1B3E]">
                                   Question {currentQuestionIndex + 1} Audio Track
                                 </span>
-                                <span className="text-[10px] text-slate-400 block">
+                                <span className="text-[10px] text-[#0D1B3E]/70 block">
                                   Official Audio Prompt
                                 </span>
                               </div>
                             </div>
-                            <span className="text-xs font-mono font-bold text-slate-600 bg-slate-50 px-2.5 py-0.5 rounded-md border border-slate-200">
+                            <span className="text-xs font-mono font-bold text-[#0D1B3E] bg-[#FEF9E7] px-2.5 py-0.5 rounded-md border border-[#0D1B3E]">
                               {formatAudioTime(questionAudioCurrentTime)} / {formatAudioTime(questionAudioDuration || 60)}
                             </span>
                           </div>
@@ -718,11 +718,7 @@ export default function ExamsPage() {
                             <button
                               type="button"
                               onClick={toggleQuestionAudio}
-                              className={`w-9 h-9 rounded-full flex items-center justify-center transition-all cursor-pointer shadow-xs flex-shrink-0 ${
-                                questionAudioPlaying
-                                  ? 'bg-blue-600 text-white ring-2 ring-blue-500/20'
-                                  : 'bg-blue-600 hover:bg-blue-700 text-white'
-                              }`}
+                              className="w-11 h-11 rounded-full flex items-center justify-center transition-all cursor-pointer border-2 border-[#0D1B3E] bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] flex-shrink-0"
                               title={questionAudioPlaying ? "Pause Audio" : "Play Audio Track"}
                             >
                               {questionAudioPlaying ? (
@@ -735,7 +731,7 @@ export default function ExamsPage() {
                             {/* Clickable Progress Bar */}
                             <div className="flex-1">
                               <div
-                                className="w-full bg-slate-100 hover:bg-slate-200 h-2 rounded-full overflow-hidden cursor-pointer relative border border-slate-200/80 transition-colors"
+                                className="w-full bg-[#FEF3C7] h-2.5 rounded-full overflow-hidden cursor-pointer relative border border-[#0D1B3E] transition-colors"
                                 onClick={(e) => {
                                   if (!questionAudioRef.current || !questionAudioDuration) return;
                                   const rect = e.currentTarget.getBoundingClientRect();
@@ -744,7 +740,7 @@ export default function ExamsPage() {
                                 }}
                               >
                                 <div
-                                  className="bg-blue-600 h-full rounded-full transition-all duration-100"
+                                  className="bg-[#0D1B3E] h-full rounded-full transition-all duration-100"
                                   style={{
                                     width: `${questionAudioDuration ? (questionAudioCurrentTime / questionAudioDuration) * 100 : 0}%`
                                   }}
@@ -762,7 +758,7 @@ export default function ExamsPage() {
                                   setQuestionAudioPlaying(true);
                                 }
                               }}
-                              className="px-2.5 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer border border-slate-200"
+                              className="min-h-[44px] px-3 py-1.5 rounded-lg bg-[#FEF9E7] hover:bg-[#FEF3C7] text-[#0D1B3E] text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer border-2 border-[#0D1B3E]"
                               title="Replay from start"
                             >
                               <RotateCcw className="w-3.5 h-3.5" />
@@ -772,9 +768,9 @@ export default function ExamsPage() {
                         </div>
 
                         {currentQ.options && (
-                          <div className="space-y-1.5 pl-3 border-l-2 border-blue-300 mt-2">
+                          <div className="space-y-1.5 pl-3 border-l-2 border-[#0D1B3E] mt-2">
                             {currentQ.options.map((opt, oIdx) => (
-                              <p key={oIdx} className="text-xs text-slate-700 font-mono">
+                              <p key={oIdx} className="text-xs text-[#0D1B3E] font-mono">
                                 {opt}
                               </p>
                             ))}
@@ -788,9 +784,9 @@ export default function ExamsPage() {
 
               {/* Question Navigation Numbers Bar */}
               {!readingDocMode && currentQuestions.length > 1 && (
-                <div className="pt-4 mt-6 border-t border-slate-200">
-                  <div className="flex items-center gap-1.5 flex-wrap bg-slate-50 p-2.5 rounded-xl border border-slate-200">
-                    <span className="text-[11px] font-bold text-slate-500 mr-1">Questions:</span>
+                <div className="pt-4 mt-6 border-t-2 border-[#0D1B3E]/15">
+                  <div className="flex items-center gap-1.5 flex-wrap bg-[#FEF9E7] p-2.5 rounded-xl border-2 border-[#0D1B3E]">
+                    <span className="text-[11px] font-bold text-[#0D1B3E] mr-1">Questions:</span>
                     {currentQuestions.map((_, qIdx) => {
                       const isAnswered = selectedAnswers[currentQuestions[qIdx]?.id] || textAnswers[currentQuestions[qIdx]?.id]?.trim();
                       const isCurrent = currentQuestionIndex === qIdx;
@@ -798,12 +794,12 @@ export default function ExamsPage() {
                         <button
                           key={qIdx}
                           onClick={() => setCurrentQuestionIndex(qIdx)}
-                          className={`w-7 h-7 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center ${
+                          className={`min-w-[44px] min-h-[44px] px-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center border-2 border-[#0D1B3E] ${
                             isCurrent
-                              ? 'bg-blue-600 text-white shadow-sm ring-2 ring-blue-500/30'
+                              ? 'bg-[#F59E0B] text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]'
                               : isAnswered
-                              ? 'bg-blue-100 text-blue-800 border border-blue-200'
-                              : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+                              ? 'bg-[#D1FAE5] text-[#0D1B3E]'
+                              : 'bg-[#FFFDF5] text-[#0D1B3E] hover:bg-[#FEF3C7]'
                           }`}
                           title={`Go to Question ${qIdx + 1}${isAnswered ? ' (Answered)' : ''}`}
                         >
@@ -817,56 +813,56 @@ export default function ExamsPage() {
             </section>
 
             {/* RIGHT PANE: STUDENT SUBMISSION WORKSPACE (Active Question's Input & Submit) */}
-            <section className="lg:col-span-6 xl:col-span-5 bg-slate-50/50 flex flex-col justify-between overflow-y-auto h-full p-6 sm:p-8">
+            <section className="lg:col-span-6 xl:col-span-5 bg-[#FFFBEB] flex flex-col justify-between overflow-y-auto h-full p-4 sm:p-6">
               <div>
-                <div className="flex items-center justify-between pb-3.5 border-b border-slate-200 mb-6">
+                <div className="flex items-center justify-between pb-3.5 border-b-2 border-[#0D1B3E]/15 mb-6">
                   <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold">
+                    <div className="w-8 h-8 rounded-xl bg-[#FCE7F3] border-2 border-[#0D1B3E] text-[#0D1B3E] flex items-center justify-center font-bold">
                       <PenTool className="w-4 h-4" />
                     </div>
                     <div>
-                      <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800">
+                      <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#0D1B3E]">
                         Section 2: Student Answer Submission Area
                       </h3>
-                      <p className="text-[11px] text-slate-400">Answer Question {currentQuestionIndex + 1}</p>
+                      <p className="text-[11px] text-[#0D1B3E]/70">Answer Question {currentQuestionIndex + 1}</p>
                     </div>
                   </div>
-                  <span className="text-xs font-bold text-blue-700 bg-blue-100 px-2 py-0.5 rounded">
+                  <span className="text-xs font-bold text-[#0D1B3E] bg-[#D1FAE5] border border-[#0D1B3E] px-2.5 py-0.5 rounded">
                     Active
                   </span>
                 </div>
 
                 {submittedSuccess || activeTestWorkspace.status === 'COMPLETED' ? (
-                  <div className="p-8 sm:p-10 bg-white border border-slate-200 rounded-2xl text-center my-6 shadow-sm space-y-5">
-                    <div className="w-16 h-16 bg-blue-600 text-white rounded-2xl flex items-center justify-center mx-auto shadow-lg shadow-blue-500/25">
+                  <div className="p-6 sm:p-10 bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl text-center my-6 shadow-[4px_4px_0px_#0D1B3E] space-y-5">
+                    <div className="w-16 h-16 bg-[#D1FAE5] border-2 border-[#0D1B3E] text-[#0D1B3E] rounded-2xl flex items-center justify-center mx-auto shadow-[3px_3px_0px_#0D1B3E]">
                       <Check className="w-8 h-8 stroke-[3]" />
                     </div>
 
                     <div>
-                      <span className="px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-blue-50 text-blue-700 border border-blue-200 inline-block mb-2">
+                      <span className="px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-[#D1FAE5] text-[#0D1B3E] border border-[#0D1B3E] inline-block mb-2">
                         Submission Received
                       </span>
-                      <h3 className="text-xl font-bold text-slate-900 tracking-tight">
+                      <h3 className="text-xl font-extrabold text-[#0D1B3E] tracking-tight">
                         Thank You! Assessment Submitted
                       </h3>
-                      <p className="text-xs text-slate-600 max-w-md mx-auto mt-2 leading-relaxed">
+                      <p className="text-xs text-[#0D1B3E]/80 max-w-md mx-auto mt-2 leading-relaxed">
                         Ungaloda answers and attached materials successfull-ah submit aayiduchu da. Assigned faculty tutor evaluate pannitu official portal-la results announce pannuvaanga.
                       </p>
                     </div>
 
                     {/* Faculty Evaluation Status Card */}
-                    <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 max-w-md mx-auto text-left space-y-2">
-                      <div className="flex items-center justify-between text-xs font-semibold text-slate-700 border-b border-slate-200 pb-2">
+                    <div className="bg-[#FEF9E7] border-2 border-[#0D1B3E] rounded-xl p-4 max-w-md mx-auto text-left space-y-2">
+                      <div className="flex items-center justify-between text-xs font-semibold text-[#0D1B3E] border-b border-[#0D1B3E]/15 pb-2">
                         <span>Assigned Faculty Tutor:</span>
-                        <span className="font-bold text-blue-700">{assignedTutor}</span>
+                        <span className="font-extrabold text-[#0D1B3E]">{assignedTutor}</span>
                       </div>
-                      <div className="flex items-center justify-between text-xs text-slate-600">
+                      <div className="flex items-center justify-between text-xs text-[#0D1B3E]">
                         <span>Evaluation Status:</span>
-                        <span className="font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
+                        <span className="font-bold text-[#0D1B3E] bg-[#FEF3C7] px-2 py-0.5 rounded border border-[#0D1B3E]">
                           Pending Tutor Review
                         </span>
                       </div>
-                      <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1">
+                      <div className="flex items-center justify-between text-[11px] text-[#0D1B3E]/75 pt-1">
                         <span>Result Notification:</span>
                         <span>Will be published directly on LMS</span>
                       </div>
@@ -875,7 +871,7 @@ export default function ExamsPage() {
                     <div className="pt-2 flex items-center justify-center gap-3">
                       <button
                         onClick={() => setActiveTestWorkspace(null)}
-                        className="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl transition-all shadow-md shadow-blue-500/20 cursor-pointer"
+                        className="min-h-[44px] px-6 py-2.5 bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] text-xs font-bold rounded-xl transition-all shadow-[3px_3px_0px_#0D1B3E] cursor-pointer"
                       >
                         Return to Assessments
                       </button>
@@ -884,12 +880,12 @@ export default function ExamsPage() {
                 ) : (
                   currentQ && (
                     <div className="space-y-5">
-                      <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-4">
-                        <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-                          <label className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                      <div className="bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-xl p-5 shadow-[4px_4px_0px_#0D1B3E] space-y-4">
+                        <div className="flex items-center justify-between border-b-2 border-[#0D1B3E]/15 pb-2">
+                          <label className="text-xs font-extrabold text-[#0D1B3E] uppercase tracking-wider">
                             Response for Question {currentQuestionIndex + 1}
                           </label>
-                          <span className="text-[10px] font-semibold text-slate-400">
+                          <span className="text-[10px] font-bold text-[#0D1B3E]/70">
                             {currentQ.type === 'MCQ' ? 'Select Option' : 'Essay Input'}
                           </span>
                         </div>
@@ -904,10 +900,10 @@ export default function ExamsPage() {
                                 <label
                                   key={oIdx}
                                   onClick={() => setSelectedAnswers({ ...selectedAnswers, [currentQ.id]: optVal })}
-                                  className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-all ${
+                                  className={`min-h-[44px] flex items-center gap-3 p-3 rounded-xl border-2 border-[#0D1B3E] cursor-pointer transition-all ${
                                     isChecked
-                                      ? 'bg-blue-50 border-blue-500 ring-2 ring-blue-500/20'
-                                      : 'bg-slate-50 border-slate-200 hover:bg-slate-100'
+                                      ? 'bg-[#FEF3C7] shadow-[2px_2px_0px_#0D1B3E]'
+                                      : 'bg-[#FEF9E7] hover:bg-[#FEF3C7]/60'
                                   }`}
                                 >
                                   <input
@@ -915,9 +911,9 @@ export default function ExamsPage() {
                                     name={`ans-${currentQ.id}`}
                                     checked={isChecked}
                                     onChange={() => {}}
-                                    className="mt-0.5 text-blue-600 focus:ring-blue-500"
+                                    className="text-[#0D1B3E] focus:ring-[#F59E0B]"
                                   />
-                                  <span className="text-xs font-medium text-slate-800 leading-snug">{opt}</span>
+                                  <span className="text-xs font-bold text-[#0D1B3E] leading-snug">{opt}</span>
                                 </label>
                               );
                             })}
@@ -932,13 +928,13 @@ export default function ExamsPage() {
                               value={textAnswers[currentQ.id] || ''}
                               onChange={(e) => setTextAnswers({ ...textAnswers, [currentQ.id]: e.target.value })}
                               placeholder="Type your written answer here for Question..."
-                              className="w-full text-xs text-slate-800 border border-slate-200 rounded-xl p-3 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-slate-50/40 leading-relaxed font-sans"
+                              className="w-full text-xs text-[#0D1B3E] border-2 border-[#0D1B3E] rounded-xl p-3 focus:outline-none focus:ring-2 focus:ring-[#F59E0B] bg-[#FEF9E7] leading-relaxed font-sans"
                             ></textarea>
-                            <div className="flex justify-between text-[11px] text-slate-400 mt-1.5">
-                              <span className="font-semibold text-slate-500">
+                            <div className="flex justify-between text-[11px] text-[#0D1B3E]/70 mt-1.5">
+                              <span className="font-semibold">
                                 Question {currentQuestionIndex + 1} of {currentQuestions.length}
                               </span>
-                              <span className="font-semibold text-slate-600">
+                              <span className="font-bold text-[#0D1B3E]">
                                 {(textAnswers[currentQ.id] || '').split(/\s+/).filter(Boolean).length} Words
                               </span>
                             </div>
@@ -947,13 +943,13 @@ export default function ExamsPage() {
                       </div>
 
                       {/* Optional Handwritten Script / Document Upload */}
-                      <div className="border border-dashed border-slate-300 rounded-xl p-4 text-center bg-white">
-                        <Upload className="w-5 h-5 text-slate-400 mx-auto mb-1" />
-                        <p className="text-xs font-bold text-slate-800">
+                      <div className="border-2 border-dashed border-[#0D1B3E] rounded-xl p-4 text-center bg-[#FFFDF5]">
+                        <Upload className="w-5 h-5 text-[#0D1B3E] mx-auto mb-1" />
+                        <p className="text-xs font-extrabold text-[#0D1B3E]">
                           Upload Document / Handwritten Solution
                         </p>
-                        <p className="text-[10px] text-slate-400 mb-2">PDF, DOCX, PNG, JPG (Up to 25MB)</p>
-                        <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold transition-all">
+                        <p className="text-[10px] text-[#0D1B3E]/70 mb-2">PDF, DOCX, PNG, JPG (Up to 25MB)</p>
+                        <label className="min-h-[44px] cursor-pointer inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#FEF3C7] hover:bg-[#FDE68A] text-[#0D1B3E] border-2 border-[#0D1B3E] text-xs font-bold transition-all">
                           <span>Browse Files</span>
                           <input
                             type="file"
@@ -966,7 +962,7 @@ export default function ExamsPage() {
                           />
                         </label>
                         {uploadedFile && (
-                          <p className="text-xs text-blue-600 font-semibold mt-2">
+                          <p className="text-xs text-[#0D1B3E] font-bold mt-2">
                             Attached: {uploadedFile}
                           </p>
                         )}
@@ -978,12 +974,12 @@ export default function ExamsPage() {
 
               {/* Single Central Navigation Footer for Answer & Assessment Progression */}
               {!submittedSuccess && activeTestWorkspace.status !== 'COMPLETED' && (
-                <div className="mt-6 pt-4 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 bg-white -mx-6 sm:-mx-8 -mb-6 sm:-mb-8 p-4 sm:p-5">
+                <div className="mt-6 pt-4 border-t-2 border-[#0D1B3E] flex flex-col sm:flex-row items-center justify-between gap-3 bg-[#FFFDF5] -mx-4 sm:-mx-6 -mb-4 sm:-mb-6 p-4 sm:p-5">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold text-slate-700 bg-slate-100 px-3 py-1 rounded-lg border border-slate-200">
+                    <span className="text-xs font-bold text-[#0D1B3E] bg-[#FEF9E7] px-3 py-1 rounded-lg border-2 border-[#0D1B3E]">
                       Question {currentQuestionIndex + 1} of {currentQuestions.length}
                     </span>
-                    <span className="text-[11px] text-slate-500 hidden sm:inline">
+                    <span className="text-[11px] text-[#0D1B3E]/75 hidden sm:inline">
                       • {Object.keys(selectedAnswers).length + Object.keys(textAnswers).filter(k => textAnswers[k]?.trim()).length} Answered
                     </span>
                   </div>
@@ -992,7 +988,7 @@ export default function ExamsPage() {
                     <button
                       onClick={() => setCurrentQuestionIndex((p) => Math.max(0, p - 1))}
                       disabled={currentQuestionIndex === 0}
-                      className="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 disabled:opacity-40 disabled:cursor-not-allowed text-slate-700 text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                      className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#FEF9E7] hover:bg-[#FEF3C7] disabled:opacity-40 disabled:cursor-not-allowed text-[#0D1B3E] border-2 border-[#0D1B3E] text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <ChevronLeft className="w-4 h-4" /> Previous
                     </button>
@@ -1000,7 +996,7 @@ export default function ExamsPage() {
                     {currentQuestionIndex < currentQuestions.length - 1 ? (
                       <button
                         onClick={() => setCurrentQuestionIndex((p) => p + 1)}
-                        className="px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-md shadow-blue-500/20 flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                        className="min-h-[44px] px-6 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] text-xs font-bold shadow-[3px_3px_0px_#0D1B3E] flex items-center justify-center gap-1.5 transition-all cursor-pointer"
                       >
                         Next <ChevronRight className="w-4 h-4" />
                       </button>
@@ -1008,7 +1004,7 @@ export default function ExamsPage() {
                       <button
                         onClick={handleSubmitLRW}
                         disabled={isSubmitting}
-                        className="px-7 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-xs font-bold shadow-lg shadow-blue-500/25 flex items-center justify-center gap-2 transition-all disabled:opacity-50 cursor-pointer"
+                        className="min-h-[44px] px-7 py-3 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] active:scale-95 text-[#0D1B3E] border-2 border-[#0D1B3E] text-xs font-bold shadow-[3px_3px_0px_#0D1B3E] flex items-center justify-center gap-2 transition-all disabled:opacity-50 cursor-pointer"
                       >
                         {isSubmitting ? 'Submitting...' : <><Send className="w-4 h-4" /> Final Submit Assessment</>}
                       </button>
@@ -1023,106 +1019,106 @@ export default function ExamsPage() {
 
       {/* VIEW 3: FINAL 1-ON-1 LIVE TUTOR SPEAKING EXAM */}
       {activeTab === 'SPEAKING' && (
-        <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full space-y-6">
+        <main className="w-full px-3 sm:px-6 py-6 sm:py-8 space-y-6">
           {!scheduledLiveExam ? (
-            <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center shadow-xs">
-              <div className="w-16 h-16 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-4 border border-slate-200">
+            <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] p-10 sm:p-12 text-center">
+              <div className="w-16 h-16 rounded-2xl bg-[#FEF3C7] text-[#0D1B3E] flex items-center justify-center mx-auto mb-4 border-2 border-[#0D1B3E]">
                 <Video className="w-8 h-8 stroke-[1.5]" />
               </div>
-              <h3 className="text-base font-bold text-slate-800 mb-1">
+              <h3 className="text-base font-extrabold text-[#0D1B3E] mb-1">
                 No Speaking Examination Scheduled
               </h3>
-              <p className="text-xs text-slate-500 max-w-sm mx-auto leading-relaxed">
+              <p className="text-xs text-[#0D1B3E]/75 max-w-sm mx-auto leading-relaxed">
                 Academic Manager portal-la live 1-on-1 speaking viva schedule panna udane, ungaloda slot and assigned faculty tutor details inga live-ah display aagum da.
               </p>
             </div>
           ) : (
-            <div className="bg-white rounded-2xl border border-slate-200 shadow-md p-6 sm:p-8 space-y-6">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-100">
+            <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] p-5 sm:p-8 space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b-2 border-[#0D1B3E]/15">
                 <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold border border-blue-100 shadow-xs">
+                  <div className="w-12 h-12 rounded-2xl bg-[#E0F2FE] text-[#0D1B3E] flex items-center justify-center font-bold border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]">
                     <Video className="w-6 h-6" />
                   </div>
                   <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-blue-600 bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-200">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#0D1B3E] bg-[#FEF3C7] px-2.5 py-0.5 rounded-full border border-[#0D1B3E]">
                         Final Stage Examination
                       </span>
-                      <span className="text-xs text-slate-400">• Mandatory Oral Defense</span>
+                      <span className="text-xs text-[#0D1B3E]/70">• Mandatory Oral Defense</span>
                     </div>
-                    <h2 className="text-xl sm:text-2xl font-bold text-slate-900 mt-1">
+                    <h2 className="text-xl sm:text-2xl font-extrabold text-[#0D1B3E] mt-1">
                       1-on-1 Oral Speaking Viva Examination
                     </h2>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <span className="px-3.5 py-1.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold border border-slate-200">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="px-3.5 py-1.5 rounded-xl bg-[#FEF9E7] text-[#0D1B3E] text-xs font-bold border-2 border-[#0D1B3E]">
                     {finalSpeakingExam?.totalMarks || 100} Total Marks
                   </span>
-                  <span className="px-3.5 py-1.5 rounded-xl bg-blue-50 text-blue-700 text-xs font-bold border border-blue-200">
+                  <span className="px-3.5 py-1.5 rounded-xl bg-[#D1FAE5] text-[#0D1B3E] text-xs font-bold border-2 border-[#0D1B3E]">
                     Passing: {finalSpeakingExam?.passingMarks || 50} Marks
                   </span>
                 </div>
               </div>
 
-              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+              <p className="text-xs sm:text-sm text-[#0D1B3E]/85 leading-relaxed">
                 Official CEFR speaking certification examination conducted 1-on-1 via high-definition live video with your assigned faculty tutor <strong>{assignedTutor}</strong>. Academic Manager schedule panna live session slot directly inga sync aagi show aagum. Click &apos;Join Now&apos; to enter the real-time encrypted examination studio.
               </p>
 
               {/* Live Class Schedule Status Pill from Academic Manager */}
-              <div className="p-4 rounded-xl bg-blue-50/70 border border-blue-200 flex flex-wrap items-center justify-between gap-3">
+              <div className="p-4 rounded-xl bg-[#E0F2FE] border-2 border-[#0D1B3E] flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-2.5 h-2.5 rounded-full bg-blue-600 animate-ping"></div>
+                  <div className="w-2.5 h-2.5 rounded-full bg-[#F59E0B] animate-ping"></div>
                   <div>
-                    <span className="text-xs font-bold text-slate-900 block">
+                    <span className="text-xs font-extrabold text-[#0D1B3E] block">
                       Live Schedule Assigned by Academic Manager: {scheduledLiveExam.batchName}
                     </span>
-                    <span className="text-[11px] text-slate-500">
+                    <span className="text-[11px] text-[#0D1B3E]/75">
                       Course: {scheduledLiveExam.courseName} • Slot: {scheduledLiveExam.timeSlot || (scheduledLiveExam.scheduledStartTime && scheduledLiveExam.scheduledEndTime ? `${new Date(scheduledLiveExam.scheduledStartTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} - ${new Date(scheduledLiveExam.scheduledEndTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : 'Scheduled')}
                     </span>
                   </div>
                 </div>
-                <span className="px-3 py-1 rounded-lg text-xs font-bold bg-white text-blue-700 border border-blue-200 shadow-xs">
+                <span className="px-3 py-1 rounded-lg text-xs font-bold bg-[#FFFDF5] text-[#0D1B3E] border-2 border-[#0D1B3E]">
                   {scheduledLiveExam.status === 'LIVE' ? '🔴 BROADCASTING NOW' : 'SCHEDULED ACTIVE'}
                 </span>
               </div>
 
               {/* 3 Information Pillars */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-                  <span className="text-[10px] uppercase tracking-wider text-slate-400 font-bold block">
+                <div className="p-4 rounded-xl bg-[#FEF9E7] border-2 border-[#0D1B3E] space-y-1">
+                  <span className="text-[10px] uppercase tracking-wider text-[#0D1B3E]/70 font-bold block">
                     Assigned Examiner & Tutor
                   </span>
-                  <strong className="text-sm text-slate-900 block">{assignedTutor}</strong>
-                  <span className="text-xs text-slate-500 font-mono block">{assignedTutorEmail}</span>
+                  <strong className="text-sm text-[#0D1B3E] block">{assignedTutor}</strong>
+                  <span className="text-xs text-[#0D1B3E]/75 font-mono block">{assignedTutorEmail}</span>
                 </div>
 
-                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-                  <span className="text-[10px] uppercase tracking-wider text-slate-400 font-bold block">
+                <div className="p-4 rounded-xl bg-[#EDE9FE] border-2 border-[#0D1B3E] space-y-1">
+                  <span className="text-[10px] uppercase tracking-wider text-[#0D1B3E]/70 font-bold block">
                     Scheduled Examination Slot
                   </span>
-                  <strong className="text-sm text-slate-900 block">
+                  <strong className="text-sm text-[#0D1B3E] block">
                     {scheduledLiveExam?.timeSlot ? `Today / Regular Slot (${scheduledLiveExam.timeSlot})` : (finalSpeakingExam?.scheduledDate || 'Today')}
                   </strong>
-                  <span className="text-xs text-slate-500 block">
+                  <span className="text-xs text-[#0D1B3E]/75 block">
                     {scheduledLiveExam?.timeSlot || (scheduledLiveExam?.scheduledStartTime && scheduledLiveExam?.scheduledEndTime ? `${new Date(scheduledLiveExam.scheduledStartTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} - ${new Date(scheduledLiveExam.scheduledEndTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : finalSpeakingExam?.scheduledTime || 'Scheduled')}
                   </span>
                 </div>
 
-                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-                  <span className="text-[10px] uppercase tracking-wider text-slate-400 font-bold block">
+                <div className="p-4 rounded-xl bg-[#D1FAE5] border-2 border-[#0D1B3E] space-y-1">
+                  <span className="text-[10px] uppercase tracking-wider text-[#0D1B3E]/70 font-bold block">
                     Connection Security & Mode
                   </span>
-                  <strong className="text-sm text-slate-900 block">Live WebRTC Classroom</strong>
-                  <span className="text-xs text-slate-500 block">Tutor & Student Live Exam Stage</span>
+                  <strong className="text-sm text-[#0D1B3E] block">Live WebRTC Classroom</strong>
+                  <span className="text-xs text-[#0D1B3E]/75 block">Tutor & Student Live Exam Stage</span>
                 </div>
               </div>
 
               {/* Entry Action Bar */}
               <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-4">
-                <div className="text-xs text-slate-500 flex items-center gap-1.5">
-                  <ShieldCheck className="w-4 h-4 text-blue-600" />
+                <div className="text-xs text-[#0D1B3E]/80 flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4 text-[#0D1B3E]" />
                   <span>Camera and microphone permissions will be requested upon entry.</span>
                 </div>
 
@@ -1130,17 +1126,17 @@ export default function ExamsPage() {
                   <button
                     type="button"
                     onClick={() => setSpeakingJoinState('WAITING_APPROVAL')}
-                    className="w-full sm:w-auto px-8 py-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold text-xs shadow-md shadow-blue-500/20 flex items-center justify-center gap-2 transition-all cursor-pointer"
+                    className="min-h-[44px] w-full sm:w-auto px-8 py-3.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] active:scale-95 text-[#0D1B3E] border-2 border-[#0D1B3E] font-bold text-xs shadow-[3px_3px_0px_#0D1B3E] flex items-center justify-center gap-2 transition-all cursor-pointer"
                   >
                     <Video className="w-4 h-4" />
                     <span>Join Live Speaking Exam with {assignedTutor}</span>
                     <ChevronRight className="w-4 h-4 ml-1" />
                   </button>
                 ) : (
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-col sm:flex-row items-center gap-2 w-full sm:w-auto">
                     <button
                       disabled
-                      className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-slate-200 text-slate-500 font-bold text-xs flex items-center justify-center gap-2 cursor-not-allowed"
+                      className="min-h-[44px] w-full sm:w-auto px-6 py-3.5 rounded-xl bg-[#FEF9E7] text-[#0D1B3E]/60 border-2 border-[#0D1B3E]/40 font-bold text-xs flex items-center justify-center gap-2 cursor-not-allowed"
                       title="Button activates at scheduled examination slot"
                     >
                       <Clock className="w-4 h-4" />
@@ -1150,7 +1146,7 @@ export default function ExamsPage() {
                     <button
                       type="button"
                       onClick={() => setSpeakingJoinState('WAITING_APPROVAL')}
-                      className="px-4 py-3.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-bold transition-all cursor-pointer"
+                      className="min-h-[44px] w-full sm:w-auto px-4 py-3.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] text-xs font-bold transition-all cursor-pointer"
                       title="Join viva room with tutor approval"
                     >
                       Join with Tutor Approval
@@ -1163,31 +1159,31 @@ export default function ExamsPage() {
 
           {/* ⏳ MODAL: WAITING FOR TUTOR APPROVAL (EXAM STAGE ENTRY) */}
           {speakingJoinState === 'WAITING_APPROVAL' && (
-            <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
-              <div className="bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full text-center space-y-5 shadow-2xl border border-slate-200 animate-in zoom-in-95">
-                <div className="w-16 h-16 rounded-full bg-blue-50 text-blue-600 mx-auto flex items-center justify-center border-4 border-blue-100 shadow-inner">
+            <div className="fixed inset-0 z-50 bg-[#0D1B3E]/70 backdrop-blur-sm flex items-center justify-center p-4">
+              <div className="bg-[#FFFDF5] rounded-3xl p-6 sm:p-8 max-w-md w-full text-center space-y-5 shadow-[6px_6px_0px_#0D1B3E] border-2 border-[#0D1B3E] animate-in zoom-in-95">
+                <div className="w-16 h-16 rounded-full bg-[#FEF3C7] text-[#0D1B3E] mx-auto flex items-center justify-center border-2 border-[#0D1B3E]">
                   <Clock className="w-8 h-8 animate-spin" />
                 </div>
 
                 <div className="space-y-1.5">
-                  <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-blue-700 bg-blue-50 px-3 py-1 rounded-full border border-blue-200">
+                  <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#0D1B3E] bg-[#E0F2FE] px-3 py-1 rounded-full border border-[#0D1B3E]">
                     Live Viva Exam Stage
                   </span>
-                  <h3 className="text-lg font-black text-slate-900 mt-2">Waiting for Tutor Approval...</h3>
-                  <p className="text-xs text-slate-600 max-w-sm mx-auto leading-relaxed">
+                  <h3 className="text-lg font-black text-[#0D1B3E] mt-2">Waiting for Tutor Approval...</h3>
+                  <p className="text-xs text-[#0D1B3E]/80 max-w-sm mx-auto leading-relaxed">
                     Ungaloda speaking viva admission request faculty tutor <strong>{assignedTutor}</strong>-ku send panniyachu. Tutor approve pannona live video exam room connect aagidum.
                   </p>
                 </div>
 
-                <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200 text-xs text-slate-600 flex items-center justify-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-blue-600" />
+                <div className="p-3 bg-[#FEF9E7] rounded-2xl border-2 border-[#0D1B3E] text-xs text-[#0D1B3E] flex items-center justify-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-[#0D1B3E]" />
                   <span>Verified Candidate: Student Viva Session</span>
                 </div>
 
                 <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-2">
                   <button
                     onClick={() => setSpeakingJoinState('IDLE')}
-                    className="w-full sm:w-auto px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold cursor-pointer transition-colors"
+                    className="min-h-[44px] w-full sm:w-auto px-5 py-2.5 bg-[#FEF9E7] hover:bg-[#FEF3C7] text-[#0D1B3E] border-2 border-[#0D1B3E] rounded-xl text-xs font-bold cursor-pointer transition-colors"
                   >
                     Cancel Request
                   </button>
@@ -1197,7 +1193,7 @@ export default function ExamsPage() {
                         ? `/live-classes?room=${encodeURIComponent(scheduledLiveExam.roomName || 'isml-speaking-viva')}`
                         : `/live-classes?room=viva-${finalSpeakingExam?.courseId || 'exam'}`
                     }
-                    className="w-full sm:w-auto px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-md shadow-blue-500/20 cursor-pointer transition-colors"
+                    className="min-h-[44px] w-full sm:w-auto px-5 py-2.5 bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] rounded-xl text-xs font-bold shadow-[3px_3px_0px_#0D1B3E] cursor-pointer transition-colors flex items-center justify-center"
                   >
                     Admit to Live Room →
                   </Link>
@@ -1207,11 +1203,11 @@ export default function ExamsPage() {
           )}
 
           {/* Guidelines Box */}
-          <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-3">
-            <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 text-blue-600" /> Examination Protocol & Checklist
+          <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] p-5 sm:p-6 space-y-3">
+            <h3 className="text-xs font-extrabold text-[#0D1B3E] uppercase tracking-wider flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-[#0D1B3E]" /> Examination Protocol & Checklist
             </h3>
-            <ul className="text-xs text-slate-600 space-y-2 list-disc pl-5 leading-relaxed">
+            <ul className="text-xs text-[#0D1B3E]/85 space-y-2 list-disc pl-5 leading-relaxed">
               <li>Academic Manager portal-la schedule panna timings-la tutor and student live class stage-la connect aagi 1-on-1 viva conduct aagum.</li>
               <li>Ensure your <strong>webcam and microphone</strong> are fully tested and functional before entering.</li>
               <li>Your tutor <strong>{assignedTutor}</strong> will evaluate oral monologue, vocabulary defense, and conversational fluency.</li>

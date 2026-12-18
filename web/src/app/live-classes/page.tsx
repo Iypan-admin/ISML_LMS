@@ -1426,20 +1426,20 @@ export default function LiveClassesPage() {
   }
 
   return (
-    <div className="w-full min-w-0 overflow-x-hidden px-3 sm:px-6 space-y-4 sm:space-y-5 pb-10 font-sans">
-      {/* Top Royal-Navy Header */}
-      <div className="bg-gradient-to-r from-[#071730] via-[#0B2447] to-[#0044AA] text-white rounded-2xl p-4 sm:p-6 shadow-md border border-blue-400/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+    <div className="w-full min-h-screen bg-[#FFFBEB] text-[#0D1B3E] min-w-0 overflow-x-hidden px-3 sm:px-6 py-4 sm:py-6 space-y-5 pb-10 font-sans">
+      {/* Top Neo-Brutalist Pastel Header */}
+      <div className="bg-[#FEF3C7] text-[#0D1B3E] rounded-2xl p-4 sm:p-6 border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
         <div className="space-y-1 min-w-0">
-          <div className="flex items-center gap-2 text-xs font-mono text-sky-300">
-            <ShieldCheck className="w-4 h-4 text-sky-300 shrink-0" />
+          <div className="flex items-center gap-2 text-xs font-mono font-bold text-[#0D1B3E]/80">
+            <ShieldCheck className="w-4 h-4 text-[#0D1B3E] shrink-0" />
             <span className="truncate">
               {activeStudent.batchName ? `Enrolled Batch • ${activeStudent.batchName}` : "Live Classes & Academic Calendar"}
             </span>
           </div>
-          <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white">
+          <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#0D1B3E]">
             Dynamic Live Classes &amp; Events Calendar
           </h1>
-          <p className="text-xs text-slate-300">
+          <p className="text-xs font-medium text-[#0D1B3E]/75">
             Real-time schedule of live classes, academic events, exams, and attendance.
           </p>
         </div>
@@ -1448,9 +1448,9 @@ export default function LiveClassesPage() {
           {liveNowClass && (
             <button
               onClick={() => handleStudentJoinClick(liveNowClass)}
-              className="bg-[#F4003B] hover:bg-[#D90035] text-white px-4 py-2.5 min-h-[40px] rounded-xl text-xs font-bold shrink-0 inline-flex items-center justify-center gap-2 cursor-pointer transition-colors shadow-sm"
+              className="bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] px-4 py-2.5 min-h-[44px] rounded-xl text-xs font-extrabold shrink-0 inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
             >
-              <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
+              <span className="w-2 h-2 rounded-full bg-[#0D1B3E] animate-pulse" />
               <Video className="w-3.5 h-3.5" />
               <span>Join Now</span>
             </button>
@@ -1459,21 +1459,21 @@ export default function LiveClassesPage() {
       </div>
 
       {/* Main Grid: Calendar Card + Selected Date Schedule */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-5 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start">
         {/* Calendar Card */}
-        <div className="lg:col-span-7 min-w-0 bg-gradient-to-br from-white via-indigo-50/35 to-sky-50/45 rounded-2xl border border-indigo-200/70 shadow-xs p-3 sm:p-5 space-y-3 sm:space-y-4">
+        <div className="lg:col-span-7 min-w-0 bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] p-3.5 sm:p-5 space-y-3 sm:space-y-4">
           {/* Month Navigation */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <CalendarDays className="w-5 h-5 text-indigo-600" />
-              <h2 className="text-base sm:text-lg font-extrabold text-slate-900">
+              <CalendarDays className="w-5 h-5 text-[#0D1B3E]" />
+              <h2 className="text-base sm:text-lg font-extrabold text-[#0D1B3E]">
                 {currentCalendarMonth.toLocaleDateString("en-US", { month: "long", year: "numeric" })}
               </h2>
             </div>
             <div className="flex items-center gap-1.5">
               <button
                 onClick={() => setCurrentCalendarMonth(new Date(calYear, calMonth - 1, 1))}
-                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg border border-indigo-200/80 bg-white hover:bg-indigo-50 text-slate-700 cursor-pointer"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border-2 border-[#0D1B3E] bg-[#FEF9E7] hover:bg-[#FEF3C7] text-[#0D1B3E] cursor-pointer transition-colors"
                 aria-label="Previous month"
               >
                 <ChevronLeft className="w-4 h-4" />
@@ -1484,13 +1484,13 @@ export default function LiveClassesPage() {
                   setCurrentCalendarMonth(now);
                   setSelectedCalendarDate(toYmd(now));
                 }}
-                className="min-h-[40px] px-3 py-2 rounded-lg border border-indigo-200/80 bg-white hover:bg-indigo-50 text-xs font-bold text-indigo-700 cursor-pointer"
+                className="min-h-[44px] px-3.5 py-2 rounded-xl border-2 border-[#0D1B3E] bg-[#FEF9E7] hover:bg-[#FEF3C7] text-xs font-extrabold text-[#0D1B3E] cursor-pointer transition-colors"
               >
                 Today
               </button>
               <button
                 onClick={() => setCurrentCalendarMonth(new Date(calYear, calMonth + 1, 1))}
-                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg border border-indigo-200/80 bg-white hover:bg-indigo-50 text-slate-700 cursor-pointer"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border-2 border-[#0D1B3E] bg-[#FEF9E7] hover:bg-[#FEF3C7] text-[#0D1B3E] cursor-pointer transition-colors"
                 aria-label="Next month"
               >
                 <ChevronRight className="w-4 h-4" />
@@ -1499,26 +1499,26 @@ export default function LiveClassesPage() {
           </div>
 
           {/* Mild Color Legend */}
-          <div className="flex flex-wrap items-center gap-3 text-[11px] font-semibold text-slate-600">
+          <div className="flex flex-wrap items-center gap-3 text-[11px] font-bold text-[#0D1B3E]/80">
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" /> Live / Upcoming
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 border border-[#0D1B3E]" /> Live / Upcoming
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-rose-400" /> Completed
+              <span className="w-2.5 h-2.5 rounded-full bg-rose-400 border border-[#0D1B3E]" /> Completed
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-amber-400" /> Exam
+              <span className="w-2.5 h-2.5 rounded-full bg-[#F59E0B] border border-[#0D1B3E]" /> Exam
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-sky-400" /> Academic / Webinar
+              <span className="w-2.5 h-2.5 rounded-full bg-sky-400 border border-[#0D1B3E]" /> Academic / Webinar
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-indigo-500" /> Today / Selected
+              <span className="w-2.5 h-2.5 rounded-full bg-violet-400 border border-[#0D1B3E]" /> Today / Selected
             </span>
           </div>
 
           {/* Weekday Headers */}
-          <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+          <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-extrabold text-[#0D1B3E]/70 uppercase tracking-wider">
             {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
               <div key={d} className="py-1">{d}</div>
             ))}
@@ -1536,33 +1536,33 @@ export default function LiveClassesPage() {
 
               const eventBoxClass = primaryEv
                 ? primaryEv.category === "LIVE_UPCOMING"
-                  ? "bg-emerald-50 border-emerald-200 text-emerald-900 hover:bg-emerald-100/80"
+                  ? "bg-[#D1FAE5] border-[#0D1B3E]/40 text-[#0D1B3E] hover:bg-[#A7F3D0]"
                   : primaryEv.category === "COMPLETED"
-                  ? "bg-rose-50 border-rose-200 text-rose-900 hover:bg-rose-100/80"
+                  ? "bg-[#FCE7F3] border-[#0D1B3E]/40 text-[#0D1B3E] hover:bg-[#FBCFE8]"
                   : primaryEv.category === "EXAM"
-                  ? "bg-amber-50 border-amber-200 text-amber-900 hover:bg-amber-100/80"
-                  : "bg-sky-50 border-sky-200 text-sky-900 hover:bg-sky-100/80"
+                  ? "bg-[#FEF3C7] border-[#0D1B3E]/40 text-[#0D1B3E] hover:bg-[#FDE68A]"
+                  : "bg-[#E0F2FE] border-[#0D1B3E]/40 text-[#0D1B3E] hover:bg-[#BAE6FD]"
                 : cell.isToday
-                ? "bg-indigo-50/70 border-indigo-300"
+                ? "bg-[#EDE9FE] border-[#0D1B3E]"
                 : cell.isCurrentMonth
-                ? "bg-white/90 border-slate-200/80 hover:border-indigo-200"
-                : "bg-slate-50/50 border-slate-100 text-slate-400";
+                ? "bg-[#FFFBEB] border-[#0D1B3E]/25 hover:border-[#0D1B3E]"
+                : "bg-[#FEF9E7]/50 border-[#0D1B3E]/15 text-[#0D1B3E]/40";
 
               return (
                 <button
                   key={cell.dateStr}
                   onClick={() => setSelectedCalendarDate(cell.dateStr)}
                   className={`min-h-[48px] sm:min-h-[72px] min-w-0 p-1 sm:p-1.5 rounded-xl border text-left flex flex-col justify-between transition-all cursor-pointer ${eventBoxClass} ${
-                    isSelected ? "ring-2 ring-indigo-500 border-indigo-400" : ""
+                    isSelected ? "ring-2 ring-[#0D1B3E] border-[#0D1B3E]" : ""
                   }`}
                 >
                   <span
-                    className={`text-xs font-bold leading-none ${
+                    className={`text-xs font-extrabold leading-none ${
                       isSelected || cell.isToday
-                        ? "text-indigo-700"
+                        ? "text-[#0D1B3E]"
                         : cell.isCurrentMonth
-                        ? "text-slate-800"
-                        : "text-slate-400"
+                        ? "text-[#0D1B3E]"
+                        : "text-[#0D1B3E]/40"
                     }`}
                   >
                     {cell.dayNumber}
@@ -1601,13 +1601,13 @@ export default function LiveClassesPage() {
         </div>
 
         {/* Selected Date Schedule & Events Panel */}
-        <div className="lg:col-span-5 min-w-0 bg-white rounded-2xl border border-slate-200/80 shadow-xs p-3.5 sm:p-5 space-y-3.5 sm:space-y-4">
+        <div className="lg:col-span-5 min-w-0 bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] p-3.5 sm:p-5 space-y-3.5 sm:space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <h2 className="text-base font-extrabold text-slate-900">
+              <h2 className="text-base font-extrabold text-[#0D1B3E]">
                 Selected Date Schedule &amp; Events
               </h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs font-medium text-[#0D1B3E]/70">
                 {selectedCalendarDate === "ALL"
                   ? "All scheduled dates"
                   : new Date(`${selectedCalendarDate}T00:00:00`).toLocaleDateString("en-US", {
@@ -1619,13 +1619,13 @@ export default function LiveClassesPage() {
               </p>
             </div>
             <div className="relative">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-[#0D1B3E]/60 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Filter schedule..."
-                className="pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-200 w-full sm:w-44"
+                className="pl-8 pr-3 py-2 min-h-[44px] rounded-xl border-2 border-[#0D1B3E] bg-[#FFFBEB] text-xs font-medium text-[#0D1B3E] placeholder:text-[#0D1B3E]/50 focus:outline-none focus:ring-2 focus:ring-[#F59E0B] w-full sm:w-44"
               />
             </div>
           </div>
@@ -1647,7 +1647,7 @@ export default function LiveClassesPage() {
 
               if (filteredEvents.length === 0) {
                 return (
-                  <div className="text-center py-8 px-4 rounded-xl bg-slate-50 border border-dashed border-slate-200 text-xs text-slate-500">
+                  <div className="text-center py-8 px-4 rounded-xl bg-[#FEF9E7] border-2 border-dashed border-[#0D1B3E]/30 text-xs font-semibold text-[#0D1B3E]/70">
                     No classes or events scheduled for this date.
                   </div>
                 );
@@ -1656,12 +1656,12 @@ export default function LiveClassesPage() {
               return filteredEvents.map((ev) => {
                 const badgeStyle =
                   ev.category === "LIVE_UPCOMING"
-                    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                    ? "bg-[#D1FAE5] text-[#0D1B3E] border-[#0D1B3E]"
                     : ev.category === "COMPLETED"
-                    ? "bg-rose-50 text-rose-700 border-rose-200"
+                    ? "bg-[#FCE7F3] text-[#0D1B3E] border-[#0D1B3E]"
                     : ev.category === "EXAM"
-                    ? "bg-amber-50 text-amber-700 border-amber-200"
-                    : "bg-sky-50 text-sky-700 border-sky-200";
+                    ? "bg-[#FEF3C7] text-[#0D1B3E] border-[#0D1B3E]"
+                    : "bg-[#E0F2FE] text-[#0D1B3E] border-[#0D1B3E]";
 
                 const badgeLabel =
                   ev.category === "LIVE_UPCOMING"
@@ -1679,19 +1679,19 @@ export default function LiveClassesPage() {
                 return (
                   <div
                     key={ev.id}
-                    className="p-3 rounded-xl border border-slate-200/80 bg-slate-50/40 hover:bg-white transition-colors flex flex-col gap-2"
+                    className="p-3 rounded-xl border-2 border-[#0D1B3E]/25 bg-[#FEF9E7] hover:bg-[#FEF3C7]/60 transition-colors flex flex-col gap-2"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <span
-                          className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold border mb-1 ${badgeStyle}`}
+                          className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-extrabold border mb-1 ${badgeStyle}`}
                         >
                           {badgeLabel}
                         </span>
-                        <h3 className="text-sm font-bold text-slate-900 truncate">
+                        <h3 className="text-sm font-extrabold text-[#0D1B3E] truncate">
                           {ev.title}
                         </h3>
-                        <p className="text-xs text-slate-500 truncate">{ev.subtitle}</p>
+                        <p className="text-xs font-medium text-[#0D1B3E]/70 truncate">{ev.subtitle}</p>
                       </div>
                       {ev.liveClass && ev.category === "LIVE_UPCOMING" && (() => {
                         const joinable = isClassJoinableNow(ev.liveClass!);
@@ -1699,21 +1699,21 @@ export default function LiveClassesPage() {
                           <button
                             disabled={!joinable}
                             onClick={() => joinable && handleStudentJoinClick(ev.liveClass!)}
-                            className={`shrink-0 px-3 py-2 min-h-[40px] rounded-lg text-[11px] font-bold inline-flex items-center gap-1.5 ${
+                            className={`shrink-0 px-3 py-2 min-h-[44px] rounded-xl text-[11px] font-extrabold inline-flex items-center gap-1.5 ${
                               joinable
-                                ? "bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
-                                : "bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed"
+                                ? "bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] cursor-pointer"
+                                : "bg-[#FFFBEB] text-[#0D1B3E]/40 border border-[#0D1B3E]/20 cursor-not-allowed"
                             }`}
                           >
                             <Video className="w-3.5 h-3.5" />
-                            <span>{joinable ? "Join Now" : getDisabledJoinLabel(ev.liveClass!)}</span>
+                            <span>{joinable ? "Join Class" : getDisabledJoinLabel(ev.liveClass!)}</span>
                           </button>
                         );
                       })()}
                     </div>
                     {ev.timeSlot && (
-                      <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
-                        <Clock className="w-3.5 h-3.5 text-slate-400" />
+                      <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#0D1B3E]/70">
+                        <Clock className="w-3.5 h-3.5 text-[#0D1B3E]/60" />
                         <span>{ev.timeSlot}</span>
                       </div>
                     )}
@@ -1726,18 +1726,18 @@ export default function LiveClassesPage() {
       </div>
 
       {/* 🎬 MY RECORDINGS SECTION */}
-      <div id="my-recordings" className="min-w-0 scroll-mt-20 bg-gradient-to-br from-white via-sky-50/30 to-indigo-50/30 border border-sky-200/70 rounded-2xl p-3.5 sm:p-5 space-y-3.5 sm:space-y-4">
+      <div id="my-recordings" className="min-w-0 scroll-mt-20 bg-[#FFFDF5] border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] rounded-2xl p-3.5 sm:p-5 space-y-3.5 sm:space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center border border-sky-200/70">
+            <div className="w-9 h-9 rounded-xl bg-[#E0F2FE] text-[#0D1B3E] flex items-center justify-center border-2 border-[#0D1B3E]">
               <Film className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-base sm:text-lg font-black text-slate-900">My Recordings</h2>
-              <p className="text-xs text-slate-500">Watch past class recordings and review session materials</p>
+              <h2 className="text-base sm:text-lg font-black text-[#0D1B3E]">My Recordings</h2>
+              <p className="text-xs font-medium text-[#0D1B3E]/70">Watch past class recordings and review session materials</p>
             </div>
           </div>
-          <span className="self-start sm:self-auto text-[11px] font-bold px-2.5 py-1 rounded-full bg-white/80 text-sky-700 border border-sky-200/80">
+          <span className="self-start sm:self-auto text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-[#FEF3C7] text-[#0D1B3E] border-2 border-[#0D1B3E]">
             {filteredRecordings.length} {filteredRecordings.length === 1 ? 'Recording' : 'Recordings'}
           </span>
         </div>
@@ -1745,13 +1745,13 @@ export default function LiveClassesPage() {
         {/* Search & Session Filter Pills */}
         <div className="flex flex-col sm:flex-row gap-2.5 sm:items-center sm:justify-between">
           <div className="relative flex-1 max-w-md">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-3.5 h-3.5 text-[#0D1B3E]/60 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={recSearch}
               onChange={(e) => setRecSearch(e.target.value)}
               placeholder="Search by session, topic, or tutor..."
-              className="w-full pl-8 pr-3 py-2 text-xs bg-white/90 border border-sky-200/80 rounded-xl text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-300/60"
+              className="w-full pl-8 pr-3 py-2 min-h-[44px] text-xs font-medium bg-[#FFFBEB] border-2 border-[#0D1B3E] rounded-xl text-[#0D1B3E] placeholder:text-[#0D1B3E]/50 focus:outline-none focus:ring-2 focus:ring-[#F59E0B]"
             />
           </div>
 
@@ -1759,10 +1759,10 @@ export default function LiveClassesPage() {
             <button
               type="button"
               onClick={() => setRecSessionFilter('ALL')}
-              className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition-colors cursor-pointer ${
+              className={`px-3 py-2 min-h-[44px] rounded-full text-[11px] font-extrabold transition-colors cursor-pointer border-2 border-[#0D1B3E] ${
                 recSessionFilter === 'ALL'
-                  ? 'bg-sky-600 text-white shadow-sm'
-                  : 'bg-white/80 text-slate-600 border border-sky-200/70 hover:bg-sky-50'
+                  ? 'bg-[#F59E0B] text-[#0D1B3E]'
+                  : 'bg-[#FEF9E7] text-[#0D1B3E] hover:bg-[#FEF3C7]'
               }`}
             >
               All Sessions
@@ -1772,10 +1772,10 @@ export default function LiveClassesPage() {
                 key={sessionLabel}
                 type="button"
                 onClick={() => setRecSessionFilter(sessionLabel)}
-                className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition-colors cursor-pointer ${
+                className={`px-3 py-2 min-h-[44px] rounded-full text-[11px] font-extrabold transition-colors cursor-pointer border-2 border-[#0D1B3E] ${
                   recSessionFilter === sessionLabel
-                    ? 'bg-sky-600 text-white shadow-sm'
-                    : 'bg-white/80 text-slate-600 border border-sky-200/70 hover:bg-sky-50'
+                    ? 'bg-[#F59E0B] text-[#0D1B3E]'
+                    : 'bg-[#FEF9E7] text-[#0D1B3E] hover:bg-[#FEF3C7]'
                 }`}
               >
                 {sessionLabel}
@@ -1786,15 +1786,15 @@ export default function LiveClassesPage() {
 
         {/* Recordings Grid */}
         {recordingsLoading ? (
-          <div className="py-8 text-center text-xs text-slate-500">Loading recordings...</div>
+          <div className="py-8 text-center text-xs font-semibold text-[#0D1B3E]/70">Loading recordings...</div>
         ) : filteredRecordings.length === 0 ? (
-          <div className="py-8 text-center bg-white/70 rounded-xl border border-sky-100 text-xs text-slate-500">
+          <div className="py-8 text-center bg-[#FEF9E7] rounded-xl border-2 border-dashed border-[#0D1B3E]/30 text-xs font-semibold text-[#0D1B3E]/70">
             No recordings found matching your filter.
           </div>
         ) : (
           <>
             {/* Mobile Compact List View */}
-            <div className="sm:hidden bg-white/95 rounded-xl border border-sky-200/70 divide-y divide-slate-100 overflow-hidden">
+            <div className="sm:hidden bg-[#FFFBEB] rounded-xl border-2 border-[#0D1B3E] divide-y divide-[#0D1B3E]/15 overflow-hidden">
               {filteredRecordings.map((rec, idx) => {
                 const sessionLabel =
                   rec.session ||
@@ -1814,11 +1814,11 @@ export default function LiveClassesPage() {
                   <div key={rec.id || `${sessionLabel}-${idx}`} className="p-3.5 space-y-2.5">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <span className="inline-block text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200/70 mb-1">
+                        <span className="inline-block text-[10px] font-extrabold uppercase tracking-wide px-2 py-0.5 rounded-full bg-[#EDE9FE] text-[#0D1B3E] border border-[#0D1B3E] mb-1">
                           {sessionLabel}
                         </span>
-                        <h3 className="text-xs font-bold text-slate-900 truncate">{title}</h3>
-                        <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                        <h3 className="text-xs font-extrabold text-[#0D1B3E] truncate">{title}</h3>
+                        <p className="text-[11px] font-medium text-[#0D1B3E]/70 truncate mt-0.5">
                           {dateTime}
                         </p>
                       </div>
@@ -1828,7 +1828,7 @@ export default function LiveClassesPage() {
                         <button
                           type="button"
                           onClick={() => setActiveRecording({ title, subtitle: dateTime, url: recUrl })}
-                          className="flex-1 min-h-[40px] px-3 py-2.5 rounded-lg text-[11px] font-bold bg-sky-600 hover:bg-sky-700 text-white inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                          className="flex-1 min-h-[44px] px-3 py-2.5 rounded-xl text-[11px] font-extrabold bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                         >
                           <Video className="w-3 h-3 shrink-0" />
                           <span>View Recording</span>
@@ -1837,7 +1837,7 @@ export default function LiveClassesPage() {
                         <button
                           type="button"
                           disabled
-                          className="flex-1 min-h-[40px] px-3 py-2.5 rounded-lg text-[11px] font-bold bg-slate-100 text-slate-400 border border-slate-200 inline-flex items-center justify-center gap-1.5 cursor-not-allowed"
+                          className="flex-1 min-h-[44px] px-3 py-2.5 rounded-xl text-[11px] font-bold bg-[#FEF9E7] text-[#0D1B3E]/40 border border-[#0D1B3E]/20 inline-flex items-center justify-center gap-1.5 cursor-not-allowed"
                         >
                           <Video className="w-3 h-3 shrink-0" />
                           <span>View Recording</span>
@@ -1845,7 +1845,7 @@ export default function LiveClassesPage() {
                       )}
                       <Link
                         href="/student/curriculum"
-                        className="flex-1 min-h-[40px] px-3 py-2.5 rounded-lg text-[11px] font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 inline-flex items-center justify-center gap-1.5 transition-colors"
+                        className="flex-1 min-h-[44px] px-3 py-2.5 rounded-xl text-[11px] font-extrabold bg-[#EDE9FE] hover:bg-[#DDD6FE] text-[#0D1B3E] border-2 border-[#0D1B3E] inline-flex items-center justify-center gap-1.5 transition-colors"
                       >
                         <BookOpen className="w-3 h-3 shrink-0" />
                         <span>View Materials</span>
@@ -1857,10 +1857,10 @@ export default function LiveClassesPage() {
             </div>
 
             {/* Desktop Clean Table View */}
-            <div className="hidden sm:block bg-white/95 rounded-xl border border-sky-200/70 overflow-x-auto">
+            <div className="hidden sm:block bg-[#FFFBEB] rounded-xl border-2 border-[#0D1B3E] overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-slate-100 bg-slate-50/70 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                  <tr className="border-b-2 border-[#0D1B3E] bg-[#FEF3C7] text-[11px] font-extrabold uppercase tracking-wider text-[#0D1B3E]">
                     <th className="py-2.5 px-3.5">Session</th>
                     <th className="py-2.5 px-3.5">Topic</th>
                     <th className="py-2.5 px-3.5">Date &amp; Time</th>
@@ -1884,21 +1884,21 @@ export default function LiveClassesPage() {
                     const recUrl = rec.recordingUrl || rec.videoUrl || rec.playbackUrl || rec.storageUrl || rec.fileUrl || rec.url || rec.recordingFiles?.[0]?.fileUrl || rec.recordingFiles?.[0]?.cdnUrl || rec.recordingFiles?.[0]?.streamUrl || rec.recordingFiles?.[0]?.signedUrl || rec.recordingFiles?.[0]?.url || rec.recordingFiles?.[0]?.storageUrl || '';
 
                     return (
-                      <tr key={rec.id || `${sessionLabel}-${idx}`} className="hover:bg-sky-50/40 transition-colors">
+                      <tr key={rec.id || `${sessionLabel}-${idx}`} className="hover:bg-[#FEF9E7] transition-colors">
                         <td className="py-2.5 px-3.5 whitespace-nowrap">
-                          <span className="inline-block text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200/70">
+                          <span className="inline-block text-[10px] font-extrabold uppercase tracking-wide px-2 py-0.5 rounded-full bg-[#EDE9FE] text-[#0D1B3E] border border-[#0D1B3E]">
                             {sessionLabel}
                           </span>
                         </td>
-                        <td className="py-2.5 px-3.5 font-bold text-slate-900">{title}</td>
-                        <td className="py-2.5 px-3.5 text-slate-600 whitespace-nowrap">{dateTime}</td>
+                        <td className="py-2.5 px-3.5 font-extrabold text-[#0D1B3E]">{title}</td>
+                        <td className="py-2.5 px-3.5 font-medium text-[#0D1B3E]/75 whitespace-nowrap">{dateTime}</td>
                         <td className="py-2.5 px-3.5 text-right whitespace-nowrap">
                           <div className="inline-flex items-center gap-2">
                             {recUrl ? (
                               <button
                                 type="button"
                                 onClick={() => setActiveRecording({ title, subtitle: dateTime, url: recUrl })}
-                                className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-sky-600 hover:bg-sky-700 text-white inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                                className="px-3 py-2 min-h-[44px] rounded-xl text-[11px] font-extrabold bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                               >
                                 <Video className="w-3 h-3" />
                                 <span>View Recording</span>
@@ -1907,7 +1907,7 @@ export default function LiveClassesPage() {
                               <button
                                 type="button"
                                 disabled
-                                className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-100 text-slate-400 border border-slate-200 inline-flex items-center gap-1.5 cursor-not-allowed"
+                                className="px-3 py-2 min-h-[44px] rounded-xl text-[11px] font-bold bg-[#FEF9E7] text-[#0D1B3E]/40 border border-[#0D1B3E]/20 inline-flex items-center gap-1.5 cursor-not-allowed"
                               >
                                 <Video className="w-3 h-3" />
                                 <span>View Recording</span>
@@ -1915,7 +1915,7 @@ export default function LiveClassesPage() {
                             )}
                             <Link
                               href="/student/curriculum"
-                              className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 inline-flex items-center gap-1.5 transition-colors"
+                              className="px-3 py-2 min-h-[44px] rounded-xl text-[11px] font-extrabold bg-[#EDE9FE] hover:bg-[#DDD6FE] text-[#0D1B3E] border-2 border-[#0D1B3E] inline-flex items-center gap-1.5 transition-colors"
                             >
                               <BookOpen className="w-3 h-3" />
                               <span>View Materials</span>
@@ -1933,30 +1933,30 @@ export default function LiveClassesPage() {
       </div>
 
       {waitingRoomStatus === 'WAITING' && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full text-center space-y-4 shadow-2xl border border-slate-100 animate-in zoom-in-95">
-            <div className="w-16 h-16 rounded-full bg-blue-50 text-[#0052CC] mx-auto flex items-center justify-center border-4 border-blue-100 shadow-inner">
+        <div className="fixed inset-0 z-50 bg-[#0D1B3E]/70 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-[#FFFDF5] rounded-3xl p-6 sm:p-8 max-w-md w-full text-center space-y-4 border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] animate-in zoom-in-95">
+            <div className="w-16 h-16 rounded-full bg-[#E0F2FE] text-[#0D1B3E] mx-auto flex items-center justify-center border-2 border-[#0D1B3E]">
               <Clock className="w-8 h-8 animate-spin" />
             </div>
 
             <div className="space-y-1">
-              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-blue-600 bg-blue-50 px-2.5 py-1 rounded-full border border-blue-200">
+              <span className="text-[10px] font-mono font-extrabold uppercase tracking-wider text-[#0D1B3E] bg-[#FEF3C7] px-2.5 py-1 rounded-full border border-[#0D1B3E]">
                 Waiting Room
               </span>
-              <h3 className="text-lg font-black text-slate-900 mt-2">Waiting for Tutor Approval...</h3>
-              <p className="text-xs text-slate-500 max-w-sm mx-auto">
+              <h3 className="text-lg font-black text-[#0D1B3E] mt-2">Waiting for Tutor Approval...</h3>
+              <p className="text-xs font-medium text-[#0D1B3E]/75 max-w-sm mx-auto">
                 Your entry request has been sent to <strong>{requestingClass?.tutorName || 'the Faculty Tutor'}</strong>. You will be admitted into the classroom immediately upon tutor authorization.
               </p>
             </div>
 
-            <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200 text-xs text-slate-600 flex items-center justify-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-emerald-600" />
+            <div className="p-3 bg-[#D1FAE5] rounded-2xl border-2 border-[#0D1B3E] text-xs font-bold text-[#0D1B3E] flex items-center justify-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-[#0D1B3E]" />
               <span>Identity Verified: {activeStudent.name}{activeStudent.rollNo ? ` (${activeStudent.rollNo})` : ''}</span>
             </div>
 
             <button
               onClick={handleCancelJoinRequest}
-              className="text-xs text-slate-400 hover:text-slate-600 font-semibold cursor-pointer underline pt-2"
+              className="min-h-[44px] px-4 py-2 text-xs text-[#0D1B3E]/75 hover:text-[#0D1B3E] font-extrabold cursor-pointer underline pt-2"
             >
               Cancel Request & Go Back
             </button>
@@ -1966,18 +1966,18 @@ export default function LiveClassesPage() {
 
       {/* ❌ DECLINED MODAL */}
       {waitingRoomStatus === 'DECLINED' && (
-        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full text-center space-y-4 shadow-2xl border border-rose-100">
-            <div className="w-16 h-16 rounded-full bg-rose-50 text-rose-600 mx-auto flex items-center justify-center border-4 border-rose-100">
+        <div className="fixed inset-0 z-50 bg-[#0D1B3E]/70 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-[#FFFDF5] rounded-3xl p-6 sm:p-8 max-w-md w-full text-center space-y-4 border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E]">
+            <div className="w-16 h-16 rounded-full bg-[#FCE7F3] text-[#0D1B3E] mx-auto flex items-center justify-center border-2 border-[#0D1B3E]">
               <X className="w-8 h-8" />
             </div>
-            <h3 className="text-lg font-black text-slate-900">Admission Request Declined</h3>
-            <p className="text-xs text-slate-500">
+            <h3 className="text-lg font-black text-[#0D1B3E]">Admission Request Declined</h3>
+            <p className="text-xs font-medium text-[#0D1B3E]/75">
               The tutor was unable to admit you to this session right now. Please reach out via Doubt Support or try again later.
             </p>
             <button
               onClick={() => { setWaitingRoomStatus('IDLE'); setRequestingClass(null); }}
-              className="px-6 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold"
+              className="min-h-[44px] px-6 py-2.5 bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] rounded-xl text-xs font-extrabold cursor-pointer"
             >
               Close
             </button>

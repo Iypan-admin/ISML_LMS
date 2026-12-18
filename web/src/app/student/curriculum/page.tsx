@@ -154,45 +154,45 @@ const LSRW_CONFIG: {
     key: "listening",
     label: "Listening",
     icon: Headphones,
-    badgeBg: "bg-sky-100",
-    badgeText: "text-sky-800",
-    cardBorder: "border-sky-200/80",
-    cardBg: "bg-sky-50/50",
-    iconBg: "bg-sky-100",
-    iconText: "text-sky-700",
+    badgeBg: "bg-[#E0F2FE]",
+    badgeText: "text-[#0D1B3E]",
+    cardBorder: "border-[#0D1B3E]/20",
+    cardBg: "bg-[#E0F2FE]/45",
+    iconBg: "bg-[#E0F2FE]",
+    iconText: "text-[#0D1B3E]",
   },
   {
     key: "speaking",
     label: "Speaking",
     icon: Mic,
-    badgeBg: "bg-amber-100",
-    badgeText: "text-amber-800",
-    cardBorder: "border-amber-200/80",
-    cardBg: "bg-amber-50/50",
-    iconBg: "bg-amber-100",
-    iconText: "text-amber-700",
+    badgeBg: "bg-[#FEF3C7]",
+    badgeText: "text-[#0D1B3E]",
+    cardBorder: "border-[#0D1B3E]/20",
+    cardBg: "bg-[#FEF3C7]/55",
+    iconBg: "bg-[#FEF3C7]",
+    iconText: "text-[#0D1B3E]",
   },
   {
     key: "reading",
     label: "Reading",
     icon: FileText,
-    badgeBg: "bg-purple-100",
-    badgeText: "text-purple-800",
-    cardBorder: "border-purple-200/80",
-    cardBg: "bg-purple-50/50",
-    iconBg: "bg-purple-100",
-    iconText: "text-purple-700",
+    badgeBg: "bg-[#EDE9FE]",
+    badgeText: "text-[#0D1B3E]",
+    cardBorder: "border-[#0D1B3E]/20",
+    cardBg: "bg-[#EDE9FE]/55",
+    iconBg: "bg-[#EDE9FE]",
+    iconText: "text-[#0D1B3E]",
   },
   {
     key: "writing",
     label: "Writing",
     icon: PenTool,
-    badgeBg: "bg-emerald-100",
-    badgeText: "text-emerald-800",
-    cardBorder: "border-emerald-200/80",
-    cardBg: "bg-emerald-50/50",
-    iconBg: "bg-emerald-100",
-    iconText: "text-emerald-700",
+    badgeBg: "bg-[#D1FAE5]",
+    badgeText: "text-[#0D1B3E]",
+    cardBorder: "border-[#0D1B3E]/20",
+    cardBg: "bg-[#D1FAE5]/55",
+    iconBg: "bg-[#D1FAE5]",
+    iconText: "text-[#0D1B3E]",
   },
 ];
 
@@ -476,103 +476,103 @@ export default function StudentCurriculumPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] text-slate-900 px-4 sm:px-6 lg:px-8 py-4 sm:py-6 pb-20">
-      {/* Mild-Pastel Header Banner */}
-      <div className="-mx-4 sm:mx-0 bg-gradient-to-r from-indigo-50 via-sky-50 to-emerald-50 border-y sm:border border-indigo-100/80 rounded-none sm:rounded-2xl p-5 sm:p-6 mb-5">
+    <div className="min-h-screen bg-[#FFFBEB] text-[#0D1B3E] px-3 sm:px-6 lg:px-8 py-4 sm:py-6 pb-20 overflow-x-hidden">
+      {/* AiYpan Neo-Brutalist Pastel Header Banner */}
+      <div className="bg-[#FEF9E7] border-2 border-[#0D1B3E] rounded-2xl shadow-[4px_4px_0px_#0D1B3E] p-4 sm:p-6 mb-5">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div className="space-y-1.5">
+          <div className="space-y-1.5 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-100/80 text-indigo-800">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-[#EDE9FE] text-[#0D1B3E] border border-[#0D1B3E]/30">
                 <GraduationCap className="w-3.5 h-3.5" />
                 Student Curriculum
               </span>
               {meta.language && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-sky-100/80 text-sky-800">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-[#E0F2FE] text-[#0D1B3E] border border-[#0D1B3E]/30">
                   <BookOpen className="w-3 h-3" />
                   {meta.language}
                 </span>
               )}
               {meta.batchName && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-100/80 text-emerald-800">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-[#D1FAE5] text-[#0D1B3E] border border-[#0D1B3E]/30">
                   <Layers className="w-3 h-3" />
                   {meta.batchName}
                 </span>
               )}
             </div>
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
+            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#0D1B3E]">
               {meta.courseName || "Course Curriculum & LSRW"}
             </h1>
-            <p className="text-sm text-slate-600">
+            <p className="text-sm text-[#0D1B3E]/75">
               {meta.level ? `(${meta.level})` : ""} — Syllabus, session plans, LSRW practice, and study materials.
             </p>
           </div>
-          <div className="flex items-center gap-2 text-xs font-medium text-slate-600 bg-white/80 px-3.5 py-2.5 rounded-xl border border-slate-200/80 self-start sm:self-auto">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+          <div className="flex items-center gap-2 text-xs font-bold text-[#0D1B3E] bg-[#FFFDF5] px-3.5 py-2.5 rounded-xl border-2 border-[#0D1B3E] self-start sm:self-auto shrink-0">
+            <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
             <span>
               {sessions.filter((s) => s.isUnlocked).length}/{sessions.length} Unlocked
             </span>
-            <span className="text-slate-300">•</span>
+            <span className="text-[#0D1B3E]/30">•</span>
             <span>{unlockedMaterials.length} Files</span>
           </div>
         </div>
       </div>
 
-      {/* 3 Clean Mild-Pastel Tabs: 1st Syllabus, 2nd Session Planner & LSRW, 3rd Other Resources */}
-      <div className="-mx-4 sm:mx-0 bg-white border-y sm:border border-slate-200/80 rounded-none sm:rounded-2xl p-1.5 mb-5 flex gap-1.5 overflow-x-auto no-scrollbar">
+      {/* 3 Clean Flat Pastel Tabs */}
+      <div className="bg-[#FEF9E7] border border-[#0D1B3E]/20 rounded-xl p-1 mb-4 grid grid-cols-3 gap-1">
         <button
           type="button"
           onClick={() => setActiveTab("syllabus")}
-          className={`flex-1 min-w-[120px] min-h-[44px] px-4 py-2.5 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-all ${
+          className={`px-2 sm:px-4 py-1.5 sm:py-2 rounded-lg text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 sm:gap-2 whitespace-nowrap transition-all ${
             activeTab === "syllabus"
-              ? "bg-purple-100 text-purple-900 shadow-sm border border-purple-200/80"
-              : "text-slate-600 hover:bg-slate-50"
+              ? "bg-[#EDE9FE] text-[#0D1B3E] border-2 border-[#0D1B3E]"
+              : "text-[#0D1B3E]/70 hover:bg-[#FEF9E7] border-2 border-transparent"
           }`}
         >
-          <BookMarked className="w-4 h-4 shrink-0" />
+          <BookMarked className="w-3.5 h-3.5 shrink-0" />
           <span>Syllabus</span>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveTab("planner")}
-          className={`flex-1 min-w-[150px] min-h-[44px] px-4 py-2.5 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-all ${
+          className={`px-2 sm:px-4 py-1.5 sm:py-2 rounded-lg text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 sm:gap-2 whitespace-nowrap transition-all ${
             activeTab === "planner"
-              ? "bg-sky-100 text-sky-900 shadow-sm border border-sky-200/80"
-              : "text-slate-600 hover:bg-slate-50"
+              ? "bg-[#E0F2FE] text-[#0D1B3E] border-2 border-[#0D1B3E]"
+              : "text-[#0D1B3E]/70 hover:bg-[#FEF9E7] border-2 border-transparent"
           }`}
         >
-          <CalendarDays className="w-4 h-4 shrink-0" />
-          <span>Session Planner</span>
+          <CalendarDays className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">Planner</span>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveTab("resources")}
-          className={`flex-1 min-w-[130px] min-h-[44px] px-4 py-2.5 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-all ${
+          className={`px-2 sm:px-4 py-1.5 sm:py-2 rounded-lg text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 sm:gap-2 whitespace-nowrap transition-all ${
             activeTab === "resources"
-              ? "bg-emerald-100 text-emerald-900 shadow-sm border border-emerald-200/80"
-              : "text-slate-600 hover:bg-slate-50"
+              ? "bg-[#D1FAE5] text-[#0D1B3E] border-2 border-[#0D1B3E]"
+              : "text-[#0D1B3E]/70 hover:bg-[#FEF9E7] border-2 border-transparent"
           }`}
         >
-          <FolderOpen className="w-4 h-4 shrink-0" />
-          <span>Other Materials</span>
+          <FolderOpen className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">Materials</span>
         </button>
       </div>
 
       {/* Loading / Error States */}
       {loading && sessions.length === 0 && (
-        <div className="-mx-4 sm:mx-0 bg-white border-y sm:border border-slate-200 rounded-none sm:rounded-2xl p-10 flex flex-col items-center justify-center text-slate-500">
-          <Loader2 className="w-7 h-7 animate-spin text-indigo-500 mb-3" />
-          <p className="text-sm font-medium">Loading your curriculum...</p>
+        <div className="bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl shadow-[4px_4px_0px_#0D1B3E] p-10 flex flex-col items-center justify-center text-[#0D1B3E]/75">
+          <Loader2 className="w-7 h-7 animate-spin text-[#F59E0B] mb-3" />
+          <p className="text-sm font-semibold">Loading your curriculum...</p>
         </div>
       )}
 
       {error && sessions.length === 0 && !loading && (
-        <div className="-mx-4 sm:mx-0 bg-rose-50 border-y sm:border border-rose-200 rounded-none sm:rounded-2xl p-6 flex items-start gap-3 text-rose-800">
-          <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
+        <div className="bg-[#FCE7F3] border-2 border-[#0D1B3E] rounded-2xl shadow-[4px_4px_0px_#0D1B3E] p-6 flex items-start gap-3 text-[#0D1B3E]">
+          <AlertCircle className="w-5 h-5 shrink-0 mt-0.5 text-rose-700" />
           <div>
-            <h3 className="font-semibold text-sm">Could not load curriculum sessions</h3>
-            <p className="text-xs mt-1 text-rose-700">{error}</p>
+            <h3 className="font-bold text-sm">Could not load curriculum sessions</h3>
+            <p className="text-xs mt-1 text-[#0D1B3E]/80">{error}</p>
           </div>
         </div>
       )}
@@ -581,19 +581,19 @@ export default function StudentCurriculumPage() {
       {activeTab === "syllabus" && (
         <div className="space-y-4">
           {courseSyllabus ? (
-            <div className="-mx-4 sm:mx-0 bg-white border-y sm:border border-slate-200/80 rounded-none sm:rounded-2xl overflow-hidden shadow-xs">
-              <div className="px-4 sm:px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
+            <div className="bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl overflow-hidden shadow-[4px_4px_0px_#0D1B3E]">
+              <div className="px-4 sm:px-6 py-4 border-b-2 border-[#0D1B3E] bg-[#FEF9E7] flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-xs font-bold uppercase tracking-wider text-purple-700">Course Syllabus</p>
-                  <h2 className="text-base sm:text-lg font-bold text-slate-900 truncate mt-0.5">
+                  <p className="text-xs font-extrabold uppercase tracking-wider text-[#0D1B3E]/70">Course Syllabus</p>
+                  <h2 className="text-base sm:text-lg font-extrabold text-[#0D1B3E] truncate mt-0.5">
                     {courseSyllabus.title}
                   </h2>
                 </div>
-                <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-purple-50 text-purple-700 border border-purple-200/70 shrink-0">
+                <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-[#EDE9FE] text-[#0D1B3E] border border-[#0D1B3E]/30 shrink-0">
                   View Only
                 </span>
               </div>
-              <div className="w-full h-[70vh] min-h-[480px] bg-slate-50">
+              <div className="w-full h-[70vh] min-h-[480px] bg-[#FFFBEB]">
                 <iframe
                   src={
                     /\.(xlsx|xls|ppt|pptx|doc|docx)(\?|#|$)/i.test(courseSyllabus.url)
@@ -608,7 +608,7 @@ export default function StudentCurriculumPage() {
               </div>
             </div>
           ) : (
-            <div className="-mx-4 sm:mx-0 bg-white border-y sm:border border-slate-200/80 rounded-none sm:rounded-2xl p-8 text-center text-sm text-slate-500">
+            <div className="bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl shadow-[4px_4px_0px_#0D1B3E] p-8 text-center text-sm font-medium text-[#0D1B3E]/70">
               No syllabus uploaded yet.
             </div>
           )}
@@ -619,19 +619,19 @@ export default function StudentCurriculumPage() {
       {activeTab === "planner" && (
         <div className="space-y-4">
           {masterSessionPlanner ? (
-            <div className="-mx-4 sm:mx-0 bg-white border-y sm:border border-slate-200/80 rounded-none sm:rounded-2xl overflow-hidden shadow-xs">
-              <div className="px-4 sm:px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
+            <div className="bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl overflow-hidden shadow-[4px_4px_0px_#0D1B3E]">
+              <div className="px-4 sm:px-6 py-4 border-b-2 border-[#0D1B3E] bg-[#FEF9E7] flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-xs font-bold uppercase tracking-wider text-sky-700">Master Session Planner</p>
-                  <h2 className="text-base sm:text-lg font-bold text-slate-900 truncate mt-0.5">
+                  <p className="text-xs font-extrabold uppercase tracking-wider text-[#0D1B3E]/70">Master Session Planner</p>
+                  <h2 className="text-base sm:text-lg font-extrabold text-[#0D1B3E] truncate mt-0.5">
                     {masterSessionPlanner.title}
                   </h2>
                 </div>
-                <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-sky-50 text-sky-700 border border-sky-200/70 shrink-0">
+                <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-[#E0F2FE] text-[#0D1B3E] border border-[#0D1B3E]/30 shrink-0">
                   View Only
                 </span>
               </div>
-              <div className="w-full h-[70vh] min-h-[480px] bg-slate-50">
+              <div className="w-full h-[70vh] min-h-[480px] bg-[#FFFBEB]">
                 <iframe
                   src={
                     /\.(xlsx|xls|ppt|pptx|doc|docx)(\?|#|$)/i.test(masterSessionPlanner.url)
@@ -646,7 +646,7 @@ export default function StudentCurriculumPage() {
               </div>
             </div>
           ) : (
-            <div className="-mx-4 sm:mx-0 bg-white border-y sm:border border-slate-200/80 rounded-none sm:rounded-2xl p-8 text-center text-sm text-slate-500">
+            <div className="bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl shadow-[4px_4px_0px_#0D1B3E] p-8 text-center text-sm font-medium text-[#0D1B3E]/70">
               No master session planner uploaded yet.
             </div>
           )}
@@ -655,7 +655,7 @@ export default function StudentCurriculumPage() {
 
       {/* TAB 3: Other Materials (Unlocked Sessions Only, No Download) */}
       {activeTab === "resources" && unlockedSessions.length === 0 && (
-        <div className="-mx-4 sm:mx-0 bg-white border-y sm:border border-slate-200/80 rounded-none sm:rounded-2xl p-8 text-center text-sm text-slate-500">
+        <div className="bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl shadow-[4px_4px_0px_#0D1B3E] p-8 text-center text-sm font-medium text-[#0D1B3E]/70">
           Materials will appear here after your first live class.
         </div>
       )}
@@ -664,7 +664,7 @@ export default function StudentCurriculumPage() {
         <div className="space-y-4">
           {/* Session & Keyword Search Filter */}
           <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#0D1B3E]/50" />
             <input
               type="text"
               value={plannerSearch}
@@ -673,14 +673,14 @@ export default function StudentCurriculumPage() {
                 if (e.target.value.trim()) setSelectedSessionNum(null);
               }}
               placeholder="Search e.g. Session 1, Session 2, or topic..."
-              className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-9 text-sm text-slate-800 placeholder:text-slate-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100"
+              className="w-full min-h-[44px] rounded-xl border-2 border-[#0D1B3E] bg-[#FFFDF5] py-2.5 pl-10 pr-10 text-sm font-medium text-[#0D1B3E] placeholder:text-[#0D1B3E]/45 focus:outline-none focus:ring-2 focus:ring-[#F59E0B]"
             />
             {plannerSearch && (
               <button
                 type="button"
                 onClick={() => setPlannerSearch("")}
                 aria-label="Clear search"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                className="absolute right-2 top-1/2 -translate-y-1/2 min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-[#0D1B3E]/60 hover:bg-[#FEF3C7] hover:text-[#0D1B3E]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -688,9 +688,9 @@ export default function StudentCurriculumPage() {
           </div>
 
           {/* Session Selector */}
-          <div className="-mx-4 sm:mx-0 bg-white border-y sm:border border-slate-200/80 rounded-none sm:rounded-2xl p-3 sm:p-4">
+          <div className="bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl shadow-[4px_4px_0px_#0D1B3E] p-3 sm:p-4">
             <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
-              <label className="text-xs font-semibold uppercase tracking-wider text-slate-500 shrink-0">
+              <label className="text-xs font-extrabold uppercase tracking-wider text-[#0D1B3E]/70 shrink-0">
                 Jump to Session
               </label>
               <select
@@ -708,7 +708,7 @@ export default function StudentCurriculumPage() {
                     }
                   }
                 }}
-                className="w-full sm:flex-1 min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs sm:text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-400"
+                className="w-full sm:flex-1 min-h-[44px] px-3.5 py-2 rounded-xl border-2 border-[#0D1B3E] bg-[#FEF9E7] text-xs sm:text-sm font-bold text-[#0D1B3E] focus:outline-none focus:ring-2 focus:ring-[#F59E0B]"
               >
                 <option value="">All Unlocked Sessions ({unlockedSessions.length})</option>
                 {unlockedSessions.map((s) => (
@@ -723,7 +723,7 @@ export default function StudentCurriculumPage() {
           {/* Expandable Session Cards */}
           <div className="space-y-4">
             {visibleSessions.length === 0 && (
-              <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
+              <div className="rounded-2xl border-2 border-dashed border-[#0D1B3E]/40 bg-[#FFFDF5] p-8 text-center text-sm font-medium text-[#0D1B3E]/70">
                 No sessions match &ldquo;{plannerSearch}&rdquo;.
               </div>
             )}
@@ -738,8 +738,8 @@ export default function StudentCurriculumPage() {
               return (
                 <div
                   key={session.id}
-                  className={`-mx-4 sm:mx-0 bg-white border-y sm:border rounded-none sm:rounded-2xl overflow-hidden shadow-sm ${
-                    session.isUnlocked ? "border-slate-200/90" : "border-slate-200/60 opacity-85"
+                  className={`bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl overflow-hidden shadow-[4px_4px_0px_#0D1B3E] ${
+                    session.isUnlocked ? "" : "opacity-75"
                   }`}
                 >
                   <button
@@ -747,25 +747,25 @@ export default function StudentCurriculumPage() {
                     onClick={() => toggleSessionExpand(session)}
                     disabled={!session.isUnlocked}
                     className={`w-full min-h-[60px] px-4 sm:px-6 py-4 flex items-center justify-between gap-3 text-left transition-colors ${
-                      session.isUnlocked ? "hover:bg-slate-50/70 cursor-pointer" : "cursor-not-allowed bg-slate-50/40"
+                      session.isUnlocked ? "hover:bg-[#FEF9E7] cursor-pointer" : "cursor-not-allowed bg-[#FEF9E7]/50"
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <span
-                        className={`w-9 h-9 rounded-xl font-bold text-sm flex items-center justify-center shrink-0 ${
+                        className={`w-9 h-9 rounded-xl font-extrabold text-sm flex items-center justify-center shrink-0 border border-[#0D1B3E]/30 ${
                           session.isUnlocked
-                            ? "bg-sky-100 text-sky-800"
-                            : "bg-slate-100 text-slate-400"
+                            ? "bg-[#FEF3C7] text-[#0D1B3E]"
+                            : "bg-[#FEF9E7] text-[#0D1B3E]/40"
                         }`}
                       >
                         {session.sessionNumber}
                       </span>
                       <div className="min-w-0">
-                        <h2 className="text-base font-bold text-slate-900 truncate">
+                        <h2 className="text-base font-extrabold text-[#0D1B3E] truncate">
                           {session.title}
                         </h2>
                         {session.coreConcept && (
-                          <p className="text-xs text-slate-500 truncate mt-0.5">
+                          <p className="text-xs text-[#0D1B3E]/70 truncate mt-0.5">
                             {session.coreConcept}
                           </p>
                         )}
@@ -773,28 +773,28 @@ export default function StudentCurriculumPage() {
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       {sessionMaterials.length > 0 && (
-                        <span className="hidden sm:inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700">
+                        <span className="hidden sm:inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-[#EDE9FE] text-[#0D1B3E] border border-[#0D1B3E]/25">
                           {sessionMaterials.length} Docs
                         </span>
                       )}
                       {isExpanded ? (
-                        <ChevronUp className="w-5 h-5 text-slate-400" />
+                        <ChevronUp className="w-5 h-5 text-[#0D1B3E]" />
                       ) : (
-                        <ChevronDown className="w-5 h-5 text-slate-400" />
+                        <ChevronDown className="w-5 h-5 text-[#0D1B3E]" />
                       )}
                     </div>
                   </button>
 
                   {isExpanded && session.isUnlocked && (
-                    <div className="px-4 sm:px-6 pb-6 pt-2 border-t border-slate-100 space-y-5">
+                    <div className="px-4 sm:px-6 pb-6 pt-3 border-t-2 border-[#0D1B3E]/15 space-y-5">
                       {/* Session Materials (PDF / PPTX) */}
                       <div>
-                        <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2.5 flex items-center gap-1.5">
-                          <Presentation className="w-4 h-4 text-indigo-500" />
+                        <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#0D1B3E]/70 mb-2.5 flex items-center gap-1.5">
+                          <Presentation className="w-4 h-4 text-[#0D1B3E]" />
                           Session Materials (PDF / PPTX)
                         </h3>
                         {sessionMaterials.length === 0 ? (
-                          <p className="text-xs text-slate-500 bg-slate-50 rounded-xl p-3 border border-slate-100">
+                          <p className="text-xs text-[#0D1B3E]/70 bg-[#FEF9E7] rounded-xl p-3 border border-[#0D1B3E]/15">
                             No PDF or PPTX slides attached to this session yet.
                           </p>
                         ) : (
@@ -802,14 +802,14 @@ export default function StudentCurriculumPage() {
                             {sessionMaterials.map((mat) => (
                               <div
                                 key={mat.id}
-                                className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200/80"
+                                className="flex items-center justify-between gap-3 p-3 rounded-xl bg-[#FEF9E7] border border-[#0D1B3E]/20"
                               >
                                 <div className="flex items-center gap-2.5 min-w-0">
                                   <span
-                                    className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
+                                    className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 border border-[#0D1B3E]/20 ${
                                       mat.kind === "pptx"
-                                        ? "bg-amber-100 text-amber-700"
-                                        : "bg-rose-100 text-rose-700"
+                                        ? "bg-[#FEF3C7] text-[#0D1B3E]"
+                                        : "bg-[#FCE7F3] text-[#0D1B3E]"
                                     }`}
                                   >
                                     {mat.kind === "pptx" ? (
@@ -819,10 +819,10 @@ export default function StudentCurriculumPage() {
                                     )}
                                   </span>
                                   <div className="min-w-0">
-                                    <p className="text-sm font-semibold text-slate-800 truncate">
+                                    <p className="text-sm font-bold text-[#0D1B3E] truncate">
                                       {mat.title}
                                     </p>
-                                    <p className="text-[11px] text-slate-500 uppercase">
+                                    <p className="text-[11px] text-[#0D1B3E]/65 uppercase">
                                       {mat.kind} • {mat.source}
                                     </p>
                                   </div>
@@ -836,7 +836,7 @@ export default function StudentCurriculumPage() {
                                       mat.kind === "pptx" ? "pptx" : "pdf"
                                     )
                                   }
-                                  className="min-h-[44px] px-3.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 hover:border-indigo-200 text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors"
+                                  className="min-h-[44px] px-3.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] border-2 border-[#0D1B3E] text-[#0D1B3E] text-xs font-bold inline-flex items-center gap-1.5 shrink-0 transition-colors shadow-[2px_2px_0px_#0D1B3E]"
                                 >
                                   <Eye className="w-3.5 h-3.5" />
                                   <span>{mat.kind === "pptx" ? "View PPTX" : "View PDF"}</span>
@@ -849,8 +849,8 @@ export default function StudentCurriculumPage() {
 
                       {/* LSRW Content */}
                       <div>
-                        <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2.5 flex items-center gap-1.5">
-                          <Sparkles className="w-4 h-4 text-sky-500" />
+                        <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#0D1B3E]/70 mb-2.5 flex items-center gap-1.5">
+                          <Sparkles className="w-4 h-4 text-[#0D1B3E]" />
                           LSRW Practice &amp; Activities
                         </h3>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -865,23 +865,23 @@ export default function StudentCurriculumPage() {
                                 <div className="flex items-center justify-between">
                                   <div className="flex items-center gap-2">
                                     <span
-                                      className={`w-8 h-8 rounded-lg ${cfg.iconBg} ${cfg.iconText} flex items-center justify-center`}
+                                      className={`w-8 h-8 rounded-lg ${cfg.iconBg} ${cfg.iconText} border border-[#0D1B3E]/20 flex items-center justify-center`}
                                     >
                                       <Icon className="w-4 h-4" />
                                     </span>
-                                    <span className="font-bold text-sm text-slate-900">
+                                    <span className="font-extrabold text-sm text-[#0D1B3E]">
                                       {cfg.label}
                                     </span>
                                   </div>
                                   <span
-                                    className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${cfg.badgeBg} ${cfg.badgeText}`}
+                                    className={`px-2 py-0.5 rounded-full text-[11px] font-bold border border-[#0D1B3E]/20 ${cfg.badgeBg} ${cfg.badgeText}`}
                                   >
                                     {items.length} {items.length === 1 ? "item" : "items"}
                                   </span>
                                 </div>
 
                                 {items.length === 0 ? (
-                                  <p className="text-xs text-slate-500 italic">
+                                  <p className="text-xs text-[#0D1B3E]/65 italic">
                                     No {cfg.label.toLowerCase()} activities for this session.
                                   </p>
                                 ) : (
@@ -896,15 +896,15 @@ export default function StudentCurriculumPage() {
                                       return (
                                         <div
                                           key={idx}
-                                          className="bg-white/90 rounded-xl p-3 border border-white shadow-xs space-y-2.5"
+                                          className="bg-[#FFFDF5] rounded-xl p-3 border border-[#0D1B3E]/15 space-y-2.5"
                                         >
                                           {item.title && (
-                                            <h4 className="text-sm font-semibold text-slate-800">
+                                            <h4 className="text-sm font-bold text-[#0D1B3E]">
                                               {item.title}
                                             </h4>
                                           )}
                                           {(item.instructions || item.description || item.speakingPrompt) && (
-                                            <p className="text-xs text-slate-600 leading-relaxed whitespace-pre-line">
+                                            <p className="text-xs text-[#0D1B3E]/80 leading-relaxed whitespace-pre-line">
                                               {item.instructions ||
                                                 item.speakingPrompt ||
                                                 item.description}
@@ -927,9 +927,9 @@ export default function StudentCurriculumPage() {
 
                                           {/* Reference Audio (Download Restricted) */}
                                           {item.referenceAudioUrl && (
-                                            <div className="rounded-lg bg-sky-50/70 border border-sky-200/70 p-2.5 space-y-1.5">
-                                              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-sky-800">
-                                                <Volume2 className="w-3.5 h-3.5 text-sky-600 shrink-0" />
+                                            <div className="rounded-lg bg-[#E0F2FE]/60 border border-[#0D1B3E]/20 p-2.5 space-y-1.5">
+                                              <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#0D1B3E]">
+                                                <Volume2 className="w-3.5 h-3.5 text-[#0D1B3E] shrink-0" />
                                                 <span>Reference Audio</span>
                                               </div>
                                               <audio
@@ -946,7 +946,7 @@ export default function StudentCurriculumPage() {
                                           {/* Interactive Questions (MCQ + Written/Speaking prompts) */}
                                           {questions.length > 0 && (
                                             <div className="pt-1 space-y-2">
-                                              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                                              <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#0D1B3E]/70">
                                                 Practice Questions ({questions.length})
                                               </div>
                                               <div className="space-y-2">
@@ -962,20 +962,20 @@ export default function StudentCurriculumPage() {
                                                   return (
                                                     <div
                                                       key={q.id || qIdx}
-                                                      className="rounded-lg bg-slate-50/80 border border-slate-200/80 p-2.5 space-y-2"
+                                                      className="rounded-lg bg-[#FEF9E7] border border-[#0D1B3E]/20 p-2.5 space-y-2"
                                                     >
                                                       <div className="flex items-start justify-between gap-2">
-                                                        <p className="text-xs font-medium text-slate-800 leading-snug">
-                                                          <span className="font-bold text-slate-500 mr-1">
+                                                        <p className="text-xs font-semibold text-[#0D1B3E] leading-snug">
+                                                          <span className="font-extrabold text-[#0D1B3E]/65 mr-1">
                                                             Q{qIdx + 1}.
                                                           </span>
                                                           {qText}
                                                         </p>
                                                         <span
-                                                          className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                                                          className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold border border-[#0D1B3E]/25 ${
                                                             isMcq
-                                                              ? "bg-indigo-50 text-indigo-700 border border-indigo-200/70"
-                                                              : "bg-amber-50 text-amber-800 border border-amber-200/70"
+                                                              ? "bg-[#EDE9FE] text-[#0D1B3E]"
+                                                              : "bg-[#FEF3C7] text-[#0D1B3E]"
                                                           }`}
                                                         >
                                                           {isMcq
@@ -999,17 +999,17 @@ export default function StudentCurriculumPage() {
                                                             const isSelected = selectedIdx === optIdx;
 
                                                             let btnStyle =
-                                                              "bg-white border-slate-200/80 text-slate-700 hover:bg-indigo-50/60 hover:border-indigo-200";
+                                                              "bg-[#FFFDF5] border-[#0D1B3E]/25 text-[#0D1B3E] hover:bg-[#FEF3C7]";
                                                             if (hasAnswered) {
                                                               if (isSelected && isCorrectOption) {
                                                                 btnStyle =
-                                                                  "bg-emerald-50 border-emerald-300 text-emerald-900 font-semibold";
+                                                                  "bg-[#D1FAE5] border-[#0D1B3E] text-[#0D1B3E] font-bold";
                                                               } else if (isSelected && !isCorrectOption) {
                                                                 btnStyle =
-                                                                  "bg-rose-50 border-rose-300 text-rose-900 font-semibold";
+                                                                  "bg-[#FCE7F3] border-[#0D1B3E] text-[#0D1B3E] font-bold";
                                                               } else if (isCorrectOption) {
                                                                 btnStyle =
-                                                                  "bg-emerald-50/60 border-emerald-200 text-emerald-800";
+                                                                  "bg-[#D1FAE5]/70 border-[#0D1B3E]/40 text-[#0D1B3E]";
                                                               }
                                                             }
 
@@ -1023,16 +1023,16 @@ export default function StudentCurriculumPage() {
                                                                     [qKey]: optIdx,
                                                                   }))
                                                                 }
-                                                                className={`px-2.5 py-2 rounded-md text-xs text-left flex items-center justify-between gap-2 border transition-colors ${btnStyle}`}
+                                                                className={`min-h-[44px] px-2.5 py-2 rounded-lg text-xs text-left flex items-center justify-between gap-2 border transition-colors ${btnStyle}`}
                                                               >
                                                                 <span className="min-w-0 break-words">
-                                                                  <span className="font-semibold text-slate-400 mr-1.5">
+                                                                  <span className="font-bold text-[#0D1B3E]/60 mr-1.5">
                                                                     {String.fromCharCode(65 + optIdx)}.
                                                                   </span>
                                                                   {opt}
                                                                 </span>
                                                                 {hasAnswered && isCorrectOption && (
-                                                                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                                                                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
                                                                 )}
                                                               </button>
                                                             );
@@ -1049,7 +1049,7 @@ export default function StudentCurriculumPage() {
                                                             }))
                                                           }
                                                           placeholder="Write your practice response here..."
-                                                          className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs text-slate-800 placeholder:text-slate-400 focus:border-indigo-300 focus:outline-none focus:ring-2 focus:ring-indigo-100"
+                                                          className="w-full rounded-lg border border-[#0D1B3E]/30 bg-[#FFFDF5] px-2.5 py-2 text-xs text-[#0D1B3E] placeholder:text-[#0D1B3E]/45 focus:outline-none focus:ring-2 focus:ring-[#F59E0B]"
                                                         />
                                                       )}
                                                     </div>
@@ -1071,7 +1071,7 @@ export default function StudentCurriculumPage() {
                                                     fileKind
                                                   )
                                                 }
-                                                className="min-h-[44px] px-3 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold inline-flex items-center gap-1.5"
+                                                className="min-h-[44px] px-3.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] border-2 border-[#0D1B3E] text-[#0D1B3E] text-xs font-bold inline-flex items-center gap-1.5 shadow-[2px_2px_0px_#0D1B3E]"
                                               >
                                                 <Eye className="w-3.5 h-3.5" />
                                                 <span>
@@ -1086,7 +1086,7 @@ export default function StudentCurriculumPage() {
                                     <div className="pt-1">
                                       <Link
                                         href="/assignments"
-                                        className="inline-flex items-center justify-center gap-1.5 w-full px-3 py-2 rounded-lg text-xs font-semibold bg-sky-600 text-white hover:bg-sky-700 transition shadow-xs"
+                                        className="inline-flex items-center justify-center gap-1.5 w-full min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold bg-[#F59E0B] text-[#0D1B3E] hover:bg-[#D97706] border-2 border-[#0D1B3E] transition shadow-[2px_2px_0px_#0D1B3E]"
                                       >
                                         <span>Go to Assessment Page →</span>
                                       </Link>
@@ -1111,15 +1111,15 @@ export default function StudentCurriculumPage() {
       {activeTab === "resources" && (
         <div className="space-y-4">
           {/* Filter & Search Bar */}
-          <div className="-mx-4 sm:mx-0 bg-white border-y sm:border border-slate-200/80 rounded-none sm:rounded-2xl p-4 space-y-3">
+          <div className="bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl shadow-[4px_4px_0px_#0D1B3E] p-4 space-y-3">
             <div className="relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-[#0D1B3E]/50 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search unlocked PDFs, PPTX decks, or audio files..."
-                className="w-full min-h-[44px] pl-10 pr-4 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-300"
+                className="w-full min-h-[44px] pl-10 pr-4 rounded-xl bg-[#FEF9E7] border-2 border-[#0D1B3E] text-sm font-medium text-[#0D1B3E] placeholder:text-[#0D1B3E]/45 focus:outline-none focus:ring-2 focus:ring-[#F59E0B]"
               />
             </div>
 
@@ -1136,10 +1136,10 @@ export default function StudentCurriculumPage() {
                   key={f.key}
                   type="button"
                   onClick={() => setMaterialFilter(f.key)}
-                  className={`min-h-[44px] px-4 rounded-xl text-xs font-semibold whitespace-nowrap border transition-colors ${
+                  className={`min-h-[44px] px-4 rounded-xl text-xs font-bold whitespace-nowrap border-2 transition-colors ${
                     materialFilter === f.key
-                      ? "bg-emerald-100 text-emerald-900 border-emerald-300"
-                      : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+                      ? "bg-[#D1FAE5] text-[#0D1B3E] border-[#0D1B3E]"
+                      : "bg-[#FEF9E7] text-[#0D1B3E]/70 border-[#0D1B3E]/25 hover:border-[#0D1B3E]"
                   }`}
                 >
                   {f.label}
@@ -1150,11 +1150,11 @@ export default function StudentCurriculumPage() {
 
           {/* Materials List */}
           {filteredMaterials.length === 0 ? (
-            <div className="-mx-4 sm:mx-0 bg-white border-y sm:border border-slate-200/80 rounded-none sm:rounded-2xl p-8 text-center text-slate-500 text-sm">
+            <div className="bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl shadow-[4px_4px_0px_#0D1B3E] p-8 text-center text-[#0D1B3E]/70 text-sm font-medium">
               No unlocked materials match your filter.
             </div>
           ) : (
-            <div className="-mx-4 sm:mx-0 bg-white border-y sm:border border-slate-200/80 rounded-none sm:rounded-2xl divide-y divide-slate-100">
+            <div className="bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl shadow-[4px_4px_0px_#0D1B3E] divide-y-2 divide-[#0D1B3E]/15">
               {filteredMaterials.map((mat) => (
                 <div
                   key={mat.id}
@@ -1162,12 +1162,12 @@ export default function StudentCurriculumPage() {
                 >
                   <div className="flex items-start sm:items-center gap-3 min-w-0">
                     <span
-                      className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                      className={`w-10 h-10 rounded-xl border border-[#0D1B3E]/25 flex items-center justify-center shrink-0 ${
                         mat.kind === "audio"
-                          ? "bg-sky-100 text-sky-700"
+                          ? "bg-[#E0F2FE] text-[#0D1B3E]"
                           : mat.kind === "pptx"
-                          ? "bg-amber-100 text-amber-700"
-                          : "bg-rose-100 text-rose-700"
+                          ? "bg-[#FEF3C7] text-[#0D1B3E]"
+                          : "bg-[#FCE7F3] text-[#0D1B3E]"
                       }`}
                     >
                       {mat.kind === "audio" ? (
@@ -1179,8 +1179,8 @@ export default function StudentCurriculumPage() {
                       )}
                     </span>
                     <div className="min-w-0">
-                      <p className="text-sm font-bold text-slate-900 truncate">{mat.title}</p>
-                      <p className="text-xs text-slate-500 truncate mt-0.5">
+                      <p className="text-sm font-extrabold text-[#0D1B3E] truncate">{mat.title}</p>
+                      <p className="text-xs text-[#0D1B3E]/70 truncate mt-0.5">
                         Session {mat.sessionNumber}: {mat.sessionTitle} • {mat.source}
                       </p>
                     </div>
@@ -1206,7 +1206,7 @@ export default function StudentCurriculumPage() {
                             mat.kind === "pptx" ? "pptx" : "pdf"
                           )
                         }
-                        className="min-h-[44px] px-4 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-semibold inline-flex items-center gap-1.5"
+                        className="min-h-[44px] px-4 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] text-xs font-bold inline-flex items-center gap-1.5 shadow-[2px_2px_0px_#0D1B3E]"
                       >
                         <Eye className="w-4 h-4" />
                         <span>{mat.kind === "pptx" ? "View PPTX" : "View PDF"}</span>
@@ -1223,19 +1223,19 @@ export default function StudentCurriculumPage() {
       {/* In-Portal PDF & PPTX Viewer Modal (100% Download Restricted) */}
       {viewer && (
         <div
-          className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-0 sm:p-4"
+          className="fixed inset-0 z-50 bg-[#0D1B3E]/70 backdrop-blur-xs flex items-center justify-center p-0 sm:p-4"
           role="dialog"
           aria-modal="true"
           aria-label={viewer.title}
         >
-          <div className="bg-white w-full h-full sm:h-[90vh] sm:max-w-5xl rounded-none sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+          <div className="bg-[#FFFDF5] w-full h-full sm:h-[90vh] sm:max-w-5xl rounded-none sm:rounded-2xl sm:border-2 sm:border-[#0D1B3E] sm:shadow-[6px_6px_0px_#0D1B3E] flex flex-col overflow-hidden">
             {/* Modal Header */}
-            <div className="px-4 sm:px-6 py-3 border-b border-slate-200 flex items-center justify-between gap-3 bg-slate-50">
+            <div className="px-4 sm:px-6 py-3 border-b-2 border-[#0D1B3E] flex items-center justify-between gap-3 bg-[#FEF9E7]">
               <div className="flex items-center gap-2.5 min-w-0">
-                <span className="px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-800 text-[11px] font-bold uppercase shrink-0">
+                <span className="px-2 py-0.5 rounded-md bg-[#EDE9FE] text-[#0D1B3E] border border-[#0D1B3E]/30 text-[11px] font-extrabold uppercase shrink-0">
                   {viewer.kind}
                 </span>
-                <h3 className="text-sm sm:text-base font-bold text-slate-900 truncate">
+                <h3 className="text-sm sm:text-base font-extrabold text-[#0D1B3E] truncate">
                   {viewer.title}
                 </h3>
               </div>
@@ -1243,7 +1243,7 @@ export default function StudentCurriculumPage() {
                 <button
                   type="button"
                   onClick={() => setViewer(null)}
-                  className="min-h-[44px] min-w-[44px] rounded-xl bg-slate-200/70 hover:bg-slate-300/70 text-slate-800 flex items-center justify-center"
+                  className="min-h-[44px] min-w-[44px] rounded-xl bg-[#FCE7F3] hover:bg-[#FBCFE8] border-2 border-[#0D1B3E] text-[#0D1B3E] flex items-center justify-center"
                   aria-label="Close viewer"
                 >
                   <X className="w-5 h-5" />
@@ -1252,7 +1252,7 @@ export default function StudentCurriculumPage() {
             </div>
 
             {/* Modal Body */}
-            <div className="flex-1 bg-slate-100 relative">
+            <div className="flex-1 bg-[#FFFBEB] relative">
               <iframe
                 src={
                   viewer.kind === "pptx"

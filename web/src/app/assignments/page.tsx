@@ -78,36 +78,36 @@ const LSRW_LABS: {
     label: "Listening Lab",
     subtitle: "Audio comprehension & summary",
     icon: Headphones,
-    cardActive: "border-sky-400 bg-sky-50/90 ring-2 ring-sky-200",
-    cardIdle: "border-slate-200 bg-white hover:border-sky-200 hover:bg-sky-50/40",
-    iconBg: "bg-sky-100 text-sky-700",
+    cardActive: "border-2 border-[#0D1B3E] bg-[#E0F2FE] shadow-[4px_4px_0px_#0D1B3E]",
+    cardIdle: "border-2 border-[#0D1B3E] bg-[#FFFDF5] hover:bg-[#E0F2FE]/60",
+    iconBg: "bg-[#E0F2FE] text-[#0D1B3E] border-2 border-[#0D1B3E]",
   },
   {
     key: "reading",
     label: "Reading Lab",
     subtitle: "Passage & document analysis",
     icon: FileText,
-    cardActive: "border-emerald-400 bg-emerald-50/90 ring-2 ring-emerald-200",
-    cardIdle: "border-slate-200 bg-white hover:border-emerald-200 hover:bg-emerald-50/40",
-    iconBg: "bg-emerald-100 text-emerald-700",
+    cardActive: "border-2 border-[#0D1B3E] bg-[#D1FAE5] shadow-[4px_4px_0px_#0D1B3E]",
+    cardIdle: "border-2 border-[#0D1B3E] bg-[#FFFDF5] hover:bg-[#D1FAE5]/60",
+    iconBg: "bg-[#D1FAE5] text-[#0D1B3E] border-2 border-[#0D1B3E]",
   },
   {
     key: "writing",
     label: "Writing Lab",
     subtitle: "Essay drafting & file upload",
     icon: PenTool,
-    cardActive: "border-amber-400 bg-amber-50/90 ring-2 ring-amber-200",
-    cardIdle: "border-slate-200 bg-white hover:border-amber-200 hover:bg-amber-50/40",
-    iconBg: "bg-amber-100 text-amber-700",
+    cardActive: "border-2 border-[#0D1B3E] bg-[#FEF3C7] shadow-[4px_4px_0px_#0D1B3E]",
+    cardIdle: "border-2 border-[#0D1B3E] bg-[#FFFDF5] hover:bg-[#FEF3C7]/60",
+    iconBg: "bg-[#FEF3C7] text-[#0D1B3E] border-2 border-[#0D1B3E]",
   },
   {
     key: "speaking",
     label: "Speaking Lab",
     subtitle: "AI Speaking Agent & notes",
     icon: Mic,
-    cardActive: "border-violet-400 bg-violet-50/90 ring-2 ring-violet-200",
-    cardIdle: "border-slate-200 bg-white hover:border-violet-200 hover:bg-violet-50/40",
-    iconBg: "bg-violet-100 text-violet-700",
+    cardActive: "border-2 border-[#0D1B3E] bg-[#EDE9FE] shadow-[4px_4px_0px_#0D1B3E]",
+    cardIdle: "border-2 border-[#0D1B3E] bg-[#FFFDF5] hover:bg-[#EDE9FE]/60",
+    iconBg: "bg-[#EDE9FE] text-[#0D1B3E] border-2 border-[#0D1B3E]",
   },
 ];
 
@@ -465,26 +465,26 @@ export default function StudentAssignmentsStudioPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50/70 text-slate-900">
+    <div className="min-h-screen w-full overflow-x-hidden bg-[#FFFBEB] text-[#0D1B3E]">
       {/* 1. Top Studio Bar */}
-      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
-        <div className="mx-auto max-w-[1440px] px-4 py-3.5 sm:px-6">
+      <header className="sticky top-0 z-20 w-full border-b-2 border-[#0D1B3E] bg-[#FFFDF5]">
+        <div className="w-full px-3 py-3.5 sm:px-6">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-2 border-[#0D1B3E] bg-[#F59E0B] text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]">
                 <ClipboardCheck className="h-5 w-5" />
               </div>
               <div>
-                <h1 className="text-base font-bold tracking-tight text-slate-900 sm:text-lg">
+                <h1 className="text-base font-extrabold tracking-tight text-[#0D1B3E] sm:text-lg">
                   LSRW Practice Studio
                 </h1>
-                <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                  <span className="inline-flex items-center gap-1 font-medium text-slate-700">
-                    <GraduationCap className="h-3.5 w-3.5 text-indigo-600" />
+                <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[#0D1B3E]/80">
+                  <span className="inline-flex items-center gap-1 font-semibold text-[#0D1B3E]">
+                    <GraduationCap className="h-3.5 w-3.5 text-[#0D1B3E]" />
                     {meta.courseName}
                   </span>
                   <span>•</span>
-                  <span className="inline-flex items-center gap-1 rounded bg-indigo-50 px-2 py-0.5 font-semibold text-indigo-700">
+                  <span className="inline-flex items-center gap-1 rounded-md border border-[#0D1B3E] bg-[#EDE9FE] px-2 py-0.5 font-bold text-[#0D1B3E]">
                     <Layers className="h-3 w-3" />
                     Level {meta.level}
                   </span>
@@ -494,18 +494,18 @@ export default function StudentAssignmentsStudioPage() {
 
             {/* Session Completion Progress */}
             {activeSession && (
-              <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2">
+              <div className="flex items-center gap-3 rounded-xl border-2 border-[#0D1B3E] bg-[#FEF9E7] px-3.5 py-2 shadow-[2px_2px_0px_#0D1B3E]">
                 <div className="text-right">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#0D1B3E]/70">
                     Session {activeSession.sessionNumber} Progress
                   </p>
-                  <p className="text-xs font-bold text-slate-900">
+                  <p className="text-xs font-extrabold text-[#0D1B3E]">
                     {completedLabsCount}/4 Labs Completed
                   </p>
                 </div>
-                <div className="h-2 w-24 overflow-hidden rounded-full bg-slate-200">
+                <div className="h-2.5 w-24 overflow-hidden rounded-full border border-[#0D1B3E] bg-[#FFFDF5]">
                   <div
-                    className="h-full rounded-full bg-emerald-500 transition-all duration-300"
+                    className="h-full rounded-full bg-[#D1FAE5] transition-all duration-300"
                     style={{ width: `${(completedLabsCount / 4) * 100}%` }}
                   />
                 </div>
@@ -530,16 +530,16 @@ export default function StudentAssignmentsStudioPage() {
                         setToast(null);
                       }
                     }}
-                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                    className={`inline-flex h-9 sm:h-10 shrink-0 items-center gap-1.5 rounded-full border-2 border-[#0D1B3E] px-3 py-1 text-[11px] sm:text-xs font-bold transition-colors ${
                       !unlocked
-                        ? "cursor-not-allowed border border-slate-200 bg-slate-100 text-slate-400"
+                        ? "cursor-not-allowed bg-[#FEF9E7] text-[#0D1B3E]/40 opacity-60"
                         : isSelected
-                        ? "bg-slate-900 text-white shadow-sm"
-                        : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
+                        ? "bg-[#F59E0B] text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]"
+                        : "bg-[#FFFDF5] text-[#0D1B3E] hover:bg-[#FEF3C7]"
                     }`}
                   >
                     {unlocked ? (
-                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+                      <CheckCircle2 className="h-3.5 w-3.5 text-[#0D1B3E]" />
                     ) : (
                       <Lock className="h-3.5 w-3.5" />
                     )}
@@ -553,37 +553,37 @@ export default function StudentAssignmentsStudioPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6">
+      <main className="w-full px-3 py-6 sm:px-6">
         {toast && (
           <div
-            className={`mb-5 flex items-center gap-2 rounded-xl border px-4 py-3 text-sm font-medium ${
+            className={`mb-5 flex items-center gap-2 rounded-xl border-2 border-[#0D1B3E] px-4 py-3 text-sm font-bold shadow-[3px_3px_0px_#0D1B3E] ${
               toast.type === "success"
-                ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                : "border-red-200 bg-red-50 text-red-800"
+                ? "bg-[#D1FAE5] text-[#0D1B3E]"
+                : "bg-[#FCE7F3] text-[#0D1B3E]"
             }`}
           >
             {toast.type === "success" ? (
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-[#0D1B3E]" />
             ) : (
-              <AlertCircle className="h-4 w-4 shrink-0 text-red-600" />
+              <AlertCircle className="h-4 w-4 shrink-0 text-[#0D1B3E]" />
             )}
             <span>{toast.message}</span>
           </div>
         )}
 
         {loading && (
-          <div className="flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white p-16 text-sm text-slate-600">
-            <Loader2 className="h-5 w-5 animate-spin text-indigo-600" />
+          <div className="flex items-center justify-center gap-2 rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-16 text-sm font-bold text-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E]">
+            <Loader2 className="h-5 w-5 animate-spin text-[#0D1B3E]" />
             <span>Loading LSRW Practice Studio...</span>
           </div>
         )}
 
         {!loading && error && (
-          <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">
-            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+          <div className="flex items-start gap-3 rounded-2xl border-2 border-[#0D1B3E] bg-[#FEF3C7] p-5 text-sm text-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E]">
+            <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-[#0D1B3E]" />
             <div>
-              <p className="font-semibold">Could not load assignments</p>
-              <p className="mt-0.5 text-amber-800">{error}</p>
+              <p className="font-extrabold">Could not load assignments</p>
+              <p className="mt-0.5 font-medium text-[#0D1B3E]/85">{error}</p>
             </div>
           </div>
         )}
@@ -600,7 +600,7 @@ export default function StudentAssignmentsStudioPage() {
                     key={key}
                     type="button"
                     onClick={() => setActiveLab(key)}
-                    className={`flex items-start justify-between rounded-2xl border p-4 text-left transition-all ${
+                    className={`flex min-h-[44px] items-start justify-between rounded-2xl p-4 text-left transition-all ${
                       isActive ? cardActive : cardIdle
                     }`}
                   >
@@ -611,15 +611,15 @@ export default function StudentAssignmentsStudioPage() {
                         <Icon className="h-5 w-5" />
                       </div>
                       <div>
-                        <p className="text-sm font-bold text-slate-900">{label}</p>
-                        <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>
+                        <p className="text-sm font-extrabold text-[#0D1B3E]">{label}</p>
+                        <p className="mt-0.5 text-xs font-medium text-[#0D1B3E]/75">{subtitle}</p>
                       </div>
                     </div>
                     <span
-                      className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                      className={`inline-flex shrink-0 items-center gap-1 rounded-full border border-[#0D1B3E] px-2.5 py-0.5 text-[11px] font-bold ${
                         isDone
-                          ? "bg-emerald-100 text-emerald-800"
-                          : "bg-slate-100 text-slate-600"
+                          ? "bg-[#D1FAE5] text-[#0D1B3E]"
+                          : "bg-[#FEF9E7] text-[#0D1B3E]"
                       }`}
                     >
                       {isDone ? (
@@ -644,13 +644,13 @@ export default function StudentAssignmentsStudioPage() {
               {/* Left Pane: Prompt & View-Only Media */}
               <section
                 aria-label="Lab Prompt and Materials"
-                className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-6 lg:p-6"
+                className="space-y-4 rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-5 shadow-[4px_4px_0px_#0D1B3E] lg:col-span-6 lg:p-6"
               >
-                <div className="border-b border-slate-100 pb-3">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                <div className="border-b-2 border-[#0D1B3E]/15 pb-3">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#0D1B3E]/70">
                     Session {activeSession.sessionNumber} • {activeLab} Prompt
                   </p>
-                  <h2 className="mt-0.5 text-lg font-bold capitalize text-slate-900">
+                  <h2 className="mt-0.5 text-lg font-extrabold capitalize text-[#0D1B3E]">
                     {activeLab} Lab Materials
                   </h2>
                 </div>
@@ -671,22 +671,22 @@ export default function StudentAssignmentsStudioPage() {
                       return (
                         <div
                           key={item.id}
-                          className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4"
+                          className="space-y-3 rounded-xl border border-[#0D1B3E]/20 bg-[#FEF9E7] p-4"
                         >
                           {item.title && (
-                            <h3 className="text-sm font-bold text-slate-900">{item.title}</h3>
+                            <h3 className="text-sm font-extrabold text-[#0D1B3E]">{item.title}</h3>
                           )}
                           {(item.instructions || item.description) && (
                             <div
-                              className="prose prose-sm max-w-none text-slate-700 [&_strong]:font-bold [&_strong]:text-slate-900 [&_ul]:list-disc [&_ul]:pl-5"
+                              className="prose prose-sm max-w-none text-[#0D1B3E]/90 [&_strong]:font-bold [&_strong]:text-[#0D1B3E] [&_ul]:list-disc [&_ul]:pl-5"
                               dangerouslySetInnerHTML={{
                                 __html: item.instructions || item.description || "",
                               }}
                             />
                           )}
                           {item.speakingPrompt && (
-                            <div className="rounded-lg border border-violet-200 bg-violet-50/70 p-3 text-sm text-violet-950">
-                              <span className="font-semibold">Speaking Prompt: </span>
+                            <div className="rounded-lg border border-[#0D1B3E] bg-[#EDE9FE] p-3 text-sm font-medium text-[#0D1B3E]">
+                              <span className="font-extrabold">Speaking Prompt: </span>
                               {item.speakingPrompt}
                             </div>
                           )}
@@ -730,7 +730,7 @@ export default function StudentAssignmentsStudioPage() {
                           {url && (
                             <div className="pt-1">
                               {isAudio ? (
-                                <div className="rounded-xl border border-sky-200 bg-sky-50/60 p-3">
+                                <div className="rounded-xl border border-[#0D1B3E] bg-[#E0F2FE] p-3">
                                   <audio
                                     controls
                                     controlsList="nodownload"
@@ -745,14 +745,14 @@ export default function StudentAssignmentsStudioPage() {
                                   alt={item.title || "Lab visual"}
                                   draggable={false}
                                   onContextMenu={(e) => e.preventDefault()}
-                                  className="max-h-80 rounded-lg border border-slate-200 object-cover select-none"
+                                  className="max-h-80 rounded-lg border-2 border-[#0D1B3E] object-cover select-none"
                                 />
                               ) : (
                                 <iframe
                                   src={`${url}${url.includes("#") ? "&" : "#"}toolbar=0&navpanes=0`}
                                   title={item.title || "Lab Document"}
                                   onContextMenu={(e) => e.preventDefault()}
-                                  className="h-80 w-full rounded-xl border border-slate-200 bg-white"
+                                  className="h-80 w-full rounded-xl border-2 border-[#0D1B3E] bg-[#FFFDF5]"
                                 />
                               )}
                             </div>
@@ -762,7 +762,7 @@ export default function StudentAssignmentsStudioPage() {
                     })}
                   </div>
                 ) : (
-                  <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-8 text-center text-sm text-slate-500">
+                  <div className="rounded-xl border-2 border-dashed border-[#0D1B3E]/40 bg-[#FEF9E7] p-8 text-center text-sm font-medium text-[#0D1B3E]/75">
                     No LSRW assessments available yet. Complete a live class or check back after your Academic Manager publishes session tasks.
                   </div>
                 )}
@@ -771,14 +771,14 @@ export default function StudentAssignmentsStudioPage() {
               {/* Right Pane: Clean Answer / Submission Workspace */}
               <section
                 aria-label="Answer and Submission Workspace"
-                className="flex flex-col justify-between space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-6 lg:p-6"
+                className="flex flex-col justify-between space-y-5 rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-5 shadow-[4px_4px_0px_#0D1B3E] lg:col-span-6 lg:p-6"
               >
                 <div className="space-y-4">
-                  <div className="border-b border-slate-100 pb-3">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  <div className="border-b-2 border-[#0D1B3E]/15 pb-3">
+                    <p className="text-xs font-bold uppercase tracking-wider text-[#0D1B3E]/70">
                       Your Workspace
                     </p>
-                    <h2 className="mt-0.5 text-lg font-bold text-slate-900">
+                    <h2 className="mt-0.5 text-lg font-extrabold text-[#0D1B3E]">
                       {activeLab === "listening"
                         ? "Summary & Listening Response"
                         : activeLab === "reading"
@@ -791,19 +791,19 @@ export default function StudentAssignmentsStudioPage() {
 
                   {/* Speaking Lab: 1-on-1 AI Speaking Coach Launch Card */}
                   {activeLab === "speaking" && (
-                    <div className="rounded-2xl border border-rose-200 bg-gradient-to-br from-rose-50/80 via-white to-red-50/60 p-5 shadow-xs">
+                    <div className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FCE7F3] p-5 shadow-[3px_3px_0px_#0D1B3E]">
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <div>
-                          <h3 className="text-sm font-extrabold text-rose-950">
+                          <h3 className="text-sm font-extrabold text-[#0D1B3E]">
                             1-on-1 AI Speaking Coach
                           </h3>
-                          <p className="mt-0.5 text-xs text-rose-800/90">
+                          <p className="mt-0.5 text-xs font-medium text-[#0D1B3E]/85">
                             Talk live with your personal AI language coach — practice real-time 1-on-1 conversation, fluency, and confidence.
                           </p>
                         </div>
                         <Link
                           href="/speaking-practice"
-                          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition-colors hover:bg-rose-700"
+                          className="inline-flex h-10 sm:h-11 w-full sm:w-auto shrink-0 items-center justify-center gap-2 rounded-xl border-2 border-[#0D1B3E] bg-[#F59E0B] px-4 py-2 text-xs sm:text-sm font-extrabold text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] sm:shadow-[3px_3px_0px_#0D1B3E] transition-colors hover:bg-[#D97706]"
                         >
                           <Sparkles className="h-4 w-4" />
                           Start 1-on-1 AI Coach Session →
@@ -854,13 +854,13 @@ export default function StudentAssignmentsStudioPage() {
                     ).length;
 
                     return (
-                      <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                      <div className="space-y-3 rounded-xl border border-[#0D1B3E]/25 bg-[#FEF9E7] p-4">
                         <div className="flex items-center justify-between">
-                          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                          <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#0D1B3E]">
                             Assessment Questions ({allQuestions.length})
                           </h3>
                           {mcqQuestions.length > 0 && answeredMcqCount > 0 && (
-                            <span className="rounded-full bg-indigo-100 px-2.5 py-0.5 text-xs font-bold text-indigo-700">
+                            <span className="rounded-full border border-[#0D1B3E] bg-[#EDE9FE] px-2.5 py-0.5 text-xs font-bold text-[#0D1B3E]">
                               MCQ Score: {correctMcqCount} / {mcqQuestions.length}
                             </span>
                           )}
@@ -873,8 +873,8 @@ export default function StudentAssignmentsStudioPage() {
                               const isAnswered = chosen !== undefined;
                               const isCorrect = isAnswered && chosen === q.correctIndex;
                               return (
-                                <div key={q.id || qIdx} className="space-y-2 rounded-lg border border-slate-200 bg-white p-3">
-                                  <p className="text-sm font-semibold text-slate-900">
+                                <div key={q.id || qIdx} className="space-y-2 rounded-lg border border-[#0D1B3E]/20 bg-[#FFFDF5] p-3">
+                                  <p className="text-sm font-bold text-[#0D1B3E]">
                                     {qIdx + 1}. {q.prompt}
                                   </p>
                                   <div className="space-y-1.5">
@@ -893,19 +893,19 @@ export default function StudentAssignmentsStudioPage() {
                                               [labKey]: { ...(prev[labKey] ?? {}), [mcqIdx]: optIdx },
                                             }))
                                           }
-                                          className={`flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left text-xs font-medium transition ${
+                                          className={`flex min-h-[44px] w-full items-center justify-between rounded-lg border-2 px-3 py-2 text-left text-xs font-bold transition ${
                                             showCorrect
-                                              ? "border-emerald-400 bg-emerald-50 text-emerald-900"
+                                              ? "border-[#0D1B3E] bg-[#D1FAE5] text-[#0D1B3E]"
                                               : showWrong
-                                              ? "border-rose-400 bg-rose-50 text-rose-900"
+                                              ? "border-[#0D1B3E] bg-[#FCE7F3] text-[#0D1B3E]"
                                               : isSelected
-                                              ? "border-indigo-400 bg-indigo-50 text-indigo-900"
-                                              : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                                              ? "border-[#0D1B3E] bg-[#E0F2FE] text-[#0D1B3E]"
+                                              : "border-[#0D1B3E]/25 bg-[#FFFDF5] text-[#0D1B3E] hover:bg-[#FEF3C7]"
                                           }`}
                                         >
                                           <span>{opt}</span>
-                                          {showCorrect && <CheckCircle2 className="h-4 w-4 text-emerald-600" />}
-                                          {showWrong && <AlertCircle className="h-4 w-4 text-rose-600" />}
+                                          {showCorrect && <CheckCircle2 className="h-4 w-4 text-[#0D1B3E]" />}
+                                          {showWrong && <AlertCircle className="h-4 w-4 text-[#0D1B3E]" />}
                                         </button>
                                       );
                                     })}
@@ -914,11 +914,11 @@ export default function StudentAssignmentsStudioPage() {
                               );
                             }
                             return (
-                              <div key={q.id || qIdx} className="rounded-lg border border-amber-200 bg-amber-50/60 p-3">
-                                <p className="text-xs font-bold uppercase tracking-wider text-amber-800">
+                              <div key={q.id || qIdx} className="rounded-lg border border-[#0D1B3E] bg-[#FEF3C7] p-3">
+                                <p className="text-xs font-extrabold uppercase tracking-wider text-[#0D1B3E]">
                                   Written Prompt {qIdx + 1}
                                 </p>
-                                <p className="mt-1 text-sm font-medium text-slate-900">{q.prompt}</p>
+                                <p className="mt-1 text-sm font-semibold text-[#0D1B3E]">{q.prompt}</p>
                               </div>
                             );
                           })}
@@ -960,7 +960,7 @@ export default function StudentAssignmentsStudioPage() {
                           ? "Write your essay or response here..."
                           : `Enter your ${activeLab} response here...`
                       }
-                      className="mt-2 w-full rounded-xl border border-slate-300 bg-white p-3.5 text-sm leading-relaxed text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                      className="mt-2 w-full rounded-xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-3.5 text-sm leading-relaxed text-[#0D1B3E] placeholder:text-[#0D1B3E]/45 focus:border-[#0D1B3E] focus:outline-none focus:ring-2 focus:ring-[#F59E0B]/40"
                     />
                     {activeLab === "writing" && (
                       <VirtualLanguageKeyboard
@@ -991,14 +991,14 @@ export default function StudentAssignmentsStudioPage() {
                           const file = e.dataTransfer.files?.[0];
                           if (file) uploadFile(file, activeLab);
                         }}
-                        className="flex flex-1 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/70 p-4 text-center transition-colors hover:border-indigo-400 hover:bg-indigo-50/30"
+                        className="flex min-h-[44px] flex-1 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-[#0D1B3E] bg-[#FEF9E7] p-4 text-center transition-colors hover:bg-[#E0F2FE]"
                       >
                         {uploadingKey === labKey ? (
-                          <Loader2 className="h-5 w-5 animate-spin text-indigo-600" />
+                          <Loader2 className="h-5 w-5 animate-spin text-[#0D1B3E]" />
                         ) : (
-                          <Upload className="h-5 w-5 text-indigo-600" />
+                          <Upload className="h-5 w-5 text-[#0D1B3E]" />
                         )}
-                        <span className="text-xs font-semibold text-slate-700">
+                        <span className="text-xs font-bold text-[#0D1B3E]">
                           {uploadingKey === labKey
                             ? "Uploading..."
                             : "Drag & drop or click to upload Answer File"}
@@ -1012,9 +1012,9 @@ export default function StudentAssignmentsStudioPage() {
                       </label>
 
                       {activeLab === "writing" && (
-                        <label className="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-amber-300 bg-amber-50/60 px-5 py-4 text-center transition-colors hover:border-amber-400 hover:bg-amber-50">
-                          <Camera className="h-5 w-5 text-amber-700" />
-                          <span className="text-xs font-semibold text-amber-900">
+                        <label className="flex min-h-[44px] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-[#0D1B3E] bg-[#FEF3C7] px-5 py-4 text-center transition-colors hover:bg-[#F59E0B]/30">
+                          <Camera className="h-5 w-5 text-[#0D1B3E]" />
+                          <span className="text-xs font-bold text-[#0D1B3E]">
                             Take Photo (Camera)
                           </span>
                           <input
@@ -1047,15 +1047,15 @@ export default function StudentAssignmentsStudioPage() {
                 </div>
 
                 {/* Submit Button */}
-                <div className="flex items-center justify-end border-t border-slate-100 pt-4">
+                <div className="flex items-center justify-end border-t-2 border-[#0D1B3E]/15 pt-4">
                   <button
                     type="button"
                     disabled={submittingKey === labKey || !!submittedKeys[labKey]}
                     onClick={() => handleSubmitLab(activeLab)}
-                    className={`inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition-colors ${
+                    className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl border-2 border-[#0D1B3E] px-5 py-2.5 text-sm font-extrabold transition-colors ${
                       submittedKeys[labKey]
-                        ? "bg-emerald-600 text-white opacity-80 cursor-not-allowed"
-                        : "bg-slate-900 text-white hover:bg-slate-800 disabled:opacity-60 cursor-pointer"
+                        ? "cursor-not-allowed bg-[#D1FAE5] text-[#0D1B3E] opacity-85"
+                        : "cursor-pointer bg-[#F59E0B] text-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] hover:bg-[#D97706] disabled:opacity-60"
                     }`}
                   >
                     {submittingKey === labKey ? (

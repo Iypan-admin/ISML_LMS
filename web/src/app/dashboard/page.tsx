@@ -36,6 +36,7 @@ const currentStudent = {
   batchName: '',
 };
 import { fastFetch } from '@/lib/fastCache';
+import { DefaultAvatar } from '@/components/common/DefaultAvatar';
 import AttendancePage from '../attendance/page';
 
 export default function DashboardPage() {
@@ -43,6 +44,7 @@ export default function DashboardPage() {
     id: currentStudent.id || 'AMER-2026-001',
     name: currentStudent.name,
     avatarUrl: currentStudent.avatarUrl,
+    gender: '',
     collegeName: currentStudent.collegeName,
     currentLevel: currentStudent.subLevel,
     courseName: currentStudent.enrolledCourse,
@@ -115,10 +117,24 @@ export default function DashboardPage() {
             batchName: currentUser.batchName || prev.batchName,
             currentLevel: currentUser.currentLevel || currentUser.subLevel || prev.currentLevel,
             avatarUrl: currentUser.avatarUrl || prev.avatarUrl,
+            gender: currentUser.gender || prev.gender,
           }));
         }
         if (currentUser?.role === 'STUDENT' || (!currentUser?.role && currentUser?.rollNo)) {
           studentIdentifier = currentUser.rollNo || currentUser.studentId || currentUser.id || 'AMER-2026-001';
+        }
+      }
+      const retailCacheRaw = localStorage.getItem('isml_retail_profile_cache');
+      if (retailCacheRaw) {
+        const retailCache = JSON.parse(retailCacheRaw);
+        const cachedAvatar = retailCache?.avatarUrl || retailCache?.profile?.avatarUrl;
+        const cachedGender = retailCache?.gender || retailCache?.profile?.gender;
+        if (cachedAvatar || cachedGender) {
+          setStudentInfo((prev) => ({
+            ...prev,
+            avatarUrl: cachedAvatar || prev.avatarUrl,
+            gender: cachedGender || prev.gender,
+          }));
         }
       }
     } catch { }
@@ -148,6 +164,15 @@ export default function DashboardPage() {
           parentName: data.parentName || prev.parentName,
           parentPhone: data.parentPhone || prev.parentPhone,
         }));
+        const retailAvatar = data.avatarUrl || data.profile?.avatarUrl;
+        const retailGender = data.gender || data.profile?.gender;
+        if (retailAvatar || retailGender) {
+          setStudentInfo((prev) => ({
+            ...prev,
+            avatarUrl: retailAvatar || prev.avatarUrl,
+            gender: retailGender || prev.gender,
+          }));
+        }
       }
     }, { cache: 'no-store' });
 
@@ -163,6 +188,7 @@ export default function DashboardPage() {
           batchName: profile.batchName || prev.batchName,
           currentLevel: profile.currentLevel || profile.subLevel || prev.currentLevel,
           avatarUrl: profile.avatarUrl || prev.avatarUrl,
+          gender: profile.gender || prev.gender,
         }));
       }
     });
@@ -351,22 +377,35 @@ export default function DashboardPage() {
   const activeBatchLabel = liveSession?.batchName || activeBatch?.name || studentInfo.batchName;
 
   return (
-    <div className="-m-4 sm:-m-6 min-h-[calc(100dvh-4rem)] bg-slate-50/70 text-slate-900 px-3 sm:px-6 py-4 sm:py-5 pb-24 font-sans">
+    <div className="-m-4 sm:-m-6 min-h-[calc(100dvh-4rem)] bg-[#FFFBEB] text-[#0D1B3E] px-3 sm:px-6 py-4 sm:py-5 pb-24 font-sans overflow-x-hidden">
       <div className="w-full max-w-7xl mx-auto space-y-5">
-        {/* ─── 2. COMPACT ROYAL-NAVY HERO BANNER ─── */}
-        <div className="rounded-2xl bg-gradient-to-r from-[#071730] via-[#0B2447] to-[#0044AA] text-white px-4 py-4 sm:px-6 sm:py-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
-          <div className="min-w-0 space-y-1">
-            <h1 className="text-lg sm:text-xl font-black tracking-tight text-white truncate">
-              {timeGreeting}, {displayName}
-            </h1>
-            <p className="text-xs text-blue-100/80 leading-relaxed">
-              {studentInfo.collegeName ? `${studentInfo.collegeName} • ` : ''}Your daily hub for lessons, LSRW practice, live classes, and tutor support.
-            </p>
+        {/* ─── 2. NEO-BRUTALIST PASTEL HERO BANNER ─── */}
+        <div className="rounded-2xl bg-[#FEF3C7] border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] text-[#0D1B3E] px-4 py-4 sm:px-6 sm:py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+            <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full border-2 border-[#0D1B3E] bg-[#FFFDF5] overflow-hidden shrink-0 shadow-[2px_2px_0px_#0D1B3E]">
+              {studentInfo.avatarUrl && studentInfo.avatarUrl !== '/logo.png' ? (
+                <img
+                  src={studentInfo.avatarUrl}
+                  alt={displayName}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <DefaultAvatar gender={studentInfo.gender} className="w-full h-full" />
+              )}
+            </div>
+            <div className="min-w-0 space-y-1">
+              <h1 className="text-lg sm:text-xl font-black tracking-tight text-[#0D1B3E] truncate">
+                {timeGreeting}, {displayName}
+              </h1>
+              <p className="text-xs font-medium text-[#0D1B3E]/80 leading-relaxed">
+                {studentInfo.collegeName ? `${studentInfo.collegeName} • ` : ''}Your daily hub for lessons, LSRW practice, live classes, and tutor support.
+              </p>
+            </div>
           </div>
 
           <Link
             href={isClassLive ? '/live-classes' : '/student/curriculum'}
-            className="w-full sm:w-auto shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#F4003B] hover:bg-[#D90035] text-white text-xs font-bold shadow-sm transition active:scale-[0.98]"
+            className="min-h-[44px] w-full sm:w-auto shrink-0 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] text-xs font-bold border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] active:translate-x-[1px] active:translate-y-[1px] transition"
           >
             <BookOpen className="w-4 h-4" />
             <span>{isClassLive ? 'Join Live Class →' : 'Continue Learning →'}</span>
@@ -375,22 +414,22 @@ export default function DashboardPage() {
 
         {/* ─── RETAIL: 1ST FREE CLASS / RAZORPAY FEE UNLOCK BANNER ─── */}
         {retailStatus.isRetail && retailStatus.completedFreeClass && !retailStatus.feePaid && (
-          <div className="bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-white p-4 sm:p-5 rounded-2xl shadow-md border border-amber-300/60 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+          <div className="bg-[#FCE7F3] text-[#0D1B3E] p-4 sm:p-5 rounded-2xl border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
             <div className="space-y-1 min-w-0 flex-1">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-white/20 text-white uppercase tracking-wider flex items-center gap-1">
+                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-[#FEF3C7] text-[#0D1B3E] border border-[#0D1B3E] uppercase tracking-wider flex items-center gap-1">
                   <Gift className="w-3 h-3" />
                   <span>1st Free Class Completed</span>
                 </span>
-                <span className="text-xs font-bold text-amber-100">Unlock Full Course Access</span>
+                <span className="text-xs font-bold text-[#0D1B3E]/80">Unlock Full Course Access</span>
               </div>
-              <h2 className="text-sm sm:text-base font-extrabold text-white">
+              <h2 className="text-sm sm:text-base font-extrabold text-[#0D1B3E]">
                 Ready to continue? Pay your course fee to unlock all live classes, recordings &amp; certificates.
               </h2>
             </div>
             <Link
               href="/student/fees"
-              className="w-full md:w-auto justify-center px-5 py-2.5 rounded-xl bg-white text-orange-600 hover:bg-amber-50 text-xs font-black uppercase tracking-wider flex items-center gap-2 shadow-lg transition shrink-0"
+              className="min-h-[44px] w-full md:w-auto justify-center px-5 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] active:translate-x-[1px] active:translate-y-[1px] text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition shrink-0"
             >
               <CreditCard className="w-4 h-4" />
               <span>Pay Course Fee</span>
@@ -401,36 +440,36 @@ export default function DashboardPage() {
 
         {/* ─── RETAIL: PROFILE COMPLETION CARD ─── */}
         {retailStatus.isRetail && retailStatus.profileCompletion < 100 && (
-          <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="bg-[#E0F2FE] rounded-2xl border-2 border-[#0D1B3E] p-4 sm:p-5 shadow-[4px_4px_0px_#0D1B3E] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div className="space-y-2 flex-1 w-full">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-xl bg-blue-50 text-[#0052CC] flex items-center justify-center shrink-0">
+                  <div className="w-8 h-8 rounded-xl bg-[#FFFDF5] border-2 border-[#0D1B3E] text-[#0D1B3E] flex items-center justify-center shrink-0">
                     <User className="w-4 h-4" />
                   </div>
                   <div>
-                    <h3 className="text-sm font-extrabold text-slate-900">
+                    <h3 className="text-sm font-extrabold text-[#0D1B3E]">
                       Profile Completion ({retailStatus.profileCompletion}%)
                     </h3>
-                    <p className="text-[11px] text-slate-500 font-medium">
+                    <p className="text-[11px] text-[#0D1B3E]/75 font-medium">
                       Add your personal details, parent details, and phone number to complete your student profile.
                     </p>
                   </div>
                 </div>
-                <span className="text-xs font-black text-[#0052CC] tabular-nums shrink-0">
+                <span className="text-xs font-black text-[#0D1B3E] tabular-nums shrink-0">
                   {retailStatus.profileCompletion}%
                 </span>
               </div>
-              <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
+              <div className="w-full h-2.5 rounded-full bg-[#FFFDF5] border border-[#0D1B3E] overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-[#0052CC] to-cyan-500 transition-all duration-300"
+                  className="h-full rounded-full bg-[#F59E0B] transition-all duration-300"
                   style={{ width: `${Math.min(100, Math.max(0, retailStatus.profileCompletion))}%` }}
                 />
               </div>
             </div>
             <Link
               href="/student/complete-profile"
-              className="w-full sm:w-auto shrink-0 px-4 py-2.5 rounded-xl bg-[#0052CC] hover:bg-[#0041A8] text-white text-xs font-bold shadow-xs transition text-center"
+              className="min-h-[44px] inline-flex items-center justify-center w-full sm:w-auto shrink-0 px-4 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] active:translate-x-[1px] active:translate-y-[1px] text-xs font-bold transition text-center"
             >
               Complete Profile
             </Link>
@@ -439,21 +478,21 @@ export default function DashboardPage() {
 
         {/* ─── 3. LIVE NOW BANNER (Responsive) ─── */}
         {isClassLive && (liveSession || activeBatch) && (
-          <div className="bg-gradient-to-r from-[#071730] via-[#0B2447] to-[#1E3A8A] text-white p-4 sm:p-5 rounded-2xl shadow-md border border-blue-900/60 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+          <div className="bg-[#D1FAE5] text-[#0D1B3E] p-4 sm:p-5 rounded-2xl border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
             <div className="space-y-1.5 min-w-0 flex-1">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-rose-600 text-white uppercase tracking-wider animate-pulse flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-white" />
+                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-[#0D1B3E] text-white uppercase tracking-wider animate-pulse flex items-center gap-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#F59E0B]" />
                   <span>LIVE NOW</span>
                 </span>
-                <span className="text-xs text-blue-200 font-semibold truncate">
+                <span className="text-xs text-[#0D1B3E]/80 font-bold truncate">
                   {liveSession?.batchName || activeBatch?.name} • {studentInfo.collegeName}
                 </span>
               </div>
-              <h2 className="text-sm sm:text-base font-extrabold text-white truncate">
+              <h2 className="text-sm sm:text-base font-extrabold text-[#0D1B3E] truncate">
                 {liveSession?.courseName || activeBatch?.courseNames?.[0] || activeBatch?.courseName || studentInfo.courseName || 'Course'} — {liveSession?.title || 'Live Interactive Studio'}
               </h2>
-              <div className="flex items-center gap-3 text-[11px] text-blue-200/90 flex-wrap">
+              <div className="flex items-center gap-3 text-[11px] text-[#0D1B3E]/80 font-medium flex-wrap">
                 <span className="flex items-center gap-1">
                   <User className="w-3.5 h-3.5" />
                   <span>{liveSession?.tutorName || activeBatch?.assignedFacultyName || activeBatch?.tutorName || 'Faculty'}</span>
@@ -467,7 +506,7 @@ export default function DashboardPage() {
             </div>
             <Link
               href="/live-classes"
-              className="w-full md:w-auto justify-center px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-black uppercase tracking-wider flex items-center gap-2 shadow-lg shadow-rose-600/30 transition shrink-0"
+              className="min-h-[44px] w-full md:w-auto justify-center px-5 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] active:translate-x-[1px] active:translate-y-[1px] text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition shrink-0"
             >
               <Video className="w-4 h-4" />
               <span>JOIN LIVE CLASS</span>
@@ -480,119 +519,116 @@ export default function DashboardPage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* LEFT 8 COLS: MY PROGRESS + ACTIVITY + COURSES */}
           <div className="lg:col-span-8 space-y-6">
-            {/* MY PROGRESS (Pastel Gamified Tiles) */}
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-extrabold text-slate-800 tracking-tight">My Progress</h2>
-                <span className="text-[11px] font-bold text-slate-400">
-                  {studentInfo.collegeName}
+            {/* TODAY'S STUDY FOCUS (Useful Quick Actions) */}
+            <div className="rounded-2xl bg-[#FFFDF5] border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] overflow-hidden">
+              <div className="px-4 py-3 border-b border-[#0D1B3E]/15 flex items-center justify-between bg-[#FEF9E7]">
+                <h2 className="text-sm font-extrabold text-[#0D1B3E] tracking-tight">Today&apos;s Study Focus</h2>
+                <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-[#FEF3C7] border border-[#0D1B3E] text-[#0D1B3E]">
+                  Quick Start
                 </span>
               </div>
 
-              <div className="grid grid-cols-2 gap-3.5">
-                {/* Tile 1: Overall Progress */}
-                <div className="rounded-3xl bg-amber-50/60 border border-amber-200/60 p-4 flex flex-col justify-between min-h-[140px]">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold text-amber-800/80">Completion</span>
-                    <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 tabular-nums">
-                      {studentInfo.overallProgress}%
-                    </span>
-                  </div>
-                  <div className="my-2">
-                    <div className="text-2xl font-black text-slate-900 tabular-nums">{studentInfo.overallProgress}%</div>
-                    <div className="text-[11px] text-slate-500 font-medium">Course Goal</div>
-                  </div>
-                  <div className="w-full h-2 rounded-full bg-amber-200/60 overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-amber-500 transition-all duration-500"
-                      style={{ width: `${studentInfo.overallProgress}%` }}
-                    />
-                  </div>
-                </div>
-
-                {/* Tile 2: Attendance */}
-                <div className="rounded-3xl bg-emerald-50/60 border border-emerald-200/60 p-4 flex flex-col justify-between min-h-[140px]">
-                  <div className="flex items-center justify-between">
-                    <CalendarCheck className="w-4 h-4 text-emerald-700" />
-                    <span className="text-[10px] font-bold text-emerald-700">Live</span>
-                  </div>
-                  <div>
-                    <div className="text-2xl font-black text-slate-900 tabular-nums">{studentInfo.overallAttendance}%</div>
-                    <div className="text-[11px] text-slate-600 font-medium">Live Attendance</div>
-                  </div>
-                  <div className="w-10 h-10 rounded-full border-4 border-emerald-500/80 border-t-emerald-200 self-end" />
-                </div>
-              </div>
-            </div>
-
-            {/* CORE LEARNING HUB (2x2 mobile / 4-col desktop, no cramped scrollbar) */}
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-extrabold text-slate-800 tracking-tight">Core Learning Hub</h2>
-              </div>
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-[#0D1B3E]/15">
                 <Link
-                  href="/student/curriculum"
-                  className="group rounded-2xl bg-indigo-50/70 hover:bg-indigo-50 active:scale-[0.98] border border-indigo-200/70 p-4 flex flex-col justify-between gap-3 transition-all"
+                  href="/live-classes"
+                  className="p-4 flex items-center justify-between gap-3 bg-[#FEF3C7]/45 hover:bg-[#FEF3C7]/80 transition-colors min-h-[76px]"
                 >
-                  <div className="flex items-center justify-between">
-                    <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-2xs group-hover:scale-105 transition-transform">
-                      <BookOpen className="w-5 h-5" />
+                  <div className="min-w-0">
+                    <div className="text-xs font-extrabold text-[#0D1B3E]">Live Classes &amp; Recordings</div>
+                    <div className="text-[11px] text-[#0D1B3E]/70 font-medium mt-0.5">
+                      Join today&apos;s live session or watch replays
                     </div>
-                    <ArrowRight className="w-4 h-4 text-indigo-600/70 group-hover:translate-x-0.5 transition-transform" />
                   </div>
-                  <div>
-                    <p className="text-xs sm:text-sm font-extrabold text-slate-900 leading-snug">My Curriculum</p>
-                    <p className="text-[11px] text-slate-600 truncate mt-0.5">Lessons & study roadmap</p>
-                  </div>
-                </Link>
-
-                <Link
-                  href="/assignments"
-                  className="group rounded-2xl bg-amber-50/70 hover:bg-amber-50 active:scale-[0.98] border border-amber-200/70 p-4 flex flex-col justify-between gap-3 transition-all"
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shadow-2xs group-hover:scale-105 transition-transform">
-                      <Layers className="w-5 h-5" />
-                    </div>
-                    <ArrowRight className="w-4 h-4 text-amber-600/70 group-hover:translate-x-0.5 transition-transform" />
-                  </div>
-                  <div>
-                    <p className="text-xs sm:text-sm font-extrabold text-slate-900 leading-snug">LSRW Assignments</p>
-                    <p className="text-[11px] text-slate-600 truncate mt-0.5">Daily practice & tasks</p>
-                  </div>
-                </Link>
-
-                <Link
-                  href="/speaking-practice"
-                  className="group rounded-2xl bg-sky-50/70 hover:bg-sky-50 active:scale-[0.98] border border-sky-200/70 p-4 flex flex-col justify-between gap-3 transition-all"
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="w-10 h-10 rounded-xl bg-sky-500 text-white flex items-center justify-center shadow-2xs group-hover:scale-105 transition-transform">
-                      <Mic className="w-5 h-5" />
-                    </div>
-                    <ArrowRight className="w-4 h-4 text-sky-600/70 group-hover:translate-x-0.5 transition-transform" />
-                  </div>
-                  <div>
-                    <p className="text-xs sm:text-sm font-extrabold text-slate-900 leading-snug">AI Speaking Agent</p>
-                    <p className="text-[11px] text-slate-600 truncate mt-0.5">1-on-1 live voice practice</p>
-                  </div>
+                  <span className="shrink-0 px-3 py-1.5 rounded-xl bg-[#F59E0B] border-2 border-[#0D1B3E] text-[#0D1B3E] text-[11px] font-extrabold shadow-[2px_2px_0px_#0D1B3E]">
+                    Open →
+                  </span>
                 </Link>
 
                 <Link
                   href="/doubts"
-                  className="group rounded-2xl bg-rose-50/70 hover:bg-rose-50 active:scale-[0.98] border border-rose-200/70 p-4 flex flex-col justify-between gap-3 transition-all"
+                  className="p-4 flex items-center justify-between gap-3 bg-[#ECFDF5]/70 hover:bg-[#D1FAE5]/80 transition-colors min-h-[76px]"
                 >
-                  <div className="flex items-center justify-between">
-                    <div className="w-10 h-10 rounded-xl bg-rose-500 text-white flex items-center justify-center shadow-2xs group-hover:scale-105 transition-transform">
+                  <div className="min-w-0">
+                    <div className="text-xs font-extrabold text-[#0D1B3E]">24/7 AI Language Tutor</div>
+                    <div className="text-[11px] text-[#0D1B3E]/70 font-medium mt-0.5">
+                      Instant grammar, vocab &amp; exam-prep help
+                    </div>
+                  </div>
+                  <span className="shrink-0 px-3 py-1.5 rounded-xl bg-[#FFFDF5] border-2 border-[#0D1B3E] text-[#0D1B3E] text-[11px] font-extrabold shadow-[2px_2px_0px_#0D1B3E]">
+                    Ask AI →
+                  </span>
+                </Link>
+              </div>
+            </div>
+
+            {/* CORE LEARNING HUB (Unified Section with subtle dividers) */}
+            <div className="rounded-2xl bg-[#FFFDF5] border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] overflow-hidden">
+              <div className="px-4 py-3 border-b border-[#0D1B3E]/15 bg-[#FEF9E7]">
+                <h2 className="text-sm font-extrabold text-[#0D1B3E] tracking-tight">Core Learning Hub</h2>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-[#0D1B3E]/15">
+                <Link
+                  href="/student/curriculum"
+                  className="group min-h-[44px] p-4 flex items-center justify-between gap-3 hover:bg-[#F5F3FF] transition-colors sm:border-b sm:border-[#0D1B3E]/15"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-10 h-10 rounded-xl bg-[#0D1B3E] text-white flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                      <BookOpen className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs sm:text-sm font-extrabold text-[#0D1B3E] leading-snug">My Curriculum</p>
+                      <p className="text-[11px] text-[#0D1B3E]/75 truncate mt-0.5">Lessons &amp; study roadmap</p>
+                    </div>
+                  </div>
+                  <ArrowRight className="w-4 h-4 text-[#0D1B3E] shrink-0 group-hover:translate-x-0.5 transition-transform" />
+                </Link>
+
+                <Link
+                  href="/assignments"
+                  className="group min-h-[44px] p-4 flex items-center justify-between gap-3 hover:bg-[#FEF3C7]/60 transition-colors sm:border-b sm:border-[#0D1B3E]/15"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-10 h-10 rounded-xl bg-[#F59E0B] text-[#0D1B3E] border-2 border-[#0D1B3E] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                      <Layers className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs sm:text-sm font-extrabold text-[#0D1B3E] leading-snug">LSRW Assignments</p>
+                      <p className="text-[11px] text-[#0D1B3E]/75 truncate mt-0.5">Daily practice &amp; tasks</p>
+                    </div>
+                  </div>
+                  <ArrowRight className="w-4 h-4 text-[#0D1B3E] shrink-0 group-hover:translate-x-0.5 transition-transform" />
+                </Link>
+
+                <Link
+                  href="/speaking-practice"
+                  className="group min-h-[44px] p-4 flex items-center justify-between gap-3 hover:bg-[#ECFDF5] transition-colors"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-10 h-10 rounded-xl bg-[#0D1B3E] text-white flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                      <Mic className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs sm:text-sm font-extrabold text-[#0D1B3E] leading-snug">AI Speaking Agent</p>
+                      <p className="text-[11px] text-[#0D1B3E]/75 truncate mt-0.5">1-on-1 live voice practice</p>
+                    </div>
+                  </div>
+                  <ArrowRight className="w-4 h-4 text-[#0D1B3E] shrink-0 group-hover:translate-x-0.5 transition-transform" />
+                </Link>
+
+                <Link
+                  href="/doubts"
+                  className="group min-h-[44px] p-4 flex items-center justify-between gap-3 hover:bg-[#FEF9E7] transition-colors"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-10 h-10 rounded-xl bg-[#0D1B3E] text-white flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
                       <MessageSquare className="w-5 h-5" />
                     </div>
-                    <ArrowRight className="w-4 h-4 text-rose-600/70 group-hover:translate-x-0.5 transition-transform" />
+                    <div className="min-w-0">
+                      <p className="text-xs sm:text-sm font-extrabold text-[#0D1B3E] leading-snug">Doubt Support</p>
+                      <p className="text-[11px] text-[#0D1B3E]/75 truncate mt-0.5">Ask mentors &amp; clear doubts</p>
+                    </div>
                   </div>
-                  <div>
-                    <p className="text-xs sm:text-sm font-extrabold text-slate-900 leading-snug">Doubt Support</p>
-                    <p className="text-[11px] text-slate-600 truncate mt-0.5">Ask mentors & clear doubts</p>
-                  </div>
+                  <ArrowRight className="w-4 h-4 text-[#0D1B3E] shrink-0 group-hover:translate-x-0.5 transition-transform" />
                 </Link>
               </div>
             </div>
@@ -601,10 +637,10 @@ export default function DashboardPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               {/* Courses & Batches */}
               {batchesList.length > 0 && (
-              <div className="rounded-3xl bg-white border border-slate-200/70 p-5 shadow-2xs space-y-4">
+              <div className="rounded-2xl bg-[#FFFDF5] border-2 border-[#0D1B3E] p-5 shadow-[4px_4px_0px_#0D1B3E] space-y-4">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-extrabold text-slate-800">Batches</h3>
-                  <Link href="/learning" className="text-xs font-bold text-indigo-600 hover:underline">
+                  <h3 className="text-sm font-extrabold text-[#0D1B3E]">Batches</h3>
+                  <Link href="/learning" className="text-xs font-bold text-[#0D1B3E] underline decoration-2 underline-offset-2 hover:text-[#D97706]">
                     View all
                   </Link>
                 </div>
@@ -613,25 +649,25 @@ export default function DashboardPage() {
                       <Link
                         key={b.id || idx}
                         href="/learning"
-                        className="flex items-center justify-between p-2.5 rounded-2xl hover:bg-slate-50 transition"
+                        className="min-h-[44px] flex items-center justify-between p-2.5 rounded-xl border border-[#0D1B3E]/15 hover:bg-[#FEF3C7]/60 transition"
                       >
                         <div className="flex items-center gap-3 min-w-0">
-                          <div className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                          <div className="w-9 h-9 rounded-xl bg-[#EDE9FE] border border-[#0D1B3E] text-[#0D1B3E] flex items-center justify-center shrink-0">
                             <BookOpen className="w-4 h-4" />
                           </div>
                           <div className="min-w-0">
-                            <p className="text-xs font-bold text-slate-800 truncate">
+                            <p className="text-xs font-bold text-[#0D1B3E] truncate">
                               {b.courseName || b.name || 'Language Batch'}
                             </p>
-                            <p className="text-[11px] text-slate-400 truncate">
+                            <p className="text-[11px] text-[#0D1B3E]/65 truncate">
                               {b.name} • {b.schedule || b.timing || 'Active'}
                             </p>
                           </div>
                         </div>
                         <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${b.status === 'ACTIVE'
-                            ? 'bg-emerald-50 text-emerald-700'
-                            : 'bg-slate-100 text-slate-600'
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold border border-[#0D1B3E] shrink-0 ${b.status === 'ACTIVE'
+                            ? 'bg-[#D1FAE5] text-[#0D1B3E]'
+                            : 'bg-[#FFFDF7] text-[#0D1B3E]'
                             }`}
                         >
                           {b.status || 'ACTIVE'}
@@ -661,24 +697,24 @@ export default function DashboardPage() {
               const batchTiming = activeBatch?.batchTiming || activeBatch?.schedule || activeBatch?.timing || 'Scheduled';
 
               return (
-                <div className="rounded-3xl bg-white border border-slate-200/70 p-5 shadow-2xs space-y-4">
+                <div className="rounded-2xl bg-[#FFFDF5] border-2 border-[#0D1B3E] p-5 shadow-[4px_4px_0px_#0D1B3E] space-y-4">
                   <div className="flex items-center justify-between gap-2">
                     <div>
-                      <h3 className="text-sm font-extrabold text-slate-800">Scheduled</h3>
-                      <div className="flex items-center gap-1.5 mt-0.5">
+                      <h3 className="text-sm font-extrabold text-[#0D1B3E]">Scheduled</h3>
+                      <div className="flex items-center gap-1.5 mt-1">
                         <button
                           type="button"
                           onClick={() => setCalendarMonthOffset((m) => m - 1)}
-                          className="px-1.5 py-0.5 rounded-md hover:bg-slate-100 text-slate-500 hover:text-slate-800 text-xs font-bold transition cursor-pointer"
+                          className="min-h-[36px] min-w-[36px] px-2 py-1 rounded-lg bg-[#FEF3C7] hover:bg-[#F59E0B] text-[#0D1B3E] border-2 border-[#0D1B3E] text-xs font-black transition cursor-pointer"
                           aria-label="Previous month"
                         >
                           ‹
                         </button>
-                        <p className="text-[11px] font-bold text-slate-600 min-w-[95px] text-center">{monthLabel}</p>
+                        <p className="text-[11px] font-extrabold text-[#0D1B3E] min-w-[95px] text-center">{monthLabel}</p>
                         <button
                           type="button"
                           onClick={() => setCalendarMonthOffset((m) => m + 1)}
-                          className="px-1.5 py-0.5 rounded-md hover:bg-slate-100 text-slate-500 hover:text-slate-800 text-xs font-bold transition cursor-pointer"
+                          className="min-h-[36px] min-w-[36px] px-2 py-1 rounded-lg bg-[#FEF3C7] hover:bg-[#F59E0B] text-[#0D1B3E] border-2 border-[#0D1B3E] text-xs font-black transition cursor-pointer"
                           aria-label="Next month"
                         >
                           ›
@@ -687,13 +723,13 @@ export default function DashboardPage() {
                     </div>
                     <Link
                       href="/live-classes"
-                      className="px-3 py-1 rounded-full bg-indigo-50 hover:bg-indigo-100 text-indigo-600 text-[11px] font-bold transition shrink-0"
+                      className="min-h-[44px] inline-flex items-center px-3.5 py-1.5 rounded-xl bg-[#EDE9FE] hover:bg-[#DDD6FE] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] text-[11px] font-bold transition shrink-0"
                     >
                       View all
                     </Link>
                   </div>
 
-                  <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-bold text-slate-400">
+                  <div className="grid grid-cols-7 gap-1.5 text-center text-[11px] font-extrabold text-[#0D1B3E]/70">
                     {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => (
                       <div key={i} className="py-1">{d}</div>
                     ))}
@@ -753,22 +789,22 @@ export default function DashboardPage() {
                           evType.includes('SESSION'));
 
                       const cellClass = isToday
-                        ? 'bg-indigo-600 text-white font-black shadow-sm ring-2 ring-indigo-200'
+                        ? 'bg-[#0D1B3E] text-white font-black border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#F59E0B]'
                         : isLiveOrUpcoming
-                          ? 'bg-emerald-50 text-emerald-700 font-bold border border-emerald-200/70 hover:bg-emerald-100/80'
+                          ? 'bg-[#D1FAE5] text-[#0D1B3E] font-bold border-2 border-[#0D1B3E] hover:bg-[#A7F3D0]'
                           : isCompletedClass
-                            ? 'bg-rose-50 text-rose-700 font-bold border border-rose-200/70 hover:bg-rose-100/80'
+                            ? 'bg-[#FCE7F3] text-[#0D1B3E] font-bold border-2 border-[#0D1B3E] hover:bg-[#FBCFE8]'
                             : isExam
-                              ? 'bg-amber-50 text-amber-700 font-bold border border-amber-200/70'
-                              : 'bg-white text-slate-600 hover:bg-slate-50';
+                              ? 'bg-[#FEF3C7] text-[#0D1B3E] font-bold border-2 border-[#0D1B3E]'
+                              : 'bg-[#FFFDF7] text-[#0D1B3E] border border-[#0D1B3E]/20 hover:bg-[#E0F2FE]';
 
                       const inner = (
                         <>
                           <span className="tabular-nums">{day}</span>
                           {(isLiveOrUpcoming || isCompletedClass || isExam) && (
                             <span
-                              className={`w-1 h-1 rounded-full mt-0.5 ${
-                                isToday ? 'bg-white' : isLiveOrUpcoming ? 'bg-emerald-500' : isCompletedClass ? 'bg-rose-500' : 'bg-amber-500'
+                              className={`w-1.5 h-1.5 rounded-full mt-0.5 ${
+                                isToday ? 'bg-[#F59E0B]' : isLiveOrUpcoming ? 'bg-emerald-600' : isCompletedClass ? 'bg-rose-600' : 'bg-amber-600'
                               }`}
                             />
                           )}
@@ -797,22 +833,22 @@ export default function DashboardPage() {
                   </div>
 
                   {/* Dynamic Color Legend */}
-                  <div className="pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                    <div className="flex items-center gap-3">
-                      <span className="inline-flex items-center gap-1.5 text-emerald-700 font-semibold">
-                        <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                  <div className="pt-3 border-t-2 border-[#0D1B3E]/15 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    <div className="flex items-center gap-3 flex-wrap">
+                      <span className="inline-flex items-center gap-1.5 text-[#0D1B3E] font-bold">
+                        <span className="w-2.5 h-2.5 rounded-full bg-[#D1FAE5] border border-[#0D1B3E]" />
                         Live / Upcoming
                       </span>
-                      <span className="inline-flex items-center gap-1.5 text-rose-600 font-semibold">
-                        <span className="w-2 h-2 rounded-full bg-rose-500" />
+                      <span className="inline-flex items-center gap-1.5 text-[#0D1B3E] font-bold">
+                        <span className="w-2.5 h-2.5 rounded-full bg-[#FCE7F3] border border-[#0D1B3E]" />
                         Completed
                       </span>
-                      <span className="inline-flex items-center gap-1.5 text-amber-700 font-semibold">
-                        <span className="w-2 h-2 rounded-full bg-amber-500" />
+                      <span className="inline-flex items-center gap-1.5 text-[#0D1B3E] font-bold">
+                        <span className="w-2.5 h-2.5 rounded-full bg-[#FEF3C7] border border-[#0D1B3E]" />
                         Exam
                       </span>
                     </div>
-                    <span className="font-bold text-indigo-600">{batchTiming}</span>
+                    <span className="font-extrabold text-[#0D1B3E]">{batchTiming}</span>
                   </div>
                 </div>
               );
@@ -821,17 +857,17 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        {/* ─── MORE RESOURCES (FULL WIDTH) ─── */}
-        <div className="rounded-3xl bg-white border border-slate-200/70 p-5 shadow-2xs space-y-3">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-extrabold text-slate-800">More Resources</h3>
+        {/* ─── MORE RESOURCES (FULL WIDTH, UNIFIED SECTION) ─── */}
+        <div className="rounded-2xl bg-[#FFFDF5] border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] overflow-hidden">
+          <div className="px-4 py-3 border-b border-[#0D1B3E]/15 bg-[#FEF9E7] flex items-center justify-between">
+            <h3 className="text-sm font-extrabold text-[#0D1B3E]">More Resources</h3>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-[#0D1B3E]/15">
             <Link
               href="/live-classes"
-              className="flex items-center gap-2.5 p-3 rounded-2xl bg-emerald-50/60 hover:bg-emerald-50 border border-emerald-200/60 transition"
+              className="min-h-[44px] flex items-center gap-3 p-3.5 hover:bg-[#ECFDF5] transition-colors"
             >
-              <div className="relative w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+              <div className="relative w-8 h-8 rounded-xl bg-[#0D1B3E] text-white flex items-center justify-center shrink-0">
                 <Video className="w-4 h-4" />
                 {(() => {
                   const todayStr = new Date().toISOString().slice(0, 10);
@@ -841,85 +877,85 @@ export default function DashboardPage() {
                     return st === 'LIVE' || (!['COMPLETED', 'ENDED', 'FINISHED'].includes(st) && d >= todayStr);
                   }).length;
                   return liveCount > 0 ? (
-                    <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center ring-2 ring-white">
+                    <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-[#F59E0B] text-[#0D1B3E] border border-[#0D1B3E] text-[9px] font-black flex items-center justify-center">
                       {liveCount > 9 ? '9+' : liveCount}
                     </span>
                   ) : null;
                 })()}
               </div>
               <div className="min-w-0">
-                <p className="text-xs font-extrabold text-slate-900 truncate">Live Classes</p>
-                <p className="text-[10px] text-slate-500 truncate">Join live sessions</p>
+                <p className="text-xs font-extrabold text-[#0D1B3E] truncate">Live Classes</p>
+                <p className="text-[10px] text-[#0D1B3E]/70 truncate">Join live sessions</p>
               </div>
             </Link>
 
             <Link
               href="/live-classes#my-recordings"
-              className="flex items-center gap-2.5 p-3 rounded-2xl bg-sky-50/60 hover:bg-sky-50 border border-sky-200/60 transition"
+              className="min-h-[44px] flex items-center gap-3 p-3.5 hover:bg-[#F5F3FF] transition-colors"
             >
-              <div className="relative w-8 h-8 rounded-xl bg-sky-600 text-white flex items-center justify-center shrink-0">
+              <div className="relative w-8 h-8 rounded-xl bg-[#0D1B3E] text-white flex items-center justify-center shrink-0">
                 <Film className="w-4 h-4" />
                 {recordings.length > 0 && (
-                  <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center ring-2 ring-white">
+                  <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-[#F59E0B] text-[#0D1B3E] border border-[#0D1B3E] text-[9px] font-black flex items-center justify-center">
                     {recordings.length > 9 ? '9+' : recordings.length}
                   </span>
                 )}
               </div>
               <div className="min-w-0">
-                <p className="text-xs font-extrabold text-slate-900 truncate">Recordings</p>
-                <p className="text-[10px] text-slate-500 truncate">Past classes</p>
+                <p className="text-xs font-extrabold text-[#0D1B3E] truncate">Recordings</p>
+                <p className="text-[10px] text-[#0D1B3E]/70 truncate">Past classes</p>
               </div>
             </Link>
 
             <Link
               href="/exams"
-              className="flex items-center gap-2.5 p-3 rounded-2xl bg-amber-50/60 hover:bg-amber-50 border border-amber-200/60 transition"
+              className="min-h-[44px] flex items-center gap-3 p-3.5 hover:bg-[#FEF3C7]/60 transition-colors"
             >
-              <div className="relative w-8 h-8 rounded-xl bg-amber-600 text-white flex items-center justify-center shrink-0">
+              <div className="relative w-8 h-8 rounded-xl bg-[#F59E0B] text-[#0D1B3E] border border-[#0D1B3E] flex items-center justify-center shrink-0">
                 <GraduationCap className="w-4 h-4" />
                 {examsCount > 0 && (
-                  <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center ring-2 ring-white">
+                  <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-[#0D1B3E] text-white text-[9px] font-black flex items-center justify-center">
                     {examsCount > 9 ? '9+' : examsCount}
                   </span>
                 )}
               </div>
               <div className="min-w-0">
-                <p className="text-xs font-extrabold text-slate-900 truncate">Exams</p>
-                <p className="text-[10px] text-slate-500 truncate">Mock tests</p>
+                <p className="text-xs font-extrabold text-[#0D1B3E] truncate">Exams</p>
+                <p className="text-[10px] text-[#0D1B3E]/70 truncate">Mock tests</p>
               </div>
             </Link>
 
             <Link
               href="/student/career"
-              className="relative flex items-center gap-2.5 p-3 rounded-2xl bg-violet-50/60 hover:bg-violet-50 border border-violet-200/60 transition"
+              className="min-h-[44px] relative flex items-center gap-3 p-3.5 hover:bg-[#F5F3FF] transition-colors"
             >
-              <span className="absolute -top-1.5 right-2 px-1.5 py-0.5 rounded-full bg-indigo-600 text-white text-[9px] font-black tracking-wide">
+              <span className="px-1.5 py-0.5 rounded-full bg-[#F59E0B] text-[#0D1B3E] border border-[#0D1B3E] text-[9px] font-black tracking-wide shrink-0 order-last ml-auto">
                 FREE
               </span>
-              <div className="w-8 h-8 rounded-xl bg-violet-600 text-white flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-xl bg-[#0D1B3E] text-white flex items-center justify-center shrink-0">
                 <Briefcase className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <p className="text-xs font-extrabold text-slate-900 truncate">Career Portal</p>
-                <p className="text-[10px] text-slate-500 truncate">Jobs &amp; internships</p>
+                <p className="text-xs font-extrabold text-[#0D1B3E] truncate">Career Portal</p>
+                <p className="text-[10px] text-[#0D1B3E]/70 truncate">Jobs &amp; internships</p>
               </div>
             </Link>
 
             <Link
               href="/certificate"
-              className="flex items-center gap-2.5 p-3 rounded-2xl bg-rose-50/60 hover:bg-rose-50 border border-rose-200/60 transition"
+              className="min-h-[44px] flex items-center gap-3 p-3.5 hover:bg-[#FEF9E7] transition-colors"
             >
-              <div className="relative w-8 h-8 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0">
+              <div className="relative w-8 h-8 rounded-xl bg-[#0D1B3E] text-white flex items-center justify-center shrink-0">
                 <Award className="w-4 h-4" />
                 {certificatesCount > 0 && (
-                  <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-indigo-600 text-white text-[9px] font-black flex items-center justify-center ring-2 ring-white">
+                  <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-[#F59E0B] text-[#0D1B3E] border border-[#0D1B3E] text-[9px] font-black flex items-center justify-center">
                     {certificatesCount > 9 ? '9+' : certificatesCount}
                   </span>
                 )}
               </div>
               <div className="min-w-0">
-                <p className="text-xs font-extrabold text-slate-900 truncate">Certificate</p>
-                <p className="text-[10px] text-slate-500 truncate">Credentials</p>
+                <p className="text-xs font-extrabold text-[#0D1B3E] truncate">Certificate</p>
+                <p className="text-[10px] text-[#0D1B3E]/70 truncate">Credentials</p>
               </div>
             </Link>
           </div>
@@ -933,7 +969,7 @@ export default function DashboardPage() {
       {/* ─── RETAIL: COMPLETE PROFILE MODAL ─── */}
       {showProfileModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-lg overflow-hidden">
+          <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] w-full max-w-lg overflow-hidden">
             <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
               <div>
                 <h3 className="text-base font-extrabold text-slate-900">Complete Your Profile</h3>

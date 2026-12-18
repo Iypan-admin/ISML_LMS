@@ -41,11 +41,11 @@ const STORAGE_KEY = 'isml_ai_tutor_chat_v1';
 const CHAT_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours auto-expiry
 
 const LANGUAGES: { value: TutorLanguage; code: string; accent: string }[] = [
-  { value: 'French', code: 'FR', accent: 'bg-blue-50 text-blue-700 border-blue-200' },
-  { value: 'German', code: 'DE', accent: 'bg-amber-50 text-amber-700 border-amber-200' },
-  { value: 'Japanese', code: 'JP', accent: 'bg-rose-50 text-rose-700 border-rose-200' },
-  { value: 'Korean', code: 'KR', accent: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
-  { value: 'Spanish', code: 'ES', accent: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+  { value: 'French', code: 'FR', accent: 'bg-[#E0F2FE] text-[#0D1B3E] border-[#0D1B3E]/20' },
+  { value: 'German', code: 'DE', accent: 'bg-[#FEF3C7] text-[#0D1B3E] border-[#0D1B3E]/20' },
+  { value: 'Japanese', code: 'JP', accent: 'bg-[#FCE7F3] text-[#0D1B3E] border-[#0D1B3E]/20' },
+  { value: 'Korean', code: 'KR', accent: 'bg-[#EDE9FE] text-[#0D1B3E] border-[#0D1B3E]/20' },
+  { value: 'Spanish', code: 'ES', accent: 'bg-[#D1FAE5] text-[#0D1B3E] border-[#0D1B3E]/20' },
 ];
 
 const LEVELS: { value: TutorLevel; label: string }[] = [
@@ -184,7 +184,7 @@ function renderInlineFormatting(text: string): React.ReactNode[] {
   return parts.map((part, idx) => {
     if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
       return (
-        <strong key={idx} className="font-bold text-slate-900">
+        <strong key={idx} className="font-bold text-[#0D1B3E]">
           {part.slice(2, -2)}
         </strong>
       );
@@ -193,7 +193,7 @@ function renderInlineFormatting(text: string): React.ReactNode[] {
       return (
         <code
           key={idx}
-          className="px-1.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700 font-mono text-[11px]"
+          className="px-1.5 py-0.5 rounded-md bg-[#FEF3C7] text-[#0D1B3E] font-mono text-[11px]"
         >
           {part.slice(1, -1)}
         </code>
@@ -207,7 +207,7 @@ function StructuredTutorContent({ content }: { content: string }) {
   const lines = content.split(/\r?\n/);
 
   return (
-    <div className="space-y-1.5 text-xs sm:text-[13px] text-slate-700 leading-relaxed">
+    <div className="space-y-1.5 text-xs sm:text-[13px] text-[#0D1B3E]/85 leading-relaxed">
       {lines.map((rawLine, idx) => {
         const line = rawLine.trim();
         if (!line) {
@@ -220,9 +220,9 @@ function StructuredTutorContent({ content }: { content: string }) {
           return (
             <h4
               key={idx}
-              className="text-xs font-extrabold text-indigo-900 pt-1.5 pb-0.5 flex items-center gap-1.5"
+              className="text-xs font-extrabold text-[#0D1B3E] pt-1.5 pb-0.5 flex items-center gap-1.5"
             >
-              <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 shrink-0" />
+              <span className="w-1.5 h-1.5 rounded-full bg-[#F59E0B] shrink-0" />
               <span>{renderInlineFormatting(headingMatch[1])}</span>
             </h4>
           );
@@ -233,7 +233,7 @@ function StructuredTutorContent({ content }: { content: string }) {
         if (bulletMatch) {
           return (
             <div key={idx} className="flex items-start gap-2 pl-1">
-              <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-sky-400 shrink-0" />
+              <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-[#0D1B3E]/50 shrink-0" />
               <p className="flex-1">{renderInlineFormatting(bulletMatch[1])}</p>
             </div>
           );
@@ -244,7 +244,7 @@ function StructuredTutorContent({ content }: { content: string }) {
         if (numMatch) {
           return (
             <div key={idx} className="flex items-start gap-2 pl-1">
-              <span className="text-[11px] font-extrabold text-indigo-600 min-w-[1.1rem] pt-0.5">
+              <span className="text-[11px] font-extrabold text-[#0D1B3E] min-w-[1.1rem] pt-0.5">
                 {numMatch[1]}.
               </span>
               <p className="flex-1">{renderInlineFormatting(numMatch[2])}</p>
@@ -390,21 +390,21 @@ export default function AiLanguageTutorPanel() {
   };
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 bg-gradient-to-b from-indigo-50/40 via-slate-50/60 to-sky-50/40">
+    <div className="flex-1 flex flex-col min-h-0 bg-[#FFFBEB] overflow-x-hidden">
       {/* Controls Bar: Language Selector, Level Selector & Clear Chat */}
-      <div className="px-4 sm:px-6 py-3 bg-white/95 backdrop-blur-xs border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-3 shrink-0">
+      <div className="px-3 sm:px-6 py-2.5 sm:py-3 bg-[#FFFDF5] border-b border-[#0D1B3E]/15 flex flex-wrap items-center justify-between gap-2 sm:gap-3 shrink-0">
         <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           {/* Language Selector */}
           <div className="flex items-center gap-1.5">
-            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-500">
-              <Globe2 className="w-3.5 h-3.5 text-indigo-500" />
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0D1B3E]/70">
+              <Globe2 className="w-3.5 h-3.5 text-[#0D1B3E]" />
               <span className="hidden sm:inline">Language:</span>
             </span>
             <select
               aria-label="Select target language"
               value={language}
               onChange={(e) => setLanguage(e.target.value as TutorLanguage)}
-              className="px-2.5 py-1.5 text-xs font-bold text-slate-800 bg-indigo-50/60 border border-indigo-200/80 rounded-xl focus:outline-none focus:border-indigo-500 cursor-pointer"
+              className="px-2 py-1.5 text-[11px] sm:text-xs font-bold text-[#0D1B3E] bg-[#FEF3C7] border border-[#0D1B3E]/25 rounded-xl focus:outline-none focus:border-[#0D1B3E] cursor-pointer"
             >
               {LANGUAGES.map((lang) => (
                 <option key={lang.value} value={lang.value}>
@@ -416,15 +416,15 @@ export default function AiLanguageTutorPanel() {
 
           {/* Level Selector */}
           <div className="flex items-center gap-1.5">
-            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-500">
-              <GraduationCap className="w-3.5 h-3.5 text-violet-500" />
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0D1B3E]/70">
+              <GraduationCap className="w-3.5 h-3.5 text-[#0D1B3E]" />
               <span className="hidden sm:inline">Level:</span>
             </span>
             <select
               aria-label="Select proficiency level"
               value={level}
               onChange={(e) => setLevel(e.target.value as TutorLevel)}
-              className="px-2.5 py-1.5 text-xs font-bold text-slate-800 bg-violet-50/60 border border-violet-200/80 rounded-xl focus:outline-none focus:border-violet-500 cursor-pointer"
+              className="px-2 py-1.5 text-[11px] sm:text-xs font-bold text-[#0D1B3E] bg-[#EDE9FE] border border-[#0D1B3E]/25 rounded-xl focus:outline-none focus:border-[#0D1B3E] cursor-pointer"
             >
               {LEVELS.map((lvl) => (
                 <option key={lvl.value} value={lvl.value}>
@@ -451,10 +451,10 @@ export default function AiLanguageTutorPanel() {
                 }
                 showSuccess('AI Tutor chat cleared.');
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-rose-50 hover:border-rose-200 hover:text-rose-700 text-slate-600 text-[11px] font-bold transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-[#0D1B3E]/20 bg-[#FEF9E7] hover:bg-[#FCE7F3] text-[#0D1B3E] text-[11px] font-bold transition-colors cursor-pointer"
             >
               <Trash2 className="w-3.5 h-3.5" />
-              <span>Clear Chat</span>
+              <span>Clear</span>
             </button>
           )}
         </div>
@@ -462,42 +462,42 @@ export default function AiLanguageTutorPanel() {
 
       {/* Chat Messages Area */}
       <div
-        className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4"
+        className="flex-1 overflow-y-auto p-3 sm:p-6 space-y-4"
         style={{
-          backgroundImage: 'radial-gradient(rgba(79, 70, 229, 0.05) 1px, transparent 1px)',
+          backgroundImage: 'radial-gradient(rgba(13, 27, 62, 0.06) 1px, transparent 1px)',
           backgroundSize: '20px 20px',
         }}
       >
         {messages.length === 0 ? (
-          <div className="max-w-2xl mx-auto py-6 sm:py-10 flex flex-col items-center text-center">
-            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-indigo-500 via-violet-500 to-sky-500 text-white flex items-center justify-center shadow-md mb-4">
-              <Sparkles className="w-7 h-7" />
+          <div className="max-w-2xl mx-auto py-4 sm:py-10 flex flex-col items-center text-center">
+            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-[#F59E0B] border-2 border-[#0D1B3E] text-[#0D1B3E] flex items-center justify-center shadow-[3px_3px_0px_#0D1B3E] mb-4">
+              <Sparkles className="w-6 h-6 sm:w-7 sm:h-7" />
             </div>
-            <h2 className="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight">
+            <h2 className="text-base sm:text-lg font-extrabold text-[#0D1B3E] tracking-tight">
               24/7 AI {language} Tutor ({level})
             </h2>
-            <p className="text-xs sm:text-sm text-slate-600 mt-1.5 max-w-lg leading-relaxed">
+            <p className="text-xs sm:text-sm text-[#0D1B3E]/75 mt-1.5 max-w-lg leading-relaxed">
               Ask any {language} grammar, vocabulary, pronunciation, translation, or exam-prep
               question anytime—day or night—and get structured examples tailored to{' '}
-              <span className="font-bold text-indigo-700">{level}</span>.
+              <span className="font-bold text-[#0D1B3E]">{level}</span>.
             </p>
 
             {/* Quick-ask Starter Chips */}
-            <div className="w-full mt-6">
-              <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-3">
+            <div className="w-full mt-5 sm:mt-6">
+              <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#0D1B3E]/55 mb-2.5 sm:mb-3">
                 Quick-Ask {language} Starters
               </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-left">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-2.5 text-left">
                 {starterChips.map((chip) => (
                   <button
                     key={chip}
                     type="button"
                     disabled={isSending}
                     onClick={() => handleSend(chip)}
-                    className="group p-3 rounded-xl bg-white hover:bg-indigo-50/70 border border-slate-200/90 hover:border-indigo-300 shadow-2xs transition-all flex items-start gap-2.5 text-left cursor-pointer disabled:opacity-50"
+                    className="group p-2.5 sm:p-3 rounded-xl bg-[#FFFDF5] hover:bg-[#FEF3C7] border border-[#0D1B3E]/20 hover:border-[#0D1B3E] transition-all flex items-start gap-2.5 text-left cursor-pointer disabled:opacity-50"
                   >
-                    <Sparkles className="w-4 h-4 text-indigo-500 shrink-0 mt-0.5 group-hover:scale-110 transition-transform" />
-                    <span className="text-xs font-semibold text-slate-700 group-hover:text-indigo-950 leading-snug">
+                    <Sparkles className="w-4 h-4 text-[#F59E0B] shrink-0 mt-0.5 group-hover:scale-110 transition-transform" />
+                    <span className="text-xs font-semibold text-[#0D1B3E] leading-snug">
                       {chip}
                     </span>
                   </button>
@@ -509,7 +509,7 @@ export default function AiLanguageTutorPanel() {
           <div className="max-w-4xl mx-auto space-y-4">
             {/* Compact Starter Chips Bar when conversation has started */}
             <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
-              <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 shrink-0">
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#0D1B3E]/55 shrink-0">
                 Try:
               </span>
               {starterChips.slice(0, 3).map((chip) => (
@@ -518,7 +518,7 @@ export default function AiLanguageTutorPanel() {
                   type="button"
                   disabled={isSending}
                   onClick={() => handleSend(chip)}
-                  className="px-3 py-1 rounded-full bg-white/90 hover:bg-indigo-50 border border-slate-200 hover:border-indigo-300 text-[11px] font-semibold text-slate-600 hover:text-indigo-700 whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-50"
+                  className="px-2.5 py-1 rounded-full bg-[#FFFDF5] hover:bg-[#FEF3C7] border border-[#0D1B3E]/20 hover:border-[#0D1B3E] text-[11px] font-semibold text-[#0D1B3E] whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:opacity-50"
                 >
                   {chip}
                 </button>
@@ -529,12 +529,12 @@ export default function AiLanguageTutorPanel() {
               if (m.role === 'user') {
                 return (
                   <div key={m.id} className="flex justify-end">
-                    <div className="max-w-[85%] sm:max-w-[72%] rounded-2xl rounded-br-sm px-4 py-3 bg-gradient-to-br from-[#0052CC] to-indigo-600 text-white shadow-xs">
+                    <div className="max-w-[85%] sm:max-w-[72%] rounded-2xl rounded-br-sm px-3.5 sm:px-4 py-2.5 sm:py-3 bg-[#FEF3C7] text-[#0D1B3E] border border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]">
                       <div className="flex items-center justify-between gap-3 mb-1">
-                        <span className="text-[10px] font-bold text-blue-100">
+                        <span className="text-[10px] font-bold text-[#0D1B3E]/70">
                           You • {m.language} ({m.level})
                         </span>
-                        <span className="text-[10px] text-blue-100/90">
+                        <span className="text-[10px] text-[#0D1B3E]/60">
                           {new Date(m.createdAt).toLocaleTimeString([], {
                             hour: '2-digit',
                             minute: '2-digit',
@@ -553,14 +553,14 @@ export default function AiLanguageTutorPanel() {
               if (m.isError) {
                 return (
                   <div key={m.id} className="flex justify-start">
-                    <div className="max-w-[90%] sm:max-w-[78%] rounded-2xl rounded-bl-sm p-4 bg-rose-50/90 border border-rose-200 shadow-2xs space-y-1.5">
-                      <div className="flex items-center gap-2 text-rose-700">
-                        <ShieldAlert className="w-4 h-4 shrink-0" />
+                    <div className="max-w-[90%] sm:max-w-[78%] rounded-2xl rounded-bl-sm p-3.5 sm:p-4 bg-[#FCE7F3] border border-[#0D1B3E]/25 space-y-1.5">
+                      <div className="flex items-center gap-2 text-[#0D1B3E]">
+                        <ShieldAlert className="w-4 h-4 shrink-0 text-rose-700" />
                         <span className="text-xs font-extrabold">
                           AI Tutor Temporarily Unavailable
                         </span>
                       </div>
-                      <p className="text-xs text-rose-700/90 leading-relaxed">{m.content}</p>
+                      <p className="text-xs text-[#0D1B3E]/80 leading-relaxed">{m.content}</p>
                     </div>
                   </div>
                 );
@@ -570,26 +570,26 @@ export default function AiLanguageTutorPanel() {
               return (
                 <div key={m.id} className="flex justify-start">
                   <div
-                    className={`max-w-[92%] sm:max-w-[80%] rounded-2xl rounded-bl-sm overflow-hidden shadow-xs border ${
+                    className={`max-w-[92%] sm:max-w-[80%] rounded-2xl rounded-bl-sm overflow-hidden border ${
                       m.guardrailTriggered
-                        ? 'bg-amber-50/70 border-amber-200'
-                        : 'bg-white border-indigo-100'
+                        ? 'bg-[#FEF3C7] border-[#0D1B3E]/25'
+                        : 'bg-[#FFFDF5] border-[#0D1B3E]/20'
                     }`}
                   >
                     {/* Card Header */}
                     <div
-                      className={`px-4 py-2.5 border-b flex flex-wrap items-center justify-between gap-2 ${
+                      className={`px-3.5 sm:px-4 py-2 border-b flex flex-wrap items-center justify-between gap-2 ${
                         m.guardrailTriggered
-                          ? 'bg-amber-100/60 border-amber-200/80'
-                          : 'bg-gradient-to-r from-indigo-50/80 via-violet-50/60 to-sky-50/70 border-indigo-100/80'
+                          ? 'bg-[#FEF3C7] border-[#0D1B3E]/15'
+                          : 'bg-[#EDE9FE]/60 border-[#0D1B3E]/15'
                       }`}
                     >
                       <div className="flex items-center gap-2 min-w-0">
                         <div
-                          className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${
+                          className={`w-6 h-6 rounded-lg border border-[#0D1B3E]/20 flex items-center justify-center shrink-0 ${
                             m.guardrailTriggered
-                              ? 'bg-amber-500 text-white'
-                              : 'bg-gradient-to-br from-indigo-600 to-violet-600 text-white'
+                              ? 'bg-[#F59E0B] text-[#0D1B3E]'
+                              : 'bg-[#EDE9FE] text-[#0D1B3E]'
                           }`}
                         >
                           {m.guardrailTriggered ? (
@@ -598,23 +598,23 @@ export default function AiLanguageTutorPanel() {
                             <Bot className="w-3.5 h-3.5" />
                           )}
                         </div>
-                        <span className="text-xs font-extrabold text-slate-900 truncate">
+                        <span className="text-xs font-extrabold text-[#0D1B3E] truncate">
                           {m.guardrailTriggered
                             ? 'Language Learning Guardrail'
                             : `AI ${m.language} Tutor`}
                         </span>
-                        <span className="px-2 py-0.5 rounded-full bg-white/90 border border-slate-200/80 text-[10px] font-bold text-slate-600">
+                        <span className="px-2 py-0.5 rounded-full bg-[#FFFDF5] border border-[#0D1B3E]/15 text-[10px] font-bold text-[#0D1B3E]">
                           {m.level}
                         </span>
                         {m.intent && !m.guardrailTriggered && (
-                          <span className="hidden sm:inline-block px-2 py-0.5 rounded-full bg-indigo-100/80 text-indigo-700 text-[10px] font-bold capitalize">
+                          <span className="hidden sm:inline-block px-2 py-0.5 rounded-full bg-[#E0F2FE] text-[#0D1B3E] text-[10px] font-bold capitalize">
                             {m.intent.replace(/[_-]+/g, ' ')}
                           </span>
                         )}
                       </div>
 
                       <div className="flex items-center gap-2">
-                        <span className="text-[10px] text-slate-400">
+                        <span className="text-[10px] text-[#0D1B3E]/55">
                           {new Date(m.createdAt).toLocaleTimeString([], {
                             hour: '2-digit',
                             minute: '2-digit',
@@ -624,10 +624,10 @@ export default function AiLanguageTutorPanel() {
                           type="button"
                           onClick={() => handleCopy(m.id, m.content)}
                           aria-label="Copy AI response"
-                          className="p-1 rounded-lg text-slate-400 hover:text-indigo-700 hover:bg-white/80 transition-colors cursor-pointer"
+                          className="p-1 rounded-lg text-[#0D1B3E]/60 hover:text-[#0D1B3E] hover:bg-[#FFFBEB] transition-colors cursor-pointer"
                         >
                           {copiedId === m.id ? (
-                            <Check className="w-3.5 h-3.5 text-emerald-600" />
+                            <Check className="w-3.5 h-3.5 text-emerald-700" />
                           ) : (
                             <Copy className="w-3.5 h-3.5" />
                           )}
@@ -637,13 +637,13 @@ export default function AiLanguageTutorPanel() {
 
                     {/* Guardrail Notice Banner if triggered */}
                     {m.guardrailTriggered && (
-                      <div className="px-4 py-1.5 bg-amber-100/40 border-b border-amber-200/60 text-[11px] font-semibold text-amber-800">
+                      <div className="px-3.5 sm:px-4 py-1.5 bg-[#FEF3C7]/70 border-b border-[#0D1B3E]/15 text-[11px] font-semibold text-[#0D1B3E]">
                         Off-topic or restricted query detected — redirected to {m.language} learning.
                       </div>
                     )}
 
                     {/* Structured Response Body */}
-                    <div className="p-4">
+                    <div className="p-3.5 sm:p-4">
                       <StructuredTutorContent content={m.content} />
                     </div>
                   </div>
@@ -654,16 +654,16 @@ export default function AiLanguageTutorPanel() {
             {/* Loading / Typing Indicator */}
             {isSending && (
               <div className="flex justify-start">
-                <div className="rounded-2xl rounded-bl-sm px-4 py-3 bg-white border border-indigo-100 shadow-xs flex items-center gap-3">
-                  <div className="w-6 h-6 rounded-lg bg-gradient-to-br from-indigo-600 to-violet-600 text-white flex items-center justify-center shrink-0">
+                <div className="rounded-2xl rounded-bl-sm px-4 py-3 bg-[#FFFDF5] border border-[#0D1B3E]/20 flex items-center gap-3">
+                  <div className="w-6 h-6 rounded-lg bg-[#F59E0B] border border-[#0D1B3E]/20 text-[#0D1B3E] flex items-center justify-center shrink-0">
                     <Sparkles className="w-3.5 h-3.5 animate-pulse" />
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-indigo-400 animate-bounce [animation-delay:-0.3s]" />
-                    <span className="w-2 h-2 rounded-full bg-violet-400 animate-bounce [animation-delay:-0.15s]" />
-                    <span className="w-2 h-2 rounded-full bg-sky-400 animate-bounce" />
+                    <span className="w-2 h-2 rounded-full bg-[#0D1B3E]/40 animate-bounce [animation-delay:-0.3s]" />
+                    <span className="w-2 h-2 rounded-full bg-[#0D1B3E]/40 animate-bounce [animation-delay:-0.15s]" />
+                    <span className="w-2 h-2 rounded-full bg-[#0D1B3E]/40 animate-bounce" />
                   </div>
-                  <span className="text-[11px] font-semibold text-slate-500">
+                  <span className="text-[11px] font-semibold text-[#0D1B3E]/70">
                     Gemini AI is crafting your {language} explanation...
                   </span>
                 </div>
@@ -676,26 +676,26 @@ export default function AiLanguageTutorPanel() {
       </div>
 
       {/* Bottom Composer */}
-      <div className="p-3 sm:p-4 bg-white border-t border-slate-200 shrink-0">
+      <div className="p-2.5 sm:p-4 bg-[#FFFDF5] border-t border-[#0D1B3E]/15 shrink-0">
         <form
           onSubmit={(e) => {
             e.preventDefault();
             handleSend();
           }}
-          className="max-w-4xl mx-auto flex items-center gap-2.5"
+          className="max-w-4xl mx-auto flex items-center gap-2"
         >
           <input
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder={`Ask a ${language} (${level}) grammar, vocabulary, or exam question...`}
-            className="flex-1 px-4 py-2.5 text-xs sm:text-[13px] bg-slate-50 border border-slate-200 rounded-full focus:outline-none focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/15 transition-all"
+            placeholder={`Ask a ${language} (${level}) question...`}
+            className="flex-1 min-w-0 px-3.5 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-[13px] text-[#0D1B3E] placeholder:text-[#0D1B3E]/45 bg-[#FFFBEB] border border-[#0D1B3E]/25 rounded-full focus:outline-none focus:border-[#0D1B3E] transition-all"
           />
           <button
             type="submit"
             disabled={!input.trim() || isSending}
             aria-label="Send question to AI Language Tutor"
-            className="w-10 h-10 bg-gradient-to-br from-indigo-600 via-violet-600 to-[#0052CC] hover:scale-105 active:scale-95 disabled:opacity-50 disabled:hover:scale-100 text-white rounded-full flex items-center justify-center shrink-0 transition-all shadow-xs cursor-pointer"
+            className="w-9 h-9 sm:w-10 sm:h-10 bg-[#F59E0B] hover:bg-[#D97706] active:scale-95 disabled:opacity-50 text-[#0D1B3E] border border-[#0D1B3E] rounded-full flex items-center justify-center shrink-0 transition-all shadow-[2px_2px_0px_#0D1B3E] cursor-pointer"
           >
             <Send className="w-4 h-4" />
           </button>

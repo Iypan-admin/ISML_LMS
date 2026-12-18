@@ -222,57 +222,53 @@ export default function AttendancePage() {
 
   // 4 Pillars of Language Proficiency (Session-based LSRW)
   const lsrwMetrics = [
-    { skill: 'Listening', score: listeningStats.pct, target: 100, color: '#3B82F6', ringColor: 'stroke-blue-500', fillBg: 'bg-blue-500', gradient: 'from-blue-500 to-indigo-600', badgeBg: 'bg-blue-50 text-blue-700 border-blue-200', desc: `${listeningStats.completed} / ${listeningStats.total} sessions completed` },
-    { skill: 'Speaking', score: speakingStats.total > 0 ? speakingStats.pct : speakingScore, target: 100, color: '#F59E0B', ringColor: 'stroke-amber-500', fillBg: 'bg-amber-500', gradient: 'from-amber-500 to-orange-600', badgeBg: 'bg-amber-50 text-amber-700 border-amber-200', desc: speakingStats.total > 0 ? `${speakingStats.completed} / ${speakingStats.total} sessions completed` : 'Live tutor viva & AI speaking' },
-    { skill: 'Reading', score: readingStats.pct, target: 100, color: '#8B5CF6', ringColor: 'stroke-purple-500', fillBg: 'bg-purple-500', gradient: 'from-purple-500 to-indigo-600', badgeBg: 'bg-purple-50 text-purple-700 border-purple-200', desc: `${readingStats.completed} / ${readingStats.total} sessions completed` },
-    { skill: 'Writing', score: writingStats.pct, target: 100, color: '#EC4899', ringColor: 'stroke-pink-500', fillBg: 'bg-pink-500', gradient: 'from-pink-500 to-rose-600', badgeBg: 'bg-pink-50 text-pink-700 border-pink-200', desc: `${writingStats.completed} / ${writingStats.total} sessions completed` },
+    { skill: 'Listening', score: listeningStats.pct, target: 100, color: '#3B82F6', ringColor: 'stroke-blue-500', fillBg: 'bg-[#E0F2FE]', barBg: 'bg-blue-500', badgeBg: 'bg-[#E0F2FE] text-[#0D1B3E] border-[#0D1B3E]', desc: `${listeningStats.completed} / ${listeningStats.total} sessions completed` },
+    { skill: 'Speaking', score: speakingStats.total > 0 ? speakingStats.pct : speakingScore, target: 100, color: '#F59E0B', ringColor: 'stroke-amber-500', fillBg: 'bg-[#FEF3C7]', barBg: 'bg-amber-400', badgeBg: 'bg-[#FEF3C7] text-[#0D1B3E] border-[#0D1B3E]', desc: speakingStats.total > 0 ? `${speakingStats.completed} / ${speakingStats.total} sessions completed` : 'Live tutor viva & AI speaking' },
+    { skill: 'Reading', score: readingStats.pct, target: 100, color: '#8B5CF6', ringColor: 'stroke-purple-500', fillBg: 'bg-[#EDE9FE]', barBg: 'bg-violet-500', badgeBg: 'bg-[#EDE9FE] text-[#0D1B3E] border-[#0D1B3E]', desc: `${readingStats.completed} / ${readingStats.total} sessions completed` },
+    { skill: 'Writing', score: writingStats.pct, target: 100, color: '#EC4899', ringColor: 'stroke-pink-500', fillBg: 'bg-[#FCE7F3]', barBg: 'bg-pink-500', badgeBg: 'bg-[#FCE7F3] text-[#0D1B3E] border-[#0D1B3E]', desc: `${writingStats.completed} / ${writingStats.total} sessions completed` },
   ];
 
   // Donut Chart Slices (Computed circumference = 2 * PI * 42 ~= 263.89)
   const donutSlices = [
-    { name: '1-on-1 Speaking Viva', pct: 30, color: '#F59E0B', bg: 'bg-amber-500', stroke: '#F59E0B', badge: 'bg-amber-50 text-amber-700 border-amber-200', score: `${speakingScore}/100`, href: '/speaking-practice' },
-    { name: 'Continuous LRW Assessments', pct: 25, color: '#8B5CF6', bg: 'bg-purple-500', stroke: '#8B5CF6', badge: 'bg-purple-50 text-purple-700 border-purple-200', score: `${assessmentRate}%`, href: '/exams' },
-    { name: 'Studio Assignments', pct: 25, color: '#EC4899', bg: 'bg-pink-500', stroke: '#EC4899', badge: 'bg-pink-50 text-pink-700 border-pink-200', score: `${assignmentScore}%`, href: '/assignments' },
-    { name: 'Live Class Attendance', pct: 20, color: '#3B82F6', bg: 'bg-blue-500', stroke: '#3B82F6', badge: 'bg-blue-50 text-blue-700 border-blue-200', score: `${attendanceRate}%`, href: '/live-classes' },
+    { name: '1-on-1 Speaking Viva', pct: 30, color: '#F59E0B', bg: 'bg-amber-400', stroke: '#F59E0B', badge: 'bg-[#FEF3C7] text-[#0D1B3E] border-[#0D1B3E]', score: `${speakingScore}/100`, href: '/speaking-practice' },
+    { name: 'Continuous LRW Assessments', pct: 25, color: '#8B5CF6', bg: 'bg-violet-500', stroke: '#8B5CF6', badge: 'bg-[#EDE9FE] text-[#0D1B3E] border-[#0D1B3E]', score: `${assessmentRate}%`, href: '/exams' },
+    { name: 'Studio Assignments', pct: 25, color: '#EC4899', bg: 'bg-pink-500', stroke: '#EC4899', badge: 'bg-[#FCE7F3] text-[#0D1B3E] border-[#0D1B3E]', score: `${assignmentScore}%`, href: '/assignments' },
+    { name: 'Live Class Attendance', pct: 20, color: '#3B82F6', bg: 'bg-blue-500', stroke: '#3B82F6', badge: 'bg-[#E0F2FE] text-[#0D1B3E] border-[#0D1B3E]', score: `${attendanceRate}%`, href: '/live-classes' },
   ];
 
   const CIRCUMFERENCE = 263.89;
 
   return (
-    <div className="space-y-4 sm:space-y-6 pb-6 font-sans text-slate-900 max-w-7xl mx-auto">
+    <div className="space-y-5 sm:space-y-6 pb-8 font-sans text-[#0D1B3E] max-w-7xl mx-auto overflow-x-hidden">
       {/* TOP HEADER BANNER */}
-      <div className="relative overflow-hidden bg-white border border-slate-200/80 p-4 sm:p-7 rounded-2xl sm:rounded-3xl shadow-xs space-y-4 sm:space-y-5">
-        {/* Subtle decorative glowing background blurs */}
-        <div className="absolute -top-16 -right-16 w-48 sm:w-64 h-48 sm:h-64 bg-blue-100/50 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute -bottom-16 -left-16 w-48 sm:w-64 h-48 sm:h-64 bg-purple-100/50 rounded-full blur-3xl pointer-events-none" />
-
+      <div className="relative overflow-hidden bg-[#FFFDF7] border-2 border-[#0D1B3E] p-4 sm:p-7 rounded-2xl shadow-[4px_4px_0px_#0D1B3E] space-y-4 sm:space-y-5">
         <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 mb-1">
-              <span className="px-2.5 py-0.5 rounded-full text-[9px] sm:text-[10px] font-black uppercase tracking-wider bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-xs">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2 mb-1">
+              <span className="px-3 py-1 rounded-lg text-[10px] sm:text-xs font-black uppercase tracking-wider bg-[#FEF3C7] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]">
                 Student Analytics
               </span>
-              <span className="px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-bold bg-purple-50 text-purple-700 border border-purple-200">
+              <span className="px-2.5 py-1 rounded-lg text-[10px] sm:text-xs font-black bg-[#EDE9FE] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]">
                 CEFR Certified
               </span>
             </div>
-            <h1 className="text-xl sm:text-3xl font-black text-slate-900 tracking-tight leading-snug">
-              Academic Results & Analytics
+            <h1 className="text-xl sm:text-3xl font-black text-[#0D1B3E] tracking-tight leading-snug">
+              Academic Results &amp; Analytics
             </h1>
-            <p className="text-xs text-slate-500 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <p className="text-xs sm:text-sm font-bold text-[#0D1B3E]/70 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
               <span>{studentInfo.college}</span>
-              <span className="text-slate-300">•</span>
+              <span className="text-[#0D1B3E]/40">•</span>
               <span>{studentInfo.batch}</span>
-              <span className="text-slate-300">•</span>
-              <span className="text-blue-600 font-bold">{studentInfo.course}</span>
+              <span className="text-[#0D1B3E]/40">•</span>
+              <span className="text-[#0D1B3E] font-black bg-[#E0F2FE] px-2 py-0.5 rounded border border-[#0D1B3E]">{studentInfo.course}</span>
             </p>
           </div>
         </div>
 
-        {/* NAVIGATION TABS (Mobile Segmented Slider Control) */}
-        <div className="pt-2 border-t border-slate-100">
-          {/* Mobile view: Modern pill segments bar */}
-          <div className="flex sm:hidden bg-slate-100/90 p-1 rounded-2xl gap-1 overflow-x-auto scrollbar-none">
+        {/* NAVIGATION TABS */}
+        <div className="pt-3 border-t-2 border-[#0D1B3E]/15">
+          {/* Mobile view: Scrollable Neo-Brutalist pill bar */}
+          <div className="flex sm:hidden bg-[#FFFDF5] border-2 border-[#0D1B3E] p-1.5 rounded-xl gap-1.5 overflow-x-auto scrollbar-none shadow-[3px_3px_0px_#0D1B3E]">
             {[
               { id: 'OVERVIEW', label: 'Overview', icon: BarChart3 },
               { id: 'ATTENDANCE', label: `Attn (${attendanceRate}%)`, icon: CalendarCheck },
@@ -286,13 +282,13 @@ export default function AttendancePage() {
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id as any)}
-                  className={`flex-1 min-w-[64px] py-2 px-1 rounded-xl transition-all duration-200 flex flex-col items-center justify-center gap-1 cursor-pointer ${
+                  className={`flex-1 min-w-[72px] min-h-[44px] py-2 px-2 rounded-lg transition-all duration-150 flex flex-col items-center justify-center gap-1 cursor-pointer border-2 ${
                     isActive
-                      ? 'bg-white text-blue-600 shadow-sm font-black'
-                      : 'text-slate-500 hover:text-slate-800 font-bold'
+                      ? 'bg-[#FEF3C7] text-[#0D1B3E] border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] font-black'
+                      : 'bg-transparent text-[#0D1B3E]/70 border-transparent hover:bg-[#FFFDF7] hover:text-[#0D1B3E] font-bold'
                   }`}
                 >
-                  <Icon className={`w-4 h-4 ${isActive ? 'text-blue-600 stroke-[2.5]' : 'text-slate-400'}`} />
+                  <Icon className="w-4 h-4 text-[#0D1B3E]" />
                   <span className="text-[10px] leading-none whitespace-nowrap">{tab.label}</span>
                 </button>
               );
@@ -300,7 +296,7 @@ export default function AttendancePage() {
           </div>
 
           {/* Desktop & Tablet view */}
-          <div className="hidden sm:flex items-center gap-2 overflow-x-auto text-xs font-bold scrollbar-none">
+          <div className="hidden sm:flex flex-wrap items-center gap-2.5 text-xs font-bold">
             {[
               { id: 'OVERVIEW', label: 'Overview & Charts', icon: BarChart3 },
               { id: 'ATTENDANCE', label: `Live Attendance (${attendanceRate}%)`, icon: CalendarCheck },
@@ -314,13 +310,13 @@ export default function AttendancePage() {
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id as any)}
-                  className={`px-4 py-2.5 rounded-xl transition-all duration-200 flex items-center gap-2 whitespace-nowrap cursor-pointer text-xs ${
+                  className={`min-h-[44px] px-4 py-2 rounded-xl transition-all duration-150 flex items-center gap-2 whitespace-nowrap cursor-pointer text-xs border-2 ${
                     isActive
-                      ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-500/25 font-black scale-[1.02]'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 font-bold'
+                      ? 'bg-[#FEF3C7] text-[#0D1B3E] border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] font-black'
+                      : 'bg-[#FFFDF5] text-[#0D1B3E]/80 border-[#0D1B3E]/25 hover:border-[#0D1B3E] hover:bg-[#FFFDF7] hover:text-[#0D1B3E] font-bold'
                   }`}
                 >
-                  <Icon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-slate-500'}`} />
+                  <Icon className="w-4 h-4 text-[#0D1B3E]" />
                   <span>{tab.label}</span>
                 </button>
               );
@@ -335,61 +331,61 @@ export default function AttendancePage() {
           {/* CHARTS GRID */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
             {/* CHART 1: VERTICAL MULTI-SKILL COLUMN/BAR CHART */}
-            <div className="lg:col-span-7 bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 p-4 sm:p-7 shadow-xs space-y-4 sm:space-y-6">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                <div className="flex items-center gap-2 sm:gap-2.5">
-                  <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center font-bold shadow-sm shadow-blue-500/20 flex-shrink-0">
+            <div className="lg:col-span-7 bg-[#FFFDF7] rounded-2xl border-2 border-[#0D1B3E] p-4 sm:p-6 shadow-[4px_4px_0px_#0D1B3E] space-y-4 sm:space-y-6">
+              <div className="flex items-center justify-between gap-2 pb-3 border-b-2 border-[#0D1B3E]/15">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#E0F2FE] border-2 border-[#0D1B3E] text-[#0D1B3E] flex items-center justify-center font-bold shadow-[2px_2px_0px_#0D1B3E] flex-shrink-0">
                     <BarChart3 className="w-4 h-4 sm:w-5 sm:h-5" />
                   </div>
                   <div>
-                    <h3 className="text-xs sm:text-sm font-black uppercase tracking-wider text-slate-800">
+                    <h3 className="text-xs sm:text-sm font-black uppercase tracking-wider text-[#0D1B3E]">
                       LSRW 4-Pillars Competency
                     </h3>
-                    <p className="text-[10px] sm:text-[11px] text-slate-400">
-                      Listening, Reading, Writing & Viva
+                    <p className="text-[10px] sm:text-[11px] font-bold text-[#0D1B3E]/60">
+                      Listening, Reading, Writing &amp; Viva
                     </p>
                   </div>
                 </div>
-                <span className="text-[10px] sm:text-xs font-mono font-black bg-gradient-to-r from-blue-50 to-indigo-50 text-blue-700 px-2.5 sm:px-3 py-1 rounded-xl border border-blue-200 shadow-2xs">
+                <span className="text-[10px] sm:text-xs font-mono font-black bg-[#FEF3C7] text-[#0D1B3E] px-2.5 sm:px-3 py-1 rounded-lg border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] whitespace-nowrap">
                   Target: 100
                 </span>
               </div>
 
               {/* VERTICAL BAR CHART VISUALIZATION */}
-              <div className="h-56 sm:h-68 pt-6 px-1 sm:px-6 flex items-end justify-between gap-2 sm:gap-8 border-b border-slate-200 relative">
+              <div className="h-56 sm:h-68 pt-6 px-1 sm:px-6 flex items-end justify-between gap-2 sm:gap-8 border-b-2 border-[#0D1B3E] relative">
                 {/* Horizontal reference grid lines */}
-                <div className="absolute inset-x-0 top-0 border-b border-dashed border-slate-200/80 text-[9px] sm:text-[10px] text-slate-400 font-mono flex items-center justify-between"><span>100</span><span className="text-[8px] sm:text-[9px] uppercase tracking-wider text-slate-400 font-bold hidden sm:inline">Max Target</span></div>
-                <div className="absolute inset-x-0 top-1/4 border-b border-dashed border-slate-200/80 text-[9px] sm:text-[10px] text-slate-400 font-mono">75</div>
-                <div className="absolute inset-x-0 top-2/4 border-b border-dashed border-amber-300/60 text-[9px] sm:text-[10px] text-amber-600 font-mono flex items-center justify-between"><span>50 (Pass)</span><span className="text-[8px] sm:text-[9px] uppercase tracking-wider text-amber-500 font-bold hidden sm:inline">Threshold</span></div>
-                <div className="absolute inset-x-0 top-3/4 border-b border-dashed border-slate-200/80 text-[9px] sm:text-[10px] text-slate-400 font-mono">25</div>
+                <div className="absolute inset-x-0 top-0 border-b border-dashed border-[#0D1B3E]/25 text-[9px] sm:text-[10px] text-[#0D1B3E]/60 font-mono font-bold flex items-center justify-between"><span>100</span><span className="text-[8px] sm:text-[9px] uppercase tracking-wider text-[#0D1B3E]/60 font-black hidden sm:inline">Max Target</span></div>
+                <div className="absolute inset-x-0 top-1/4 border-b border-dashed border-[#0D1B3E]/20 text-[9px] sm:text-[10px] text-[#0D1B3E]/60 font-mono font-bold">75</div>
+                <div className="absolute inset-x-0 top-2/4 border-b border-dashed border-[#0D1B3E]/40 text-[9px] sm:text-[10px] text-[#0D1B3E] font-mono font-black flex items-center justify-between"><span>50 (Pass)</span><span className="text-[8px] sm:text-[9px] uppercase tracking-wider text-[#0D1B3E] font-black hidden sm:inline">Threshold</span></div>
+                <div className="absolute inset-x-0 top-3/4 border-b border-dashed border-[#0D1B3E]/20 text-[9px] sm:text-[10px] text-[#0D1B3E]/60 font-mono font-bold">25</div>
 
                 {lsrwMetrics.map((item) => {
                   const heightPercent = item.score;
                   return (
                     <div key={item.skill} className="flex-1 flex flex-col items-center h-full justify-end z-10 group">
                       {/* Hover Tooltip */}
-                      <div className="opacity-0 group-hover:opacity-100 transition-all duration-200 -translate-y-1 group-hover:translate-y-0 mb-1 sm:mb-2 px-2 sm:px-3 py-1 bg-slate-900 text-white text-[9px] sm:text-[11px] font-black rounded-lg sm:rounded-xl pointer-events-none shadow-xl whitespace-nowrap flex items-center gap-1">
-                        <span className={`w-1.5 h-1.5 rounded-full ${item.fillBg}`}></span>
+                      <div className="opacity-0 group-hover:opacity-100 transition-all duration-150 -translate-y-1 group-hover:translate-y-0 mb-1 sm:mb-2 px-2 sm:px-3 py-1 bg-[#0D1B3E] text-white text-[9px] sm:text-[11px] font-black rounded-lg pointer-events-none shadow-[2px_2px_0px_#FEF3C7] whitespace-nowrap flex items-center gap-1.5">
+                        <span className={`w-2 h-2 rounded-full ${item.barBg} border border-white`}></span>
                         <span>{item.score}/100</span>
                       </div>
 
                       {/* Animated Column Bar */}
-                      <div className="w-full max-w-[42px] sm:max-w-[58px] bg-slate-100/80 rounded-t-xl sm:rounded-t-2xl h-full flex items-end p-1 overflow-hidden relative shadow-inner">
+                      <div className="w-full max-w-[44px] sm:max-w-[60px] bg-[#FEF9E7] border border-[#0D1B3E]/25 rounded-t-xl h-full flex items-end p-1 overflow-hidden relative">
                         <div
-                          className={`w-full rounded-t-lg sm:rounded-t-xl bg-gradient-to-t ${item.gradient} transition-all duration-700 ease-out group-hover:brightness-110 shadow-md flex items-start justify-center pt-1.5 sm:pt-2 relative`}
+                          className={`w-full rounded-t-md ${item.fillBg} border-t-2 border-x-2 border-[#0D1B3E] transition-all duration-700 ease-out flex items-start justify-center pt-1.5 sm:pt-2 relative`}
                           style={{ height: `${heightPercent}%` }}
                         >
-                          <span className="text-[10px] sm:text-[11px] font-black text-white font-mono drop-shadow-md">
+                          <span className="text-[10px] sm:text-xs font-black text-[#0D1B3E] font-mono">
                             {item.score}
                           </span>
                         </div>
                       </div>
 
                       {/* Bar Footer Label */}
-                      <span className="text-[10px] sm:text-xs font-black text-slate-800 mt-2 sm:mt-3 text-center leading-tight">
+                      <span className="text-[10px] sm:text-xs font-black text-[#0D1B3E] mt-2 sm:mt-3 text-center leading-tight">
                         {item.skill.split(' ')[0]}
                       </span>
-                      <span className={`text-[8px] sm:text-[9px] mt-0.5 px-1.5 sm:px-2 py-0.5 rounded font-extrabold uppercase border ${item.badgeBg}`}>
+                      <span className={`text-[8px] sm:text-[9px] mt-1 px-1.5 sm:px-2 py-0.5 rounded-md font-black uppercase border-2 ${item.badgeBg}`}>
                         {item.score >= 85 ? 'Strong' : item.score > 0 ? 'Active' : 'Pending'}
                       </span>
                     </div>
@@ -397,44 +393,44 @@ export default function AttendancePage() {
                 })}
               </div>
 
-              {/* Chart Legend with Colorful Badges */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 pt-1">
+              {/* Chart Legend with Clean Unified Strip */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t border-[#0D1B3E]/15">
                 {lsrwMetrics.map((item) => (
-                  <div key={item.skill} className="p-2 sm:p-3 rounded-xl sm:rounded-2xl bg-slate-50/80 border border-slate-200/90 text-xs">
+                  <div key={item.skill} className="px-2 py-1.5 rounded-lg bg-[#FEF9E7]/70 text-xs">
                     <div className="flex items-center gap-1.5 mb-0.5">
-                      <span className={`w-2 h-2 rounded-full ${item.fillBg}`}></span>
-                      <strong className="text-slate-800 text-[10px] sm:text-[11px] truncate">{item.skill.split(' ')[0]}</strong>
+                      <span className={`w-2.5 h-2.5 rounded-full ${item.barBg} border border-[#0D1B3E]/40`}></span>
+                      <strong className="text-[#0D1B3E] text-[10px] sm:text-[11px] font-black truncate">{item.skill.split(' ')[0]}</strong>
                     </div>
-                    <p className="text-[11px] font-mono font-black text-slate-900">{item.score}%</p>
-                    <p className="text-[9px] text-slate-400 truncate hidden sm:block mt-0.5">{item.desc}</p>
+                    <p className="text-xs sm:text-sm font-mono font-black text-[#0D1B3E]">{item.score}%</p>
+                    <p className="text-[9px] font-bold text-[#0D1B3E]/70 truncate hidden sm:block mt-0.5">{item.desc}</p>
                   </div>
                 ))}
               </div>
             </div>
 
-            {/* CHART 2: SVG DONUT CHART WITH COLORFUL HOVER SEGMENTS */}
-            <div className="lg:col-span-5 bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 p-4 sm:p-7 shadow-xs flex flex-col justify-between space-y-4 sm:space-y-6">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                <div className="flex items-center gap-2 sm:gap-2.5">
-                  <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-tr from-purple-600 to-pink-600 text-white flex items-center justify-center font-bold shadow-sm shadow-purple-500/20 flex-shrink-0">
+            {/* CHART 2: SVG DONUT CHART WITH PASTEL HOVER SEGMENTS */}
+            <div className="lg:col-span-5 bg-[#FFFDF7] rounded-2xl border-2 border-[#0D1B3E] p-4 sm:p-6 shadow-[4px_4px_0px_#0D1B3E] flex flex-col justify-between space-y-4 sm:space-y-6">
+              <div className="flex items-center justify-between gap-2 pb-3 border-b-2 border-[#0D1B3E]/15">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#EDE9FE] border-2 border-[#0D1B3E] text-[#0D1B3E] flex items-center justify-center font-bold shadow-[2px_2px_0px_#0D1B3E] flex-shrink-0">
                     <PieIcon className="w-4 h-4 sm:w-5 sm:h-5" />
                   </div>
                   <div>
-                    <h3 className="text-xs sm:text-sm font-black uppercase tracking-wider text-slate-800">
+                    <h3 className="text-xs sm:text-sm font-black uppercase tracking-wider text-[#0D1B3E]">
                       Assessment Weightage Donut
                     </h3>
-                    <p className="text-[10px] sm:text-[11px] text-slate-400">Score distribution</p>
+                    <p className="text-[10px] sm:text-[11px] font-bold text-[#0D1B3E]/60">Score distribution</p>
                   </div>
                 </div>
-                <span className="text-[9px] sm:text-[10px] font-black uppercase bg-gradient-to-r from-purple-100 to-pink-100 text-purple-900 px-2.5 sm:px-3 py-1 rounded-xl border border-purple-200">
+                <span className="text-[9px] sm:text-[10px] font-black uppercase bg-[#FCE7F3] text-[#0D1B3E] px-2.5 sm:px-3 py-1 rounded-lg border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] whitespace-nowrap">
                   100% Weight
                 </span>
               </div>
 
               {/* DONUT CHART CONTAINER */}
               <div className="flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-6 my-auto">
-                <div className="relative w-40 h-40 sm:w-48 sm:h-48 flex items-center justify-center flex-shrink-0">
-                  <svg className="w-40 h-40 sm:w-48 sm:h-48 -rotate-90 transform" viewBox="0 0 100 100">
+                <div className="relative w-40 h-40 sm:w-48 sm:h-48 flex items-center justify-center flex-shrink-0 bg-[#FFFDF5] rounded-full border border-[#0D1B3E]/15 p-1">
+                  <svg className="w-full h-full -rotate-90 transform" viewBox="0 0 100 100">
                     {/* Ring Segments: 30% Speaking (Amber), 25% Assessments (Purple), 25% Assignments (Pink), 20% Attendance (Blue) */}
                     <circle
                       cx="50"
@@ -492,34 +488,34 @@ export default function AttendancePage() {
 
                   {/* Centered Donut Value */}
                   <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
-                    <span className="text-xl sm:text-2xl font-black text-slate-900 leading-none">
+                    <span className="text-xl sm:text-2xl font-black text-[#0D1B3E] leading-none">
                       {hoveredSlice !== null ? `${donutSlices[hoveredSlice].pct}%` : `${overallAggregateScore}%`}
                     </span>
-                    <span className="text-[9px] sm:text-[10px] font-black text-slate-500 mt-1 uppercase tracking-wide">
+                    <span className="text-[9px] sm:text-[10px] font-black text-[#0D1B3E]/70 mt-1 uppercase tracking-wide">
                       {hoveredSlice !== null ? donutSlices[hoveredSlice].name.split(' ')[0] : 'Aggregate'}
                     </span>
                   </div>
                 </div>
 
-                {/* Donut Legend with Vibrant Cards */}
-                <div className="space-y-1.5 sm:space-y-2 flex-1 w-full">
+                {/* Donut Legend with Clean Rows */}
+                <div className="divide-y divide-[#0D1B3E]/15 flex-1 w-full border-y border-[#0D1B3E]/15">
                   {donutSlices.map((slice, idx) => (
                     <Link
                       key={slice.name}
                       href={slice.href}
                       onMouseEnter={() => setHoveredSlice(idx)}
                       onMouseLeave={() => setHoveredSlice(null)}
-                      className={`p-2 sm:p-2.5 rounded-xl sm:rounded-2xl border transition-all duration-200 cursor-pointer flex items-center justify-between text-xs ${
+                      className={`min-h-[44px] px-2.5 py-2 transition-colors duration-150 cursor-pointer flex items-center justify-between text-xs ${
                         hoveredSlice === idx
-                          ? 'bg-slate-100 border-slate-400 shadow-sm scale-[1.01]'
-                          : 'bg-slate-50/70 border-slate-200/90 hover:bg-slate-100/60'
+                          ? 'bg-[#FEF3C7]'
+                          : 'bg-[#FFFDF5] hover:bg-[#FEF9E7]'
                       }`}
                     >
-                      <div className="flex items-center gap-2">
-                        <span className={`w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full ${slice.bg} shadow-2xs`}></span>
-                        <span className="font-bold text-slate-800 text-[10px] sm:text-[11px]">{slice.name}</span>
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className={`w-3 h-3 rounded-full ${slice.bg} border border-[#0D1B3E]/40 flex-shrink-0`}></span>
+                        <span className="font-black text-[#0D1B3E] text-[10px] sm:text-[11px] truncate">{slice.name}</span>
                       </div>
-                      <span className={`font-mono font-black text-[10px] sm:text-[11px] px-2 py-0.5 rounded-md border ${slice.badge}`}>
+                      <span className={`font-mono font-black text-[10px] sm:text-[11px] px-2 py-0.5 rounded-md border ${slice.badge} flex-shrink-0`}>
                         {slice.score}
                       </span>
                     </Link>
@@ -527,13 +523,13 @@ export default function AttendancePage() {
                 </div>
               </div>
 
-              <div className="p-3 sm:p-3.5 bg-gradient-to-r from-blue-50/90 via-indigo-50/90 to-purple-50/90 rounded-xl sm:rounded-2xl border border-blue-200/80 text-xs text-blue-900 flex items-center justify-between shadow-2xs">
-                <span className="font-extrabold flex items-center gap-1 text-[11px] sm:text-xs">
-                  <ShieldCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-600" />
+              <div className="p-3 sm:p-3.5 bg-[#D1FAE5] rounded-xl border-2 border-[#0D1B3E] text-xs text-[#0D1B3E] flex items-center justify-between shadow-[3px_3px_0px_#0D1B3E]">
+                <span className="font-black flex items-center gap-1.5 text-[11px] sm:text-xs">
+                  <ShieldCheck className="w-4 h-4 text-[#0D1B3E]" />
                   Status:
                 </span>
-                <span className="font-black flex items-center gap-1 text-blue-800 bg-white px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-lg sm:rounded-xl shadow-2xs border border-blue-200 text-[10px] sm:text-xs">
-                  <Check className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-blue-600 stroke-[3]" />{' '}
+                <span className="font-black flex items-center gap-1 text-[#0D1B3E] bg-[#FFFDF5] px-2.5 py-1 rounded-lg border-2 border-[#0D1B3E] text-[10px] sm:text-xs">
+                  <Check className="w-3.5 h-3.5 text-[#0D1B3E] stroke-[3]" />{' '}
                   {!hasAnyEvaluations
                     ? 'Pending'
                     : overallAggregateScore >= 75
@@ -570,55 +566,55 @@ export default function AttendancePage() {
             : 'px-3 py-1 text-[10px]';
           if (status === 'ABSENT') {
             return (
-              <span className={`inline-flex items-center gap-1 ${sizeClasses} rounded-full font-black tracking-wider bg-rose-100 text-rose-800 border border-rose-200 uppercase flex-shrink-0`}>
-                <XCircle className="w-3 h-3 text-rose-600" />
+              <span className={`inline-flex items-center gap-1 ${sizeClasses} rounded-lg font-black tracking-wider bg-[#FCE7F3] text-[#0D1B3E] border-2 border-[#0D1B3E] uppercase flex-shrink-0`}>
+                <XCircle className="w-3 h-3 text-[#0D1B3E]" />
                 ABSENT
               </span>
             );
           }
           return (
-            <span className={`inline-flex items-center gap-1 ${sizeClasses} rounded-full font-black tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-200 uppercase flex-shrink-0`}>
-              <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+            <span className={`inline-flex items-center gap-1 ${sizeClasses} rounded-lg font-black tracking-wider bg-[#D1FAE5] text-[#0D1B3E] border-2 border-[#0D1B3E] uppercase flex-shrink-0`}>
+              <CheckCircle2 className="w-3 h-3 text-[#0D1B3E]" />
               PRESENT
             </span>
           );
         };
 
         return (
-        <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-xs overflow-hidden">
-          <div className="p-4 sm:p-5 border-b border-slate-100 space-y-4">
+        <div className="bg-[#FFFDF7] rounded-2xl border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] overflow-hidden">
+          <div className="p-4 sm:p-6 border-b-2 border-[#0D1B3E] space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
-                <h2 className="text-sm sm:text-base font-extrabold text-slate-900">
+                <h2 className="text-sm sm:text-base font-black text-[#0D1B3E]">
                   Verified Live Lecture Attendance Ledger
                 </h2>
-                <p className="text-[11px] sm:text-xs text-slate-500 mt-0.5">
+                <p className="text-[11px] sm:text-xs font-bold text-[#0D1B3E]/70 mt-0.5">
                   Session-by-session &amp; date-wise logs for your cohort ({studentInfo.batch})
                 </p>
               </div>
-              <span className="text-xs font-mono font-bold bg-slate-100 text-slate-700 px-3 py-1 rounded-xl border border-slate-200 self-start sm:self-auto tabular-nums">
+              <span className="text-xs font-mono font-black bg-[#E0F2FE] text-[#0D1B3E] px-3 py-1 rounded-lg border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] self-start sm:self-auto tabular-nums">
                 {filteredRecords.length} of {records.length} Sessions
               </span>
             </div>
 
             {/* Compact 3-Stat Summary Strip */}
-            <div className="grid grid-cols-3 gap-2.5">
-              <div className="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Total</p>
-                <p className="text-lg font-black text-slate-900 tabular-nums leading-tight mt-0.5">{records.length}</p>
+            <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+              <div className="rounded-xl border-2 border-[#0D1B3E] bg-[#FFFDF5] px-3 py-2.5 shadow-[2px_2px_0px_#0D1B3E]">
+                <p className="text-[10px] font-black uppercase tracking-wider text-[#0D1B3E]/60">Total</p>
+                <p className="text-lg font-black text-[#0D1B3E] tabular-nums leading-tight mt-0.5">{records.length}</p>
               </div>
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">Present</p>
-                <p className="text-lg font-black text-emerald-800 tabular-nums leading-tight mt-0.5">{presentCount}</p>
+              <div className="rounded-xl border-2 border-[#0D1B3E] bg-[#D1FAE5] px-3 py-2.5 shadow-[2px_2px_0px_#0D1B3E]">
+                <p className="text-[10px] font-black uppercase tracking-wider text-[#0D1B3E]/80">Present</p>
+                <p className="text-lg font-black text-[#0D1B3E] tabular-nums leading-tight mt-0.5">{presentCount}</p>
               </div>
-              <div className="rounded-xl border border-rose-200 bg-rose-50/70 px-3 py-2">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-rose-700">Absent</p>
-                <p className="text-lg font-black text-rose-800 tabular-nums leading-tight mt-0.5">{absentCount}</p>
+              <div className="rounded-xl border-2 border-[#0D1B3E] bg-[#FCE7F3] px-3 py-2.5 shadow-[2px_2px_0px_#0D1B3E]">
+                <p className="text-[10px] font-black uppercase tracking-wider text-[#0D1B3E]/80">Absent</p>
+                <p className="text-lg font-black text-[#0D1B3E] tabular-nums leading-tight mt-0.5">{absentCount}</p>
               </div>
             </div>
 
             {/* Filter Pills */}
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-2">
               {([
                 { id: 'ALL', label: 'All', count: records.length },
                 { id: 'PRESENT', label: 'Present', count: presentCount },
@@ -630,16 +626,16 @@ export default function AttendancePage() {
                     key={pill.id}
                     type="button"
                     onClick={() => setAttendanceFilter(pill.id)}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-colors cursor-pointer border ${
+                    className={`min-h-[44px] inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-black transition-all cursor-pointer border-2 border-[#0D1B3E] ${
                       isSelected
-                        ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
-                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900'
+                        ? 'bg-[#FEF3C7] text-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E]'
+                        : 'bg-[#FFFDF5] text-[#0D1B3E]/80 hover:bg-[#FFFDF7] shadow-[2px_2px_0px_#0D1B3E]'
                     }`}
                   >
                     <span>{pill.label}</span>
                     <span
-                      className={`text-[10px] font-mono px-1.5 py-0.5 rounded-full tabular-nums ${
-                        isSelected ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'
+                      className={`text-[10px] font-mono px-1.5 py-0.5 rounded-md border border-[#0D1B3E] tabular-nums ${
+                        isSelected ? 'bg-[#FFFDF5] text-[#0D1B3E]' : 'bg-[#FFFDF7] text-[#0D1B3E]'
                       }`}
                     >
                       {pill.count}
@@ -651,9 +647,9 @@ export default function AttendancePage() {
           </div>
 
           {/* Mobile Stacked List Cards */}
-          <div className="sm:hidden divide-y divide-slate-100">
+          <div className="sm:hidden divide-y-2 divide-[#0D1B3E]/15 bg-[#FFFDF5]">
             {filteredRecords.length === 0 ? (
-              <div className="p-6 text-center text-xs text-slate-400">
+              <div className="p-6 text-center text-xs font-bold text-[#0D1B3E]/60">
                 {emptyFilterMessage}
               </div>
             ) : (
@@ -661,34 +657,34 @@ export default function AttendancePage() {
                 const pct = Math.max(0, Math.min(100, r.stayPercentage || 0));
                 const barColor =
                   r.status === 'ABSENT'
-                    ? 'bg-rose-500'
-                    : 'bg-emerald-500';
+                    ? 'bg-pink-400'
+                    : 'bg-emerald-400';
                 return (
                 <div key={r.id} className="p-4 space-y-2.5">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="font-extrabold text-sm text-slate-900 leading-snug">{r.sessionTopic}</p>
-                      <p className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
-                        <User className="w-3 h-3 text-blue-500 flex-shrink-0" />
+                      <p className="font-black text-sm text-[#0D1B3E] leading-snug">{r.sessionTopic}</p>
+                      <p className="text-[11px] font-bold text-[#0D1B3E]/70 flex items-center gap-1 mt-0.5">
+                        <User className="w-3 h-3 text-[#0D1B3E] flex-shrink-0" />
                         <span className="truncate">Faculty: <strong>{r.facultyName || 'Faculty'}</strong></span>
                       </p>
                     </div>
                     {renderStatusBadge(r.status, true)}
                   </div>
-                  <div className="flex items-center justify-between text-[11px] text-slate-600 pt-1.5 border-t border-slate-100 tabular-nums gap-3">
+                  <div className="flex items-center justify-between text-[11px] text-[#0D1B3E] pt-2 border-t border-[#0D1B3E]/15 tabular-nums gap-3">
                     <div>
-                      <span className="font-bold text-slate-800">{r.date}</span>
-                      {r.timeSlot && <span className="text-slate-400 font-mono ml-1.5">{r.timeSlot}</span>}
+                      <span className="font-black text-[#0D1B3E]">{r.date}</span>
+                      {r.timeSlot && <span className="text-[#0D1B3E]/60 font-mono font-bold ml-1.5">{r.timeSlot}</span>}
                     </div>
                     <div className="flex flex-col items-end gap-1 min-w-[120px]">
                       <div className="flex items-center gap-1.5">
-                        <span><strong className="text-slate-800">{r.stayMins}</strong> / {r.durationMins} mins</span>
-                        <span className="font-mono font-bold text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">
+                        <span className="font-bold"><strong className="text-[#0D1B3E]">{r.stayMins}</strong> / {r.durationMins} mins</span>
+                        <span className="font-mono font-black text-[#0D1B3E] bg-[#FEF3C7] px-1.5 py-0.5 rounded border border-[#0D1B3E]">
                           {pct}%
                         </span>
                       </div>
-                      <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                        <div className={`h-full rounded-full ${barColor}`} style={{ width: `${pct}%` }} />
+                      <div className="w-full h-2 bg-[#FFFDF7] border border-[#0D1B3E] rounded-full overflow-hidden">
+                        <div className={`h-full ${barColor}`} style={{ width: `${pct}%` }} />
                       </div>
                     </div>
                   </div>
@@ -699,21 +695,21 @@ export default function AttendancePage() {
           </div>
 
           {/* Desktop Table */}
-          <div className="hidden sm:block overflow-x-auto">
+          <div className="hidden sm:block overflow-x-auto bg-[#FFFDF5]">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50/80 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider text-xs">
+              <thead className="bg-[#FEF3C7] border-b-2 border-[#0D1B3E] text-[#0D1B3E] font-black uppercase tracking-wider text-xs">
                 <tr>
-                  <th className="p-3 pl-6">Date &amp; Time Slot</th>
-                  <th className="p-3">Session Topic &amp; Faculty</th>
-                  <th className="p-3">Stay Duration &amp; %</th>
-                  <th className="p-3">Verification</th>
-                  <th className="p-3 pr-6 text-right">Status</th>
+                  <th className="p-3.5 pl-6">Date &amp; Time Slot</th>
+                  <th className="p-3.5">Session Topic &amp; Faculty</th>
+                  <th className="p-3.5">Stay Duration &amp; %</th>
+                  <th className="p-3.5">Verification</th>
+                  <th className="p-3.5 pr-6 text-right">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-[#0D1B3E]/15">
                 {filteredRecords.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="p-8 text-center text-slate-400">
+                    <td colSpan={5} className="p-8 text-center font-bold text-[#0D1B3E]/60">
                       {emptyFilterMessage}
                     </td>
                   </tr>
@@ -722,38 +718,38 @@ export default function AttendancePage() {
                     const pct = Math.max(0, Math.min(100, r.stayPercentage || 0));
                     const barColor =
                       r.status === 'ABSENT'
-                        ? 'bg-rose-500'
-                        : 'bg-emerald-500';
+                        ? 'bg-pink-400'
+                        : 'bg-emerald-400';
                     return (
-                    <tr key={r.id} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="p-3 pl-6 font-medium text-slate-700 tabular-nums whitespace-nowrap">
-                        <p className="font-bold text-slate-900">{r.date}</p>
-                        {r.timeSlot && <p className="text-[11px] text-slate-400 font-mono">{r.timeSlot}</p>}
+                    <tr key={r.id} className="hover:bg-[#FFFDF7] transition-colors">
+                      <td className="p-3.5 pl-6 font-bold text-[#0D1B3E] tabular-nums whitespace-nowrap">
+                        <p className="font-black text-[#0D1B3E]">{r.date}</p>
+                        {r.timeSlot && <p className="text-[11px] text-[#0D1B3E]/60 font-mono">{r.timeSlot}</p>}
                       </td>
-                      <td className="p-3 space-y-0.5">
-                        <p className="font-extrabold text-slate-900 leading-snug">{r.sessionTopic}</p>
-                        <p className="text-[11px] text-slate-500 flex items-center gap-1 font-medium">
-                          <User className="w-3 h-3 text-blue-500" />
+                      <td className="p-3.5 space-y-0.5">
+                        <p className="font-black text-[#0D1B3E] leading-snug">{r.sessionTopic}</p>
+                        <p className="text-[11px] text-[#0D1B3E]/70 flex items-center gap-1 font-bold">
+                          <User className="w-3 h-3 text-[#0D1B3E]" />
                           <span>Faculty: <strong>{r.facultyName || 'Faculty'}</strong></span>
                         </p>
                       </td>
-                      <td className="p-3 text-slate-600 tabular-nums min-w-[160px]">
+                      <td className="p-3.5 text-[#0D1B3E] tabular-nums min-w-[160px]">
                         <div className="flex items-center justify-between gap-2 mb-1">
-                          <span><strong className="text-slate-800">{r.stayMins}</strong> / {r.durationMins} mins</span>
-                          <span className="font-mono font-bold text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200 text-[11px]">
+                          <span className="font-bold"><strong className="text-[#0D1B3E]">{r.stayMins}</strong> / {r.durationMins} mins</span>
+                          <span className="font-mono font-black text-[#0D1B3E] bg-[#FEF3C7] px-1.5 py-0.5 rounded border border-[#0D1B3E] text-[11px]">
                             {pct}%
                           </span>
                         </div>
-                        <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                          <div className={`h-full rounded-full ${barColor}`} style={{ width: `${pct}%` }} />
+                        <div className="w-full h-2 bg-[#FFFDF7] border border-[#0D1B3E] rounded-full overflow-hidden">
+                          <div className={`h-full ${barColor}`} style={{ width: `${pct}%` }} />
                         </div>
                       </td>
-                      <td className="p-3 text-[11px] text-slate-500">
-                        <span className="flex items-center gap-1 text-slate-700 font-semibold">
-                          <ShieldCheck className="w-3.5 h-3.5 text-blue-600" /> Verified
+                      <td className="p-3.5 text-[11px] text-[#0D1B3E]">
+                        <span className="inline-flex items-center gap-1 text-[#0D1B3E] font-black bg-[#E0F2FE] px-2 py-0.5 rounded border border-[#0D1B3E]">
+                          <ShieldCheck className="w-3.5 h-3.5 text-[#0D1B3E]" /> Verified
                         </span>
                       </td>
-                      <td className="p-3 pr-6 text-right">
+                      <td className="p-3.5 pr-6 text-right">
                         {renderStatusBadge(r.status)}
                       </td>
                     </tr>
@@ -769,19 +765,19 @@ export default function AttendancePage() {
 
       {/* VIEW 3: ONLINE ASSESSMENTS (LRW) */}
       {activeTab === 'ASSESSMENTS' && (
-        <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 p-4 sm:p-6 shadow-xs space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-100 gap-3">
+        <div className="bg-[#FFFDF7] rounded-2xl border-2 border-[#0D1B3E] p-4 sm:p-6 shadow-[4px_4px_0px_#0D1B3E] space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b-2 border-[#0D1B3E]/15 gap-3">
             <div>
-              <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
+              <h3 className="text-sm sm:text-base font-black text-[#0D1B3E]">
                 Continuous Online Assessments (LRW)
               </h3>
-              <p className="text-[11px] sm:text-xs text-slate-500">
+              <p className="text-[11px] sm:text-xs font-bold text-[#0D1B3E]/70">
                 Listening, Reading, and Writing competencies
               </p>
             </div>
             <Link
               href="/exams"
-              className="w-full sm:w-auto px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl text-xs font-black transition-all shadow-sm shadow-blue-500/20 flex items-center justify-center gap-1.5 active:scale-[0.98]"
+              className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 bg-[#EDE9FE] hover:bg-[#FEF3C7] text-[#0D1B3E] border-2 border-[#0D1B3E] rounded-xl text-xs font-black transition-all shadow-[3px_3px_0px_#0D1B3E] flex items-center justify-center gap-1.5 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
             >
               <span>Go to Exams Portal</span>
               <ChevronRight className="w-4 h-4" />
@@ -789,52 +785,52 @@ export default function AttendancePage() {
           </div>
 
           {lrwAssessments.length === 0 ? (
-            <div className="p-8 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-200 space-y-2">
-              <BookOpen className="w-8 h-8 text-slate-300 mx-auto" />
-              <p className="text-sm font-bold text-slate-700">No Continuous Online Assessments Scheduled</p>
-              <p className="text-xs text-slate-400">Assessments will appear here once scheduled by the Academic Manager.</p>
+            <div className="p-8 text-center bg-[#FFFDF5] rounded-2xl border-2 border-dashed border-[#0D1B3E]/40 space-y-2">
+              <BookOpen className="w-8 h-8 text-[#0D1B3E]/40 mx-auto" />
+              <p className="text-sm font-black text-[#0D1B3E]">No Continuous Online Assessments Scheduled</p>
+              <p className="text-xs font-bold text-[#0D1B3E]/60">Assessments will appear here once scheduled by the Academic Manager.</p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 pt-1">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 pt-1">
               {lrwAssessments.map((asmt, idx) => {
                 const isCompleted = asmt?.status === 'COMPLETED';
                 const isGraded = asmt?.status === 'GRADED' || (isCompleted && asmt?.score !== undefined && asmt?.score !== null);
 
                 return (
-                  <div key={asmt.id || idx} className="p-4 sm:p-5 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-2.5 flex flex-col justify-between">
+                  <div key={asmt.id || idx} className="p-4 sm:p-5 rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] shadow-[3px_3px_0px_#0D1B3E] space-y-2.5 flex flex-col justify-between">
                     <div className="space-y-2">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-black px-2.5 py-0.5 rounded-lg bg-blue-600 text-white tabular-nums">
+                        <span className="text-xs font-black px-2.5 py-0.5 rounded-lg bg-[#E0F2FE] text-[#0D1B3E] border-2 border-[#0D1B3E] tabular-nums">
                           0{idx + 1}
                         </span>
-                        <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
+                        <span className={`text-[10px] font-black px-2.5 py-0.5 rounded-lg border-2 border-[#0D1B3E] ${
                           isGraded
-                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                            ? 'bg-[#D1FAE5] text-[#0D1B3E]'
                             : isCompleted
-                            ? 'bg-slate-200 text-slate-700'
-                            : 'bg-amber-50 text-amber-700 border border-amber-200'
+                            ? 'bg-[#EDE9FE] text-[#0D1B3E]'
+                            : 'bg-[#FEF3C7] text-[#0D1B3E]'
                         }`}>
                           {isGraded ? 'Graded' : isCompleted ? 'Completed' : 'Pending'}
                         </span>
                       </div>
-                      <h4 className="text-xs sm:text-sm font-bold text-slate-900 line-clamp-2">
+                      <h4 className="text-xs sm:text-sm font-black text-[#0D1B3E] line-clamp-2">
                         {asmt?.title || `Assessment 0${idx + 1}`}
                       </h4>
-                      <div className="text-[11px] text-slate-500 space-y-0.5 tabular-nums">
-                        <p>Total Marks: <strong className="text-slate-800">{asmt?.totalMarks ?? 0}</strong></p>
-                        <p>Passing: <strong className="text-slate-800">{asmt?.passingMarks ?? 0}</strong></p>
+                      <div className="text-[11px] font-bold text-[#0D1B3E]/70 space-y-0.5 tabular-nums">
+                        <p>Total Marks: <strong className="text-[#0D1B3E]">{asmt?.totalMarks ?? 0}</strong></p>
+                        <p>Passing: <strong className="text-[#0D1B3E]">{asmt?.passingMarks ?? 0}</strong></p>
                         {(isCompleted || isGraded) && (
-                          <p>Score: <strong className="text-blue-700">{asmt?.score ?? 0} / {asmt?.totalMarks ?? 0}</strong></p>
+                          <p>Score: <strong className="text-[#0D1B3E] bg-[#D1FAE5] px-1.5 py-0.5 rounded border border-[#0D1B3E]">{asmt?.score ?? 0} / {asmt?.totalMarks ?? 0}</strong></p>
                         )}
                       </div>
                       {asmt?.feedback && (
-                        <p className="text-[11px] text-slate-600 bg-white p-2 rounded-lg border border-slate-200/80 line-clamp-2">
+                        <p className="text-[11px] font-medium text-[#0D1B3E] bg-[#FFFDF7] p-2 rounded-lg border-2 border-[#0D1B3E]/20 line-clamp-2">
                           {asmt.feedback}
                         </p>
                       )}
                     </div>
-                    <div className="pt-2 border-t border-slate-200 text-right">
-                      <span className="text-[11px] font-bold text-blue-700">
+                    <div className="pt-2 border-t-2 border-[#0D1B3E]/15 text-right">
+                      <span className="text-[11px] font-black text-[#0D1B3E]">
                         {isCompleted || isGraded ? 'Recorded in LMS' : 'Action Required'}
                       </span>
                     </div>
@@ -848,65 +844,65 @@ export default function AttendancePage() {
 
       {/* VIEW 4: ASSIGNMENTS STATUS */}
       {activeTab === 'ASSIGNMENTS' && (
-        <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 p-4 sm:p-6 shadow-xs space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-100 gap-3">
+        <div className="bg-[#FFFDF7] rounded-2xl border-2 border-[#0D1B3E] p-4 sm:p-6 shadow-[4px_4px_0px_#0D1B3E] space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b-2 border-[#0D1B3E]/15 gap-3">
             <div>
-              <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
+              <h3 className="text-sm sm:text-base font-black text-[#0D1B3E]">
                 LSRW Assignments
               </h3>
-              <p className="text-[11px] sm:text-xs text-slate-500">
+              <p className="text-[11px] sm:text-xs font-bold text-[#0D1B3E]/70">
                 Assigned by Academic Manager and verified by Faculty Tutor
               </p>
             </div>
             <Link
               href="/assignments"
-              className="w-full sm:w-auto px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl text-xs font-black transition-all shadow-sm shadow-blue-500/20 flex items-center justify-center gap-1.5 active:scale-[0.98]"
+              className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 bg-[#FEF3C7] hover:bg-[#D1FAE5] text-[#0D1B3E] border-2 border-[#0D1B3E] rounded-xl text-xs font-black transition-all shadow-[3px_3px_0px_#0D1B3E] flex items-center justify-center gap-1.5 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
             >
               <span>Open Assignments Studio</span>
               <ChevronRight className="w-4 h-4" />
             </Link>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 pt-1">
-            <div className="p-4 sm:p-5 rounded-2xl bg-slate-50/80 border border-slate-200/80 space-y-1">
-              <span className="text-[10px] uppercase font-bold text-slate-400">Total Assigned</span>
-              <p className="text-xl sm:text-2xl font-black text-slate-900 tabular-nums">{assignments.length}</p>
-              <p className="text-[11px] text-slate-500">Active homework tasks</p>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4 pt-1">
+            <div className="p-4 sm:p-5 rounded-2xl bg-[#FFFDF5] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] space-y-1">
+              <span className="text-[10px] uppercase font-black text-[#0D1B3E]/60">Total Assigned</span>
+              <p className="text-xl sm:text-2xl font-black text-[#0D1B3E] tabular-nums">{assignments.length}</p>
+              <p className="text-[11px] font-bold text-[#0D1B3E]/70">Active homework tasks</p>
             </div>
-            <div className="p-4 sm:p-5 rounded-2xl bg-slate-50/80 border border-slate-200/80 space-y-1">
-              <span className="text-[10px] uppercase font-bold text-slate-400">Completion Score</span>
-              <p className="text-xl sm:text-2xl font-black text-blue-700 tabular-nums">{assignmentScore}%</p>
-              <p className="text-[11px] text-slate-500">Based on submitted tasks</p>
+            <div className="p-4 sm:p-5 rounded-2xl bg-[#E0F2FE] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] space-y-1">
+              <span className="text-[10px] uppercase font-black text-[#0D1B3E]/70">Completion Score</span>
+              <p className="text-xl sm:text-2xl font-black text-[#0D1B3E] tabular-nums">{assignmentScore}%</p>
+              <p className="text-[11px] font-bold text-[#0D1B3E]/70">Based on submitted tasks</p>
             </div>
-            <div className="p-4 sm:p-5 rounded-2xl bg-slate-50/80 border border-slate-200/80 space-y-1">
-              <span className="text-[10px] uppercase font-bold text-slate-400">Faculty Review</span>
-              <p className="text-xl sm:text-2xl font-black text-indigo-700">
+            <div className="p-4 sm:p-5 rounded-2xl bg-[#EDE9FE] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] space-y-1">
+              <span className="text-[10px] uppercase font-black text-[#0D1B3E]/70">Faculty Review</span>
+              <p className="text-xl sm:text-2xl font-black text-[#0D1B3E]">
                 {assignments.length === 0
                   ? 'Pending'
                   : completedAssignments === totalAssignments
                   ? 'Verified'
                   : `${completedAssignments}/${totalAssignments}`}
               </p>
-              <p className="text-[11px] text-slate-500">Synchronized with gradebook</p>
+              <p className="text-[11px] font-bold text-[#0D1B3E]/70">Synchronized with gradebook</p>
             </div>
           </div>
 
           {/* 4-Skill LSRW Summary Strip */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 pt-1">
             {[
-              { label: 'Listening', stats: listeningStats, color: 'text-blue-700', bg: 'bg-blue-50/70 border-blue-200/80' },
-              { label: 'Speaking', stats: speakingStats, color: 'text-amber-700', bg: 'bg-amber-50/70 border-amber-200/80' },
-              { label: 'Reading', stats: readingStats, color: 'text-purple-700', bg: 'bg-purple-50/70 border-purple-200/80' },
-              { label: 'Writing', stats: writingStats, color: 'text-pink-700', bg: 'bg-pink-50/70 border-pink-200/80' },
+              { label: 'Listening', stats: listeningStats, bg: 'bg-[#E0F2FE]' },
+              { label: 'Speaking', stats: speakingStats, bg: 'bg-[#FEF3C7]' },
+              { label: 'Reading', stats: readingStats, bg: 'bg-[#EDE9FE]' },
+              { label: 'Writing', stats: writingStats, bg: 'bg-[#FCE7F3]' },
             ].map((item) => (
-              <div key={item.label} className={`p-3 sm:p-3.5 rounded-xl border ${item.bg} flex items-center justify-between gap-2`}>
+              <div key={item.label} className={`p-3 sm:p-3.5 rounded-xl border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] ${item.bg} flex items-center justify-between gap-2`}>
                 <div className="min-w-0">
-                  <p className="text-[11px] font-bold text-slate-600 truncate">{item.label}</p>
-                  <p className="text-xs font-extrabold text-slate-900 tabular-nums mt-0.5">
+                  <p className="text-[11px] font-black text-[#0D1B3E] truncate">{item.label}</p>
+                  <p className="text-xs font-extrabold text-[#0D1B3E]/80 tabular-nums mt-0.5">
                     {item.stats.completed} / {item.stats.total}
                   </p>
                 </div>
-                <span className={`text-sm sm:text-base font-black tabular-nums ${item.color}`}>
+                <span className="text-sm sm:text-base font-black tabular-nums text-[#0D1B3E]">
                   {item.stats.pct}%
                 </span>
               </div>
@@ -914,10 +910,10 @@ export default function AttendancePage() {
           </div>
 
           {assignments.length === 0 ? (
-            <div className="p-8 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-200 space-y-2">
-              <FileText className="w-8 h-8 text-slate-300 mx-auto" />
-              <p className="text-sm font-bold text-slate-700">No Assignments Assigned Yet</p>
-              <p className="text-xs text-slate-400">Homework and LSRW tasks will appear here once assigned.</p>
+            <div className="p-8 text-center bg-[#FFFDF5] rounded-2xl border-2 border-dashed border-[#0D1B3E]/40 space-y-2">
+              <FileText className="w-8 h-8 text-[#0D1B3E]/40 mx-auto" />
+              <p className="text-sm font-black text-[#0D1B3E]">No Assignments Assigned Yet</p>
+              <p className="text-xs font-bold text-[#0D1B3E]/60">Homework and LSRW tasks will appear here once assigned.</p>
             </div>
           ) : (
             <div className="space-y-3 pt-1">
@@ -956,36 +952,36 @@ export default function AttendancePage() {
                   const completedInSession = skillCards.filter((c) => c.isSubmitted).length;
 
                   return (
-                    <div key={sessionNum} className="p-3.5 sm:p-4 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-3">
-                      <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-200/80">
-                        <h4 className="text-xs sm:text-sm font-extrabold text-slate-900">
+                    <div key={sessionNum} className="p-3.5 sm:p-4 rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] shadow-[3px_3px_0px_#0D1B3E] space-y-3">
+                      <div className="flex items-center justify-between gap-2 pb-2 border-b-2 border-[#0D1B3E]/15">
+                        <h4 className="text-xs sm:text-sm font-black text-[#0D1B3E]">
                           Session {sessionNum}
                         </h4>
-                        <span className="text-[11px] font-bold text-slate-600 tabular-nums">
+                        <span className="text-[11px] font-black text-[#0D1B3E] bg-[#FEF3C7] px-2.5 py-0.5 rounded-lg border border-[#0D1B3E] tabular-nums">
                           {completedInSession} / 4 LSRW completed
                         </span>
                       </div>
 
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                         {skillCards.map((c) => (
-                          <div key={c.key} className="p-3 rounded-xl bg-white border border-slate-200/90 space-y-1.5 flex flex-col justify-between">
+                          <div key={c.key} className="p-3 rounded-xl bg-[#FFFDF7] border-2 border-[#0D1B3E] space-y-1.5 flex flex-col justify-between">
                             <div className="flex items-center justify-between gap-1.5">
-                              <span className="text-xs font-bold text-slate-900">{c.label}</span>
-                              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full flex-shrink-0 ${
+                              <span className="text-xs font-black text-[#0D1B3E]">{c.label}</span>
+                              <span className={`text-[10px] font-black px-2 py-0.5 rounded-md border border-[#0D1B3E] flex-shrink-0 ${
                                 c.isGraded
-                                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                  ? 'bg-[#D1FAE5] text-[#0D1B3E]'
                                   : c.isSubmitted
-                                  ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                                  : 'bg-amber-50 text-amber-700 border border-amber-200'
+                                  ? 'bg-[#E0F2FE] text-[#0D1B3E]'
+                                  : 'bg-[#FEF3C7] text-[#0D1B3E]'
                               }`}>
                                 {c.statusLabel}
                               </span>
                             </div>
-                            <p className="text-[11px] text-slate-500 line-clamp-1">
+                            <p className="text-[11px] font-bold text-[#0D1B3E]/70 line-clamp-1">
                               {c.matched?.title || (c.matched ? `${c.label} task` : 'Not assigned')}
                             </p>
                             {c.isGraded && (
-                              <p className="text-[11px] font-bold text-emerald-700 tabular-nums">
+                              <p className="text-[11px] font-black text-[#0D1B3E] tabular-nums">
                                 Score: {c.matched.score}/{c.matched?.totalMarks ?? 100}
                               </p>
                             )}
@@ -1003,19 +999,19 @@ export default function AttendancePage() {
 
       {/* VIEW 5: SPEAKING EXAM */}
       {activeTab === 'SPEAKING' && (
-        <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 p-4 sm:p-6 shadow-xs space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-100 gap-3">
+        <div className="bg-[#FFFDF7] rounded-2xl border-2 border-[#0D1B3E] p-4 sm:p-6 shadow-[4px_4px_0px_#0D1B3E] space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b-2 border-[#0D1B3E]/15 gap-3">
             <div>
-              <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
+              <h3 className="text-sm sm:text-base font-black text-[#0D1B3E]">
                 1-on-1 Oral Speaking Viva Examination
               </h3>
-              <p className="text-[11px] sm:text-xs text-slate-500">
+              <p className="text-[11px] sm:text-xs font-bold text-[#0D1B3E]/70">
                 Live WebRTC face-to-face defense with assigned faculty tutor
               </p>
             </div>
             <Link
               href="/exams"
-              className="w-full sm:w-auto px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl text-xs font-black transition-all shadow-sm shadow-blue-500/20 flex items-center justify-center gap-1.5 active:scale-[0.98]"
+              className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 bg-[#D1FAE5] hover:bg-[#FEF3C7] text-[#0D1B3E] border-2 border-[#0D1B3E] rounded-xl text-xs font-black transition-all shadow-[3px_3px_0px_#0D1B3E] flex items-center justify-center gap-1.5 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
             >
               <span>Go to Speaking Stage</span>
               <ChevronRight className="w-4 h-4" />
@@ -1023,46 +1019,46 @@ export default function AttendancePage() {
           </div>
 
           {!speakingExam ? (
-            <div className="p-8 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-200 space-y-2">
-              <Mic className="w-8 h-8 text-slate-300 mx-auto" />
-              <p className="text-sm font-bold text-slate-700">No Speaking Viva Scheduled Yet</p>
-              <p className="text-xs text-slate-400">Your 1-on-1 oral defense status, score, and faculty feedback will appear here once scheduled.</p>
+            <div className="p-8 text-center bg-[#FFFDF5] rounded-2xl border-2 border-dashed border-[#0D1B3E]/40 space-y-2">
+              <Mic className="w-8 h-8 text-[#0D1B3E]/40 mx-auto" />
+              <p className="text-sm font-black text-[#0D1B3E]">No Speaking Viva Scheduled Yet</p>
+              <p className="text-xs font-bold text-[#0D1B3E]/60">Your 1-on-1 oral defense status, score, and faculty feedback will appear here once scheduled.</p>
             </div>
           ) : (
-            <div className="p-4 sm:p-6 rounded-2xl bg-blue-50/70 border border-blue-200 space-y-3">
+            <div className="p-4 sm:p-6 rounded-2xl bg-[#E0F2FE] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Video className="w-5 h-5 text-blue-600" />
-                  <strong className="text-sm text-slate-900">{speakingExam.title || '1-on-1 Oral Speaking Viva'}</strong>
+                  <Video className="w-5 h-5 text-[#0D1B3E]" />
+                  <strong className="text-sm font-black text-[#0D1B3E]">{speakingExam.title || '1-on-1 Oral Speaking Viva'}</strong>
                 </div>
-                <span className={`px-3 py-1 rounded-full text-[11px] font-bold border self-start sm:self-auto ${
+                <span className={`px-3 py-1 rounded-lg text-[11px] font-black border-2 border-[#0D1B3E] self-start sm:self-auto ${
                   speakingExam.status === 'COMPLETED'
-                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                    : 'bg-white text-blue-700 border-blue-200'
+                    ? 'bg-[#D1FAE5] text-[#0D1B3E]'
+                    : 'bg-[#FFFDF5] text-[#0D1B3E]'
                 }`}>
                   {speakingExam.status === 'COMPLETED' ? 'Completed' : 'Pending'}
                 </span>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-1 tabular-nums">
-                <div className="bg-white p-3 rounded-xl border border-blue-100">
-                  <span className="text-[10px] uppercase font-bold text-slate-400 block">Score</span>
-                  <span className="text-base font-black text-slate-900">
+                <div className="bg-[#FFFDF5] p-3 rounded-xl border-2 border-[#0D1B3E]">
+                  <span className="text-[10px] uppercase font-black text-[#0D1B3E]/60 block">Score</span>
+                  <span className="text-base font-black text-[#0D1B3E]">
                     {speakingExam.status === 'COMPLETED' ? `${speakingScore} / ${speakingExam.totalMarks ?? 100}` : 'Pending'}
                   </span>
                 </div>
-                <div className="bg-white p-3 rounded-xl border border-blue-100">
-                  <span className="text-[10px] uppercase font-bold text-slate-400 block">Passing</span>
-                  <span className="text-base font-black text-slate-900">{speakingExam.passingMarks ?? 50}</span>
+                <div className="bg-[#FFFDF5] p-3 rounded-xl border-2 border-[#0D1B3E]">
+                  <span className="text-[10px] uppercase font-black text-[#0D1B3E]/60 block">Passing</span>
+                  <span className="text-base font-black text-[#0D1B3E]">{speakingExam.passingMarks ?? 50}</span>
                 </div>
-                <div className="bg-white p-3 rounded-xl border border-blue-100 col-span-2 sm:col-span-1">
-                  <span className="text-[10px] uppercase font-bold text-slate-400 block">Evaluation</span>
-                  <span className="text-xs font-bold text-blue-700">
+                <div className="bg-[#FFFDF5] p-3 rounded-xl border-2 border-[#0D1B3E] col-span-2 sm:col-span-1">
+                  <span className="text-[10px] uppercase font-black text-[#0D1B3E]/60 block">Evaluation</span>
+                  <span className="text-xs font-black text-[#0D1B3E]">
                     {speakingExam.status === 'COMPLETED' ? 'CEFR Evaluated' : 'Awaiting Viva'}
                   </span>
                 </div>
               </div>
               {speakingExam.feedback && (
-                <p className="text-xs text-slate-700 bg-white p-3 rounded-xl border border-blue-100 leading-relaxed">
+                <p className="text-xs font-medium text-[#0D1B3E] bg-[#FFFDF5] p-3 rounded-xl border-2 border-[#0D1B3E] leading-relaxed">
                   <strong>Faculty Feedback:</strong> {speakingExam.feedback}
                 </p>
               )}

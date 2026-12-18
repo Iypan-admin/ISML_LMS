@@ -367,42 +367,42 @@ export default function StudentFeesPage() {
   };
 
   return (
-    <div className="font-sans w-full max-w-7xl mx-auto space-y-4 sm:space-y-6 pb-12 px-2 sm:px-4 md:px-0">
+    <div className="font-sans w-full min-h-screen bg-[#FFFBEB] text-[#0D1B3E] space-y-4 sm:space-y-6 pb-12 px-3 sm:px-6 overflow-x-hidden">
       {/* ─── Breadcrumb ─── */}
       <Breadcrumbs items={[{ label: 'Dashboard', href: '/dashboard' }, { label: 'Tuition Fees' }]} />
 
       {/* ─── Top Clean Banner ─── */}
-      <div className="bg-gradient-to-r from-blue-50/80 via-white to-indigo-50/70 p-5 sm:p-6 rounded-2xl sm:rounded-3xl border border-blue-200/70 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
-          <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 border shadow-xs ${
-            isPaid ? 'bg-emerald-50 text-emerald-600 border-emerald-200' : 'bg-blue-600 text-white border-blue-600'
+      <div className="bg-[#FFFDF5] p-4 sm:p-6 rounded-2xl border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div className="flex items-center gap-3 sm:gap-4">
+          <div className={`w-11 h-11 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center shrink-0 border-2 border-[#0D1B3E] ${
+            isPaid ? 'bg-[#D1FAE5] text-[#0D1B3E]' : 'bg-[#FEF3C7] text-[#0D1B3E]'
           }`}>
-            <Wallet className="w-6 h-6" />
+            <Wallet className="w-5 h-5 sm:w-6 sm:h-6" />
           </div>
           <div>
             <div className="flex items-center gap-2.5 flex-wrap">
-              <h1 className="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">
+              <h1 className="text-lg sm:text-xl font-black text-[#0D1B3E] tracking-tight">
                 Fees &amp; Plan
               </h1>
               <StatusBadge status={isPaid ? 'PAID' : activeLedger?.paymentStatus || 'UNPAID'} />
             </div>
-            <p className="text-xs sm:text-sm text-slate-500 mt-0.5 font-medium">
-              {student.name || 'Student'} • <span className="text-slate-700 font-semibold">AiYpan</span>
+            <p className="text-xs sm:text-sm text-[#0D1B3E]/70 mt-0.5 font-semibold">
+              {student.name || 'Student'} • <span className="text-[#0D1B3E] font-bold">AiYpan</span>
             </p>
           </div>
         </div>
 
         <div className="w-full md:w-auto">
           {isPaid ? (
-            <div className="px-4 py-2.5 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-bold flex items-center justify-center md:justify-start gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+            <div className="px-4 py-2.5 bg-[#D1FAE5] border-2 border-[#0D1B3E] text-[#0D1B3E] rounded-xl text-xs font-black flex items-center justify-center md:justify-start gap-2">
+              <CheckCircle2 className="w-4 h-4 text-[#0D1B3E]" />
               <span>Full Access Unlocked (Zero Dues)</span>
             </div>
           ) : (
             <button
               onClick={handlePayNow}
               disabled={isProcessing}
-              className="w-full md:w-auto px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl text-xs sm:text-sm font-bold shadow-md shadow-blue-500/20 transition-all active:scale-95 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+              className="w-full md:w-auto px-4 py-2.5 sm:px-6 sm:py-3 bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] rounded-xl text-xs sm:text-sm font-black transition-all active:translate-x-[1px] active:translate-y-[1px] active:shadow-none flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
             >
               <CreditCard className="w-4 h-4" />
               <span>{isProcessing ? 'Processing...' : `Pay Course Fee (₹${pendingAmt.toLocaleString()})`}</span>
@@ -412,12 +412,12 @@ export default function StudentFeesPage() {
       </div>
 
       {/* ─── Course Selector Tabs (Switch Fee by Course) ─── */}
-      <div className="bg-white p-3 sm:p-4 rounded-2xl border border-slate-200/90 shadow-xs space-y-2.5">
+      <div className="bg-[#FEF9E7] p-3 sm:p-4 rounded-2xl border-2 border-[#0D1B3E] space-y-2.5">
         <div className="flex items-center justify-between">
-          <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
-            <BookOpen className="w-3.5 h-3.5 text-blue-600" /> Select Enrolled Course:
+          <span className="text-[11px] font-black text-[#0D1B3E] uppercase tracking-wider flex items-center gap-1.5">
+            <BookOpen className="w-3.5 h-3.5 text-[#0D1B3E]" /> Select Enrolled Course:
           </span>
-          <span className="text-[11px] text-slate-400 font-medium">
+          <span className="text-[11px] text-[#0D1B3E]/70 font-bold">
             {allCourses.length} Available Programs
           </span>
         </div>
@@ -429,16 +429,16 @@ export default function StudentFeesPage() {
               <button
                 key={c.id}
                 onClick={() => handleSelectCourse(c)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 shrink-0 border ${
+                className={`px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 shrink-0 border-2 ${
                   isSelected
-                    ? 'bg-blue-600 text-white border-blue-600 shadow-sm shadow-blue-500/20'
-                    : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200/80'
+                    ? 'bg-[#F59E0B] text-[#0D1B3E] border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]'
+                    : 'bg-[#FFFDF5] hover:bg-[#FEF3C7] text-[#0D1B3E] border-[#0D1B3E]/25'
                 }`}
               >
-                <GraduationCap className={`w-3.5 h-3.5 ${isSelected ? 'text-white' : 'text-slate-400'}`} />
+                <GraduationCap className="w-3.5 h-3.5 text-[#0D1B3E]" />
                 <span>{c.displayName || c.name}</span>
-                <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
-                  isSelected ? 'bg-white/20 text-white' : 'bg-slate-200/70 text-slate-600'
+                <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold ${
+                  isSelected ? 'bg-[#0D1B3E]/15 text-[#0D1B3E]' : 'bg-[#FEF3C7] text-[#0D1B3E]'
                 }`}>
                   ₹{Number(c.courseFee || 0).toLocaleString()}
                 </span>
@@ -449,119 +449,111 @@ export default function StudentFeesPage() {
       </div>
 
       {/* ─── 3 Stats Cards ─── */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
         {/* Card 1: Total Prescribed Fee */}
-        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs space-y-1.5 flex flex-col justify-between">
+        <div className="bg-[#E0F2FE] p-4 sm:p-5 rounded-2xl border-2 border-[#0D1B3E] space-y-1.5 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between">
-              <span className="text-[10px] sm:text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
+              <span className="text-[10px] sm:text-[11px] font-black text-[#0D1B3E]/70 uppercase tracking-wider block">
                 Total Prescribed Fee
               </span>
-              <span className="text-[10px] font-bold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full">
+              <span className="text-[10px] font-bold bg-[#FFFDF5] text-[#0D1B3E] border border-[#0D1B3E]/30 px-2 py-0.5 rounded-full">
                 Standard Tuition
               </span>
             </div>
-            <span className="text-xl sm:text-2xl font-black text-slate-900 font-mono mt-1 block">
+            <span className="text-xl sm:text-2xl font-black text-[#0D1B3E] font-mono mt-1 block">
               ₹{totalFee.toLocaleString()}
             </span>
           </div>
-          <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
-            <span className="font-semibold text-slate-700 truncate">{activeLedger?.program || student.courseName}</span>
-            <span className="font-mono text-slate-400">Fixed</span>
+          <div className="pt-2 border-t border-[#0D1B3E]/15 flex items-center justify-between text-[11px] text-[#0D1B3E]/80">
+            <span className="font-bold text-[#0D1B3E] truncate">{activeLedger?.program || student.courseName}</span>
+            <span className="font-mono text-[#0D1B3E]/60 font-bold">Fixed</span>
           </div>
         </div>
 
         {/* Card 2: Amount Cleared */}
-        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs space-y-1.5 flex flex-col justify-between">
+        <div className="bg-[#D1FAE5] p-4 sm:p-5 rounded-2xl border-2 border-[#0D1B3E] space-y-1.5 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between">
-              <span className="text-[10px] sm:text-[11px] font-bold text-emerald-700 uppercase tracking-wider block">
+              <span className="text-[10px] sm:text-[11px] font-black text-[#0D1B3E]/70 uppercase tracking-wider block">
                 Amount Cleared
               </span>
-              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                isPaid ? 'bg-emerald-100 text-emerald-800' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-              }`}>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#FFFDF5] text-[#0D1B3E] border border-[#0D1B3E]/30">
                 {settledPercent}% Settled
               </span>
             </div>
-            <span className="text-xl sm:text-2xl font-black text-emerald-700 font-mono mt-1 block">
+            <span className="text-xl sm:text-2xl font-black text-[#0D1B3E] font-mono mt-1 block">
               ₹{paidAmt.toLocaleString()}
             </span>
           </div>
-          <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-emerald-700 font-medium">
+          <div className="pt-2 border-t border-[#0D1B3E]/15 flex items-center justify-between text-[11px] text-[#0D1B3E] font-bold">
             <span className="flex items-center gap-1">
               <CheckCircle2 className="w-3.5 h-3.5" />
               <span>{isPaid ? 'Full Tuition Settled' : 'Partially Settled'}</span>
             </span>
-            <span className="font-mono text-slate-400 font-bold">Verified</span>
+            <span className="font-mono text-[#0D1B3E]/60">Verified</span>
           </div>
         </div>
 
         {/* Card 3: Pending Dues */}
-        <div className={`p-4 sm:p-5 rounded-2xl border shadow-2xs space-y-1.5 flex flex-col justify-between ${
-          pendingAmt > 0 ? 'bg-white border-rose-200/90' : 'bg-white border-slate-200/90'
+        <div className={`p-4 sm:p-5 rounded-2xl border-2 border-[#0D1B3E] space-y-1.5 flex flex-col justify-between ${
+          pendingAmt > 0 ? 'bg-[#FCE7F3]' : 'bg-[#EDE9FE]'
         }`}>
           <div>
             <div className="flex items-center justify-between">
-              <span className={`text-[10px] sm:text-[11px] font-bold uppercase tracking-wider block ${
-                pendingAmt > 0 ? 'text-rose-600' : 'text-slate-400'
-              }`}>
+              <span className="text-[10px] sm:text-[11px] font-black text-[#0D1B3E]/70 uppercase tracking-wider block">
                 Pending Dues
               </span>
-              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                pendingAmt > 0 ? 'bg-rose-50 text-rose-700 border border-rose-200' : 'bg-slate-100 text-slate-600'
-              }`}>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#FFFDF5] text-[#0D1B3E] border border-[#0D1B3E]/30">
                 {pendingAmt > 0 ? 'Payment Required' : 'Zero Dues'}
               </span>
             </div>
-            <span className={`text-xl sm:text-2xl font-black font-mono mt-1 block ${
-              pendingAmt > 0 ? 'text-rose-700' : 'text-slate-900'
-            }`}>
+            <span className="text-xl sm:text-2xl font-black font-mono mt-1 block text-[#0D1B3E]">
               ₹{pendingAmt.toLocaleString()}
             </span>
           </div>
-          <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px]">
-            <span className={`font-semibold ${pendingAmt > 0 ? 'text-rose-600' : 'text-slate-400'}`}>
+          <div className="pt-2 border-t border-[#0D1B3E]/15 flex items-center justify-between text-[11px]">
+            <span className="font-bold text-[#0D1B3E]">
               {pendingAmt > 0 ? 'Tuition Balance Clearance' : 'No Outstanding Balance'}
             </span>
-            <span className="text-slate-400 text-[10px]">Single Pay</span>
+            <span className="text-[#0D1B3E]/60 text-[10px] font-bold">Single Pay</span>
           </div>
         </div>
       </div>
 
       {/* ─── One-Time Full Course Tuition Fee Settlement ─── */}
-      <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-xs overflow-hidden">
-        <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+      <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] overflow-hidden">
+        <div className="p-4 sm:p-5 bg-[#FEF9E7] border-b-2 border-[#0D1B3E] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
-            <h3 className="text-xs sm:text-sm font-black text-slate-900">
-              One-Time Course Tuition & Program Clearance: {activeLedger?.program || student.courseName}
+            <h3 className="text-xs sm:text-sm font-black text-[#0D1B3E]">
+              One-Time Course Tuition &amp; Program Clearance: {activeLedger?.program || student.courseName}
             </h3>
-            <p className="text-[11px] text-slate-500 font-medium">Direct single payment • Official verified finance records • Instant lifetime certification access.</p>
+            <p className="text-[11px] text-[#0D1B3E]/70 font-semibold">Direct single payment • Official verified finance records • Instant lifetime certification access.</p>
           </div>
-          <span className="text-[11px] font-mono text-slate-400 bg-slate-100 px-2.5 py-1 rounded-lg self-start sm:self-auto">
+          <span className="text-[11px] font-mono font-bold text-[#0D1B3E] bg-[#FEF3C7] border border-[#0D1B3E]/30 px-2.5 py-1 rounded-lg self-start sm:self-auto">
             Standard Tuition Policy
           </span>
         </div>
 
-        <div className="p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-slate-50/50 transition">
+        <div className="p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-[#FEF3C7]/40 transition">
           <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <span className="text-xs sm:text-sm font-bold text-slate-800">Complete Program Tuition & Certification Access</span>
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-xs sm:text-sm font-bold text-[#0D1B3E]">Complete Program Tuition &amp; Certification Access</span>
               <StatusBadge status={isPaid ? 'PAID' : 'UNPAID'} />
             </div>
-            <p className="text-[11px] text-slate-500 font-medium">
-              Due Date: <span className="font-mono text-slate-700">Immediate Enrollment</span>
-              {receiptOverride && <span className="text-emerald-700 ml-2 font-mono font-bold">• Receipt: #{receiptOverride}</span>}
+            <p className="text-[11px] text-[#0D1B3E]/70 font-semibold">
+              Due Date: <span className="font-mono text-[#0D1B3E]">Immediate Enrollment</span>
+              {receiptOverride && <span className="text-[#0D1B3E] ml-2 font-mono font-black">• Receipt: #{receiptOverride}</span>}
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
-            <div className="text-right">
-              <span className="text-base sm:text-xl font-black font-mono text-slate-900 block">
+          <div className="flex items-center justify-between sm:justify-end gap-3">
+            <div className="text-left sm:text-right">
+              <span className="text-base sm:text-xl font-black font-mono text-[#0D1B3E] block">
                 ₹{pendingAmt > 0 ? pendingAmt.toLocaleString() : totalFee.toLocaleString()}
               </span>
               {pendingAmt > 0 && paidAmt > 0 && (
-                <span className="text-[10px] text-slate-400 font-medium block">
+                <span className="text-[10px] text-[#0D1B3E]/60 font-semibold block">
                   (Total: ₹{totalFee.toLocaleString()} • Paid: ₹{paidAmt.toLocaleString()})
                 </span>
               )}
@@ -571,15 +563,15 @@ export default function StudentFeesPage() {
               <button
                 onClick={handlePayNow}
                 disabled={isProcessing}
-                className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition shadow-xs cursor-pointer active:scale-95 flex items-center gap-2"
+                className="px-4 py-2 sm:px-5 sm:py-2.5 bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] rounded-xl text-xs font-black transition cursor-pointer active:translate-x-[1px] active:translate-y-[1px] active:shadow-none flex items-center gap-2 shrink-0"
               >
                 <CreditCard className="w-3.5 h-3.5" />
                 <span>Pay Full Fee</span>
               </button>
             ) : (
-              <span className="px-3 py-1.5 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-lg text-xs font-bold flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                <span>Cleared & Enrolled</span>
+              <span className="px-3 py-1.5 bg-[#D1FAE5] text-[#0D1B3E] border-2 border-[#0D1B3E] rounded-xl text-xs font-black flex items-center gap-1.5 shrink-0">
+                <CheckCircle2 className="w-4 h-4 text-[#0D1B3E]" />
+                <span>Cleared &amp; Enrolled</span>
               </span>
             )}
           </div>
