@@ -71,7 +71,7 @@ export default function AttendancePage() {
           });
         }
       }
-    } catch {}
+    } catch { }
   }, []);
 
   const [activeTab, setActiveTab] = useState<'OVERVIEW' | 'ATTENDANCE' | 'ASSESSMENTS' | 'ASSIGNMENTS' | 'SPEAKING'>('OVERVIEW');
@@ -102,7 +102,7 @@ export default function AttendancePage() {
           if (u?.name) currentName = u.name;
           if (u?.rollNo || u?.studentId || u?.id) currentRoll = u.rollNo || u.studentId || u.id;
         }
-      } catch {}
+      } catch { }
 
       if (profileRes && profileRes.ok) {
         const pJson = await profileRes.json();
@@ -268,7 +268,7 @@ export default function AttendancePage() {
         {/* NAVIGATION TABS */}
         <div className="pt-3 border-t-2 border-[#0D1B3E]/15">
           {/* Mobile view: Scrollable Neo-Brutalist pill bar */}
-          <div className="flex sm:hidden bg-[#FFFDF5] border-2 border-[#0D1B3E] p-1.5 rounded-xl gap-1.5 overflow-x-auto scrollbar-none shadow-[3px_3px_0px_#0D1B3E]">
+          <div className="flex sm:hidden bg-white border-2 border-[#0D1B3E] p-1.5 rounded-xl gap-1.5 overflow-x-auto scrollbar-none shadow-[3px_3px_0px_#0D1B3E]">
             {[
               { id: 'OVERVIEW', label: 'Overview', icon: BarChart3 },
               { id: 'ATTENDANCE', label: `Attn (${attendanceRate}%)`, icon: CalendarCheck },
@@ -282,11 +282,10 @@ export default function AttendancePage() {
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id as any)}
-                  className={`flex-1 min-w-[72px] min-h-[44px] py-2 px-2 rounded-lg transition-all duration-150 flex flex-col items-center justify-center gap-1 cursor-pointer border-2 ${
-                    isActive
-                      ? 'bg-[#FEF3C7] text-[#0D1B3E] border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] font-black'
-                      : 'bg-transparent text-[#0D1B3E]/70 border-transparent hover:bg-[#FFFDF7] hover:text-[#0D1B3E] font-bold'
-                  }`}
+                  className={`flex-1 min-w-[72px] min-h-[44px] py-2 px-2 rounded-lg transition-all duration-150 flex flex-col items-center justify-center gap-1 cursor-pointer border-2 ${isActive
+                    ? 'bg-[#FEF3C7] text-[#0D1B3E] border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] font-black'
+                    : 'bg-transparent text-[#0D1B3E]/70 border-transparent hover:bg-[#FFFDF7] hover:text-[#0D1B3E] font-bold'
+                    }`}
                 >
                   <Icon className="w-4 h-4 text-[#0D1B3E]" />
                   <span className="text-[10px] leading-none whitespace-nowrap">{tab.label}</span>
@@ -310,11 +309,10 @@ export default function AttendancePage() {
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id as any)}
-                  className={`min-h-[44px] px-4 py-2 rounded-xl transition-all duration-150 flex items-center gap-2 whitespace-nowrap cursor-pointer text-xs border-2 ${
-                    isActive
-                      ? 'bg-[#FEF3C7] text-[#0D1B3E] border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] font-black'
-                      : 'bg-[#FFFDF5] text-[#0D1B3E]/80 border-[#0D1B3E]/25 hover:border-[#0D1B3E] hover:bg-[#FFFDF7] hover:text-[#0D1B3E] font-bold'
-                  }`}
+                  className={`min-h-[44px] px-4 py-2 rounded-xl transition-all duration-150 flex items-center gap-2 whitespace-nowrap cursor-pointer text-xs border-2 ${isActive
+                    ? 'bg-[#FEF3C7] text-[#0D1B3E] border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] font-black'
+                    : 'bg-white text-[#0D1B3E]/80 border-[#0D1B3E]/25 hover:border-[#0D1B3E] hover:bg-[#FFFDF7] hover:text-[#0D1B3E] font-bold'
+                    }`}
                 >
                   <Icon className="w-4 h-4 text-[#0D1B3E]" />
                   <span>{tab.label}</span>
@@ -370,7 +368,7 @@ export default function AttendancePage() {
                       </div>
 
                       {/* Animated Column Bar */}
-                      <div className="w-full max-w-[44px] sm:max-w-[60px] bg-[#FEF9E7] border border-[#0D1B3E]/25 rounded-t-xl h-full flex items-end p-1 overflow-hidden relative">
+                      <div className="w-full max-w-[44px] sm:max-w-[60px] bg-white border-2 border-[#0D1B3E] rounded-t-xl h-full flex items-end p-1 overflow-hidden relative shadow-[2px_2px_0px_#0D1B3E]">
                         <div
                           className={`w-full rounded-t-md ${item.fillBg} border-t-2 border-x-2 border-[#0D1B3E] transition-all duration-700 ease-out flex items-start justify-center pt-1.5 sm:pt-2 relative`}
                           style={{ height: `${heightPercent}%` }}
@@ -393,12 +391,12 @@ export default function AttendancePage() {
                 })}
               </div>
 
-              {/* Chart Legend with Clean Unified Strip */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t border-[#0D1B3E]/15">
+              {/* Chart Legend with Pastel Cards */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 pt-1">
                 {lsrwMetrics.map((item) => (
-                  <div key={item.skill} className="px-2 py-1.5 rounded-lg bg-[#FEF9E7]/70 text-xs">
+                  <div key={item.skill} className={`p-2.5 sm:p-3 rounded-xl ${item.fillBg} border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] text-xs`}>
                     <div className="flex items-center gap-1.5 mb-0.5">
-                      <span className={`w-2.5 h-2.5 rounded-full ${item.barBg} border border-[#0D1B3E]/40`}></span>
+                      <span className={`w-2.5 h-2.5 rounded-full ${item.barBg} border border-[#0D1B3E]`}></span>
                       <strong className="text-[#0D1B3E] text-[10px] sm:text-[11px] font-black truncate">{item.skill.split(' ')[0]}</strong>
                     </div>
                     <p className="text-xs sm:text-sm font-mono font-black text-[#0D1B3E]">{item.score}%</p>
@@ -429,7 +427,7 @@ export default function AttendancePage() {
 
               {/* DONUT CHART CONTAINER */}
               <div className="flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-6 my-auto">
-                <div className="relative w-40 h-40 sm:w-48 sm:h-48 flex items-center justify-center flex-shrink-0 bg-[#FFFDF5] rounded-full border border-[#0D1B3E]/15 p-1">
+                <div className="relative w-40 h-40 sm:w-48 sm:h-48 flex items-center justify-center flex-shrink-0 bg-white rounded-full border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] p-1">
                   <svg className="w-full h-full -rotate-90 transform" viewBox="0 0 100 100">
                     {/* Ring Segments: 30% Speaking (Amber), 25% Assessments (Purple), 25% Assignments (Pink), 20% Attendance (Blue) */}
                     <circle
@@ -497,25 +495,24 @@ export default function AttendancePage() {
                   </div>
                 </div>
 
-                {/* Donut Legend with Clean Rows */}
-                <div className="divide-y divide-[#0D1B3E]/15 flex-1 w-full border-y border-[#0D1B3E]/15">
+                {/* Donut Legend with Neo-Brutalist Cards */}
+                <div className="space-y-2 flex-1 w-full">
                   {donutSlices.map((slice, idx) => (
                     <Link
                       key={slice.name}
                       href={slice.href}
                       onMouseEnter={() => setHoveredSlice(idx)}
                       onMouseLeave={() => setHoveredSlice(null)}
-                      className={`min-h-[44px] px-2.5 py-2 transition-colors duration-150 cursor-pointer flex items-center justify-between text-xs ${
-                        hoveredSlice === idx
-                          ? 'bg-[#FEF3C7]'
-                          : 'bg-[#FFFDF5] hover:bg-[#FEF9E7]'
-                      }`}
+                      className={`min-h-[44px] p-2.5 rounded-xl border-2 border-[#0D1B3E] transition-all duration-150 cursor-pointer flex items-center justify-between text-xs ${hoveredSlice === idx
+                        ? 'bg-[#FEF3C7] shadow-[3px_3px_0px_#0D1B3E] -translate-y-0.5'
+                        : 'bg-white shadow-[2px_2px_0px_#0D1B3E] hover:bg-[#FFFDF7]'
+                        }`}
                     >
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className={`w-3 h-3 rounded-full ${slice.bg} border border-[#0D1B3E]/40 flex-shrink-0`}></span>
+                        <span className={`w-3 h-3 rounded-full ${slice.bg} border border-[#0D1B3E] flex-shrink-0`}></span>
                         <span className="font-black text-[#0D1B3E] text-[10px] sm:text-[11px] truncate">{slice.name}</span>
                       </div>
-                      <span className={`font-mono font-black text-[10px] sm:text-[11px] px-2 py-0.5 rounded-md border ${slice.badge} flex-shrink-0`}>
+                      <span className={`font-mono font-black text-[10px] sm:text-[11px] px-2 py-0.5 rounded-md border-2 ${slice.badge} flex-shrink-0`}>
                         {slice.score}
                       </span>
                     </Link>
@@ -528,15 +525,15 @@ export default function AttendancePage() {
                   <ShieldCheck className="w-4 h-4 text-[#0D1B3E]" />
                   Status:
                 </span>
-                <span className="font-black flex items-center gap-1 text-[#0D1B3E] bg-[#FFFDF5] px-2.5 py-1 rounded-lg border-2 border-[#0D1B3E] text-[10px] sm:text-xs">
+                <span className="font-black flex items-center gap-1 text-[#0D1B3E] bg-white px-2.5 py-1 rounded-lg border-2 border-[#0D1B3E] text-[10px] sm:text-xs">
                   <Check className="w-3.5 h-3.5 text-[#0D1B3E] stroke-[3]" />{' '}
                   {!hasAnyEvaluations
                     ? 'Pending'
                     : overallAggregateScore >= 75
-                    ? 'On Track'
-                    : overallAggregateScore >= 50
-                    ? 'In Progress'
-                    : 'Needs Attention'}
+                      ? 'On Track'
+                      : overallAggregateScore >= 50
+                        ? 'In Progress'
+                        : 'Needs Attention'}
                 </span>
               </div>
             </div>
@@ -581,138 +578,71 @@ export default function AttendancePage() {
         };
 
         return (
-        <div className="bg-[#FFFDF7] rounded-2xl border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] overflow-hidden">
-          <div className="p-4 sm:p-6 border-b-2 border-[#0D1B3E] space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
-                <h2 className="text-sm sm:text-base font-black text-[#0D1B3E]">
-                  Verified Live Lecture Attendance Ledger
-                </h2>
-                <p className="text-[11px] sm:text-xs font-bold text-[#0D1B3E]/70 mt-0.5">
-                  Session-by-session &amp; date-wise logs for your cohort ({studentInfo.batch})
-                </p>
-              </div>
-              <span className="text-xs font-mono font-black bg-[#E0F2FE] text-[#0D1B3E] px-3 py-1 rounded-lg border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] self-start sm:self-auto tabular-nums">
-                {filteredRecords.length} of {records.length} Sessions
-              </span>
-            </div>
+          <div className="bg-[#FFFDF7] rounded-2xl border border-[#0D1B3E]/15 overflow-hidden">
+            <div className="p-4 sm:p-6 border-b-2 border-[#0D1B3E] space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm sm:text-base font-black text-[#0D1B3E]">
+                    Verified Live Lecture Attendance Ledger
+                  </h2>
+                  <p className="text-[11px] sm:text-xs font-bold text-[#0D1B3E]/70 mt-0.5">
+                    Session-by-session &amp; date-wise logs for your cohort ({studentInfo.batch})
+                  </p>
+                </div>
 
-            {/* Compact 3-Stat Summary Strip */}
-            <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
-              <div className="rounded-xl border-2 border-[#0D1B3E] bg-[#FFFDF5] px-3 py-2.5 shadow-[2px_2px_0px_#0D1B3E]">
-                <p className="text-[10px] font-black uppercase tracking-wider text-[#0D1B3E]/60">Total</p>
-                <p className="text-lg font-black text-[#0D1B3E] tabular-nums leading-tight mt-0.5">{records.length}</p>
-              </div>
-              <div className="rounded-xl border-2 border-[#0D1B3E] bg-[#D1FAE5] px-3 py-2.5 shadow-[2px_2px_0px_#0D1B3E]">
-                <p className="text-[10px] font-black uppercase tracking-wider text-[#0D1B3E]/80">Present</p>
-                <p className="text-lg font-black text-[#0D1B3E] tabular-nums leading-tight mt-0.5">{presentCount}</p>
-              </div>
-              <div className="rounded-xl border-2 border-[#0D1B3E] bg-[#FCE7F3] px-3 py-2.5 shadow-[2px_2px_0px_#0D1B3E]">
-                <p className="text-[10px] font-black uppercase tracking-wider text-[#0D1B3E]/80">Absent</p>
-                <p className="text-lg font-black text-[#0D1B3E] tabular-nums leading-tight mt-0.5">{absentCount}</p>
-              </div>
-            </div>
-
-            {/* Filter Pills */}
-            <div className="flex flex-wrap items-center gap-2">
-              {([
-                { id: 'ALL', label: 'All', count: records.length },
-                { id: 'PRESENT', label: 'Present', count: presentCount },
-                { id: 'ABSENT', label: 'Absent', count: absentCount },
-              ] as const).map((pill) => {
-                const isSelected = attendanceFilter === pill.id;
-                return (
-                  <button
-                    key={pill.id}
-                    type="button"
-                    onClick={() => setAttendanceFilter(pill.id)}
-                    className={`min-h-[44px] inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-black transition-all cursor-pointer border-2 border-[#0D1B3E] ${
-                      isSelected
-                        ? 'bg-[#FEF3C7] text-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E]'
-                        : 'bg-[#FFFDF5] text-[#0D1B3E]/80 hover:bg-[#FFFDF7] shadow-[2px_2px_0px_#0D1B3E]'
-                    }`}
-                  >
-                    <span>{pill.label}</span>
-                    <span
-                      className={`text-[10px] font-mono px-1.5 py-0.5 rounded-md border border-[#0D1B3E] tabular-nums ${
-                        isSelected ? 'bg-[#FFFDF5] text-[#0D1B3E]' : 'bg-[#FFFDF7] text-[#0D1B3E]'
-                      }`}
-                    >
-                      {pill.count}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Mobile Stacked List Cards */}
-          <div className="sm:hidden divide-y-2 divide-[#0D1B3E]/15 bg-[#FFFDF5]">
-            {filteredRecords.length === 0 ? (
-              <div className="p-6 text-center text-xs font-bold text-[#0D1B3E]/60">
-                {emptyFilterMessage}
-              </div>
-            ) : (
-              filteredRecords.map((r) => {
-                const pct = Math.max(0, Math.min(100, r.stayPercentage || 0));
-                const barColor =
-                  r.status === 'ABSENT'
-                    ? 'bg-pink-400'
-                    : 'bg-emerald-400';
-                return (
-                <div key={r.id} className="p-4 space-y-2.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="font-black text-sm text-[#0D1B3E] leading-snug">{r.sessionTopic}</p>
-                      <p className="text-[11px] font-bold text-[#0D1B3E]/70 flex items-center gap-1 mt-0.5">
-                        <User className="w-3 h-3 text-[#0D1B3E] flex-shrink-0" />
-                        <span className="truncate">Faculty: <strong>{r.facultyName || 'Faculty'}</strong></span>
-                      </p>
-                    </div>
-                    {renderStatusBadge(r.status, true)}
+                {/* Compact 3-Stat Summary Strip */}
+                <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+                  <div className="rounded-xl border-2 border-[#0D1B3E] bg-white px-3 py-2.5 shadow-[2px_2px_0px_#0D1B3E]">
+                    <p className="text-[10px] font-black uppercase tracking-wider text-[#0D1B3E]/60">Total</p>
+                    <p className="text-lg font-black text-[#0D1B3E] tabular-nums leading-tight mt-0.5">{records.length}</p>
                   </div>
-                  <div className="flex items-center justify-between text-[11px] text-[#0D1B3E] pt-2 border-t border-[#0D1B3E]/15 tabular-nums gap-3">
-                    <div>
-                      <span className="font-black text-[#0D1B3E]">{r.date}</span>
-                      {r.timeSlot && <span className="text-[#0D1B3E]/60 font-mono font-bold ml-1.5">{r.timeSlot}</span>}
-                    </div>
-                    <div className="flex flex-col items-end gap-1 min-w-[120px]">
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-bold"><strong className="text-[#0D1B3E]">{r.stayMins}</strong> / {r.durationMins} mins</span>
-                        <span className="font-mono font-black text-[#0D1B3E] bg-[#FEF3C7] px-1.5 py-0.5 rounded border border-[#0D1B3E]">
-                          {pct}%
-                        </span>
-                      </div>
-                      <div className="w-full h-2 bg-[#FFFDF7] border border-[#0D1B3E] rounded-full overflow-hidden">
-                        <div className={`h-full ${barColor}`} style={{ width: `${pct}%` }} />
-                      </div>
-                    </div>
+                  <div className="rounded-xl border-2 border-[#0D1B3E] bg-[#D1FAE5] px-3 py-2.5 shadow-[2px_2px_0px_#0D1B3E]">
+                    <p className="text-[10px] font-black uppercase tracking-wider text-[#0D1B3E]/80">Present</p>
+                    <p className="text-lg font-black text-[#0D1B3E] tabular-nums leading-tight mt-0.5">{presentCount}</p>
+                  </div>
+                  <div className="rounded-xl border-2 border-[#0D1B3E] bg-[#FCE7F3] px-3 py-2.5 shadow-[2px_2px_0px_#0D1B3E]">
+                    <p className="text-[10px] font-black uppercase tracking-wider text-[#0D1B3E]/80">Absent</p>
+                    <p className="text-lg font-black text-[#0D1B3E] tabular-nums leading-tight mt-0.5">{absentCount}</p>
                   </div>
                 </div>
-                );
-              })
-            )}
-          </div>
 
-          {/* Desktop Table */}
-          <div className="hidden sm:block overflow-x-auto bg-[#FFFDF5]">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-[#FEF3C7] border-b-2 border-[#0D1B3E] text-[#0D1B3E] font-black uppercase tracking-wider text-xs">
-                <tr>
-                  <th className="p-3.5 pl-6">Date &amp; Time Slot</th>
-                  <th className="p-3.5">Session Topic &amp; Faculty</th>
-                  <th className="p-3.5">Stay Duration &amp; %</th>
-                  <th className="p-3.5">Verification</th>
-                  <th className="p-3.5 pr-6 text-right">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#0D1B3E]/15">
+                {/* Filter Pills */}
+                <div className="flex flex-wrap items-center gap-2">
+                  {([
+                    { id: 'ALL', label: 'All', count: records.length },
+                    { id: 'PRESENT', label: 'Present', count: presentCount },
+                    { id: 'ABSENT', label: 'Absent', count: absentCount },
+                  ] as const).map((pill) => {
+                    const isSelected = attendanceFilter === pill.id;
+                    return (
+                      <button
+                        key={pill.id}
+                        type="button"
+                        onClick={() => setAttendanceFilter(pill.id)}
+                        className={`min-h-[44px] inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-black transition-all cursor-pointer border-2 border-[#0D1B3E] ${isSelected
+                          ? 'bg-[#FEF3C7] text-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E]'
+                          : 'bg-white text-[#0D1B3E]/80 hover:bg-[#FFFDF7] shadow-[2px_2px_0px_#0D1B3E]'
+                          }`}
+                      >
+                        <span>{pill.label}</span>
+                        <span
+                          className={`text-[10px] font-mono px-1.5 py-0.5 rounded-md border border-[#0D1B3E] tabular-nums ${isSelected ? 'bg-white text-[#0D1B3E]' : 'bg-[#FFFDF7] text-[#0D1B3E]'
+                            }`}
+                        >
+                          {pill.count}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Mobile Stacked List Cards */}
+              <div className="sm:hidden divide-y-2 divide-[#0D1B3E]/15 bg-white">
                 {filteredRecords.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="p-8 text-center font-bold text-[#0D1B3E]/60">
-                      {emptyFilterMessage}
-                    </td>
-                  </tr>
+                  <div className="p-6 text-center text-xs font-bold text-[#0D1B3E]/60">
+                    {emptyFilterMessage}
+                  </div>
                 ) : (
                   filteredRecords.map((r) => {
                     const pct = Math.max(0, Math.min(100, r.stayPercentage || 0));
@@ -721,351 +651,414 @@ export default function AttendancePage() {
                         ? 'bg-pink-400'
                         : 'bg-emerald-400';
                     return (
-                    <tr key={r.id} className="hover:bg-[#FFFDF7] transition-colors">
-                      <td className="p-3.5 pl-6 font-bold text-[#0D1B3E] tabular-nums whitespace-nowrap">
-                        <p className="font-black text-[#0D1B3E]">{r.date}</p>
-                        {r.timeSlot && <p className="text-[11px] text-[#0D1B3E]/60 font-mono">{r.timeSlot}</p>}
-                      </td>
-                      <td className="p-3.5 space-y-0.5">
-                        <p className="font-black text-[#0D1B3E] leading-snug">{r.sessionTopic}</p>
-                        <p className="text-[11px] text-[#0D1B3E]/70 flex items-center gap-1 font-bold">
-                          <User className="w-3 h-3 text-[#0D1B3E]" />
-                          <span>Faculty: <strong>{r.facultyName || 'Faculty'}</strong></span>
-                        </p>
-                      </td>
-                      <td className="p-3.5 text-[#0D1B3E] tabular-nums min-w-[160px]">
-                        <div className="flex items-center justify-between gap-2 mb-1">
-                          <span className="font-bold"><strong className="text-[#0D1B3E]">{r.stayMins}</strong> / {r.durationMins} mins</span>
-                          <span className="font-mono font-black text-[#0D1B3E] bg-[#FEF3C7] px-1.5 py-0.5 rounded border border-[#0D1B3E] text-[11px]">
-                            {pct}%
-                          </span>
+                      <div key={r.id} className="p-4 space-y-2.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="font-black text-sm text-[#0D1B3E] leading-snug">{r.sessionTopic}</p>
+                            <p className="text-[11px] font-bold text-[#0D1B3E]/70 flex items-center gap-1 mt-0.5">
+                              <User className="w-3 h-3 text-[#0D1B3E] flex-shrink-0" />
+                              <span className="truncate">Faculty: <strong>{r.facultyName || 'Faculty'}</strong></span>
+                            </p>
+                          </div>
+                          {renderStatusBadge(r.status, true)}
                         </div>
-                        <div className="w-full h-2 bg-[#FFFDF7] border border-[#0D1B3E] rounded-full overflow-hidden">
-                          <div className={`h-full ${barColor}`} style={{ width: `${pct}%` }} />
+                        <div className="flex items-center justify-between text-[11px] text-[#0D1B3E] pt-2 border-t border-[#0D1B3E]/15 tabular-nums gap-3">
+                          <div>
+                            <span className="font-black text-[#0D1B3E]">{r.date}</span>
+                            {r.timeSlot && <span className="text-[#0D1B3E]/60 font-mono font-bold ml-1.5">{r.timeSlot}</span>}
+                          </div>
+                          <div className="flex flex-col items-end gap-1 min-w-[120px]">
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-bold"><strong className="text-[#0D1B3E]">{r.stayMins}</strong> / {r.durationMins} mins</span>
+                              <span className="font-mono font-black text-[#0D1B3E] bg-[#FEF3C7] px-1.5 py-0.5 rounded border border-[#0D1B3E]">
+                                {pct}%
+                              </span>
+                            </div>
+                            <div className="w-full h-2 bg-[#FFFDF7] border border-[#0D1B3E] rounded-full overflow-hidden">
+                              <div className={`h-full ${barColor}`} style={{ width: `${pct}%` }} />
+                            </div>
+                          </div>
                         </div>
-                      </td>
-                      <td className="p-3.5 text-[11px] text-[#0D1B3E]">
-                        <span className="inline-flex items-center gap-1 text-[#0D1B3E] font-black bg-[#E0F2FE] px-2 py-0.5 rounded border border-[#0D1B3E]">
-                          <ShieldCheck className="w-3.5 h-3.5 text-[#0D1B3E]" /> Verified
-                        </span>
-                      </td>
-                      <td className="p-3.5 pr-6 text-right">
-                        {renderStatusBadge(r.status)}
-                      </td>
-                    </tr>
+                      </div>
                     );
                   })
                 )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+              </div>
+
+              {/* Desktop Table */}
+              <div className="hidden sm:block overflow-x-auto bg-white">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-[#FEF3C7] border-b-2 border-[#0D1B3E] text-[#0D1B3E] font-black uppercase tracking-wider text-xs">
+                    <tr>
+                      <th className="p-3.5 pl-6">Date &amp; Time Slot</th>
+                      <th className="p-3.5">Session Topic &amp; Faculty</th>
+                      <th className="p-3.5">Stay Duration &amp; %</th>
+                      <th className="p-3.5">Verification</th>
+                      <th className="p-3.5 pr-6 text-right">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#0D1B3E]/15">
+                    {filteredRecords.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="p-8 text-center font-bold text-[#0D1B3E]/60">
+                          {emptyFilterMessage}
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredRecords.map((r) => {
+                        const pct = Math.max(0, Math.min(100, r.stayPercentage || 0));
+                        const barColor =
+                          r.status === 'ABSENT'
+                            ? 'bg-pink-400'
+                            : 'bg-emerald-400';
+                        return (
+                          <tr key={r.id} className="hover:bg-[#FFFDF7] transition-colors">
+                            <td className="p-3.5 pl-6 font-bold text-[#0D1B3E] tabular-nums whitespace-nowrap">
+                              <p className="font-black text-[#0D1B3E]">{r.date}</p>
+                              {r.timeSlot && <p className="text-[11px] text-[#0D1B3E]/60 font-mono">{r.timeSlot}</p>}
+                            </td>
+                            <td className="p-3.5 space-y-0.5">
+                              <p className="font-black text-[#0D1B3E] leading-snug">{r.sessionTopic}</p>
+                              <p className="text-[11px] text-[#0D1B3E]/70 flex items-center gap-1 font-bold">
+                                <User className="w-3 h-3 text-[#0D1B3E]" />
+                                <span>Faculty: <strong>{r.facultyName || 'Faculty'}</strong></span>
+                              </p>
+                            </td>
+                            <td className="p-3.5 text-[#0D1B3E] tabular-nums min-w-[160px]">
+                              <div className="flex items-center justify-between gap-2 mb-1">
+                                <span className="font-bold"><strong className="text-[#0D1B3E]">{r.stayMins}</strong> / {r.durationMins} mins</span>
+                                <span className="font-mono font-black text-[#0D1B3E] bg-[#FEF3C7] px-1.5 py-0.5 rounded border border-[#0D1B3E] text-[11px]">
+                                  {pct}%
+                                </span>
+                              </div>
+                              <div className="w-full h-2 bg-[#FFFDF7] border border-[#0D1B3E] rounded-full overflow-hidden">
+                                <div className={`h-full ${barColor}`} style={{ width: `${pct}%` }} />
+                              </div>
+                            </td>
+                            <td className="p-3.5 text-[11px] text-[#0D1B3E]">
+                              <span className="inline-flex items-center gap-1 text-[#0D1B3E] font-black bg-[#E0F2FE] px-2 py-0.5 rounded border border-[#0D1B3E]">
+                                <ShieldCheck className="w-3.5 h-3.5 text-[#0D1B3E]" /> Verified
+                              </span>
+                            </td>
+                            <td className="p-3.5 pr-6 text-right">
+                              {renderStatusBadge(r.status)}
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+              </div>
         );
       })()}
 
-      {/* VIEW 3: ONLINE ASSESSMENTS (LRW) */}
-      {activeTab === 'ASSESSMENTS' && (
-        <div className="bg-[#FFFDF7] rounded-2xl border-2 border-[#0D1B3E] p-4 sm:p-6 shadow-[4px_4px_0px_#0D1B3E] space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b-2 border-[#0D1B3E]/15 gap-3">
-            <div>
-              <h3 className="text-sm sm:text-base font-black text-[#0D1B3E]">
-                Continuous Online Assessments (LRW)
-              </h3>
-              <p className="text-[11px] sm:text-xs font-bold text-[#0D1B3E]/70">
-                Listening, Reading, and Writing competencies
-              </p>
-            </div>
-            <Link
-              href="/exams"
-              className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 bg-[#EDE9FE] hover:bg-[#FEF3C7] text-[#0D1B3E] border-2 border-[#0D1B3E] rounded-xl text-xs font-black transition-all shadow-[3px_3px_0px_#0D1B3E] flex items-center justify-center gap-1.5 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
-            >
-              <span>Go to Exams Portal</span>
-              <ChevronRight className="w-4 h-4" />
-            </Link>
-          </div>
-
-          {lrwAssessments.length === 0 ? (
-            <div className="p-8 text-center bg-[#FFFDF5] rounded-2xl border-2 border-dashed border-[#0D1B3E]/40 space-y-2">
-              <BookOpen className="w-8 h-8 text-[#0D1B3E]/40 mx-auto" />
-              <p className="text-sm font-black text-[#0D1B3E]">No Continuous Online Assessments Scheduled</p>
-              <p className="text-xs font-bold text-[#0D1B3E]/60">Assessments will appear here once scheduled by the Academic Manager.</p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 pt-1">
-              {lrwAssessments.map((asmt, idx) => {
-                const isCompleted = asmt?.status === 'COMPLETED';
-                const isGraded = asmt?.status === 'GRADED' || (isCompleted && asmt?.score !== undefined && asmt?.score !== null);
-
-                return (
-                  <div key={asmt.id || idx} className="p-4 sm:p-5 rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] shadow-[3px_3px_0px_#0D1B3E] space-y-2.5 flex flex-col justify-between">
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-black px-2.5 py-0.5 rounded-lg bg-[#E0F2FE] text-[#0D1B3E] border-2 border-[#0D1B3E] tabular-nums">
-                          0{idx + 1}
-                        </span>
-                        <span className={`text-[10px] font-black px-2.5 py-0.5 rounded-lg border-2 border-[#0D1B3E] ${
-                          isGraded
-                            ? 'bg-[#D1FAE5] text-[#0D1B3E]'
-                            : isCompleted
-                            ? 'bg-[#EDE9FE] text-[#0D1B3E]'
-                            : 'bg-[#FEF3C7] text-[#0D1B3E]'
-                        }`}>
-                          {isGraded ? 'Graded' : isCompleted ? 'Completed' : 'Pending'}
-                        </span>
-                      </div>
-                      <h4 className="text-xs sm:text-sm font-black text-[#0D1B3E] line-clamp-2">
-                        {asmt?.title || `Assessment 0${idx + 1}`}
-                      </h4>
-                      <div className="text-[11px] font-bold text-[#0D1B3E]/70 space-y-0.5 tabular-nums">
-                        <p>Total Marks: <strong className="text-[#0D1B3E]">{asmt?.totalMarks ?? 0}</strong></p>
-                        <p>Passing: <strong className="text-[#0D1B3E]">{asmt?.passingMarks ?? 0}</strong></p>
-                        {(isCompleted || isGraded) && (
-                          <p>Score: <strong className="text-[#0D1B3E] bg-[#D1FAE5] px-1.5 py-0.5 rounded border border-[#0D1B3E]">{asmt?.score ?? 0} / {asmt?.totalMarks ?? 0}</strong></p>
-                        )}
-                      </div>
-                      {asmt?.feedback && (
-                        <p className="text-[11px] font-medium text-[#0D1B3E] bg-[#FFFDF7] p-2 rounded-lg border-2 border-[#0D1B3E]/20 line-clamp-2">
-                          {asmt.feedback}
-                        </p>
-                      )}
-                    </div>
-                    <div className="pt-2 border-t-2 border-[#0D1B3E]/15 text-right">
-                      <span className="text-[11px] font-black text-[#0D1B3E]">
-                        {isCompleted || isGraded ? 'Recorded in LMS' : 'Action Required'}
-                      </span>
-                    </div>
+            {/* VIEW 3: ONLINE ASSESSMENTS (LRW) */}
+            {activeTab === 'ASSESSMENTS' && (
+              <div className="bg-[#FFFDF7] rounded-2xl border-2 border-[#0D1B3E] p-4 sm:p-6 shadow-[4px_4px_0px_#0D1B3E] space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b-2 border-[#0D1B3E]/15 gap-3">
+                  <div>
+                    <h3 className="text-sm sm:text-base font-black text-[#0D1B3E]">
+                      Continuous Online Assessments (LRW)
+                    </h3>
+                    <p className="text-[11px] sm:text-xs font-bold text-[#0D1B3E]/70">
+                      Listening, Reading, and Writing competencies
+                    </p>
                   </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* VIEW 4: ASSIGNMENTS STATUS */}
-      {activeTab === 'ASSIGNMENTS' && (
-        <div className="bg-[#FFFDF7] rounded-2xl border-2 border-[#0D1B3E] p-4 sm:p-6 shadow-[4px_4px_0px_#0D1B3E] space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b-2 border-[#0D1B3E]/15 gap-3">
-            <div>
-              <h3 className="text-sm sm:text-base font-black text-[#0D1B3E]">
-                LSRW Assignments
-              </h3>
-              <p className="text-[11px] sm:text-xs font-bold text-[#0D1B3E]/70">
-                Assigned by Academic Manager and verified by Faculty Tutor
-              </p>
-            </div>
-            <Link
-              href="/assignments"
-              className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 bg-[#FEF3C7] hover:bg-[#D1FAE5] text-[#0D1B3E] border-2 border-[#0D1B3E] rounded-xl text-xs font-black transition-all shadow-[3px_3px_0px_#0D1B3E] flex items-center justify-center gap-1.5 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
-            >
-              <span>Open Assignments Studio</span>
-              <ChevronRight className="w-4 h-4" />
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4 pt-1">
-            <div className="p-4 sm:p-5 rounded-2xl bg-[#FFFDF5] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] space-y-1">
-              <span className="text-[10px] uppercase font-black text-[#0D1B3E]/60">Total Assigned</span>
-              <p className="text-xl sm:text-2xl font-black text-[#0D1B3E] tabular-nums">{assignments.length}</p>
-              <p className="text-[11px] font-bold text-[#0D1B3E]/70">Active homework tasks</p>
-            </div>
-            <div className="p-4 sm:p-5 rounded-2xl bg-[#E0F2FE] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] space-y-1">
-              <span className="text-[10px] uppercase font-black text-[#0D1B3E]/70">Completion Score</span>
-              <p className="text-xl sm:text-2xl font-black text-[#0D1B3E] tabular-nums">{assignmentScore}%</p>
-              <p className="text-[11px] font-bold text-[#0D1B3E]/70">Based on submitted tasks</p>
-            </div>
-            <div className="p-4 sm:p-5 rounded-2xl bg-[#EDE9FE] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] space-y-1">
-              <span className="text-[10px] uppercase font-black text-[#0D1B3E]/70">Faculty Review</span>
-              <p className="text-xl sm:text-2xl font-black text-[#0D1B3E]">
-                {assignments.length === 0
-                  ? 'Pending'
-                  : completedAssignments === totalAssignments
-                  ? 'Verified'
-                  : `${completedAssignments}/${totalAssignments}`}
-              </p>
-              <p className="text-[11px] font-bold text-[#0D1B3E]/70">Synchronized with gradebook</p>
-            </div>
-          </div>
-
-          {/* 4-Skill LSRW Summary Strip */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 pt-1">
-            {[
-              { label: 'Listening', stats: listeningStats, bg: 'bg-[#E0F2FE]' },
-              { label: 'Speaking', stats: speakingStats, bg: 'bg-[#FEF3C7]' },
-              { label: 'Reading', stats: readingStats, bg: 'bg-[#EDE9FE]' },
-              { label: 'Writing', stats: writingStats, bg: 'bg-[#FCE7F3]' },
-            ].map((item) => (
-              <div key={item.label} className={`p-3 sm:p-3.5 rounded-xl border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] ${item.bg} flex items-center justify-between gap-2`}>
-                <div className="min-w-0">
-                  <p className="text-[11px] font-black text-[#0D1B3E] truncate">{item.label}</p>
-                  <p className="text-xs font-extrabold text-[#0D1B3E]/80 tabular-nums mt-0.5">
-                    {item.stats.completed} / {item.stats.total}
-                  </p>
+                  <Link
+                    href="/exams"
+                    className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 bg-[#EDE9FE] hover:bg-[#FEF3C7] text-[#0D1B3E] border-2 border-[#0D1B3E] rounded-xl text-xs font-black transition-all shadow-[3px_3px_0px_#0D1B3E] flex items-center justify-center gap-1.5 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
+                  >
+                    <span>Go to Exams Portal</span>
+                    <ChevronRight className="w-4 h-4" />
+                  </Link>
                 </div>
-                <span className="text-sm sm:text-base font-black tabular-nums text-[#0D1B3E]">
-                  {item.stats.pct}%
-                </span>
-              </div>
-            ))}
-          </div>
 
-          {assignments.length === 0 ? (
-            <div className="p-8 text-center bg-[#FFFDF5] rounded-2xl border-2 border-dashed border-[#0D1B3E]/40 space-y-2">
-              <FileText className="w-8 h-8 text-[#0D1B3E]/40 mx-auto" />
-              <p className="text-sm font-black text-[#0D1B3E]">No Assignments Assigned Yet</p>
-              <p className="text-xs font-bold text-[#0D1B3E]/60">Homework and LSRW tasks will appear here once assigned.</p>
-            </div>
-          ) : (
-            <div className="space-y-3 pt-1">
-              {(() => {
-                const sessionMap = new Map<number, any[]>();
-                assignments.forEach((a) => {
-                  const explicitNum = typeof a?.sessionNumber === 'number' && !Number.isNaN(a.sessionNumber) ? a.sessionNumber : null;
-                  const match = String(a?.sessionTitle || a?.title || '').match(/session\s*(\d+)/i);
-                  const sessionNum = explicitNum ?? (match ? parseInt(match[1], 10) : 1);
-                  const list = sessionMap.get(sessionNum) || [];
-                  list.push(a);
-                  sessionMap.set(sessionNum, list);
-                });
+                {lrwAssessments.length === 0 ? (
+                  <div className="p-8 text-center bg-white rounded-2xl border-2 border-dashed border-[#0D1B3E]/40 space-y-2">
+                    <BookOpen className="w-8 h-8 text-[#0D1B3E]/40 mx-auto" />
+                    <p className="text-sm font-black text-[#0D1B3E]">No Continuous Online Assessments Scheduled</p>
+                    <p className="text-xs font-bold text-[#0D1B3E]/60">Assessments will appear here once scheduled by the Academic Manager.</p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 pt-1">
+                    {lrwAssessments.map((asmt, idx) => {
+                      const isCompleted = asmt?.status === 'COMPLETED';
+                      const isGraded = asmt?.status === 'GRADED' || (isCompleted && asmt?.score !== undefined && asmt?.score !== null);
 
-                const sortedSessions = Array.from(sessionMap.entries()).sort((a, b) => a[0] - b[0]);
-                const skills: Array<{ key: 'LISTENING' | 'SPEAKING' | 'READING' | 'WRITING'; label: string }> = [
-                  { key: 'LISTENING', label: 'Listening' },
-                  { key: 'SPEAKING', label: 'Speaking' },
-                  { key: 'READING', label: 'Reading' },
-                  { key: 'WRITING', label: 'Writing' },
-                ];
-
-                return sortedSessions.map(([sessionNum, sessionItems]) => {
-                  const skillCards = skills.map((sk) => {
-                    const matched = sessionItems.find((a) => {
-                      const tag = String(a?.skill || a?.type || a?.category || a?.title || '').toUpperCase();
-                      return tag.includes(sk.key);
-                    });
-                    const rawStatus = String(matched?.status || '').toUpperCase();
-                    const isGraded = Boolean(matched) && (rawStatus === 'GRADED' || (matched?.score !== undefined && matched?.score !== null && Number(matched.score) > 0));
-                    const isSubmitted = Boolean(matched) && (isGraded || rawStatus === 'SUBMITTED' || rawStatus === 'COMPLETED' || (matched?.submissionCount > 0));
-                    const statusLabel = isGraded ? 'Graded' : isSubmitted ? 'Submitted' : 'Pending';
-                    return { ...sk, matched, isGraded, isSubmitted, statusLabel };
-                  });
-
-                  const completedInSession = skillCards.filter((c) => c.isSubmitted).length;
-
-                  return (
-                    <div key={sessionNum} className="p-3.5 sm:p-4 rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] shadow-[3px_3px_0px_#0D1B3E] space-y-3">
-                      <div className="flex items-center justify-between gap-2 pb-2 border-b-2 border-[#0D1B3E]/15">
-                        <h4 className="text-xs sm:text-sm font-black text-[#0D1B3E]">
-                          Session {sessionNum}
-                        </h4>
-                        <span className="text-[11px] font-black text-[#0D1B3E] bg-[#FEF3C7] px-2.5 py-0.5 rounded-lg border border-[#0D1B3E] tabular-nums">
-                          {completedInSession} / 4 LSRW completed
-                        </span>
-                      </div>
-
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                        {skillCards.map((c) => (
-                          <div key={c.key} className="p-3 rounded-xl bg-[#FFFDF7] border-2 border-[#0D1B3E] space-y-1.5 flex flex-col justify-between">
-                            <div className="flex items-center justify-between gap-1.5">
-                              <span className="text-xs font-black text-[#0D1B3E]">{c.label}</span>
-                              <span className={`text-[10px] font-black px-2 py-0.5 rounded-md border border-[#0D1B3E] flex-shrink-0 ${
-                                c.isGraded
-                                  ? 'bg-[#D1FAE5] text-[#0D1B3E]'
-                                  : c.isSubmitted
-                                  ? 'bg-[#E0F2FE] text-[#0D1B3E]'
+                      return (
+                        <div key={asmt.id || idx} className="p-4 sm:p-5 rounded-2xl border-2 border-[#0D1B3E] bg-white shadow-[3px_3px_0px_#0D1B3E] space-y-2.5 flex flex-col justify-between">
+                          <div className="space-y-2">
+                            <div className="flex items-center justify-between">
+                              <span className="text-xs font-black px-2.5 py-0.5 rounded-lg bg-[#E0F2FE] text-[#0D1B3E] border-2 border-[#0D1B3E] tabular-nums">
+                                0{idx + 1}
+                              </span>
+                              <span className={`text-[10px] font-black px-2.5 py-0.5 rounded-lg border-2 border-[#0D1B3E] ${isGraded
+                                ? 'bg-[#D1FAE5] text-[#0D1B3E]'
+                                : isCompleted
+                                  ? 'bg-[#EDE9FE] text-[#0D1B3E]'
                                   : 'bg-[#FEF3C7] text-[#0D1B3E]'
-                              }`}>
-                                {c.statusLabel}
+                                }`}>
+                                {isGraded ? 'Graded' : isCompleted ? 'Completed' : 'Pending'}
                               </span>
                             </div>
-                            <p className="text-[11px] font-bold text-[#0D1B3E]/70 line-clamp-1">
-                              {c.matched?.title || (c.matched ? `${c.label} task` : 'Not assigned')}
-                            </p>
-                            {c.isGraded && (
-                              <p className="text-[11px] font-black text-[#0D1B3E] tabular-nums">
-                                Score: {c.matched.score}/{c.matched?.totalMarks ?? 100}
+                            <h4 className="text-xs sm:text-sm font-black text-[#0D1B3E] line-clamp-2">
+                              {asmt?.title || `Assessment 0${idx + 1}`}
+                            </h4>
+                            <div className="text-[11px] font-bold text-[#0D1B3E]/70 space-y-0.5 tabular-nums">
+                              <p>Total Marks: <strong className="text-[#0D1B3E]">{asmt?.totalMarks ?? 0}</strong></p>
+                              <p>Passing: <strong className="text-[#0D1B3E]">{asmt?.passingMarks ?? 0}</strong></p>
+                              {(isCompleted || isGraded) && (
+                                <p>Score: <strong className="text-[#0D1B3E] bg-[#D1FAE5] px-1.5 py-0.5 rounded border border-[#0D1B3E]">{asmt?.score ?? 0} / {asmt?.totalMarks ?? 0}</strong></p>
+                              )}
+                            </div>
+                            {asmt?.feedback && (
+                              <p className="text-[11px] font-medium text-[#0D1B3E] bg-[#FFFDF7] p-2 rounded-lg border-2 border-[#0D1B3E]/20 line-clamp-2">
+                                {asmt.feedback}
                               </p>
                             )}
                           </div>
-                        ))}
-                      </div>
-                    </div>
-                  );
-                });
-              })()}
-            </div>
-          )}
-        </div>
-      )}
+                          <div className="pt-2 border-t-2 border-[#0D1B3E]/15 text-right">
+                            <span className="text-[11px] font-black text-[#0D1B3E]">
+                              {isCompleted || isGraded ? 'Recorded in LMS' : 'Action Required'}
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
 
-      {/* VIEW 5: SPEAKING EXAM */}
-      {activeTab === 'SPEAKING' && (
-        <div className="bg-[#FFFDF7] rounded-2xl border-2 border-[#0D1B3E] p-4 sm:p-6 shadow-[4px_4px_0px_#0D1B3E] space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b-2 border-[#0D1B3E]/15 gap-3">
-            <div>
-              <h3 className="text-sm sm:text-base font-black text-[#0D1B3E]">
-                1-on-1 Oral Speaking Viva Examination
-              </h3>
-              <p className="text-[11px] sm:text-xs font-bold text-[#0D1B3E]/70">
-                Live WebRTC face-to-face defense with assigned faculty tutor
+{/* VIEW 4: ASSIGNMENTS STATUS */ }
+{
+  activeTab === 'ASSIGNMENTS' && (
+    <div className="bg-[#FFFDF7] rounded-2xl border-2 border-[#0D1B3E] p-4 sm:p-6 shadow-[4px_4px_0px_#0D1B3E] space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b-2 border-[#0D1B3E]/15 gap-3">
+        <div>
+          <h3 className="text-sm sm:text-base font-black text-[#0D1B3E]">
+            LSRW Assignments
+          </h3>
+          <p className="text-[11px] sm:text-xs font-bold text-[#0D1B3E]/70">
+            Assigned by Academic Manager and verified by Faculty Tutor
+          </p>
+        </div>
+        <Link
+          href="/assignments"
+          className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 bg-[#FEF3C7] hover:bg-[#D1FAE5] text-[#0D1B3E] border-2 border-[#0D1B3E] rounded-xl text-xs font-black transition-all shadow-[3px_3px_0px_#0D1B3E] flex items-center justify-center gap-1.5 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
+        >
+          <span>Open Assignments Studio</span>
+          <ChevronRight className="w-4 h-4" />
+        </Link>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4 pt-1">
+        <div className="p-4 sm:p-5 rounded-2xl bg-[#FFFDF5] border border-[#0D1B3E]/15 space-y-1">
+          <span className="text-[10px] uppercase font-black text-[#0D1B3E]/60">Total Assigned</span>
+          <p className="text-xl sm:text-2xl font-black text-[#0D1B3E] tabular-nums">{assignments.length}</p>
+          <p className="text-[11px] font-bold text-[#0D1B3E]/70">Active homework tasks</p>
+        </div>
+        <div className="p-4 sm:p-5 rounded-2xl bg-[#E0F2FE] border border-[#0D1B3E]/15 space-y-1">
+          <span className="text-[10px] uppercase font-black text-[#0D1B3E]/70">Completion Score</span>
+          <p className="text-xl sm:text-2xl font-black text-[#0D1B3E] tabular-nums">{assignmentScore}%</p>
+          <p className="text-[11px] font-bold text-[#0D1B3E]/70">Based on submitted tasks</p>
+        </div>
+        <div className="p-4 sm:p-5 rounded-2xl bg-[#EDE9FE] border border-[#0D1B3E]/15 space-y-1">
+          <span className="text-[10px] uppercase font-black text-[#0D1B3E]/70">Faculty Review</span>
+          <p className="text-xl sm:text-2xl font-black text-[#0D1B3E]">
+            {assignments.length === 0
+              ? 'Pending'
+              : completedAssignments === totalAssignments
+                ? 'Verified'
+                : `${completedAssignments}/${totalAssignments}`}
+          </p>
+          <p className="text-[11px] font-bold text-[#0D1B3E]/70">Synchronized with gradebook</p>
+        </div>
+      </div>
+
+      {/* 4-Skill LSRW Summary Strip */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 pt-1">
+        {[
+          { label: 'Listening', stats: listeningStats, bg: 'bg-[#E0F2FE]' },
+          { label: 'Speaking', stats: speakingStats, bg: 'bg-[#FEF3C7]' },
+          { label: 'Reading', stats: readingStats, bg: 'bg-[#EDE9FE]' },
+          { label: 'Writing', stats: writingStats, bg: 'bg-[#FCE7F3]' },
+        ].map((item) => (
+          <div key={item.label} className={`p-3 sm:p-3.5 rounded-xl border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] ${item.bg} flex items-center justify-between gap-2`}>
+            <div className="min-w-0">
+              <p className="text-[11px] font-black text-[#0D1B3E] truncate">{item.label}</p>
+              <p className="text-xs font-extrabold text-[#0D1B3E]/80 tabular-nums mt-0.5">
+                {item.stats.completed} / {item.stats.total}
               </p>
             </div>
-            <Link
-              href="/exams"
-              className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 bg-[#D1FAE5] hover:bg-[#FEF3C7] text-[#0D1B3E] border-2 border-[#0D1B3E] rounded-xl text-xs font-black transition-all shadow-[3px_3px_0px_#0D1B3E] flex items-center justify-center gap-1.5 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
-            >
-              <span>Go to Speaking Stage</span>
-              <ChevronRight className="w-4 h-4" />
-            </Link>
+            <span className="text-sm sm:text-base font-black tabular-nums text-[#0D1B3E]">
+              {item.stats.pct}%
+            </span>
           </div>
+        ))}
+      </div>
 
-          {!speakingExam ? (
-            <div className="p-8 text-center bg-[#FFFDF5] rounded-2xl border-2 border-dashed border-[#0D1B3E]/40 space-y-2">
-              <Mic className="w-8 h-8 text-[#0D1B3E]/40 mx-auto" />
-              <p className="text-sm font-black text-[#0D1B3E]">No Speaking Viva Scheduled Yet</p>
-              <p className="text-xs font-bold text-[#0D1B3E]/60">Your 1-on-1 oral defense status, score, and faculty feedback will appear here once scheduled.</p>
+      {assignments.length === 0 ? (
+        <div className="p-8 text-center bg-white rounded-2xl border-2 border-dashed border-[#0D1B3E]/40 space-y-2">
+          <FileText className="w-8 h-8 text-[#0D1B3E]/40 mx-auto" />
+          <p className="text-sm font-black text-[#0D1B3E]">No Assignments Assigned Yet</p>
+          <p className="text-xs font-bold text-[#0D1B3E]/60">Homework and LSRW tasks will appear here once assigned.</p>
+        </div>
+      ) : (
+        <div className="space-y-3 pt-1">
+          {(() => {
+            const sessionMap = new Map<number, any[]>();
+            assignments.forEach((a) => {
+              const explicitNum = typeof a?.sessionNumber === 'number' && !Number.isNaN(a.sessionNumber) ? a.sessionNumber : null;
+              const match = String(a?.sessionTitle || a?.title || '').match(/session\s*(\d+)/i);
+              const sessionNum = explicitNum ?? (match ? parseInt(match[1], 10) : 1);
+              const list = sessionMap.get(sessionNum) || [];
+              list.push(a);
+              sessionMap.set(sessionNum, list);
+            });
+
+            const sortedSessions = Array.from(sessionMap.entries()).sort((a, b) => a[0] - b[0]);
+            const skills: Array<{ key: 'LISTENING' | 'SPEAKING' | 'READING' | 'WRITING'; label: string }> = [
+              { key: 'LISTENING', label: 'Listening' },
+              { key: 'SPEAKING', label: 'Speaking' },
+              { key: 'READING', label: 'Reading' },
+              { key: 'WRITING', label: 'Writing' },
+            ];
+
+            return sortedSessions.map(([sessionNum, sessionItems]) => {
+              const skillCards = skills.map((sk) => {
+                const matched = sessionItems.find((a) => {
+                  const tag = String(a?.skill || a?.type || a?.category || a?.title || '').toUpperCase();
+                  return tag.includes(sk.key);
+                });
+                const rawStatus = String(matched?.status || '').toUpperCase();
+                const isGraded = Boolean(matched) && (rawStatus === 'GRADED' || (matched?.score !== undefined && matched?.score !== null && Number(matched.score) > 0));
+                const isSubmitted = Boolean(matched) && (isGraded || rawStatus === 'SUBMITTED' || rawStatus === 'COMPLETED' || (matched?.submissionCount > 0));
+                const statusLabel = isGraded ? 'Graded' : isSubmitted ? 'Submitted' : 'Pending';
+                return { ...sk, matched, isGraded, isSubmitted, statusLabel };
+              });
+
+              const completedInSession = skillCards.filter((c) => c.isSubmitted).length;
+
+              return (
+                <div key={sessionNum} className="p-3.5 sm:p-4 rounded-2xl border-2 border-[#0D1B3E] bg-white shadow-[3px_3px_0px_#0D1B3E] space-y-3">
+                  <div className="flex items-center justify-between gap-2 pb-2 border-b-2 border-[#0D1B3E]/15">
+                    <h4 className="text-xs sm:text-sm font-black text-[#0D1B3E]">
+                      Session {sessionNum}
+                    </h4>
+                    <span className="text-[11px] font-black text-[#0D1B3E] bg-[#FEF3C7] px-2.5 py-0.5 rounded-lg border border-[#0D1B3E] tabular-nums">
+                      {completedInSession} / 4 LSRW completed
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    {skillCards.map((c) => (
+                      <div key={c.key} className="p-3 rounded-xl bg-[#FFFDF7] border-2 border-[#0D1B3E] space-y-1.5 flex flex-col justify-between">
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span className="text-xs font-black text-[#0D1B3E]">{c.label}</span>
+                          <span className={`text-[10px] font-black px-2 py-0.5 rounded-md border border-[#0D1B3E] flex-shrink-0 ${c.isGraded
+                            ? 'bg-[#D1FAE5] text-[#0D1B3E]'
+                            : c.isSubmitted
+                              ? 'bg-[#E0F2FE] text-[#0D1B3E]'
+                              : 'bg-[#FEF3C7] text-[#0D1B3E]'
+                            }`}>
+                            {c.statusLabel}
+                          </span>
+                        </div>
+                        <p className="text-[11px] font-bold text-[#0D1B3E]/70 line-clamp-1">
+                          {c.matched?.title || (c.matched ? `${c.label} task` : 'Not assigned')}
+                        </p>
+                        {c.isGraded && (
+                          <p className="text-[11px] font-black text-[#0D1B3E] tabular-nums">
+                            Score: {c.matched.score}/{c.matched?.totalMarks ?? 100}
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            });
+          })()}
+        </div>
+      )}
+    </div>
+  )
+}
+
+{/* VIEW 5: SPEAKING EXAM */ }
+{
+  activeTab === 'SPEAKING' && (
+    <div className="bg-[#FFFDF7] rounded-2xl border-2 border-[#0D1B3E] p-4 sm:p-6 shadow-[4px_4px_0px_#0D1B3E] space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b-2 border-[#0D1B3E]/15 gap-3">
+        <div>
+          <h3 className="text-sm sm:text-base font-black text-[#0D1B3E]">
+            1-on-1 Oral Speaking Viva Examination
+          </h3>
+          <p className="text-[11px] sm:text-xs font-bold text-[#0D1B3E]/70">
+            Live WebRTC face-to-face defense with assigned faculty tutor
+          </p>
+        </div>
+        <Link
+          href="/exams"
+          className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 bg-[#D1FAE5] hover:bg-[#FEF3C7] text-[#0D1B3E] border-2 border-[#0D1B3E] rounded-xl text-xs font-black transition-all shadow-[3px_3px_0px_#0D1B3E] flex items-center justify-center gap-1.5 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
+        >
+          <span>Go to Speaking Stage</span>
+          <ChevronRight className="w-4 h-4" />
+        </Link>
+      </div>
+
+      {!speakingExam ? (
+        <div className="p-8 text-center bg-white rounded-2xl border-2 border-dashed border-[#0D1B3E]/40 space-y-2">
+          <Mic className="w-8 h-8 text-[#0D1B3E]/40 mx-auto" />
+          <p className="text-sm font-black text-[#0D1B3E]">No Speaking Viva Scheduled Yet</p>
+          <p className="text-xs font-bold text-[#0D1B3E]/60">Your 1-on-1 oral defense status, score, and faculty feedback will appear here once scheduled.</p>
+        </div>
+      ) : (
+        <div className="p-4 sm:p-6 rounded-2xl bg-[#E0F2FE] border border-[#0D1B3E]/15 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Video className="w-5 h-5 text-[#0D1B3E]" />
+              <strong className="text-sm font-black text-[#0D1B3E]">{speakingExam.title || '1-on-1 Oral Speaking Viva'}</strong>
             </div>
-          ) : (
-            <div className="p-4 sm:p-6 rounded-2xl bg-[#E0F2FE] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] space-y-3">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Video className="w-5 h-5 text-[#0D1B3E]" />
-                  <strong className="text-sm font-black text-[#0D1B3E]">{speakingExam.title || '1-on-1 Oral Speaking Viva'}</strong>
-                </div>
-                <span className={`px-3 py-1 rounded-lg text-[11px] font-black border-2 border-[#0D1B3E] self-start sm:self-auto ${
-                  speakingExam.status === 'COMPLETED'
-                    ? 'bg-[#D1FAE5] text-[#0D1B3E]'
-                    : 'bg-[#FFFDF5] text-[#0D1B3E]'
-                }`}>
-                  {speakingExam.status === 'COMPLETED' ? 'Completed' : 'Pending'}
-                </span>
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-1 tabular-nums">
-                <div className="bg-[#FFFDF5] p-3 rounded-xl border-2 border-[#0D1B3E]">
-                  <span className="text-[10px] uppercase font-black text-[#0D1B3E]/60 block">Score</span>
-                  <span className="text-base font-black text-[#0D1B3E]">
-                    {speakingExam.status === 'COMPLETED' ? `${speakingScore} / ${speakingExam.totalMarks ?? 100}` : 'Pending'}
-                  </span>
-                </div>
-                <div className="bg-[#FFFDF5] p-3 rounded-xl border-2 border-[#0D1B3E]">
-                  <span className="text-[10px] uppercase font-black text-[#0D1B3E]/60 block">Passing</span>
-                  <span className="text-base font-black text-[#0D1B3E]">{speakingExam.passingMarks ?? 50}</span>
-                </div>
-                <div className="bg-[#FFFDF5] p-3 rounded-xl border-2 border-[#0D1B3E] col-span-2 sm:col-span-1">
-                  <span className="text-[10px] uppercase font-black text-[#0D1B3E]/60 block">Evaluation</span>
-                  <span className="text-xs font-black text-[#0D1B3E]">
-                    {speakingExam.status === 'COMPLETED' ? 'CEFR Evaluated' : 'Awaiting Viva'}
-                  </span>
-                </div>
-              </div>
-              {speakingExam.feedback && (
-                <p className="text-xs font-medium text-[#0D1B3E] bg-[#FFFDF5] p-3 rounded-xl border-2 border-[#0D1B3E] leading-relaxed">
-                  <strong>Faculty Feedback:</strong> {speakingExam.feedback}
-                </p>
-              )}
+            <span className={`px-3 py-1 rounded-lg text-[11px] font-black border-2 border-[#0D1B3E] self-start sm:self-auto ${speakingExam.status === 'COMPLETED'
+              ? 'bg-[#D1FAE5] text-[#0D1B3E]'
+              : 'bg-white text-[#0D1B3E]'
+              }`}>
+              {speakingExam.status === 'COMPLETED' ? 'Completed' : 'Pending'}
+            </span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-1 tabular-nums">
+            <div className="bg-white p-3 rounded-xl border-2 border-[#0D1B3E]">
+              <span className="text-[10px] uppercase font-black text-[#0D1B3E]/60 block">Score</span>
+              <span className="text-base font-black text-[#0D1B3E]">
+                {speakingExam.status === 'COMPLETED' ? `${speakingScore} / ${speakingExam.totalMarks ?? 100}` : 'Pending'}
+              </span>
             </div>
+            <div className="bg-white p-3 rounded-xl border-2 border-[#0D1B3E]">
+              <span className="text-[10px] uppercase font-black text-[#0D1B3E]/60 block">Passing</span>
+              <span className="text-base font-black text-[#0D1B3E]">{speakingExam.passingMarks ?? 50}</span>
+            </div>
+            <div className="bg-white p-3 rounded-xl border-2 border-[#0D1B3E] col-span-2 sm:col-span-1">
+              <span className="text-[10px] uppercase font-black text-[#0D1B3E]/60 block">Evaluation</span>
+              <span className="text-xs font-black text-[#0D1B3E]">
+                {speakingExam.status === 'COMPLETED' ? 'CEFR Evaluated' : 'Awaiting Viva'}
+              </span>
+            </div>
+          </div>
+          {speakingExam.feedback && (
+            <p className="text-xs font-medium text-[#0D1B3E] bg-white p-3 rounded-xl border-2 border-[#0D1B3E] leading-relaxed">
+              <strong>Faculty Feedback:</strong> {speakingExam.feedback}
+            </p>
           )}
         </div>
       )}
     </div>
-  );
+  )
 }
+          </div >
+        );
+      }

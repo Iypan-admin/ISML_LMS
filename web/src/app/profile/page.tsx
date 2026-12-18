@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useLayoutEffect } from 'react';
 import { DefaultAvatar } from '@/components/common/DefaultAvatar';
 import { useRouter } from 'next/navigation';
 import {
@@ -111,6 +111,53 @@ export default function ProfilePage() {
   });
 
   const [fullNameInput, setFullNameInput] = useState('Student');
+
+  useLayoutEffect(() => {
+    try {
+      const cRaw =
+        sessionStorage.getItem('isml_retail_profile_cache') ||
+        localStorage.getItem('isml_retail_profile_cache');
+      if (!cRaw) return;
+      const c = JSON.parse(cRaw);
+      const p = c?.profile || c || {};
+      const ec = c?.emergencyContact || {};
+      const cu = c?.user || {};
+      const uRaw = localStorage.getItem('isml_user');
+      const u = uRaw ? JSON.parse(uRaw) : {};
+      const name =
+        u.name ||
+        [cu.firstName || u.firstName, cu.lastName || u.lastName].filter(Boolean).join(' ').trim() ||
+        p.fullName ||
+        'Student';
+      setProfile((prev) => ({
+        ...prev,
+        fullName: name,
+        email: cu.email || u.email || p.email || prev.email,
+        phone: cu.phone || u.phone || u.mobile || p.phone || prev.phone,
+        avatarUrl: p.avatarUrl || prev.avatarUrl,
+        gender: p.gender || prev.gender,
+        dateOfBirth: p.dateOfBirth ? String(p.dateOfBirth).slice(0, 10) : prev.dateOfBirth,
+        bloodGroup: p.bloodGroup || prev.bloodGroup,
+        nationality: p.nationality || prev.nationality,
+        educationLevel: p.educationLevel || prev.educationLevel,
+        learningGoal: p.learningGoal || prev.learningGoal,
+        addressLine: p.addressLine || p.address || prev.addressLine,
+        city: p.city || prev.city,
+        state: p.state || prev.state,
+        pincode: p.pincode || prev.pincode,
+        parentName: ec.name || p.parentName || prev.parentName,
+        parentRelation: ec.relationship || p.parentRelation || prev.parentRelation,
+        parentPhone: ec.phone || p.parentPhone || prev.parentPhone,
+        parentEmail: ec.email || p.parentEmail || prev.parentEmail,
+        courseBatch: c?.enrolledCourse?.name || prev.courseBatch,
+        profileCompletionPct:
+          typeof p.profileCompletionPct === 'number'
+            ? p.profileCompletionPct
+            : prev.profileCompletionPct,
+      }));
+      setFullNameInput(name);
+    } catch {}
+  }, []);
   const [phoneInput, setPhoneInput] = useState('');
   const [saving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -152,6 +199,11 @@ export default function ProfilePage() {
         .then((json) => {
           const data = json?.data || json;
           if (data && typeof data === 'object') {
+            try {
+              const serialized = JSON.stringify(data);
+              sessionStorage.setItem('isml_retail_profile_cache', serialized);
+              localStorage.setItem('isml_retail_profile_cache', serialized);
+            } catch {}
             const u = data.user || {};
             const p = data.profile || {};
             const course = data.enrolledCourse;

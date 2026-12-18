@@ -5,7 +5,7 @@
 
 "use client";
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import {
   Video,
@@ -82,75 +82,77 @@ export default function TutorLiveClassesPage() {
     return () => clearInterval(timer);
   }, []);
 
+  const mapItems = useCallback((items: any[]): { list: LiveClass[]; windows: Record<string, { startMs: number; endMs: number }> } => {
+    const windows: Record<string, { startMs: number; endMs: number }> = {};
+    const list = items.map((item: any) => {
+      const startDate = item.scheduledStartTime ? new Date(item.scheduledStartTime) : new Date();
+      const endDate = item.scheduledEndTime
+        ? new Date(item.scheduledEndTime)
+        : new Date(startDate.getTime() + (item.durationMinutes || 60) * 60000);
+      const duration = item.durationMinutes || 60;
+      windows[item.id] = { startMs: startDate.getTime(), endMs: endDate.getTime() };
+
+      const formatTime = (d: Date) =>
+        d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const formatDate = (d: Date) =>
+        d.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
+
+      const formattedTimeSlot = item.timeSlot
+        ? item.timeSlot.replace('–', '-')
+        : `${formatTime(startDate)} - ${formatTime(endDate)}`;
+      const formattedDate = formatDate(startDate);
+
+      let computedStatus: LiveClass['status'] = 'UPCOMING';
+      if (item.status === 'LIVE' || item.isBroadcastingNow) {
+        computedStatus = 'LIVE_NOW';
+      } else if (item.status === 'COMPLETED' || item.status === 'ENDED') {
+        computedStatus = 'COMPLETED';
+      } else if (item.status === 'TODAY' || item.isScheduledToday) {
+        computedStatus = 'TODAY';
+      } else {
+        computedStatus = 'UPCOMING';
+      }
+
+      return {
+        id: item.id,
+        topic: item.title || 'Live Interactive Class',
+        tutorName: item.tutorName || currentFaculty.name,
+        tutorAvatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150',
+        tutorTitle: 'Lead Certified Faculty',
+        status: computedStatus,
+        date: formattedDate,
+        timeSlot: formattedTimeSlot,
+        durationMins: duration,
+        batchCode: item.batchCode || 'BAT-01',
+        batchName: item.batchName || 'General Batch',
+        moduleName: item.courseName || 'Course',
+        roomToken: item.roomName || item.id,
+        attendeesCount: item.enrolledStudentsCount || 0,
+        recordingAvailable: item.recordingAvailable || false,
+      };
+    });
+    return { list, windows };
+  }, [currentFaculty.name]);
+
+  // 0ms pre-paint hydration from sessionStorage / localStorage
+  useLayoutEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const cached = sessionStorage.getItem('isml_tutor_live_classes_cache') || localStorage.getItem('isml_tutor_live_classes_cache');
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed)) {
+          setRawClasses(parsed);
+          const { list, windows } = mapItems(parsed);
+          setClasses(list);
+          setTimeWindows(windows);
+        }
+      }
+    } catch {}
+  }, [mapItems]);
+
   // 1. Fetch live classes, calendar events, attendance, and recordings
   useEffect(() => {
-    const mapItems = (items: any[]): { list: LiveClass[]; windows: Record<string, { startMs: number; endMs: number }> } => {
-      const windows: Record<string, { startMs: number; endMs: number }> = {};
-      const list = items.map((item: any) => {
-        const startDate = item.scheduledStartTime ? new Date(item.scheduledStartTime) : new Date();
-        const endDate = item.scheduledEndTime
-          ? new Date(item.scheduledEndTime)
-          : new Date(startDate.getTime() + (item.durationMinutes || 60) * 60000);
-        const duration = item.durationMinutes || 60;
-        windows[item.id] = { startMs: startDate.getTime(), endMs: endDate.getTime() };
-
-        const formatTime = (d: Date) =>
-          d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        const formatDate = (d: Date) =>
-          d.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
-
-        const formattedTimeSlot = item.timeSlot
-          ? item.timeSlot.replace('–', '-')
-          : `${formatTime(startDate)} - ${formatTime(endDate)}`;
-        const formattedDate = formatDate(startDate);
-
-        let computedStatus: LiveClass['status'] = 'UPCOMING';
-        if (item.status === 'LIVE' || item.isBroadcastingNow) {
-          computedStatus = 'LIVE_NOW';
-        } else if (item.status === 'COMPLETED' || item.status === 'ENDED') {
-          computedStatus = 'COMPLETED';
-        } else if (item.status === 'TODAY' || item.isScheduledToday) {
-          computedStatus = 'TODAY';
-        } else {
-          computedStatus = 'UPCOMING';
-        }
-
-        return {
-          id: item.id,
-          topic: item.title || 'Live Interactive Class',
-          tutorName: item.tutorName || currentFaculty.name,
-          tutorAvatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150',
-          tutorTitle: 'Lead Certified Faculty',
-          status: computedStatus,
-          date: formattedDate,
-          timeSlot: formattedTimeSlot,
-          durationMins: duration,
-          batchCode: item.batchCode || 'BAT-01',
-          batchName: item.batchName || 'General Batch',
-          moduleName: item.courseName || 'Course',
-          roomToken: item.roomName || item.id,
-          attendeesCount: item.enrolledStudentsCount || 0,
-          recordingAvailable: item.recordingAvailable || false,
-        };
-      });
-      return { list, windows };
-    };
-
-    if (typeof window !== 'undefined') {
-      try {
-        const cached = sessionStorage.getItem('isml_tutor_live_classes_cache');
-        if (cached) {
-          const parsed = JSON.parse(cached);
-          if (Array.isArray(parsed)) {
-            setRawClasses(parsed);
-            const { list, windows } = mapItems(parsed);
-            setClasses(list);
-            setTimeWindows(windows);
-          }
-        }
-      } catch {}
-    }
-
     fastFetch('/api/live-classes', (json) => {
       if (json?.data && Array.isArray(json.data)) {
         setRawClasses(json.data);
@@ -159,7 +161,9 @@ export default function TutorLiveClassesPage() {
         setTimeWindows(windows);
         if (typeof window !== 'undefined') {
           try {
-            sessionStorage.setItem('isml_tutor_live_classes_cache', JSON.stringify(json.data));
+            const serialized = JSON.stringify(json.data);
+            sessionStorage.setItem('isml_tutor_live_classes_cache', serialized);
+            localStorage.setItem('isml_tutor_live_classes_cache', serialized);
           } catch {}
         }
       }
@@ -485,7 +489,7 @@ export default function TutorLiveClassesPage() {
   }
 
   return (
-    <div className="w-full space-y-5 pb-12 font-sans">
+    <div className="w-full overflow-x-hidden px-3 sm:px-6 space-y-5 pb-12 font-sans">
       <FacultyRoleSwitcherBar />
 
       {/* Royal-Navy Hero Header */}

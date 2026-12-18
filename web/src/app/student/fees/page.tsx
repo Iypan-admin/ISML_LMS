@@ -5,7 +5,7 @@
 
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useLayoutEffect } from 'react';
 import Link from 'next/link';
 import {
   CreditCard,
@@ -31,9 +31,15 @@ import {
 } from 'lucide-react';
 import Breadcrumbs from '@/components/common/Breadcrumbs';
 import { useToast } from '@/context/ToastContext';
-import { initiateRazorpayPayment } from '@/lib/razorpayClient';
+import {
+  initiateRazorpayPayment,
+  reconcilePendingPayments,
+  getPendingPaymentCount,
+  type RazorpayReceipt,
+} from '@/lib/razorpayClient';
 import { getTabToken } from '@/lib/tabSession';
 import StatusBadge from '@/components/common/StatusBadge';
+import PaymentShieldModal, { type PaymentShieldStatus } from '@/components/payments/PaymentShieldModal';
 
 function readInitialFeesState() {
   const defaultStudent = {
@@ -76,7 +82,9 @@ function readInitialFeesState() {
   } catch {}
 
   try {
-    const cached = localStorage.getItem('isml_retail_fees_cache');
+    const cached =
+      sessionStorage.getItem('isml_retail_fees_cache') ||
+      localStorage.getItem('isml_retail_fees_cache');
     if (cached) {
       const p = JSON.parse(cached);
       if (p && (p.activeLedger || p.allCourses?.length)) {
@@ -125,12 +133,32 @@ export default function StudentFeesPage() {
   const [retailFeePaid, setRetailFeePaid] = useState(initial.retailFeePaid);
 
   const [allCourses, setAllCourses] = useState<any[]>(initial.allCourses);
+
+  useLayoutEffect(() => {
+    const fresh = readInitialFeesState();
+    if (fresh.hasCache && fresh.allCourses.length > 0) {
+      setStudent(fresh.student);
+      setIsRetail(fresh.isRetail);
+      setRetailFeePaid(fresh.retailFeePaid);
+      setAllCourses(fresh.allCourses);
+      setSelectedCourseId(fresh.selectedCourseId);
+      setActiveLedger(fresh.activeLedger);
+      setLoading(false);
+    }
+  }, []);
   const [selectedCourseId, setSelectedCourseId] = useState<string>(initial.selectedCourseId);
   const [feeRecords, setFeeRecords] = useState<any[]>([]);
   const [activeLedger, setActiveLedger] = useState<any>(initial.activeLedger);
   const [loading, setLoading] = useState(!initial.hasCache);
   const [isProcessing, setIsProcessing] = useState(false);
   const [receiptOverride, setReceiptOverride] = useState<string | null>(null);
+  const [shieldOpen, setShieldOpen] = useState(false);
+  const [shieldStatus, setShieldStatus] = useState<PaymentShieldStatus>('IDLE');
+  const [shieldDetail, setShieldDetail] = useState<string | undefined>(undefined);
+  const [shieldError, setShieldError] = useState<string | null>(null);
+  const [hasPendingVerify, setHasPendingVerify] = useState(false);
+
+  const studentKey = student.rollNo || student.id || 'std-current';
 
   // 1. Background refresh from API
   useEffect(() => {
@@ -281,86 +309,181 @@ export default function StudentFeesPage() {
   const isPaid = retailFeePaid || (activeLedger?.paymentStatus === 'PAID' && totalFee > 0 && pendingAmt === 0);
   const settledPercent = totalFee > 0 ? Math.round((paidAmt / totalFee) * 100) : 0;
 
+  const handleShieldStateChange = (state: PaymentShieldStatus, detail?: string) => {
+    setShieldStatus(state);
+    setShieldDetail(detail);
+    if (state !== 'IDLE') {
+      setShieldOpen(true);
+    }
+    if (
+      state === 'CREATING_ORDER' ||
+      state === 'CHECKOUT_OPEN' ||
+      state === 'VERIFYING' ||
+      state === 'RETRYING'
+    ) {
+      setIsProcessing(true);
+      setShieldError(null);
+    } else if (state === 'SUCCESS' || state === 'FAILED' || state === 'DISMISSED') {
+      setIsProcessing(false);
+    }
+    setHasPendingVerify(getPendingPaymentCount(studentKey) > 0);
+  };
+
+  const settleFeeSuccess = async (receipt: RazorpayReceipt) => {
+    setIsProcessing(false);
+    setReceiptOverride(receipt.receiptNo);
+    setHasPendingVerify(getPendingPaymentCount(studentKey) > 0);
+
+    const amountSettled = receipt.amountPaid || pendingAmt || totalFee;
+    const token = getTabToken();
+    const authHeaders: HeadersInit = {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    };
+
+    await Promise.all([
+      fetch('/api/portals/student-fees', {
+        method: 'POST',
+        headers: authHeaders,
+        body: JSON.stringify({
+          action: 'PAY_FEE',
+          studentId: student.id,
+          rollNo: student.rollNo,
+          studentName: student.name,
+          studentEmail: student.email,
+          amountPaid: amountSettled,
+          receiptNo: receipt.receiptNo,
+          paymentRefId: receipt.transactionRef || receipt.paymentId,
+        }),
+      }).catch(() => {}),
+      fetch('/api/portals/retail-fee-paid', {
+        method: 'POST',
+        headers: authHeaders,
+        body: JSON.stringify({
+          razorpayPaymentId: receipt.paymentId || receipt.transactionRef,
+          amount: amountSettled,
+          amountPaid: amountSettled,
+          courseId: activeLedger?.courseId || selectedCourseId || student?.courseId,
+          receiptNo: receipt.receiptNo,
+          paymentRefId: receipt.transactionRef || receipt.paymentId,
+        }),
+      }).catch(() => {}),
+    ]);
+
+    try {
+      localStorage.removeItem('isml_retail_fees_cache');
+      localStorage.removeItem('isml_retail_profile_cache');
+    } catch {}
+
+    setRetailFeePaid(true);
+
+    setActiveLedger((prev: any) => {
+      const nextTotal = prev?.totalFees || amountSettled;
+      return {
+        ...prev,
+        paidAmount: nextTotal,
+        outstandingBalance: 0,
+        paymentStatus: 'PAID',
+        lastPaymentDate: new Date().toISOString().split('T')[0],
+      };
+    });
+
+    window.dispatchEvent(new CustomEvent('isml-realtime-event', { detail: { type: 'STUDENT_FEE_PAID' } }));
+    try {
+      const bc = new BroadcastChannel('isml_student_status');
+      bc.postMessage({ type: 'ACCESS_UNLOCKED', rollNo: student.rollNo });
+      bc.close();
+    } catch {}
+
+    showSuccess(`Payment Successful! Receipt #${receipt.receiptNo} generated. Access is fully unlocked!`);
+  };
+
+  useEffect(() => {
+    let active = true;
+    const targetId = student.rollNo || student.id || undefined;
+    if (getPendingPaymentCount(targetId) > 0) {
+      setHasPendingVerify(true);
+    }
+
+    reconcilePendingPayments({
+      studentId: targetId,
+      onStateChange: (state, detail) => {
+        if (active) handleShieldStateChange(state, detail);
+      },
+      onVerified: (receipt) => {
+        if (active) void settleFeeSuccess(receipt);
+      },
+    }).then((result) => {
+      if (!active) return;
+      setHasPendingVerify(result.remainingPending > 0);
+      if (result.failed.length > 0 && result.reconciled.length === 0) {
+        setShieldOpen(true);
+        setShieldStatus('FAILED');
+        setShieldError(result.failed[0].error);
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleRetryVerification = async () => {
+    setShieldError(null);
+    setShieldOpen(true);
+    setShieldStatus('VERIFYING');
+    setShieldDetail('Reconciling pending payment with server...');
+
+    const result = await reconcilePendingPayments({
+      studentId: student.rollNo || student.id || undefined,
+      onStateChange: handleShieldStateChange,
+      onVerified: (receipt) => void settleFeeSuccess(receipt),
+    });
+
+    setHasPendingVerify(result.remainingPending > 0);
+    if (result.failed.length > 0 && result.reconciled.length === 0) {
+      setShieldStatus('FAILED');
+      setShieldError(result.failed[0].error);
+    } else if (result.reconciled.length === 0 && result.remainingPending === 0) {
+      setShieldStatus('DISMISSED');
+      setShieldDetail('No pending verification found. You can retry payment anytime.');
+    }
+  };
+
   const handlePayNow = () => {
     if (isPaid || pendingAmt <= 0) {
       showInfo('Your prescribed fees for this course are already cleared!');
       return;
     }
 
+    setShieldError(null);
+    setShieldOpen(true);
+    setShieldStatus('CREATING_ORDER');
+    setShieldDetail('Preparing your encrypted Razorpay order...');
     setIsProcessing(true);
 
     initiateRazorpayPayment({
       amount: pendingAmt,
-      studentId: student.rollNo || student.id || 'std-current',
+      studentId: studentKey,
       studentName: student.name,
       studentEmail: student.email || `${student.name.toLowerCase().replace(/\s+/g, '.')}@AiYpan.edu`,
       studentPhone: '+91 98401 22334',
       studentFeeLedgerId: activeLedger?.id,
+      courseId: activeLedger?.courseId || selectedCourseId || student?.courseId,
       paymentFor: `Academic Fee Clearance • ${activeLedger?.program || student.courseName}`,
-      onSuccess: async (receipt) => {
-        setIsProcessing(false);
-        setReceiptOverride(receipt.receiptNo);
-
-        // Notify server API
-        const token = getTabToken();
-        const authHeaders: HeadersInit = {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        };
-
-        await Promise.all([
-          fetch('/api/portals/student-fees', {
-            method: 'POST',
-            headers: authHeaders,
-            body: JSON.stringify({
-              action: 'PAY_FEE',
-              studentId: student.id,
-              rollNo: student.rollNo,
-              studentName: student.name,
-              studentEmail: student.email,
-              amountPaid: pendingAmt,
-              receiptNo: receipt.receiptNo,
-              paymentRefId: receipt.transactionRef || receipt.paymentId,
-            }),
-          }).catch(() => {}),
-          fetch('/api/portals/retail-fee-paid', {
-            method: 'POST',
-            headers: authHeaders,
-            body: JSON.stringify({
-              amountPaid: pendingAmt,
-              receiptNo: receipt.receiptNo,
-              paymentRefId: receipt.transactionRef || receipt.paymentId,
-            }),
-          }).catch(() => {}),
-        ]);
-
-        setRetailFeePaid(true);
-
-        // Update local state
-        setActiveLedger((prev: any) => ({
-          ...prev,
-          paidAmount: totalFee,
-          outstandingBalance: 0,
-          paymentStatus: 'PAID',
-          lastPaymentDate: new Date().toISOString().split('T')[0],
-        }));
-
-        // Broadcast realtime unlock
-        window.dispatchEvent(new CustomEvent('isml-realtime-event', { detail: { type: 'STUDENT_FEE_PAID' } }));
-        try {
-          const bc = new BroadcastChannel('isml_student_status');
-          bc.postMessage({ type: 'ACCESS_UNLOCKED', rollNo: student.rollNo });
-          bc.close();
-        } catch {}
-
-        showSuccess(`Payment Successful! Receipt #${receipt.receiptNo} generated. Access is fully unlocked!`);
+      onStateChange: handleShieldStateChange,
+      onSuccess: (receipt) => {
+        void settleFeeSuccess(receipt);
       },
       onFailure: (err) => {
         setIsProcessing(false);
+        setShieldError(err.description || 'Transaction declined');
+        setHasPendingVerify(getPendingPaymentCount(studentKey) > 0);
         showError(`Payment failed or cancelled: ${err.description || 'Transaction declined'}`);
       },
       onDismiss: () => {
         setIsProcessing(false);
+        setHasPendingVerify(getPendingPaymentCount(studentKey) > 0);
         showInfo('Payment window closed. You can complete fee clearance anytime.');
       },
     });
@@ -577,6 +700,24 @@ export default function StudentFeesPage() {
           </div>
         </div>
       </div>
+
+      <PaymentShieldModal
+        isOpen={shieldOpen}
+        status={shieldStatus}
+        detail={shieldDetail}
+        amount={pendingAmt > 0 ? pendingAmt : totalFee}
+        paymentTitle={activeLedger?.program || student.courseName || 'Tuition Fee Clearance'}
+        receiptNo={receiptOverride}
+        errorMessage={shieldError}
+        hasPendingVerification={hasPendingVerify}
+        onRetryPayment={handlePayNow}
+        onRetryVerification={hasPendingVerify ? handleRetryVerification : undefined}
+        onClose={() => {
+          setShieldOpen(false);
+          setShieldStatus('IDLE');
+          setShieldError(null);
+        }}
+      />
     </div>
   );
 }

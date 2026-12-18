@@ -8,7 +8,7 @@
 
 "use client";
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useLayoutEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import {
@@ -112,6 +112,20 @@ export default function TutorBatchesPage() {
   const [selectedCourseId, setSelectedCourseId] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+
+  useLayoutEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const cached = sessionStorage.getItem('isml_tutor_batches_cache') || localStorage.getItem('isml_tutor_batches_cache');
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setCoursesPortfolio(parsed);
+          setSelectedCourseId((prev) => prev || parsed[0].id);
+        }
+      }
+    } catch {}
+  }, []);
 
   // Fetch live courses and batches dynamically, filtered by tutor's allocations with 0ms fast cache
   useEffect(() => {
@@ -268,7 +282,9 @@ export default function TutorBatchesPage() {
         if (!isCancelled) {
           setCoursesPortfolio(portfolio);
           try {
-            sessionStorage.setItem('isml_tutor_batches_cache', JSON.stringify(portfolio));
+            const serialized = JSON.stringify(portfolio);
+            sessionStorage.setItem('isml_tutor_batches_cache', serialized);
+            localStorage.setItem('isml_tutor_batches_cache', serialized);
           } catch {}
           if (portfolio.length > 0) {
             setSelectedCourseId((prev) => prev || portfolio[0].id);
@@ -331,7 +347,7 @@ export default function TutorBatchesPage() {
   }, [currentBatches, searchQuery]);
 
   return (
-    <div className="-m-4 sm:-m-6 min-h-[calc(100dvh-4rem)] bg-[#F7F6FB] text-slate-900 px-3.5 py-4 pb-24 sm:p-6 lg:p-8 font-sans relative">
+    <div className="-m-4 sm:-m-6 min-h-[calc(100dvh-4rem)] bg-[#F7F6FB] text-slate-900 px-3 py-4 pb-24 sm:px-6 sm:py-6 lg:p-8 font-sans relative overflow-x-hidden">
       <div className="max-w-7xl mx-auto space-y-5">
 
       {/* ─── Page Header Title ─── */}
@@ -371,7 +387,7 @@ export default function TutorBatchesPage() {
           {!isLoading && (
             <Link
               href="/tutor/dashboard"
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#0052CC] hover:bg-blue-700 text-white text-xs font-bold rounded-xl transition-all shadow-xs"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-[#0052CC] hover:bg-blue-700 text-white text-xs font-bold rounded-xl transition-all shadow-xs"
             >
               <span>Back to Dashboard</span>
             </Link>

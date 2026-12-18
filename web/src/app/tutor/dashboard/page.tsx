@@ -6,7 +6,7 @@
 
 "use client";
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useLayoutEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import {
@@ -201,12 +201,48 @@ export default function MasterTutorDashboardPage() {
   const [attendanceRecords, setAttendanceRecords] = useState<any[]>([]);
   const [calendarMonthOffset, setCalendarMonthOffset] = useState<number>(0);
 
+  useLayoutEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const raw = sessionStorage.getItem('isml_tutor_dashboard_cache') || localStorage.getItem('isml_tutor_dashboard_cache');
+      if (raw) {
+        const cached = JSON.parse(raw);
+        if (cached && typeof cached === 'object') {
+          if (typeof cached.pendingAssignmentsCount === 'number') setPendingAssignmentsCount(cached.pendingAssignmentsCount);
+          if (Array.isArray(cached.curriculumSessions)) setCurriculumSessions(cached.curriculumSessions);
+          if (Array.isArray(cached.liveClassesList)) setLiveClassesList(cached.liveClassesList);
+          if (Array.isArray(cached.calendarEvents)) setCalendarEvents(cached.calendarEvents);
+          if (Array.isArray(cached.attendanceRecords)) setAttendanceRecords(cached.attendanceRecords);
+          setCurriculumLoading(false);
+        }
+      }
+    } catch {}
+  }, []);
+
   useEffect(() => {
+    let cancelled = false;
+    const cacheState: Record<string, any> = {};
+    try {
+      const existing = sessionStorage.getItem('isml_tutor_dashboard_cache') || localStorage.getItem('isml_tutor_dashboard_cache');
+      if (existing) Object.assign(cacheState, JSON.parse(existing));
+    } catch {}
+
+    const persistCache = () => {
+      try {
+        const serialized = JSON.stringify(cacheState);
+        sessionStorage.setItem('isml_tutor_dashboard_cache', serialized);
+        localStorage.setItem('isml_tutor_dashboard_cache', serialized);
+      } catch {}
+    };
+
     fetch('/api/portals/assignments')
       .then(r => r.json())
       .then(d => {
+        if (cancelled) return;
         if (d?.data && Array.isArray(d.data)) {
           setPendingAssignmentsCount(d.data.length);
+          cacheState.pendingAssignmentsCount = d.data.length;
+          persistCache();
         }
       })
       .catch(() => {});
@@ -214,35 +250,53 @@ export default function MasterTutorDashboardPage() {
     fetch('/api/portals/curriculum-sessions')
       .then(r => r.json())
       .then(d => {
+        if (cancelled) return;
         const list = Array.isArray(d?.data) ? d.data : Array.isArray(d?.sessions) ? d.sessions : Array.isArray(d) ? d : [];
         setCurriculumSessions(list);
+        cacheState.curriculumSessions = list;
+        persistCache();
       })
       .catch(() => {})
-      .finally(() => setCurriculumLoading(false));
+      .finally(() => {
+        if (!cancelled) setCurriculumLoading(false);
+      });
 
     fetch('/api/live-classes')
       .then(r => r.json())
       .then(d => {
+        if (cancelled) return;
         const list = Array.isArray(d?.data) ? d.data : Array.isArray(d?.classes) ? d.classes : Array.isArray(d) ? d : [];
         setLiveClassesList(list);
+        cacheState.liveClassesList = list;
+        persistCache();
       })
       .catch(() => {});
 
     fetch('/api/portals/calendar')
       .then(r => r.json())
       .then(d => {
+        if (cancelled) return;
         const list = Array.isArray(d?.data) ? d.data : Array.isArray(d?.events) ? d.events : Array.isArray(d) ? d : [];
         setCalendarEvents(list);
+        cacheState.calendarEvents = list;
+        persistCache();
       })
       .catch(() => {});
 
     fetch('/api/portals/attendance')
       .then(r => r.json())
       .then(d => {
+        if (cancelled) return;
         const list = Array.isArray(d?.data) ? d.data : Array.isArray(d?.records) ? d.records : Array.isArray(d) ? d : [];
         setAttendanceRecords(list);
+        cacheState.attendanceRecords = list;
+        persistCache();
       })
       .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const handleStartClass = (batchName: string, subjectName: string, tutorRole: string = 'LEAD_TRAINER') => {
@@ -290,7 +344,7 @@ export default function MasterTutorDashboardPage() {
     : Array.from(liveBatchStudentMap.values()).reduce((s, n) => s + n, 0);
 
   return (
-    <div className="-m-4 sm:-m-6 min-h-[calc(100dvh-4rem)] bg-[#F7F6FB] text-slate-900 px-3.5 py-4 pb-24 sm:p-6 lg:p-8 font-sans">
+    <div className="-m-4 sm:-m-6 min-h-[calc(100dvh-4rem)] bg-[#F7F6FB] text-slate-900 px-3 py-4 pb-24 sm:px-6 sm:py-6 lg:p-8 font-sans overflow-x-hidden">
       <div className="max-w-7xl mx-auto space-y-5">
         {/* ─── 1. COMPACT ROYAL-NAVY HERO BANNER ─── */}
         <div className="rounded-2xl bg-gradient-to-r from-[#071730] via-[#0B2447] to-[#0044AA] text-white px-4 py-4 sm:px-6 sm:py-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
@@ -304,7 +358,7 @@ export default function MasterTutorDashboardPage() {
           </div>
           <Link
             href="/tutor/live-classes"
-            className="shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#F4003B] hover:bg-[#d90035] text-white text-xs sm:text-sm font-extrabold shadow-sm transition"
+            className="w-full sm:w-auto shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#F4003B] hover:bg-[#d90035] text-white text-xs sm:text-sm font-extrabold shadow-sm transition"
           >
             <span>Live Studio →</span>
           </Link>

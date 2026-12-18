@@ -77,9 +77,24 @@ interface TutorContact {
   messages: ChatMessage[];
 }
 
+function getIsTutorOnlineIST(): boolean {
+  try {
+    const hourStr = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'Asia/Kolkata',
+      hour: 'numeric',
+      hour12: false,
+    }).format(new Date());
+    const hour = Number.parseInt(hourStr, 10) % 24;
+    return hour >= 9 && hour < 17;
+  } catch {
+    return true;
+  }
+}
+
 export default function StudentDoubtsMessengerPage() {
   const { showError, showSuccess } = useToast();
   const [activeTab, setActiveTab] = useState<'tutor' | 'ai'>('tutor');
+  const [isTutorOnline, setIsTutorOnline] = useState<boolean>(() => getIsTutorOnlineIST());
   const [contacts, setContacts] = useState<TutorContact[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeId, setActiveId] = useState<string>('');
@@ -95,6 +110,14 @@ export default function StudentDoubtsMessengerPage() {
   const [ragError, setRagError] = useState<string | null>(null);
   const [ragResult, setRagResult] = useState<RagAnswerState | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setIsTutorOnline(getIsTutorOnlineIST());
+    const interval = setInterval(() => {
+      setIsTutorOnline(getIsTutorOnlineIST());
+    }, 60_000);
+    return () => clearInterval(interval);
+  }, []);
 
   const loadChats = () => {
     Promise.all([
@@ -207,6 +230,11 @@ export default function StudentDoubtsMessengerPage() {
 
   useLayoutEffect(() => {
     try {
+      const urlTab = new URLSearchParams(window.location.search).get('tab');
+      if (urlTab === 'ai' || urlTab === 'tutor') {
+        setActiveTab(urlTab);
+        return;
+      }
       const savedTab = localStorage.getItem('isml_doubts_active_tab');
       if (savedTab === 'tutor' || savedTab === 'ai') {
         setActiveTab(savedTab);
@@ -371,25 +399,29 @@ export default function StudentDoubtsMessengerPage() {
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 sm:gap-3">
             <div
-              className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl border border-[#0D1B3E] flex items-center justify-center shadow-[2px_2px_0px_#0D1B3E] transition-colors ${
+              className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl border border-[#0D1B3E] flex items-center justify-center shadow-[2px_2px_0px_#0D1B3E] transition-colors overflow-hidden ${
                 activeTab === 'ai'
-                  ? 'bg-[#EDE9FE] text-[#0D1B3E]'
+                  ? 'bg-[#FEF9E7] text-[#0D1B3E]'
                   : 'bg-[#FEF3C7] text-[#0D1B3E]'
               }`}
             >
               {activeTab === 'ai' ? (
-                <Bot className="w-4 h-4" />
+                <img
+                  src="/kivi-mascot.png"
+                  alt="Kivi AI Doubt Assistant"
+                  className="w-full h-full object-cover object-top"
+                />
               ) : (
                 <MessageSquare className="w-4 h-4" />
               )}
             </div>
             <div>
               <h1 className="text-sm sm:text-base font-extrabold text-[#0D1B3E] tracking-tight">
-                Doubt Support
+                {activeTab === 'ai' ? 'Kivi, AI Doubt Assistant' : 'Doubt Support'}
               </h1>
               <p className="text-[11px] text-[#0D1B3E]/70">
                 {activeTab === 'ai'
-                  ? '24/7 instant language-learning help anytime you need'
+                  ? 'Kivi • 24/7 AI Doubt Assistant'
                   : '1-on-1 chat with your batch tutor'}
               </p>
             </div>
@@ -401,9 +433,13 @@ export default function StudentDoubtsMessengerPage() {
                 ● Live
               </span>
             ) : (
-              <span className="px-2 py-0.5 rounded-full bg-[#EDE9FE] border border-[#0D1B3E]/20 text-[10px] font-bold text-[#0D1B3E] whitespace-nowrap shrink-0 inline-flex items-center gap-1">
-                <Sparkles className="w-3 h-3" />
-                24/7 AI
+              <span className="px-2 py-0.5 rounded-full bg-[#FEF9E7] border border-[#0D1B3E]/25 text-[10px] font-bold text-[#0D1B3E] whitespace-nowrap shrink-0 inline-flex items-center gap-1">
+                <img
+                  src="/kivi-mascot.png"
+                  alt="Kivi"
+                  className="w-3.5 h-3.5 rounded-full object-cover border border-[#0D1B3E]/20"
+                />
+                Kivi 24/7
               </span>
             )}
           </div>
@@ -436,14 +472,14 @@ export default function StudentDoubtsMessengerPage() {
                 <span>1-on-1 Tutor</span>
               </span>
               <span
-                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold whitespace-nowrap ${
-                  activeTab === 'tutor'
-                    ? 'bg-[#FFFDF5] text-[#0D1B3E] border border-[#0D1B3E]/20'
-                    : 'bg-[#FFFBEB] text-[#0D1B3E]/60'
+                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold whitespace-nowrap border ${
+                  isTutorOnline
+                    ? 'bg-[#D1FAE5] text-[#065F46] border-[#059669]/30'
+                    : 'bg-[#FEF3C7] text-[#92400E] border-[#D97706]/30'
                 }`}
               >
                 <Clock className="w-2.5 h-2.5" />
-                9 AM – 5 PM
+                {isTutorOnline ? 'Online • 9 AM–5 PM' : 'Offline • 9 AM–5 PM'}
               </span>
             </button>
 
@@ -459,12 +495,12 @@ export default function StudentDoubtsMessengerPage() {
               }`}
             >
               <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                <Sparkles
-                  className={`w-3.5 h-3.5 ${
-                    activeTab === 'ai' ? 'text-[#0D1B3E]' : 'text-[#F59E0B]'
-                  }`}
+                <img
+                  src="/kivi-mascot.png"
+                  alt="Kivi"
+                  className="w-4 h-4 rounded-full object-cover object-top border border-[#0D1B3E]/30 bg-[#FFFDF5] shrink-0"
                 />
-                <span>AI Language Tutor</span>
+                <span>Kivi, AI Doubt Assistant</span>
               </span>
               <span
                 className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] sm:text-[10px] font-bold whitespace-nowrap ${
@@ -480,13 +516,24 @@ export default function StudentDoubtsMessengerPage() {
 
           <div className="hidden lg:flex items-center gap-2 shrink-0">
             {activeTab === 'tutor' ? (
-              <span className="px-2.5 py-1 rounded-full bg-[#D1FAE5] border border-[#0D1B3E]/20 text-[11px] font-bold text-[#0D1B3E] whitespace-nowrap shrink-0 inline-flex items-center">
-                ● Live
+              <span
+                className={`px-2.5 py-1 rounded-full border text-[11px] font-bold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 ${
+                  isTutorOnline
+                    ? 'bg-[#D1FAE5] text-[#065F46] border-[#059669]/30'
+                    : 'bg-[#FEF3C7] text-[#92400E] border-[#D97706]/30'
+                }`}
+              >
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    isTutorOnline ? 'bg-emerald-500' : 'bg-amber-500'
+                  }`}
+                />
+                {isTutorOnline ? 'Online • 9 AM–5 PM' : 'Offline • 9 AM–5 PM'}
               </span>
             ) : (
-              <span className="px-2.5 py-1 rounded-full bg-[#EDE9FE] border border-[#0D1B3E]/20 text-[11px] font-bold text-[#0D1B3E] whitespace-nowrap shrink-0 inline-flex items-center gap-1">
-                <Sparkles className="w-3 h-3" />
-                Always Online
+              <span className="px-2.5 py-1 rounded-full bg-[#FEF9E7] border border-[#0D1B3E]/25 text-[11px] font-bold text-[#0D1B3E] whitespace-nowrap shrink-0 inline-flex items-center gap-1.5">
+                <Sparkles className="w-3 h-3 text-[#F59E0B]" />
+                Kivi • Always Online
               </span>
             )}
           </div>
@@ -497,6 +544,20 @@ export default function StudentDoubtsMessengerPage() {
         <AiLanguageTutorPanel />
       ) : (
       <>
+      {!isTutorOnline && (
+        <div className="px-3 sm:px-5 py-2.5 bg-[#FEF3C7] border-b-2 border-[#0D1B3E] flex flex-col sm:flex-row sm:items-center justify-between gap-2 shrink-0">
+          <p className="text-xs font-bold text-[#0D1B3E]">
+            Human tutors are online 9:00 AM – 5:00 PM IST. Need help right now? Ask Kivi, your 24/7 AI Doubt Assistant!
+          </p>
+          <button
+            type="button"
+            onClick={() => handleTabChange('ai')}
+            className="self-start sm:self-auto px-3 py-1.5 rounded-lg bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] text-xs font-extrabold border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] active:translate-x-[1px] active:translate-y-[1px] transition-all whitespace-nowrap cursor-pointer"
+          >
+            Ask Kivi Now →
+          </button>
+        </div>
+      )}
       {/* Messenger Split Body */}
       <div className="flex-1 flex min-h-0 relative">
         {/* Left Tutor Contact List */}
@@ -586,8 +647,10 @@ export default function StudentDoubtsMessengerPage() {
                       {activeContact.tutorName.charAt(0).toUpperCase()}
                     </div>
                     <span
-                      title="Online"
-                      className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-[#FFFDF5]"
+                      title={isTutorOnline ? 'Online' : 'Offline'}
+                      className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full ring-2 ring-[#FFFDF5] ${
+                        isTutorOnline ? 'bg-emerald-500' : 'bg-slate-400'
+                      }`}
                     />
                   </div>
                   <div className="min-w-0">
@@ -699,6 +762,7 @@ export default function StudentDoubtsMessengerPage() {
                 <input
                   type="text"
                   value={composer}
+                  disabled={!isTutorOnline}
                   onChange={(e) => {
                     setComposer(e.target.value);
                     setIsTyping(e.target.value.trim().length > 0);
@@ -713,17 +777,23 @@ export default function StudentDoubtsMessengerPage() {
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && !e.shiftKey) {
                       e.preventDefault();
-                      handleSendMessage();
+                      if (isTutorOnline) {
+                        handleSendMessage();
+                      }
                     }
                   }}
-                  placeholder={`Message ${activeContact.tutorName}...`}
-                  className="flex-1 min-w-0 px-3.5 py-2 text-xs text-[#0D1B3E] placeholder:text-[#0D1B3E]/45 bg-[#FFFBEB] border border-[#0D1B3E]/25 rounded-full focus:outline-none focus:border-[#0D1B3E] transition-all"
+                  placeholder={
+                    isTutorOnline
+                      ? `Message ${activeContact.tutorName}...`
+                      : 'Tutors are offline (9 AM – 5 PM IST). Ask Kivi instead!'
+                  }
+                  className="flex-1 min-w-0 px-3.5 py-2 text-xs text-[#0D1B3E] placeholder:text-[#0D1B3E]/45 bg-[#FFFBEB] border border-[#0D1B3E]/25 rounded-full focus:outline-none focus:border-[#0D1B3E] transition-all disabled:opacity-60 disabled:cursor-not-allowed"
                 />
                 <button
                   onClick={handleSendMessage}
-                  disabled={!composer.trim() || isSending}
+                  disabled={!isTutorOnline || !composer.trim() || isSending}
                   aria-label="Send message"
-                  className="w-9 h-9 sm:w-10 sm:h-10 bg-[#F59E0B] hover:bg-[#D97706] active:scale-95 disabled:opacity-50 text-[#0D1B3E] border border-[#0D1B3E] rounded-full flex items-center justify-center shrink-0 transition-all shadow-[2px_2px_0px_#0D1B3E] cursor-pointer"
+                  className="w-9 h-9 sm:w-10 sm:h-10 bg-[#F59E0B] hover:bg-[#D97706] active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed text-[#0D1B3E] border border-[#0D1B3E] rounded-full flex items-center justify-center shrink-0 transition-all shadow-[2px_2px_0px_#0D1B3E] cursor-pointer"
                 >
                   <Send className="w-4 h-4" />
                 </button>

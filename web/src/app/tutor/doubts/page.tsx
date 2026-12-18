@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Check, CheckCheck, MessageSquare, Search, Send, User } from 'lucide-react';
 import { fastFetch } from '@/lib/fastCache';
 import { useToast } from '@/context/ToastContext';
@@ -35,6 +35,22 @@ export default function TutorDoubtsMessengerPage() {
   const [isSending, setIsSending] = useState(false);
   const [isTyping, setIsTyping] = useState(false);
   const endRef = useRef<HTMLDivElement | null>(null);
+
+  useLayoutEffect(() => {
+    try {
+      const cached =
+        sessionStorage.getItem('isml_tutor_doubts_cache') ||
+        localStorage.getItem('isml_tutor_doubts_cache');
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed)) {
+          setThreads(parsed);
+          setActiveStudentId((prev) => prev || parsed[0]?.studentId || '');
+          setLoading(false);
+        }
+      }
+    } catch {}
+  }, []);
 
   const loadDoubts = () => {
     fetch('/api/portals/doubts', { cache: 'no-store' })
@@ -109,6 +125,11 @@ export default function TutorDoubtsMessengerPage() {
 
       setThreads(arr);
       setActiveStudentId((prev) => prev || arr[0]?.studentId || '');
+      try {
+        const payload = JSON.stringify(arr);
+        sessionStorage.setItem('isml_tutor_doubts_cache', payload);
+        localStorage.setItem('isml_tutor_doubts_cache', payload);
+      } catch {}
       setLoading(false);
     });
   };
@@ -183,9 +204,9 @@ export default function TutorDoubtsMessengerPage() {
   };
 
   return (
-    <div className="w-full h-[calc(100vh-5.5rem)] flex flex-col bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+    <div className="w-full h-[calc(100vh-5.5rem)] flex flex-col bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden overflow-x-hidden">
       {/* Pure White Facebook Messenger Header */}
-      <div className="px-4 sm:px-6 py-3.5 bg-white border-b border-slate-200 flex items-center justify-between gap-3 shrink-0">
+      <div className="px-3 sm:px-6 py-3.5 bg-white border-b border-slate-200 flex items-center justify-between gap-3 shrink-0">
         <div className="flex items-center gap-3">
           <div className="w-9 h-9 rounded-full bg-[#0084FF] flex items-center justify-center shadow-xs">
             <MessageSquare className="w-4 h-4 text-white" />

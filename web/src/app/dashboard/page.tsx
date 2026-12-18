@@ -380,7 +380,7 @@ export default function DashboardPage() {
     <div className="-m-4 sm:-m-6 min-h-[calc(100dvh-4rem)] bg-[#FFFBEB] text-[#0D1B3E] px-3 sm:px-6 py-4 sm:py-5 pb-24 font-sans overflow-x-hidden">
       <div className="w-full max-w-7xl mx-auto space-y-5">
         {/* ─── 2. NEO-BRUTALIST PASTEL HERO BANNER ─── */}
-        <div className="rounded-2xl bg-[#FEF3C7] border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] text-[#0D1B3E] px-4 py-4 sm:px-6 sm:py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="rounded-2xl bg-[#FEF3C7] border border-[#0D1B3E]/15 text-[#0D1B3E] px-4 py-4 sm:px-6 sm:py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
             <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full border-2 border-[#0D1B3E] bg-[#FFFDF5] overflow-hidden shrink-0 shadow-[2px_2px_0px_#0D1B3E]">
               {studentInfo.avatarUrl && studentInfo.avatarUrl !== '/logo.png' ? (
@@ -414,7 +414,7 @@ export default function DashboardPage() {
 
         {/* ─── RETAIL: 1ST FREE CLASS / RAZORPAY FEE UNLOCK BANNER ─── */}
         {retailStatus.isRetail && retailStatus.completedFreeClass && !retailStatus.feePaid && (
-          <div className="bg-[#FCE7F3] text-[#0D1B3E] p-4 sm:p-5 rounded-2xl border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+          <div className="bg-[#FCE7F3] text-[#0D1B3E] p-4 sm:p-5 rounded-2xl border border-[#0D1B3E]/15 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
             <div className="space-y-1 min-w-0 flex-1">
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-[#FEF3C7] text-[#0D1B3E] border border-[#0D1B3E] uppercase tracking-wider flex items-center gap-1">
@@ -478,7 +478,7 @@ export default function DashboardPage() {
 
         {/* ─── 3. LIVE NOW BANNER (Responsive) ─── */}
         {isClassLive && (liveSession || activeBatch) && (
-          <div className="bg-[#D1FAE5] text-[#0D1B3E] p-4 sm:p-5 rounded-2xl border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+          <div className="bg-[#D1FAE5] text-[#0D1B3E] p-4 sm:p-5 rounded-2xl border border-[#0D1B3E]/15 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
             <div className="space-y-1.5 min-w-0 flex-1">
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-[#0D1B3E] text-white uppercase tracking-wider animate-pulse flex items-center gap-1">
@@ -520,7 +520,7 @@ export default function DashboardPage() {
           {/* LEFT 8 COLS: MY PROGRESS + ACTIVITY + COURSES */}
           <div className="lg:col-span-8 space-y-6">
             {/* TODAY'S STUDY FOCUS (Useful Quick Actions) */}
-            <div className="rounded-2xl bg-[#FFFDF5] border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] overflow-hidden">
+            <div className="rounded-2xl bg-[#FFFDF5] border border-[#0D1B3E]/15 overflow-hidden">
               <div className="px-4 py-3 border-b border-[#0D1B3E]/15 flex items-center justify-between bg-[#FEF9E7]">
                 <h2 className="text-sm font-extrabold text-[#0D1B3E] tracking-tight">Today&apos;s Study Focus</h2>
                 <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-[#FEF3C7] border border-[#0D1B3E] text-[#0D1B3E]">
@@ -545,7 +545,7 @@ export default function DashboardPage() {
                 </Link>
 
                 <Link
-                  href="/doubts"
+                  href="/doubts?tab=ai"
                   className="p-4 flex items-center justify-between gap-3 bg-[#ECFDF5]/70 hover:bg-[#D1FAE5]/80 transition-colors min-h-[76px]"
                 >
                   <div className="min-w-0">
@@ -562,7 +562,7 @@ export default function DashboardPage() {
             </div>
 
             {/* CORE LEARNING HUB (Unified Section with subtle dividers) */}
-            <div className="rounded-2xl bg-[#FFFDF5] border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] overflow-hidden">
+            <div className="rounded-2xl bg-[#FFFDF5] border border-[#0D1B3E]/15 overflow-hidden">
               <div className="px-4 py-3 border-b border-[#0D1B3E]/15 bg-[#FEF9E7]">
                 <h2 className="text-sm font-extrabold text-[#0D1B3E] tracking-tight">Core Learning Hub</h2>
               </div>
@@ -858,7 +858,7 @@ export default function DashboardPage() {
         </div>
 
         {/* ─── MORE RESOURCES (FULL WIDTH, UNIFIED SECTION) ─── */}
-        <div className="rounded-2xl bg-[#FFFDF5] border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] overflow-hidden">
+        <div className="rounded-2xl bg-[#FFFDF5] border border-[#0D1B3E]/15 overflow-hidden">
           <div className="px-4 py-3 border-b border-[#0D1B3E]/15 bg-[#FEF9E7] flex items-center justify-between">
             <h3 className="text-sm font-extrabold text-[#0D1B3E]">More Resources</h3>
           </div>
@@ -969,7 +969,7 @@ export default function DashboardPage() {
       {/* ─── RETAIL: COMPLETE PROFILE MODAL ─── */}
       {showProfileModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] w-full max-w-lg overflow-hidden">
+          <div className="bg-[#FFFDF5] rounded-2xl border border-[#0D1B3E]/15 w-full max-w-lg overflow-hidden">
             <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
               <div>
                 <h3 className="text-base font-extrabold text-slate-900">Complete Your Profile</h3>

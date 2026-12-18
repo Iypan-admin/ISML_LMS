@@ -159,6 +159,15 @@ export default function Sidebar() {
       .then((r) => (r.ok ? r.json() : null))
       .then((json) => {
         const data = json?.data || json;
+        if (data) {
+          try {
+            const serialized = JSON.stringify(data);
+            sessionStorage.setItem('isml_retail_profile_cache', serialized);
+            localStorage.setItem('isml_retail_profile_cache', serialized);
+            sessionStorage.setItem('isml_retail_fees_cache', serialized);
+            localStorage.setItem('isml_retail_fees_cache', serialized);
+          } catch {}
+        }
         if (data && data.isRetail) {
           const next = { isRetail: true, feePaid: Boolean(data.feePaid) };
           setRetailStatus(next);
@@ -166,6 +175,33 @@ export default function Sidebar() {
         }
       })
       .catch(() => { });
+
+    try {
+      const storedUser = sessionStorage.getItem('isml_user') || localStorage.getItem('isml_user');
+      const parsedUser = storedUser ? JSON.parse(storedUser) : null;
+      const userRole = String(parsedUser?.role || '').toUpperCase();
+      if (userRole === 'TUTOR' || userRole === 'FACULTY') {
+        const authHeaders = token ? { Authorization: `Bearer ${token}` } : undefined;
+        const tutorPrefetches: Array<{ url: string; key: string }> = [
+          { url: '/api/portals/batches', key: 'isml_tutor_batches_cache' },
+          { url: '/api/live-classes', key: 'isml_tutor_live_classes_cache' },
+          { url: '/api/portals/assignments', key: 'isml_tutor_assignments_cache' },
+        ];
+        tutorPrefetches.forEach(({ url, key }) => {
+          fetch(url, { cache: 'no-store', headers: authHeaders })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((json) => {
+              if (!json) return;
+              try {
+                const serialized = JSON.stringify(json);
+                sessionStorage.setItem(key, serialized);
+                localStorage.setItem(key, serialized);
+              } catch {}
+            })
+            .catch(() => {});
+        });
+      }
+    } catch {}
 
     if (hasLocalUser) return;
     fetch('/api/portals/student/profile')

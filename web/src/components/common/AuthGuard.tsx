@@ -46,10 +46,13 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
   const isPublic = PUBLIC_ROUTES.some((route) => pathname === route || pathname.startsWith(route + "/"));
   if (!isPublic && !authorized) {
     return (
-      <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-8 h-8 border-3 border-cyan-400 border-t-transparent rounded-full animate-spin" />
-          <p className="text-xs font-semibold text-slate-400">Verifying access...</p>
+      <div className="min-h-screen bg-[#FFFBEB] flex items-center justify-center p-4">
+        <div className="flex flex-col items-center gap-4 rounded-2xl bg-[#FFFDF5] border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] px-8 py-7">
+          <div className="w-12 h-12 rounded-xl bg-[#FEF3C7] border-2 border-[#0D1B3E] flex items-center justify-center overflow-hidden">
+            <img src="/logo.png" alt="AiYpan" className="w-8 h-8 object-contain" />
+          </div>
+          <div className="w-7 h-7 border-[3px] border-[#F59E0B] border-t-[#0D1B3E] rounded-full animate-spin" />
+          <p className="text-xs font-extrabold tracking-wide text-[#0D1B3E]">Loading AiYpan...</p>
         </div>
       </div>
     );

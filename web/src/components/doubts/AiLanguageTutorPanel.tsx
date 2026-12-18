@@ -469,12 +469,19 @@ export default function AiLanguageTutorPanel() {
         }}
       >
         {messages.length === 0 ? (
-          <div className="max-w-2xl mx-auto py-4 sm:py-10 flex flex-col items-center text-center">
-            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-[#F59E0B] border-2 border-[#0D1B3E] text-[#0D1B3E] flex items-center justify-center shadow-[3px_3px_0px_#0D1B3E] mb-4">
-              <Sparkles className="w-6 h-6 sm:w-7 sm:h-7" />
+          <div className="max-w-2xl mx-auto py-4 sm:py-8 flex flex-col items-center text-center">
+            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-[#FEF9E7] border-2 border-[#0D1B3E] flex items-center justify-center shadow-[4px_4px_0px_#0D1B3E] overflow-hidden mb-3">
+              <img
+                src="/kivi-mascot.png"
+                alt="Kivi AI Doubt Assistant"
+                className="w-full h-full object-cover object-top"
+              />
             </div>
+            <span className="px-2.5 py-0.5 rounded-full bg-[#FEF3C7] border border-[#0D1B3E]/25 text-[10px] sm:text-[11px] font-extrabold text-[#0D1B3E] mb-2">
+              Kivi • 24/7 AI Doubt Assistant
+            </span>
             <h2 className="text-base sm:text-lg font-extrabold text-[#0D1B3E] tracking-tight">
-              24/7 AI {language} Tutor ({level})
+              Ask Kivi anything in {language} ({level})
             </h2>
             <p className="text-xs sm:text-sm text-[#0D1B3E]/75 mt-1.5 max-w-lg leading-relaxed">
               Ask any {language} grammar, vocabulary, pronunciation, translation, or exam-prep
@@ -581,27 +588,31 @@ export default function AiLanguageTutorPanel() {
                       className={`px-3.5 sm:px-4 py-2 border-b flex flex-wrap items-center justify-between gap-2 ${
                         m.guardrailTriggered
                           ? 'bg-[#FEF3C7] border-[#0D1B3E]/15'
-                          : 'bg-[#EDE9FE]/60 border-[#0D1B3E]/15'
+                          : 'bg-[#FEF9E7] border-[#0D1B3E]/15'
                       }`}
                     >
                       <div className="flex items-center gap-2 min-w-0">
                         <div
-                          className={`w-6 h-6 rounded-lg border border-[#0D1B3E]/20 flex items-center justify-center shrink-0 ${
+                          className={`w-7 h-7 rounded-xl border border-[#0D1B3E]/25 flex items-center justify-center shrink-0 overflow-hidden ${
                             m.guardrailTriggered
                               ? 'bg-[#F59E0B] text-[#0D1B3E]'
-                              : 'bg-[#EDE9FE] text-[#0D1B3E]'
+                              : 'bg-[#FFFDF5] text-[#0D1B3E]'
                           }`}
                         >
                           {m.guardrailTriggered ? (
                             <ShieldAlert className="w-3.5 h-3.5" />
                           ) : (
-                            <Bot className="w-3.5 h-3.5" />
+                            <img
+                              src="/kivi-mascot.png"
+                              alt="Kivi"
+                              className="w-full h-full object-cover object-top"
+                            />
                           )}
                         </div>
                         <span className="text-xs font-extrabold text-[#0D1B3E] truncate">
                           {m.guardrailTriggered
-                            ? 'Language Learning Guide'
-                            : `AI ${m.language} Tutor`}
+                            ? 'Kivi • Learning Guide'
+                            : `Kivi • AI ${m.language} Assistant`}
                         </span>
                         <span className="px-2 py-0.5 rounded-full bg-[#FFFDF5] border border-[#0D1B3E]/15 text-[10px] font-bold text-[#0D1B3E]">
                           {m.level}
@@ -654,9 +665,13 @@ export default function AiLanguageTutorPanel() {
             {/* Loading / Typing Indicator */}
             {isSending && (
               <div className="flex justify-start">
-                <div className="rounded-2xl rounded-bl-sm px-4 py-3 bg-[#FFFDF5] border border-[#0D1B3E]/20 flex items-center gap-3">
-                  <div className="w-6 h-6 rounded-lg bg-[#F59E0B] border border-[#0D1B3E]/20 text-[#0D1B3E] flex items-center justify-center shrink-0">
-                    <Sparkles className="w-3.5 h-3.5 animate-pulse" />
+                <div className="rounded-2xl rounded-bl-sm px-4 py-3 bg-[#FFFDF5] border border-[#0D1B3E]/20 flex items-center gap-3 shadow-[2px_2px_0px_#0D1B3E]">
+                  <div className="w-7 h-7 rounded-xl bg-[#FEF9E7] border border-[#0D1B3E]/25 flex items-center justify-center shrink-0 overflow-hidden">
+                    <img
+                      src="/kivi-mascot.png"
+                      alt="Kivi"
+                      className="w-full h-full object-cover object-top"
+                    />
                   </div>
                   <div className="flex items-center gap-1.5">
                     <span className="w-2 h-2 rounded-full bg-[#0D1B3E]/40 animate-bounce [animation-delay:-0.3s]" />
@@ -664,7 +679,7 @@ export default function AiLanguageTutorPanel() {
                     <span className="w-2 h-2 rounded-full bg-[#0D1B3E]/40 animate-bounce" />
                   </div>
                   <span className="text-[11px] font-semibold text-[#0D1B3E]/70">
-                    Preparing your {language} explanation...
+                    Kivi is preparing your {language} explanation...
                   </span>
                 </div>
               </div>
@@ -694,7 +709,7 @@ export default function AiLanguageTutorPanel() {
           <button
             type="submit"
             disabled={!input.trim() || isSending}
-            aria-label="Send question to AI Language Tutor"
+            aria-label="Send question to Kivi AI Doubt Assistant"
             className="w-9 h-9 sm:w-10 sm:h-10 bg-[#F59E0B] hover:bg-[#D97706] active:scale-95 disabled:opacity-50 text-[#0D1B3E] border border-[#0D1B3E] rounded-full flex items-center justify-center shrink-0 transition-all shadow-[2px_2px_0px_#0D1B3E] cursor-pointer"
           >
             <Send className="w-4 h-4" />

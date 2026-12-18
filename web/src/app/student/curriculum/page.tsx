@@ -294,7 +294,7 @@ function extractSessionMaterials(session: CurriculumSession): MaterialItem[] {
 export default function StudentCurriculumPage() {
   const [sessions, setSessions] = useState<CurriculumSession[]>([]);
   const [meta, setMeta] = useState<CurriculumMeta>({});
-  const [loading, setLoading] = useState<boolean>(true);
+  const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<StudentTab>("syllabus");

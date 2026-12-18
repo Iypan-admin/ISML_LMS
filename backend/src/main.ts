@@ -13,7 +13,15 @@ async function bootstrap() {
   app.enableShutdownHooks();
 
   // Allow high-res uploads (PDFs, Audio clips, Videos, Images) up to 50MB
-  app.use(express.json({ limit: '50mb' }));
+  // Preserve rawBody buffer for cryptographic webhook HMAC verification (e.g. Razorpay)
+  app.use(
+    express.json({
+      limit: '50mb',
+      verify: (req: any, _res, buf) => {
+        req.rawBody = buf;
+      },
+    }),
+  );
   app.use(express.urlencoded({ limit: '50mb', extended: true }));
 
   // 15+ Yrs Enterprise Security Controls

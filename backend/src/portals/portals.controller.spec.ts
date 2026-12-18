@@ -1264,5 +1264,247 @@ describe('PortalsDataController - Batch A.1 RBAC & Tenant Isolation', () => {
       expect(broadcastSpy).toHaveBeenCalledWith('BATCHES_UPDATED', { id: 'b-1', tenantId: 'inst-1' });
       broadcastSpy.mockRestore();
     });
+
+    it('Enterprise Razorpay: persists create-order, idempotent verify-payment, log-failure, reconcile, and webhook settlement', async () => {
+      const prevKey = process.env.RAZORPAY_KEY_ID;
+      const prevSec = process.env.RAZORPAY_KEY_SECRET;
+      const prevWh = process.env.RAZORPAY_WEBHOOK_SECRET;
+      process.env.RAZORPAY_KEY_ID = 'rzp_test_enterprise';
+      process.env.RAZORPAY_KEY_SECRET = 'sec_test_enterprise';
+      process.env.RAZORPAY_WEBHOOK_SECRET = 'whsec_test_enterprise';
+
+      const nodeCrypto = require('crypto');
+      const ordersStore = new Map<string, any>();
+      const txnsStore = new Map<string, any>();
+      const receiptsStore = new Map<string, any>();
+      const webhooksStore = new Map<string, any>();
+      const attemptsLog: any[] = [];
+      let ledgerState = { id: 'led-ent-1', studentUserId: 'stu-ent-1', tenantId: null, institutionId: null, totalFeeDue: 1500, scholarshipAmount: 0, netPayable: 1500, totalPaid: 0, balanceDue: 1500, status: 'PENDING' };
+      const feeTxns: any[] = [];
+
+      mockPrisma.paymentProviders = {
+        upsert: vi.fn().mockResolvedValue({ id: 'prov-rzp', code: 'RAZORPAY' }),
+      };
+      mockPrisma.paymentOrders = {
+        create: vi.fn(async ({ data }: any) => {
+          const rec = { id: `db-ord-${ordersStore.size + 1}`, ...data, createdAt: new Date(), updatedAt: new Date() };
+          ordersStore.set(rec.razorpayOrderId, rec);
+          return rec;
+        }),
+        update: vi.fn(async ({ where, data }: any) => {
+          const existing = [...ordersStore.values()].find((o) => o.id === where.id || o.razorpayOrderId === where.razorpayOrderId);
+          const updated = { ...existing, ...data, updatedAt: new Date() };
+          ordersStore.set(updated.razorpayOrderId, updated);
+          return updated;
+        }),
+        findUnique: vi.fn(async ({ where }: any) => ordersStore.get(where.razorpayOrderId) || null),
+        findFirst: vi.fn(async ({ where }: any) => {
+          const or = where?.OR || [];
+          for (const cond of or) {
+            const match = [...ordersStore.values()].find((o) =>
+              (cond.razorpayOrderId && o.razorpayOrderId === cond.razorpayOrderId) ||
+              (cond.id && o.id === cond.id) ||
+              (cond.orderNumber && o.orderNumber === cond.orderNumber),
+            );
+            if (match) {
+              const txns = [...txnsStore.values()]
+                .filter((t) => t.orderId === match.id)
+                .map((t) => ({ ...t, receipt: receiptsStore.get(t.id) || null }));
+              return { ...match, transactions: txns, attempts: attemptsLog.filter((a) => a.orderId === match.id) };
+            }
+          }
+          return null;
+        }),
+      };
+      mockPrisma.paymentAttempts = {
+        count: vi.fn(async ({ where }: any) => attemptsLog.filter((a) => a.orderId === where.orderId).length),
+        create: vi.fn(async ({ data }: any) => {
+          const rec = { id: `att-${attemptsLog.length + 1}`, ...data, attemptedAt: new Date() };
+          attemptsLog.push(rec);
+          return rec;
+        }),
+      };
+      mockPrisma.paymentTransactions = {
+        findUnique: vi.fn(async ({ where, include }: any) => {
+          const t = txnsStore.get(where.razorpayPaymentId) || null;
+          if (!t) return null;
+          const ord = [...ordersStore.values()].find((o) => o.id === t.orderId) || null;
+          return {
+            ...t,
+            ...(include?.receipt ? { receipt: receiptsStore.get(t.id) || null } : {}),
+            ...(include?.order ? { order: ord } : {}),
+          };
+        }),
+        upsert: vi.fn(async ({ where, update, create }: any) => {
+          const existing = txnsStore.get(where.razorpayPaymentId);
+          const rec = existing ? { ...existing, ...update } : { id: `ptxn-${txnsStore.size + 1}`, ...create };
+          txnsStore.set(rec.razorpayPaymentId, rec);
+          return rec;
+        }),
+      };
+      mockPrisma.paymentReceipts = {
+        upsert: vi.fn(async ({ where, create }: any) => {
+          const existing = receiptsStore.get(where.transactionId);
+          if (existing) return existing;
+          const rec = { id: `prcp-${receiptsStore.size + 1}`, ...create, issuedAt: new Date() };
+          receiptsStore.set(where.transactionId, rec);
+          return rec;
+        }),
+        create: vi.fn(async ({ data }: any) => {
+          const rec = { id: `prcp-${receiptsStore.size + 1}`, ...data, issuedAt: new Date() };
+          receiptsStore.set(data.transactionId, rec);
+          return rec;
+        }),
+      };
+      mockPrisma.studentFeeLedgers = {
+        findUnique: vi.fn(async ({ where }: any) => (where.id === ledgerState.id ? ledgerState : null)),
+        findFirst: vi.fn(async () => ledgerState),
+        update: vi.fn(async ({ data }: any) => {
+          ledgerState = { ...ledgerState, ...data };
+          return ledgerState;
+        }),
+      };
+      mockPrisma.feePaymentTransactions = {
+        findFirst: vi.fn(async ({ where }: any) => feeTxns.find((f) => f.paymentGatewayTxnId === where.paymentGatewayTxnId) || null),
+        create: vi.fn(async ({ data }: any) => {
+          const rec = { id: `ftxn-${feeTxns.length + 1}`, ...data, paidAt: new Date() };
+          feeTxns.push(rec);
+          return rec;
+        }),
+      };
+      mockPrisma.paymentWebhooks = {
+        findUnique: vi.fn(async ({ where }: any) => webhooksStore.get(where.eventId) || null),
+        create: vi.fn(async ({ data }: any) => {
+          const rec = { id: `wh-${webhooksStore.size + 1}`, ...data, receivedAt: new Date() };
+          webhooksStore.set(data.eventId, rec);
+          return rec;
+        }),
+        update: vi.fn(async ({ where, data }: any) => {
+          const existing = webhooksStore.get(where.eventId);
+          const updated = { ...existing, ...data };
+          webhooksStore.set(where.eventId, updated);
+          return updated;
+        }),
+      };
+
+      // 1. create-order persists PaymentOrders + PaymentAttempts
+      const orderRes: any = await controller.createRazorpayOrder(
+        { user: { role: 'STUDENT', sub: 'stu-ent-1' }, headers: { 'x-forwarded-for': '127.0.0.1' } },
+        { amount: 1500, isTestOrder: true, studentFeeLedgerId: 'led-ent-1', notes: { paymentFor: 'A1 Course' } },
+      );
+      expect(orderRes.status).toBe('success');
+      expect(orderRes.data.orderId).toMatch(/^order_test_/);
+      expect(ordersStore.get(orderRes.data.orderId)?.status).toBe('CREATED');
+      expect(attemptsLog).toHaveLength(1);
+      expect(attemptsLog[0].status).toBe('ATTEMPTED');
+
+      // 2. log-failure records DISMISSED & FAILED into PaymentAttempts, PaymentTransactions, PaymentOrders
+      const dismissRes: any = await controller.logRazorpayFailure(
+        { user: { role: 'STUDENT', sub: 'stu-ent-1' }, ip: '10.0.0.5' },
+        { orderId: orderRes.data.orderId, reason: 'USER_DISMISSED_CHECKOUT_MODAL', amount: 1500 },
+      );
+      expect(dismissRes.attemptStatus).toBe('DISMISSED');
+      expect(ordersStore.get(orderRes.data.orderId)?.status).toBe('FAILED');
+      expect(attemptsLog).toHaveLength(2);
+      expect(attemptsLog[1].status).toBe('DISMISSED');
+
+      // 3. verify-payment (test order with valid HMAC) settles atomically and is idempotent
+      const payId = 'pay_test_ent_001';
+      const sig = nodeCrypto.createHmac('sha256', 'sec_test_enterprise').update(`${orderRes.data.orderId}|${payId}`).digest('hex');
+      const verify1: any = await controller.verifyRazorpayPayment(
+        { user: { role: 'STUDENT', sub: 'stu-ent-1' } },
+        { razorpay_order_id: orderRes.data.orderId, razorpay_payment_id: payId, razorpay_signature: sig, studentFeeLedgerId: 'led-ent-1', amountPaid: 1500 },
+      );
+      expect(verify1.verified).toBe(true);
+      expect(ordersStore.get(orderRes.data.orderId)?.status).toBe('SUCCESS');
+      expect(ledgerState.status).toBe('PAID');
+      expect(ledgerState.balanceDue).toBe(0);
+      expect(receiptsStore.size).toBe(1);
+
+      const verify2: any = await controller.verifyRazorpayPayment(
+        { user: { role: 'STUDENT', sub: 'stu-ent-1' } },
+        { razorpay_order_id: orderRes.data.orderId, razorpay_payment_id: payId, razorpay_signature: sig, studentFeeLedgerId: 'led-ent-1', amountPaid: 1500 },
+      );
+      expect(verify2.idempotent).toBe(true);
+      expect(verify2.data.receiptNo).toBe(verify1.data.receiptNo);
+      expect(ledgerState.totalPaid).toBe(1500);
+
+      // 4. reconcile/:orderId returns DB status + latestTransaction + receipt
+      const reconRes: any = await controller.reconcileRazorpayOrder(
+        { user: { role: 'STUDENT', sub: 'stu-ent-1' } },
+        orderRes.data.orderId,
+      );
+      expect(reconRes.data.settled).toBe(true);
+      expect(reconRes.data.latestTransaction.razorpayPaymentId).toBe(payId);
+      expect(reconRes.data.receipt.receiptNumber).toBe(verify1.data.receiptNo);
+
+      // 5. webhook verifies x-razorpay-signature, logs idempotently in PaymentWebhooks, and settles payment.captured / payment.failed
+      const whPayload = {
+        event: 'payment.captured',
+        created_at: 1700000000,
+        payload: {
+          payment: {
+            entity: {
+              id: 'pay_wh_001',
+              order_id: 'order_wh_001',
+              amount: 250000,
+              currency: 'INR',
+              method: 'upi',
+              notes: { studentId: 'stu-wh-1' },
+            },
+          },
+        },
+      };
+      const whSig = nodeCrypto.createHmac('sha256', 'whsec_test_enterprise').update(JSON.stringify(whPayload)).digest('hex');
+
+      await expect(
+        controller.handleRazorpayWebhook({ headers: {} }, whPayload, 'bad_sig'),
+      ).rejects.toThrow(ForbiddenException);
+
+      const wh1: any = await controller.handleRazorpayWebhook(
+        { headers: { 'x-razorpay-event-id': 'evt_wh_001' } },
+        whPayload,
+        whSig,
+      );
+      expect(wh1.processed).toBe(true);
+      expect(ordersStore.get('order_wh_001')?.status).toBe('SUCCESS');
+      expect(webhooksStore.get('evt_wh_001')?.processedStatus).toBe('PROCESSED');
+
+      const wh2: any = await controller.handleRazorpayWebhook(
+        { headers: { 'x-razorpay-event-id': 'evt_wh_001' } },
+        whPayload,
+        whSig,
+      );
+      expect(wh2.idempotent).toBe(true);
+
+      const failWhPayload = {
+        event: 'payment.failed',
+        created_at: 1700000100,
+        payload: {
+          payment: {
+            entity: {
+              id: 'pay_wh_fail_001',
+              order_id: 'order_wh_fail_001',
+              amount: 100000,
+              error_code: 'BAD_REQUEST_ERROR',
+              error_description: 'Insufficient funds',
+            },
+          },
+        },
+      };
+      const failWhSig = nodeCrypto.createHmac('sha256', 'whsec_test_enterprise').update(JSON.stringify(failWhPayload)).digest('hex');
+      const whFail: any = await controller.handleRazorpayWebhook(
+        { headers: { 'x-razorpay-event-id': 'evt_wh_fail_001' } },
+        failWhPayload,
+        failWhSig,
+      );
+      expect(whFail.processed).toBe(true);
+      expect(ordersStore.get('order_wh_fail_001')?.status).toBe('FAILED');
+      expect(txnsStore.get('pay_wh_fail_001')?.failureReason).toContain('Insufficient funds');
+
+      if (prevKey !== undefined) process.env.RAZORPAY_KEY_ID = prevKey; else delete process.env.RAZORPAY_KEY_ID;
+      if (prevSec !== undefined) process.env.RAZORPAY_KEY_SECRET = prevSec; else delete process.env.RAZORPAY_KEY_SECRET;
+      if (prevWh !== undefined) process.env.RAZORPAY_WEBHOOK_SECRET = prevWh; else delete process.env.RAZORPAY_WEBHOOK_SECRET;
+    });
   });
 });

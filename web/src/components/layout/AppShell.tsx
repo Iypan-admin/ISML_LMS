@@ -84,6 +84,68 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     enforcePortalRole();
   }, [pathname, isAuthPage, router]);
 
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+
+    const getPortalTitle = (): string => {
+      if (isAuthPage || pathname === "/login" || pathname.startsWith("/register")) {
+        return "AiYpan LMS";
+      }
+      if (pathname.startsWith("/academic-manager")) return "Academic Manager Portal — AiYpan LMS";
+      if (pathname.startsWith("/tutor")) return "Tutor Portal — AiYpan LMS";
+      if (pathname.startsWith("/finance")) return "Finance Portal — AiYpan LMS";
+      if (pathname.startsWith("/college-admin")) return "College Admin Portal — AiYpan LMS";
+      if (pathname.startsWith("/school-admin")) return "School Admin Portal — AiYpan LMS";
+      if (pathname.startsWith("/super-admin") || pathname.startsWith("/admin")) {
+        return "Super Admin Portal — AiYpan LMS";
+      }
+      if (pathname.startsWith("/parent")) return "Parent Portal — AiYpan LMS";
+
+      let role = "";
+      try {
+        const user = getTabUser();
+        role = String(user?.role || user?.userType || "").toUpperCase();
+      } catch {
+        // ignore malformed storage
+      }
+
+      const isStudentRole = role === "STUDENT" || role === "LEARNER";
+
+      if ((pathname.startsWith("/placement") || pathname.startsWith("/career")) && !isStudentRole) {
+        return "Placement Portal — AiYpan LMS";
+      }
+
+      const studentPrefixes = [
+        "/dashboard",
+        "/student",
+        "/live-classes",
+        "/speaking-practice",
+        "/assignments",
+        "/exams",
+        "/doubts",
+        "/certificate",
+        "/profile",
+        "/attendance",
+      ];
+      if (studentPrefixes.some((p) => pathname.startsWith(p))) {
+        return "Student Portal — AiYpan LMS";
+      }
+
+      if (role === "ACADEMIC_MANAGER") return "Academic Manager Portal — AiYpan LMS";
+      if (role === "TUTOR" || role === "FACULTY") return "Tutor Portal — AiYpan LMS";
+      if (role === "FINANCE_MANAGER") return "Finance Portal — AiYpan LMS";
+      if (role === "COLLEGE_ADMIN") return "College Admin Portal — AiYpan LMS";
+      if (role === "SCHOOL_ADMIN") return "School Admin Portal — AiYpan LMS";
+      if (role === "SUPER_ADMIN" || role === "ADMIN_HEAD") return "Super Admin Portal — AiYpan LMS";
+      if (role === "PARENT") return "Parent Portal — AiYpan LMS";
+      if (isStudentRole) return "Student Portal — AiYpan LMS";
+
+      return "AiYpan LMS";
+    };
+
+    document.title = getPortalTitle();
+  }, [pathname, isAuthPage]);
+
   if (isAuthPage) {
     return <div className="min-h-screen w-full">{children}</div>;
   }

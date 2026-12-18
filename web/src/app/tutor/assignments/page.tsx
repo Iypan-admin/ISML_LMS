@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import {
   ClipboardCheck,
   Headphones,
@@ -343,9 +343,26 @@ export default function TutorAssignmentsPage() {
     );
   };
 
+  useLayoutEffect(() => {
+    try {
+      const cached =
+        sessionStorage.getItem("isml_tutor_assignments_cache") ||
+        localStorage.getItem("isml_tutor_assignments_cache");
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed?.submissions)) setSubmissions(parsed.submissions);
+        if (Array.isArray(parsed?.students)) setStudents(parsed.students);
+        if (Array.isArray(parsed?.curriculumSessions) && parsed.curriculumSessions.length > 0) {
+          setCurriculumSessions(parsed.curriculumSessions);
+          setHubSessionNum(parsed.curriculumSessions[0]);
+        }
+        setLoading(false);
+      }
+    } catch {}
+  }, []);
+
   useEffect(() => {
     let mounted = true;
-    setLoading(true);
     Promise.all([
       fetch("/api/portals/assignments").then((r) => {
         if (!r.ok) throw new Error(`Failed to load submissions (${r.status})`);
@@ -534,6 +551,15 @@ export default function TutorAssignmentsPage() {
           setCurriculumSessions(currNums);
           setHubSessionNum(currNums[0]);
         }
+        try {
+          const payload = JSON.stringify({
+            submissions: normalized,
+            students: Array.from(studentMap.values()),
+            curriculumSessions: currNums,
+          });
+          sessionStorage.setItem("isml_tutor_assignments_cache", payload);
+          localStorage.setItem("isml_tutor_assignments_cache", payload);
+        } catch {}
       })
       .catch((err) => {
         if (!mounted) return;
@@ -671,7 +697,7 @@ export default function TutorAssignmentsPage() {
     ).sort((a, b) => a - b);
 
     return (
-      <div className="-m-4 sm:-m-6 lg:-m-8 min-h-[calc(100dvh-4rem)] bg-[#F7F6FB] text-slate-900 p-0 w-[calc(100%+2rem)] sm:w-[calc(100%+3rem)] lg:w-[calc(100%+4rem)]">
+      <div className="-m-4 sm:-m-6 lg:-m-8 min-h-[calc(100dvh-4rem)] bg-[#F7F6FB] text-slate-900 p-0 w-[calc(100%+2rem)] sm:w-[calc(100%+3rem)] lg:w-[calc(100%+4rem)] overflow-x-hidden">
         <div className="w-full space-y-4">
           {/* Back + Analytics Header */}
           <div className="bg-white rounded-none border-x-0 border-y border-slate-200/80 p-4 sm:p-6 shadow-2xs space-y-4">

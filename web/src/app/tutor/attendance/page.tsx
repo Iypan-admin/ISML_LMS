@@ -38,7 +38,9 @@ export default function TutorAutoAttendancePage() {
 
   useLayoutEffect(() => {
     try {
-      const cached = localStorage.getItem('isml_tutor_attendance_cache');
+      const cached =
+        sessionStorage.getItem('isml_tutor_attendance_cache') ||
+        localStorage.getItem('isml_tutor_attendance_cache');
       if (cached) {
         const parsed = JSON.parse(cached);
         if (Array.isArray(parsed?.classes)) setClasses(parsed.classes);
@@ -75,7 +77,9 @@ export default function TutorAutoAttendancePage() {
         if (bts.length > 0) setSelectedBatch(bts[0].name);
         if (cls.length > 0) setSelectedClassId(cls[0].id);
         try {
-          localStorage.setItem('isml_tutor_attendance_cache', JSON.stringify({ classes: cls, batches: bts, students: stds }));
+          const payload = JSON.stringify({ classes: cls, batches: bts, students: stds });
+          sessionStorage.setItem('isml_tutor_attendance_cache', payload);
+          localStorage.setItem('isml_tutor_attendance_cache', payload);
         } catch {}
       })
       .finally(() => {
@@ -95,23 +99,6 @@ export default function TutorAutoAttendancePage() {
 
   const sessionDuration = activeClass?.durationMinutes || 60;
   const requiredMinutes = Math.ceil(sessionDuration * 0.5);
-
-  useLayoutEffect(() => {
-    try {
-      const cached = localStorage.getItem('isml_tutor_attendance_cache');
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed?.classes)) setClasses(parsed.classes);
-        if (Array.isArray(parsed?.batches)) {
-          setBatches(parsed.batches);
-          if (parsed.batches.length > 0) setSelectedBatch(parsed.batches[0].name);
-        }
-        if (Array.isArray(parsed?.students)) setStudents(parsed.students);
-        if (parsed?.classes?.length > 0) setSelectedClassId(parsed.classes[0].id);
-        setLoading(false);
-      }
-    } catch {}
-  }, []);
 
   useEffect(() => {
     if (!selectedClassId) return;
@@ -161,7 +148,7 @@ export default function TutorAutoAttendancePage() {
   );
 
   return (
-    <div className="bg-[#F7F6FB] -m-4 sm:-m-6 p-4 sm:p-6 min-h-screen space-y-5 pb-12 font-sans">
+    <div className="bg-[#F7F6FB] -m-4 sm:-m-6 px-3 sm:px-6 py-4 sm:py-6 min-h-screen space-y-5 pb-12 font-sans overflow-x-hidden">
       {/* Header */}
       <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>

@@ -136,7 +136,7 @@ interface ViewerState {
   kind: "pdf" | "pptx";
 }
 
-const CACHE_KEY = "isml_curriculum_sessions_cache";
+const CACHE_KEY = "isml_tutor_resources_cache";
 
 const LSRW_CONFIG: {
   key: LsrwKey;
@@ -302,7 +302,7 @@ export default function TutorResourcesPage() {
   // 1. 0ms Synchronous Cache Hydration
   useLayoutEffect(() => {
     try {
-      const raw = localStorage.getItem(CACHE_KEY);
+      const raw = sessionStorage.getItem(CACHE_KEY) || localStorage.getItem(CACHE_KEY);
       if (raw) {
         const parsed: CachedPayload = JSON.parse(raw);
         if (Array.isArray(parsed.sessions) && parsed.sessions.length > 0) {
@@ -344,7 +344,9 @@ export default function TutorResourcesPage() {
         }
 
         try {
-          localStorage.setItem(CACHE_KEY, JSON.stringify({ sessions: normalized, meta: data.meta || {} }));
+          const serialized = JSON.stringify({ sessions: normalized, meta: data.meta || {} });
+          sessionStorage.setItem(CACHE_KEY, serialized);
+          localStorage.setItem(CACHE_KEY, serialized);
         } catch {
           // Ignore storage quota errors
         }
@@ -449,7 +451,7 @@ export default function TutorResourcesPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50/60 pb-16 overflow-x-hidden">
+    <div className="min-h-screen bg-slate-50/60 pb-16 px-3 sm:px-6 overflow-x-hidden">
       {/* Header Banner */}
       <div className="-mx-4 sm:mx-0 bg-gradient-to-br from-indigo-50 via-sky-50 to-emerald-50 border-b sm:border border-indigo-100/80 rounded-none sm:rounded-2xl p-5 sm:p-6 mb-5 shadow-sm">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
