@@ -8,7 +8,7 @@ export default function TutorChangePasswordPage() {
       portalRole="TUTOR"
       portalTitle="Faculty & Tutor Portal"
       defaultBreadcrumbParent="Teaching Profile"
-      accentColor="#0052CC"
+      accentColor="#F59E0B"
     />
   );
 }

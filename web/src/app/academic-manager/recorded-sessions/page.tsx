@@ -12,19 +12,13 @@ import {
   Play,
   Clock,
   Users,
-  BookOpen,
   Search,
   Download,
   Eye,
-  CheckCircle2,
   Video,
   FileText,
   Calendar as CalendarIcon,
   X,
-  ZoomIn,
-  ZoomOut,
-  ChevronRight,
-  Radio,
 } from 'lucide-react';
 import Breadcrumbs from '@/components/common/Breadcrumbs';
 import CollegeFilterBar from '@/components/common/CollegeFilterBar';
@@ -51,9 +45,11 @@ interface RecordedSession {
 
 export default function AcademicManagerRecordedSessionsPage() {
   const { showSuccess } = useToast();
-  const { isSchoolMode, selectedCollegeId, isOverall } = useCollege();
+  const { isSchoolMode } = useCollege();
   const [sessions, setSessions] = useState<RecordedSession[]>([]);
-  const [studyMaterials, setStudyMaterials] = useState<Array<{ title: string; type: string; url: string; sessionNumber: number; level: string }>>([]);
+  const [studyMaterials, setStudyMaterials] = useState<
+    Array<{ title: string; type: string; url: string; sessionNumber: number; level: string }>
+  >([]);
 
   useEffect(() => {
     fetch('/api/portals/curriculum-sessions', { credentials: 'include' })
@@ -63,12 +59,19 @@ export default function AcademicManagerRecordedSessionsPage() {
         const mats: Array<{ title: string; type: string; url: string; sessionNumber: number; level: string }> = [];
         rows.forEach((row: any) => {
           let parsed: any = null;
-          try { parsed = typeof row.content === 'string' && row.content.trim().startsWith('{') ? JSON.parse(row.content) : null; } catch {}
+          try {
+            parsed =
+              typeof row.content === 'string' && row.content.trim().startsWith('{')
+                ? JSON.parse(row.content)
+                : null;
+          } catch {}
           const url = row.fileUrl || parsed?.mediaUrl || '';
           if (url) {
             mats.push({
               title: parsed?.downloadLabel || row.sessionTitle || `Session ${row.sessionNumber} Material`,
-              type: parsed?.mediaType || (url.toLowerCase().endsWith('.ppt') || url.toLowerCase().endsWith('.pptx') ? 'PPT' : 'PDF'),
+              type:
+                parsed?.mediaType ||
+                (url.toLowerCase().endsWith('.ppt') || url.toLowerCase().endsWith('.pptx') ? 'PPT' : 'PDF'),
               url,
               sessionNumber: row.sessionNumber || 1,
               level: row.cefrLevel || 'A1',
@@ -79,6 +82,7 @@ export default function AcademicManagerRecordedSessionsPage() {
       })
       .catch(() => {});
   }, []);
+
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedBatchFilter, setSelectedBatchFilter] = useState<string>('ALL');
   const [activeTab, setActiveTab] = useState<'RECORDINGS' | 'MATERIALS'>('RECORDINGS');
@@ -92,7 +96,6 @@ export default function AcademicManagerRecordedSessionsPage() {
     instructorName: string;
     date: string;
   } | null>(null);
-  const [readerZoom, setReaderZoom] = useState(100);
 
   // Fetch real recordings
   useEffect(() => {
@@ -102,13 +105,12 @@ export default function AcademicManagerRecordedSessionsPage() {
         const json = await res.json();
         const list = Array.isArray(json) ? json : json?.data || [];
 
-        // Map genuine recordings
         const mapped: RecordedSession[] = list.map((rec: any, idx: number) => {
           const recDate = rec.recordedDate ? new Date(rec.recordedDate) : new Date();
           const validDate = !isNaN(recDate.getTime());
           const dateStr = validDate
             ? recDate.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })
-            : (rec.recordedDate || '13 Nov 2026');
+            : rec.recordedDate || '13 Nov 2026';
           const dayStr = validDate
             ? recDate.toLocaleDateString('en-US', { weekday: 'long' })
             : 'Friday';
@@ -123,7 +125,7 @@ export default function AcademicManagerRecordedSessionsPage() {
             id: rec.id || `rec_${idx}`,
             sessionTitle: rec.sessionTopic || 'Sample Course — Live Interactive Studio',
             courseName: 'Sample Course',
-            batchName: batchName,
+            batchName,
             batchCode: isSchool ? 'BAT-SIVA-FR' : batchName.includes('Evening') ? 'BAT-SAMPLE-EVNG' : 'BAT-SAMPLE-MRNG',
             instructorName: rec.instructorName || rec.tutorName || 'Unassigned',
             recordedDate: dateStr,
@@ -132,12 +134,12 @@ export default function AcademicManagerRecordedSessionsPage() {
             fileResolution: rec.fileResolution || '720p HD',
             viewsCount: rec.viewsCount || 1,
             videoUrl: rec.videoUrl || '',
-            campusName: campusName,
+            campusName,
           };
         });
 
         setSessions(mapped);
-      } catch (err) {
+      } catch {
         setSessions([]);
       }
     };
@@ -175,8 +177,7 @@ export default function AcademicManagerRecordedSessionsPage() {
 
   // Distinct batch list for dropdown
   const batchOptions = useMemo(() => {
-    const list = Array.from(new Set(sessions.map((s) => s.batchName)));
-    return list;
+    return Array.from(new Set(sessions.map((s) => s.batchName)));
   }, [sessions]);
 
   const handleOpenVideo = (session: RecordedSession) => {
@@ -184,125 +185,146 @@ export default function AcademicManagerRecordedSessionsPage() {
   };
 
   return (
-    <div className="space-y-5 pb-8 font-sans">
-      <Breadcrumbs items={[{ label: 'Teaching & Learning' }, { label: 'Class Recordings' }]} />
-
-      <CollegeFilterBar />
+    <div className="w-full px-3 sm:px-6 py-4 sm:py-6 overflow-x-hidden bg-[#FFFBEB] text-[#0D1B3E] rounded-2xl border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] space-y-5 font-sans">
+      <div className="space-y-3">
+        <Breadcrumbs items={[{ label: 'Teaching & Learning' }, { label: 'Class Recordings' }]} />
+        <CollegeFilterBar className="!bg-[#FFFDF5] !border-2 !border-[#0D1B3E] !shadow-[3px_3px_0px_#0D1B3E]" />
+      </div>
 
       {/* Header Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs">
-        <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-xl bg-purple-50 text-purple-600 border border-purple-100">
-            <FileVideo className="w-5 h-5" />
+      <section className="bg-[#FFFDF5] p-4 sm:p-5 rounded-2xl border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="flex items-start sm:items-center gap-3 min-w-0">
+          <div className="w-11 h-11 rounded-xl bg-[#EDE9FE] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] flex items-center justify-center shrink-0">
+            <FileVideo className="w-5 h-5 text-[#0D1B3E]" />
           </div>
-          <div>
-            <h1 className="text-lg sm:text-xl font-bold text-[#0B2447] tracking-tight">
-              Class Recordings & Materials
+          <div className="min-w-0">
+            <h1 className="text-lg sm:text-xl font-black text-[#0D1B3E] tracking-tight">
+              Class Recordings &amp; Materials
             </h1>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs sm:text-sm text-[#0D1B3E]/75 font-medium mt-0.5">
               Watch previous online class recordings and view class study materials.
             </p>
           </div>
         </div>
 
         {/* View Switcher: Recordings vs Materials */}
-        <div className="bg-slate-100 p-1 rounded-xl flex items-center border border-slate-200 text-xs font-semibold self-start sm:self-auto">
+        <div className="bg-[#FEF9E7] p-1 rounded-xl flex items-center border-2 border-[#0D1B3E] text-xs font-extrabold self-start lg:self-auto w-full sm:w-auto">
           <button
+            type="button"
             onClick={() => setActiveTab('RECORDINGS')}
-            className={`px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 cursor-pointer ${
+            className={`min-h-[36px] flex-1 sm:flex-initial px-3 py-1.5 rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
               activeTab === 'RECORDINGS'
-                ? 'bg-white text-purple-700 shadow-2xs font-bold'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-[#0D1B3E] text-[#FFFBEB]'
+                : 'text-[#0D1B3E]/75 hover:text-[#0D1B3E]'
             }`}
           >
-            <Video className="w-3.5 h-3.5" />
-            <span>Class Recordings ({filteredSessions.length})</span>
+            <Video className="w-3.5 h-3.5 shrink-0" />
+            <span>Recordings ({filteredSessions.length})</span>
           </button>
           <button
+            type="button"
             onClick={() => setActiveTab('MATERIALS')}
-            className={`px-3 py-1.5 rounded-lg transition flex items-center gap-1.5 cursor-pointer ${
+            className={`min-h-[36px] flex-1 sm:flex-initial px-3 py-1.5 rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
               activeTab === 'MATERIALS'
-                ? 'bg-white text-emerald-700 shadow-2xs font-bold'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-[#0D1B3E] text-[#FFFBEB]'
+                : 'text-[#0D1B3E]/75 hover:text-[#0D1B3E]'
             }`}
           >
-            <FileText className="w-3.5 h-3.5" />
-            <span>Study Materials</span>
+            <FileText className="w-3.5 h-3.5 shrink-0" />
+            <span>Study Materials ({studyMaterials.length})</span>
           </button>
         </div>
-      </div>
+      </section>
 
       {/* Filter and Search Bar */}
-      <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <section className="bg-[#FEF9E7] p-3 sm:p-4 rounded-2xl border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         {/* Search */}
         <div className="relative flex-1">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-[#0D1B3E]/60 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search classes by topic, batch or tutor..."
-            className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-purple-500"
+            aria-label="Search recorded sessions"
+            className="w-full min-h-[38px] pl-9 pr-8 py-1.5 bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-xl text-xs font-semibold text-[#0D1B3E] placeholder:text-[#0D1B3E]/45 focus:outline-none focus:ring-2 focus:ring-[#F59E0B]"
           />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              aria-label="Clear search"
+              className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-lg hover:bg-[#FEF3C7] text-[#0D1B3E]/70 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
 
         {/* Batch Filter Dropdown */}
-        <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700">
-            <Users className="w-3.5 h-3.5 text-slate-500" />
-            <span>Batch:</span>
-            <select
-              value={selectedBatchFilter}
-              onChange={(e) => setSelectedBatchFilter(e.target.value)}
-              className="bg-transparent border-0 text-xs font-bold text-slate-900 focus:outline-none cursor-pointer pr-1"
-            >
-              <option value="ALL">All Batches</option>
-              {batchOptions.map((b) => (
-                <option key={b} value={b}>
-                  {b}
-                </option>
-              ))}
-            </select>
-          </div>
+        <div className="flex items-center gap-1.5 px-3 min-h-[38px] bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-xl text-xs font-extrabold text-[#0D1B3E] w-full sm:w-auto">
+          <Users className="w-3.5 h-3.5 text-[#0D1B3E] shrink-0" />
+          <span>Batch:</span>
+          <select
+            value={selectedBatchFilter}
+            onChange={(e) => setSelectedBatchFilter(e.target.value)}
+            className="bg-transparent border-0 text-xs font-extrabold text-[#0D1B3E] focus:outline-none cursor-pointer pr-1 flex-1 sm:flex-initial"
+          >
+            <option value="ALL">All Batches</option>
+            {batchOptions.map((b) => (
+              <option key={b} value={b}>
+                {b}
+              </option>
+            ))}
+          </select>
         </div>
-      </div>
+      </section>
 
       {/* RECORDINGS VIEW */}
       {activeTab === 'RECORDINGS' ? (
         filteredSessions.length === 0 ? (
-          <div className="p-12 text-center bg-white rounded-2xl border border-slate-200 space-y-2">
-            <FileVideo className="w-10 h-10 text-slate-300 mx-auto mb-2" />
-            <h3 className="text-sm font-bold text-slate-800">No recordings found</h3>
-            <p className="text-xs text-slate-500 max-w-sm mx-auto">
+          <div className="p-10 text-center bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] space-y-2">
+            <div className="w-11 h-11 rounded-xl bg-[#FEF3C7] border-2 border-[#0D1B3E] flex items-center justify-center mx-auto mb-2">
+              <FileVideo className="w-5 h-5 text-[#0D1B3E]" />
+            </div>
+            <h3 className="text-sm font-extrabold text-[#0D1B3E]">No recordings found</h3>
+            <p className="text-xs text-[#0D1B3E]/70 max-w-sm mx-auto">
               Completed live class recordings will appear here automatically for review.
             </p>
           </div>
         ) : (
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+          <section className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] overflow-hidden">
             {/* Mobile Compact List */}
-            <div className="sm:hidden divide-y divide-slate-100">
+            <div className="sm:hidden divide-y-2 divide-[#0D1B3E]/15">
               {filteredSessions.map((session) => (
                 <div
                   key={session.id}
-                  className="p-4 flex items-center justify-between gap-3 hover:bg-slate-50/70 transition-colors"
+                  className="p-3.5 space-y-2.5 hover:bg-[#FEF9E7]/80 transition-colors"
                 >
-                  <div className="min-w-0 space-y-1">
-                    <span className="inline-block px-2 py-0.5 rounded-lg text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
-                      {session.batchName}
-                    </span>
-                    <h3 className="text-sm font-bold text-[#0B2447] truncate">
-                      {session.sessionTitle}
-                    </h3>
-                    <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
-                      <CalendarIcon className="w-3 h-3 text-purple-600 shrink-0" />
-                      <span>
-                        {session.recordedDay}, {session.recordedDate}
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 space-y-1">
+                      <span className="inline-block px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-[#E0F2FE] text-[#0D1B3E] border border-[#0D1B3E]/50">
+                        {session.batchName}
                       </span>
+                      <h3 className="text-sm font-extrabold text-[#0D1B3E] line-clamp-2">
+                        {session.sessionTitle}
+                      </h3>
                     </div>
                   </div>
+                  <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-[#0D1B3E]/75">
+                    <span className="inline-flex items-center gap-1">
+                      <CalendarIcon className="w-3 h-3 shrink-0" />
+                      {session.recordedDay}, {session.recordedDate}
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <Clock className="w-3 h-3 shrink-0" />
+                      {session.durationMins} Mins
+                    </span>
+                  </div>
                   <button
+                    type="button"
                     onClick={() => handleOpenVideo(session)}
-                    className="shrink-0 px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors shadow-2xs"
+                    className="min-h-[38px] w-full px-3 py-1.5 bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] rounded-xl border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer transition-all"
                   >
                     <Play className="w-3.5 h-3.5 fill-current" />
                     <span>View Recording</span>
@@ -315,48 +337,49 @@ export default function AcademicManagerRecordedSessionsPage() {
             <div className="hidden sm:block overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                    <th className="py-3 px-4">Batch / Course</th>
-                    <th className="py-3 px-4">Topic</th>
-                    <th className="py-3 px-4">Date &amp; Time</th>
-                    <th className="py-3 px-4 text-right">Actions</th>
+                  <tr className="border-b-2 border-[#0D1B3E] bg-[#FEF9E7] text-[11px] font-extrabold text-[#0D1B3E] uppercase tracking-wider">
+                    <th className="py-3.5 px-4">Batch / Course</th>
+                    <th className="py-3.5 px-4">Topic</th>
+                    <th className="py-3.5 px-4">Date &amp; Time</th>
+                    <th className="py-3.5 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 text-xs">
+                <tbody className="divide-y divide-[#0D1B3E]/15 text-xs">
                   {filteredSessions.map((session) => (
                     <tr
                       key={session.id}
-                      className="hover:bg-slate-50/70 transition-colors"
+                      className="hover:bg-[#FEF9E7]/85 transition-colors"
                     >
                       <td className="py-3.5 px-4 whitespace-nowrap">
-                        <span className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                        <span className="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-[#E0F2FE] text-[#0D1B3E] border border-[#0D1B3E]/50">
                           {session.batchName}
                         </span>
                       </td>
                       <td className="py-3.5 px-4">
-                        <div className="font-bold text-[#0B2447] line-clamp-1">
+                        <div className="font-extrabold text-[#0D1B3E] line-clamp-1">
                           {session.sessionTitle}
                         </div>
-                        <div className="text-[11px] text-slate-500 mt-0.5">
+                        <div className="text-[11px] font-semibold text-[#0D1B3E]/70 mt-0.5">
                           {session.instructorName}
                         </div>
                       </td>
-                      <td className="py-3.5 px-4 whitespace-nowrap text-slate-700 font-medium">
+                      <td className="py-3.5 px-4 whitespace-nowrap text-[#0D1B3E] font-bold">
                         <div className="flex items-center gap-1.5">
-                          <CalendarIcon className="w-3.5 h-3.5 text-purple-600" />
+                          <CalendarIcon className="w-3.5 h-3.5" />
                           <span>
                             {session.recordedDay}, {session.recordedDate}
                           </span>
                         </div>
-                        <div className="text-[11px] text-slate-400 mt-0.5 flex items-center gap-1">
+                        <div className="text-[11px] text-[#0D1B3E]/65 mt-0.5 flex items-center gap-1 font-semibold">
                           <Clock className="w-3 h-3" />
                           <span>{session.durationMins} Mins</span>
                         </div>
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap text-right">
                         <button
+                          type="button"
                           onClick={() => handleOpenVideo(session)}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold cursor-pointer transition-colors shadow-2xs"
+                          className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] rounded-xl border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] text-xs font-extrabold cursor-pointer transition-all"
                         >
                           <Play className="w-3.5 h-3.5 fill-current" />
                           <span>View Recording</span>
@@ -367,37 +390,36 @@ export default function AcademicManagerRecordedSessionsPage() {
                 </tbody>
               </table>
             </div>
-          </div>
+          </section>
         )
+      ) : /* STUDY MATERIALS VIEW (Real DB Data) */
+      studyMaterials.length === 0 ? (
+        <div className="bg-[#FFFDF5] p-10 rounded-2xl border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] text-center text-xs font-bold text-[#0D1B3E]/75">
+          No study materials uploaded in Curriculum yet.
+        </div>
       ) : (
-        /* STUDY MATERIALS VIEW (Real DB Data) */
-        studyMaterials.length === 0 ? (
-          <div className="bg-white p-10 rounded-2xl border border-slate-200 text-center text-xs text-slate-500">
-            No study materials uploaded in Curriculum yet.
-          </div>
-        ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {studyMaterials.map((item, idx) => (
             <div
               key={idx}
-              className="p-4 bg-white rounded-2xl border border-slate-200 hover:border-emerald-300 hover:shadow-md transition-all flex flex-col justify-between space-y-3"
+              className="p-4 bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] hover:-translate-y-0.5 transition-all flex flex-col justify-between space-y-3"
             >
               <div>
-                <div className="flex items-center justify-between mb-2">
-                  <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                <div className="flex items-center justify-between gap-2 mb-2">
+                  <span className="px-2 py-0.5 rounded-lg text-[10px] font-extrabold bg-[#D1FAE5] text-[#0D1B3E] border border-[#0D1B3E]">
                     {item.type} DOCUMENT
                   </span>
-                  <span className="text-[10px] font-bold text-slate-500 font-mono">
+                  <span className="text-[10px] font-extrabold text-[#0D1B3E]/75 font-mono">
                     {item.level} • Session {item.sessionNumber}
                   </span>
                 </div>
-                <h4 className="text-sm font-bold text-slate-900 line-clamp-2">{item.title}</h4>
+                <h4 className="text-sm font-extrabold text-[#0D1B3E] line-clamp-2">{item.title}</h4>
               </div>
               <a
                 href={item.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition"
+                className="min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#D1FAE5] hover:bg-[#A7F3D0] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] text-xs font-extrabold transition-all"
               >
                 <Eye className="w-3.5 h-3.5" />
                 <span>View Material</span>
@@ -405,7 +427,6 @@ export default function AcademicManagerRecordedSessionsPage() {
             </div>
           ))}
         </div>
-        )
       )}
 
       {/* Video Playback Modal */}
@@ -421,44 +442,52 @@ export default function AcademicManagerRecordedSessionsPage() {
 
       {/* Document Reader Modal */}
       {previewMaterial && (
-        <div className="fixed inset-0 bg-slate-950/85 backdrop-blur-md z-[130] flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl border border-slate-200 font-sans">
-            <div className="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <FileText className="w-5 h-5 text-emerald-600" />
-                <div>
-                  <h3 className="text-xs font-bold text-slate-900 line-clamp-1">{previewMaterial.title}</h3>
-                  <p className="text-[11px] text-slate-500">Tutor: {previewMaterial.instructorName} • {previewMaterial.batchName}</p>
+        <div className="fixed inset-0 bg-[#0D1B3E]/70 backdrop-blur-sm z-[130] flex items-center justify-center p-4">
+          <div className="bg-[#FFFDF5] rounded-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden border-2 border-[#0D1B3E] shadow-[6px_6px_0px_#0D1B3E] font-sans">
+            <div className="px-5 py-3.5 bg-[#FEF9E7] border-b-2 border-[#0D1B3E] flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <FileText className="w-5 h-5 text-[#0D1B3E] shrink-0" />
+                <div className="min-w-0">
+                  <h3 className="text-xs font-extrabold text-[#0D1B3E] line-clamp-1">{previewMaterial.title}</h3>
+                  <p className="text-[11px] font-semibold text-[#0D1B3E]/70">
+                    Tutor: {previewMaterial.instructorName} • {previewMaterial.batchName}
+                  </p>
                 </div>
               </div>
               <button
+                type="button"
                 onClick={() => setPreviewMaterial(null)}
-                className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-200 cursor-pointer"
+                className="p-1.5 text-[#0D1B3E] rounded-lg border border-[#0D1B3E] bg-[#FFFDF5] hover:bg-[#FEF3C7] cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-6 space-y-4 text-xs text-slate-700 leading-relaxed">
-              <div className="p-4 bg-emerald-50/70 border border-emerald-200 rounded-xl space-y-1">
-                <strong className="text-xs text-emerald-900 block font-bold">Unit Lesson Overview</strong>
-                <p className="text-slate-600">Standard lesson notes and study reference prepared for {previewMaterial.batchName}.</p>
+            <div className="flex-1 overflow-y-auto p-5 space-y-4 text-xs text-[#0D1B3E] leading-relaxed">
+              <div className="p-4 bg-[#D1FAE5] border-2 border-[#0D1B3E] rounded-xl space-y-1">
+                <strong className="text-xs text-[#0D1B3E] block font-extrabold">Unit Lesson Overview</strong>
+                <p className="text-[#0D1B3E]/80 font-medium">
+                  Standard lesson notes and study reference prepared for {previewMaterial.batchName}.
+                </p>
               </div>
 
               <div className="space-y-2">
-                <h4 className="font-bold text-slate-900 text-xs">1. Key Phrases & Vocabulary</h4>
-                <p>Essential conversational vocabulary and grammar rules covered in the live session.</p>
+                <h4 className="font-extrabold text-[#0D1B3E] text-xs">1. Key Phrases &amp; Vocabulary</h4>
+                <p className="font-medium text-[#0D1B3E]/80">
+                  Essential conversational vocabulary and grammar rules covered in the live session.
+                </p>
               </div>
             </div>
 
-            <div className="p-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
-              <span className="text-[11px] text-slate-500">{previewMaterial.size}</span>
+            <div className="p-3 bg-[#FEF9E7] border-t-2 border-[#0D1B3E] flex items-center justify-between gap-2">
+              <span className="text-[11px] font-bold text-[#0D1B3E]/70">{previewMaterial.size}</span>
               <button
+                type="button"
                 onClick={() => {
                   showSuccess(`Downloaded "${previewMaterial.title}"`);
                   setPreviewMaterial(null);
                 }}
-                className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-xs"
+                className="min-h-[38px] px-3.5 py-1.5 bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] rounded-xl text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>Download Document</span>

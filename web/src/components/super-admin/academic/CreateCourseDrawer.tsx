@@ -534,19 +534,19 @@ export default function CreateCourseDrawer({
   ];
 
   return (
-    <div className="fixed inset-0 lg:left-64 z-[100] flex font-sans overflow-hidden">
-      <div className="relative w-full h-full bg-white flex flex-col z-10 overflow-hidden rounded-none">
+    <div className="fixed inset-0 z-[100] w-full h-full flex font-sans overflow-hidden bg-[#FFFBEB] text-[#0D1B3E]">
+      <div className="relative w-full h-full bg-[#FFFBEB] text-[#0D1B3E] flex flex-col z-10 overflow-hidden rounded-none">
         {/* Header */}
-        <div className="px-4 sm:px-6 py-4 bg-gradient-to-r from-indigo-50/90 via-sky-50/70 to-emerald-50/70 border-b border-slate-200/80 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
-              <BookOpen className="w-5 h-5" />
+        <div className="px-3 sm:px-6 py-3 sm:py-4 bg-[#FEF9E7] border-b-2 border-[#0D1B3E] flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#FEF3C7] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] text-[#0D1B3E] flex items-center justify-center shrink-0">
+              <BookOpen className="w-4 h-4 sm:w-5 sm:h-5" />
             </div>
             <div className="min-w-0">
-              <h2 className="text-base sm:text-lg font-bold text-slate-900 truncate">
+              <h2 className="text-sm sm:text-lg font-black text-[#0D1B3E] tracking-tight truncate">
                 {isEditMode ? 'Edit Course' : 'Create New Course'}
               </h2>
-              <p className="text-xs text-slate-500 truncate">
+              <p className="text-[11px] sm:text-xs font-semibold text-[#0D1B3E]/70 truncate">
                 3-Step Course Wizard • {durationLabel}
               </p>
             </div>
@@ -555,15 +555,16 @@ export default function CreateCourseDrawer({
             type="button"
             onClick={onClose}
             aria-label="Close drawer"
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-500 hover:text-slate-800 hover:bg-white/80 transition-colors cursor-pointer"
+            className="px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-[#FFFDF5] hover:bg-[#FEF3C7] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] text-[#0D1B3E] text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shrink-0 active:translate-x-[1px] active:translate-y-[1px]"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
+            <span className="hidden sm:inline">Close</span>
           </button>
         </div>
 
         {/* Top Stepper Bar */}
-        <div className="px-4 sm:px-6 py-3 bg-slate-50/80 border-b border-slate-200/80 shrink-0">
-          <div className="grid grid-cols-3 gap-2">
+        <div className="px-3 sm:px-6 py-2.5 sm:py-3 bg-[#FFFDF5] border-b-2 border-[#0D1B3E] shrink-0">
+          <div className="grid grid-cols-3 gap-2 sm:gap-3">
             {steps.map((s) => {
               const isActive = step === s.num;
               const isDone = step > s.num;
@@ -576,30 +577,30 @@ export default function CreateCourseDrawer({
                     else if (s.num === 2 && canProceedStep1) setStep(2);
                     else if (s.num === 3 && canProceedStep1 && canProceedStep2) setStep(3);
                   }}
-                  className={`min-h-[44px] px-2.5 py-2 rounded-xl border text-left transition-all flex items-center gap-2 cursor-pointer ${
+                  className={`px-2.5 py-1.5 sm:px-4 sm:py-2 rounded-xl border-2 border-[#0D1B3E] text-left text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
                     isActive
-                      ? 'bg-indigo-50 border-indigo-300 text-indigo-900 shadow-2xs'
+                      ? 'bg-[#FEF3C7] text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]'
                       : isDone
-                        ? 'bg-emerald-50/70 border-emerald-200 text-emerald-800'
-                        : 'bg-white border-slate-200 text-slate-500'
+                        ? 'bg-[#D1FAE5] text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]'
+                        : 'bg-[#FFFBEB] text-[#0D1B3E]/70 hover:bg-[#FEF9E7]'
                   }`}
                 >
                   <span
-                    className={`w-6 h-6 rounded-full text-xs font-bold flex items-center justify-center shrink-0 ${
+                    className={`w-5 h-5 sm:w-6 sm:h-6 rounded-lg text-[11px] font-black flex items-center justify-center shrink-0 border border-[#0D1B3E] ${
                       isActive
-                        ? 'bg-indigo-600 text-white'
+                        ? 'bg-[#F59E0B] text-[#0D1B3E]'
                         : isDone
-                          ? 'bg-emerald-600 text-white'
-                          : 'bg-slate-200 text-slate-600'
+                          ? 'bg-[#0D1B3E] text-[#D1FAE5]'
+                          : 'bg-[#FEF9E7] text-[#0D1B3E]/70'
                     }`}
                   >
-                    {isDone ? 'âœ“' : s.num}
+                    {isDone ? <CheckCircle2 className="w-3.5 h-3.5" /> : s.num}
                   </span>
                   <div className="min-w-0">
-                    <div className="text-[10px] font-semibold uppercase tracking-wider opacity-75">
+                    <div className="text-[10px] font-black uppercase tracking-wider text-[#0D1B3E]/65">
                       Step {s.num}
                     </div>
-                    <div className="text-xs font-bold truncate">{s.label}</div>
+                    <div className="text-xs font-bold text-[#0D1B3E] truncate">{s.label}</div>
                   </div>
                 </button>
               );
@@ -608,55 +609,55 @@ export default function CreateCourseDrawer({
         </div>
 
         {/* Body */}
-        <form onSubmit={handleSubmit} className="flex-1 flex flex-col min-h-0 overflow-hidden">
-          <div className="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6 space-y-5">
+        <form onSubmit={handleSubmit} className="flex-1 flex flex-col min-h-0 overflow-hidden bg-[#FFFBEB]">
+          <div className="flex-1 overflow-y-auto overflow-x-hidden px-3 sm:px-6 py-4 sm:py-6 space-y-5">
             {/* STEP 1: TARGET AUDIENCE */}
             {step === 1 && (
               <div className="space-y-4">
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900">Select Target Audience</h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
+                <div className="p-3.5 sm:p-4 rounded-2xl bg-[#FFFDF5] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E]">
+                  <h3 className="text-sm sm:text-base font-black text-[#0D1B3E]">Select Target Audience</h3>
+                  <p className="text-xs font-medium text-[#0D1B3E]/70 mt-0.5">
                     Choose who this course is designed for.
                   </p>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                   {[
                     {
                       id: 'ALL' as const,
                       title: 'All Campuses',
                       desc: 'Publish across all partner institutions',
                       icon: Layers,
-                      pastel: 'bg-sky-50/80 border-sky-200 text-sky-900 hover:bg-sky-100/70',
-                      activePastel: 'bg-sky-100 border-sky-400 ring-2 ring-sky-300 text-sky-950',
-                      iconBg: 'bg-sky-200/70 text-sky-700',
+                      pastel: 'bg-[#FFFDF5] hover:bg-[#E0F2FE]/70 text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]',
+                      activePastel: 'bg-[#E0F2FE] ring-2 ring-[#F59E0B] text-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E]',
+                      iconBg: 'bg-[#E0F2FE] text-[#0D1B3E] border-2 border-[#0D1B3E]',
                     },
                     {
                       id: 'COLLEGE' as const,
                       title: 'Colleges',
                       desc: 'Higher-ed & university campuses',
                       icon: Building2,
-                      pastel: 'bg-indigo-50/80 border-indigo-200 text-indigo-900 hover:bg-indigo-100/70',
-                      activePastel: 'bg-indigo-100 border-indigo-400 ring-2 ring-indigo-300 text-indigo-950',
-                      iconBg: 'bg-indigo-200/70 text-indigo-700',
+                      pastel: 'bg-[#FFFDF5] hover:bg-[#EDE9FE]/70 text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]',
+                      activePastel: 'bg-[#EDE9FE] ring-2 ring-[#F59E0B] text-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E]',
+                      iconBg: 'bg-[#EDE9FE] text-[#0D1B3E] border-2 border-[#0D1B3E]',
                     },
                     {
                       id: 'SCHOOL' as const,
                       title: 'Schools',
                       desc: 'K-12 & partner school campuses',
                       icon: School,
-                      pastel: 'bg-emerald-50/80 border-emerald-200 text-emerald-900 hover:bg-emerald-100/70',
-                      activePastel: 'bg-emerald-100 border-emerald-400 ring-2 ring-emerald-300 text-emerald-950',
-                      iconBg: 'bg-emerald-200/70 text-emerald-700',
+                      pastel: 'bg-[#FFFDF5] hover:bg-[#D1FAE5]/70 text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]',
+                      activePastel: 'bg-[#D1FAE5] ring-2 ring-[#F59E0B] text-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E]',
+                      iconBg: 'bg-[#D1FAE5] text-[#0D1B3E] border-2 border-[#0D1B3E]',
                     },
                     {
                       id: 'RETAIL' as const,
                       title: 'Retail (Individual)',
                       desc: 'Direct-to-learner individual enrollments',
                       icon: Users,
-                      pastel: 'bg-amber-50/80 border-amber-200 text-amber-900 hover:bg-amber-100/70',
-                      activePastel: 'bg-amber-100 border-amber-400 ring-2 ring-amber-300 text-amber-950',
-                      iconBg: 'bg-amber-200/70 text-amber-700',
+                      pastel: 'bg-[#FFFDF5] hover:bg-[#FEF3C7]/70 text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]',
+                      activePastel: 'bg-[#FEF3C7] ring-2 ring-[#F59E0B] text-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E]',
+                      iconBg: 'bg-[#FEF3C7] text-[#0D1B3E] border-2 border-[#0D1B3E]',
                     },
                   ].map((card) => {
                     const Icon = card.icon;
@@ -666,19 +667,19 @@ export default function CreateCourseDrawer({
                         key={card.id}
                         type="button"
                         onClick={() => handleSelectAudience(card.id)}
-                        className={`min-h-[72px] p-4 rounded-2xl border text-left transition-all flex items-center gap-3.5 cursor-pointer ${
+                        className={`p-3 sm:p-4 rounded-2xl border-2 border-[#0D1B3E] text-left transition-all flex items-center gap-3 cursor-pointer ${
                           selected ? card.activePastel : card.pastel
                         }`}
                       >
-                        <div className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${card.iconBg}`}>
+                        <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${card.iconBg}`}>
                           <Icon className="w-5 h-5" />
                         </div>
                         <div className="min-w-0 flex-1">
-                          <div className="text-sm font-bold">{card.title}</div>
-                          <div className="text-xs opacity-75 truncate">{card.desc}</div>
+                          <div className="text-xs sm:text-sm font-black text-[#0D1B3E]">{card.title}</div>
+                          <div className="text-[11px] font-medium text-[#0D1B3E]/75 truncate">{card.desc}</div>
                         </div>
                         {selected && (
-                          <CheckCircle2 className="w-5 h-5 shrink-0 opacity-90" />
+                          <CheckCircle2 className="w-4 h-4 shrink-0 text-[#0D1B3E]" />
                         )}
                       </button>
                     );
@@ -687,12 +688,12 @@ export default function CreateCourseDrawer({
 
                 {/* Searchable Institution List for Colleges or Schools */}
                 {(instTypeFilter === 'COLLEGE' || instTypeFilter === 'SCHOOL') && (
-                  <div className="pt-2 space-y-2.5">
+                  <div className="p-3.5 sm:p-4 rounded-2xl bg-[#FFFDF5] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] space-y-3">
                     <div className="flex items-center justify-between gap-2">
-                      <label className="text-xs font-bold text-slate-700">
+                      <label className="text-xs font-black text-[#0D1B3E]">
                         Select {instTypeFilter === 'SCHOOL' ? 'School' : 'College'}
                       </label>
-                      <span className="text-[11px] text-slate-500">
+                      <span className="px-2 py-0.5 rounded-lg bg-[#E0F2FE] border border-[#0D1B3E] text-[11px] font-bold text-[#0D1B3E]">
                         {filteredInstitutions.length} available
                       </span>
                     </div>
@@ -701,11 +702,11 @@ export default function CreateCourseDrawer({
                       value={audienceSearch}
                       onChange={(e) => setAudienceSearch(e.target.value)}
                       placeholder={`Search ${instTypeFilter === 'SCHOOL' ? 'schools' : 'colleges'} by name or code...`}
-                      className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-300 focus:bg-white"
+                      className="w-full px-3 py-2 text-xs sm:text-sm font-semibold bg-[#FEF9E7] border-2 border-[#0D1B3E] rounded-xl text-[#0D1B3E] placeholder:text-[#0D1B3E]/45 focus:outline-none focus:ring-2 focus:ring-[#F59E0B] focus:bg-[#FFFDF5]"
                     />
-                    <div className="max-h-52 overflow-y-auto space-y-1.5 pr-1">
+                    <div className="max-h-56 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-2 pr-1">
                       {filteredInstitutions.length === 0 ? (
-                        <div className="p-4 text-center text-xs text-slate-500 bg-slate-50 rounded-xl border border-slate-200">
+                        <div className="sm:col-span-2 p-4 text-center text-xs font-semibold text-[#0D1B3E]/70 bg-[#FEF9E7] rounded-xl border-2 border-[#0D1B3E]">
                           No matching institutions found.
                         </div>
                       ) : (
@@ -720,16 +721,14 @@ export default function CreateCourseDrawer({
                                 setCollegeName(inst.name);
                                 setSelectedCollegeIds([inst.id]);
                               }}
-                              className={`w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border text-left flex items-center justify-between gap-2 transition-all cursor-pointer ${
+                              className={`w-full px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl border-2 border-[#0D1B3E] text-left text-xs font-bold flex items-center justify-between gap-2 transition-all cursor-pointer ${
                                 isSelected
-                                  ? 'bg-indigo-50 border-indigo-300 text-indigo-900 font-semibold'
-                                  : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                                  ? 'bg-[#FEF3C7] text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]'
+                                  : 'bg-[#FFFBEB] text-[#0D1B3E] hover:bg-[#FEF9E7]'
                               }`}
                             >
-                              <span className="text-sm truncate">
-                                {inst.name}
-                              </span>
-                              <span className="text-[11px] px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 shrink-0">
+                              <span className="truncate">{inst.name}</span>
+                              <span className="text-[10px] font-black px-2 py-0.5 rounded-md bg-[#E0F2FE] border border-[#0D1B3E] text-[#0D1B3E] shrink-0">
                                 {inst.code}
                               </span>
                             </button>
@@ -741,8 +740,8 @@ export default function CreateCourseDrawer({
                 )}
 
                 {instTypeFilter === 'RETAIL' && (
-                  <div className="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200 text-xs text-amber-900 flex items-center gap-2.5">
-                    <CheckCircle2 className="w-4 h-4 text-amber-600 shrink-0" />
+                  <div className="p-3 sm:p-3.5 rounded-xl bg-[#FEF3C7] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] text-xs font-bold text-[#0D1B3E] flex items-center gap-2.5">
+                    <CheckCircle2 className="w-4 h-4 text-[#0D1B3E] shrink-0" />
                     <span>
                       <strong>Retail (Individual)</strong> auto-assigned. Institution selection skipped.
                     </span>
@@ -754,244 +753,225 @@ export default function CreateCourseDrawer({
             {/* STEP 2: COURSE DETAILS & SCHEDULE */}
             {step === 2 && (
               <div className="space-y-4">
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900">Course Details & Schedule</h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
+                <div className="p-3.5 sm:p-4 rounded-2xl bg-[#FFFDF5] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E]">
+                  <h3 className="text-sm sm:text-base font-black text-[#0D1B3E]">Course Details & Schedule</h3>
+                  <p className="text-xs font-medium text-[#0D1B3E]/70 mt-0.5">
                     Configure course identity, proficiency, schedule format, and retail access.
                   </p>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  <div className="sm:col-span-2">
-                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                      Course Name *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      placeholder="e.g. French A1 Foundation"
-                      className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-300 focus:bg-white"
-                    />
+                <div className="p-3.5 sm:p-5 rounded-2xl bg-[#FFFDF5] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                    <div className="sm:col-span-2 lg:col-span-3">
+                      <label className="block text-xs font-black text-[#0D1B3E] mb-1.5">
+                        Course Name *
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        placeholder="e.g. French A1 Foundation"
+                        className="w-full px-3 py-2 text-xs sm:text-sm font-semibold bg-[#FEF9E7] border-2 border-[#0D1B3E] rounded-xl text-[#0D1B3E] placeholder:text-[#0D1B3E]/45 focus:outline-none focus:ring-2 focus:ring-[#F59E0B] focus:bg-[#FFFDF5]"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-black text-[#0D1B3E] mb-1.5">
+                        Language
+                      </label>
+                      <select
+                        value={language}
+                        onChange={(e) => {
+                          setLanguage(e.target.value);
+                          setDepartment(e.target.value);
+                        }}
+                        className="w-full px-3 py-2 text-xs sm:text-sm font-semibold bg-[#FEF9E7] border-2 border-[#0D1B3E] rounded-xl text-[#0D1B3E] focus:outline-none focus:ring-2 focus:ring-[#F59E0B] focus:bg-[#FFFDF5]"
+                      >
+                        {['French', 'German', 'Japanese', 'Spanish', 'Korean', 'English'].map((lang) => (
+                          <option key={lang} value={lang}>{lang}</option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-black text-[#0D1B3E] mb-1.5">
+                        Proficiency Level
+                      </label>
+                      <select
+                        value={proficiencyLevel}
+                        onChange={(e) => setProficiencyLevel(e.target.value)}
+                        className="w-full px-3 py-2 text-xs sm:text-sm font-semibold bg-[#FEF9E7] border-2 border-[#0D1B3E] rounded-xl text-[#0D1B3E] focus:outline-none focus:ring-2 focus:ring-[#F59E0B] focus:bg-[#FFFDF5]"
+                      >
+                        {[
+                          'A1 (Beginner)',
+                          'A2 (Elementary)',
+                          'B1 (Intermediate)',
+                          'B2 (Upper Intermediate)',
+                          'C1 (Advanced)',
+                          'N5 (JLPT)',
+                          'N4 (JLPT)',
+                        ].map((lvl) => (
+                          <option key={lvl} value={lvl}>{lvl}</option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-black text-[#0D1B3E] mb-1.5">
+                        Total Sessions
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={365}
+                        value={totalSessions}
+                        onChange={(e) => setTotalSessions(e.target.value)}
+                        className="w-full px-3 py-2 text-xs sm:text-sm font-semibold bg-[#FEF9E7] border-2 border-[#0D1B3E] rounded-xl text-[#0D1B3E] focus:outline-none focus:ring-2 focus:ring-[#F59E0B] focus:bg-[#FFFDF5]"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-black text-[#0D1B3E] mb-1.5">
+                        Start Date
+                      </label>
+                      <input
+                        type="date"
+                        value={startDate}
+                        onChange={(e) => setStartDate(e.target.value)}
+                        className="w-full px-3 py-2 text-xs sm:text-sm font-semibold bg-[#FEF9E7] border-2 border-[#0D1B3E] rounded-xl text-[#0D1B3E] focus:outline-none focus:ring-2 focus:ring-[#F59E0B] focus:bg-[#FFFDF5]"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-black text-[#0D1B3E] mb-1.5">
+                        End Date
+                      </label>
+                      <input
+                        type="date"
+                        value={endDate}
+                        min={startDate}
+                        onChange={(e) => setEndDate(e.target.value)}
+                        className="w-full px-3 py-2 text-xs sm:text-sm font-semibold bg-[#FEF9E7] border-2 border-[#0D1B3E] rounded-xl text-[#0D1B3E] focus:outline-none focus:ring-2 focus:ring-[#F59E0B] focus:bg-[#FFFDF5]"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-black text-[#0D1B3E] mb-1.5">
+                        Course Fee (₹)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={courseFee}
+                        onChange={(e) => setCourseFee(e.target.value)}
+                        placeholder="e.g. 15000"
+                        className="w-full px-3 py-2 text-xs sm:text-sm font-semibold bg-[#FEF9E7] border-2 border-[#0D1B3E] rounded-xl text-[#0D1B3E] placeholder:text-[#0D1B3E]/45 focus:outline-none focus:ring-2 focus:ring-[#F59E0B] focus:bg-[#FFFDF5]"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-black text-[#0D1B3E] mb-1.5">
+                        Fee Structure
+                      </label>
+                      <select
+                        value={feeType}
+                        onChange={(e) => setFeeType(e.target.value)}
+                        className="w-full px-3 py-2 text-xs sm:text-sm font-semibold bg-[#FEF9E7] border-2 border-[#0D1B3E] rounded-xl text-[#0D1B3E] focus:outline-none focus:ring-2 focus:ring-[#F59E0B] focus:bg-[#FFFDF5]"
+                      >
+                        {['One-Time', 'Installment'].map((ft) => (
+                          <option key={ft} value={ft}>{ft}</option>
+                        ))}
+                      </select>
+                    </div>
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                      Language
-                    </label>
-                    <select
-                      value={language}
-                      onChange={(e) => {
-                        setLanguage(e.target.value);
-                        setDepartment(e.target.value);
-                      }}
-                      className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-300 focus:bg-white"
-                    >
-                      {['French', 'German', 'Japanese', 'Spanish', 'Korean', 'English'].map((lang) => (
-                        <option key={lang} value={lang}>{lang}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                      Proficiency Level
-                    </label>
-                    <select
-                      value={proficiencyLevel}
-                      onChange={(e) => setProficiencyLevel(e.target.value)}
-                      className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-300 focus:bg-white"
-                    >
-                      {[
-                        'A1 (Beginner)',
-                        'A2 (Elementary)',
-                        'B1 (Intermediate)',
-                        'B2 (Upper Intermediate)',
-                        'C1 (Advanced)',
-                        'N5 (JLPT)',
-                        'N4 (JLPT)',
-                      ].map((lvl) => (
-                        <option key={lvl} value={lvl}>{lvl}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                      Total Sessions
-                    </label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={365}
-                      value={totalSessions}
-                      onChange={(e) => setTotalSessions(e.target.value)}
-                      className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-300 focus:bg-white"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                      Start Date
-                    </label>
-                    <input
-                      type="date"
-                      value={startDate}
-                      onChange={(e) => setStartDate(e.target.value)}
-                      className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-300 focus:bg-white"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                      End Date
-                    </label>
-                    <input
-                      type="date"
-                      value={endDate}
-                      min={startDate}
-                      onChange={(e) => setEndDate(e.target.value)}
-                      className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-300 focus:bg-white"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                      Course Fee (₹)
-                    </label>
-                    <input
-                      type="number"
-                      min={0}
-                      value={courseFee}
-                      onChange={(e) => setCourseFee(e.target.value)}
-                      placeholder="e.g. 15000"
-                      className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-300 focus:bg-white"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                      Fee Structure
-                    </label>
-                    <select
-                      value={feeType}
-                      onChange={(e) => setFeeType(e.target.value)}
-                      className="w-full min-h-[44px] px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-300 focus:bg-white"
-                    >
-                      {['One-Time', 'Installment'].map((ft) => (
-                        <option key={ft} value={ft}>{ft}</option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                {feeType === 'Installment' && (
-                  <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-3.5 space-y-2.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-indigo-900">Auto Installment Split</span>
-                      <div className="flex items-center gap-2">
-                        <label className="text-[11px] font-semibold text-slate-600">Installments:</label>
-                        <input
-                          type="number"
-                          min={1}
-                          max={36}
-                          value={installmentCount}
-                          onChange={(e) => setInstallmentCount(Math.max(1, Number(e.target.value) || 1))}
-                          className="w-16 px-2 py-1 text-xs font-bold text-center bg-white border border-indigo-200 rounded-lg"
-                        />
+                  {feeType === 'Installment' && (
+                    <div className="rounded-xl border-2 border-[#0D1B3E] bg-[#EDE9FE] p-3.5 shadow-[2px_2px_0px_#0D1B3E] space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-black text-[#0D1B3E]">Auto Installment Split</span>
+                        <div className="flex items-center gap-2">
+                          <label className="text-[11px] font-bold text-[#0D1B3E]/80">Installments:</label>
+                          <input
+                            type="number"
+                            min={1}
+                            max={36}
+                            value={installmentCount}
+                            onChange={(e) => setInstallmentCount(Math.max(1, Number(e.target.value) || 1))}
+                            className="w-16 px-2 py-1 text-xs font-black text-center bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-lg text-[#0D1B3E]"
+                          />
+                        </div>
+                      </div>
+                      <div className="rounded-xl bg-[#FFFDF5] border-2 border-[#0D1B3E] p-2.5 flex items-center justify-between text-xs">
+                        <span className="font-bold text-[#0D1B3E]/80">
+                          {installmentCount} × Monthly Installment
+                        </span>
+                        <span className="font-black text-[#0D1B3E]">
+                          ₹{Math.round(Number(courseFee || 0) / Math.max(1, installmentCount)).toLocaleString('en-IN')} / mo
+                        </span>
                       </div>
                     </div>
-                    <div className="rounded-lg bg-white border border-indigo-200/80 p-2.5 flex items-center justify-between text-xs">
-                      <span className="font-semibold text-slate-600">
-                        {installmentCount} × Monthly Installment
-                      </span>
-                      <span className="font-black text-indigo-800">
-                        ₹{Math.round(Number(courseFee || 0) / Math.max(1, installmentCount)).toLocaleString('en-IN')} / mo
-                      </span>
-                    </div>
-                  </div>
-                )}
+                  )}
 
-                {/* Schedule Format */}
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                    Schedule Format
-                  </label>
-                  <div className="grid grid-cols-3 gap-2">
-                    {(['Weekday', 'Weekend', 'Both'] as const).map((fmt) => (
-                      <button
-                        key={fmt}
-                        type="button"
-                        onClick={() => setScheduleFormat(fmt)}
-                        className={`min-h-[44px] px-3 py-2 rounded-xl border text-xs sm:text-sm font-bold transition-all cursor-pointer ${
-                          scheduleFormat === fmt
-                            ? 'bg-sky-100 border-sky-400 text-sky-900'
-                            : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
-                        }`}
-                      >
-                        {fmt}
-                      </button>
-                    ))}
-                  </div>
                 </div>
-
               </div>
             )}
 
             {/* STEP 3: REVIEW & CREATE */}
             {step === 3 && (
               <div className="space-y-4">
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900">Review & Create</h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Verify your course configuration before creating.
+                <div className="p-3.5 sm:p-4 rounded-2xl bg-[#FFFDF5] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E]">
+                  <h3 className="text-sm sm:text-base font-black text-[#0D1B3E]">
+                    {isEditMode ? 'Review & Save Changes' : 'Review & Create'}
+                  </h3>
+                  <p className="text-xs font-medium text-[#0D1B3E]/70 mt-0.5">
+                    Verify your course configuration before {isEditMode ? 'saving' : 'creating'}.
                   </p>
                 </div>
 
-                <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-indigo-50/70 via-white to-emerald-50/60 border border-slate-200 space-y-3">
-                  <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-200/80">
+                <div className="p-4 sm:p-5 rounded-2xl bg-[#FFFDF5] border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] space-y-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3 pb-3.5 border-b-2 border-[#0D1B3E]/15">
                     <div className="min-w-0">
-                      <div className="text-xs font-semibold text-indigo-600 uppercase tracking-wider">
+                      <span className="inline-block px-2 py-0.5 rounded-lg bg-[#FEF3C7] border border-[#0D1B3E] text-[11px] font-black text-[#0D1B3E] uppercase tracking-wider mb-1">
                         {code || 'NO-CODE'}
-                      </div>
-                      <div className="text-base sm:text-lg font-bold text-slate-900 truncate">
+                      </span>
+                      <div className="text-base sm:text-xl font-black text-[#0D1B3E] truncate">
                         {name || 'Untitled Course'}
                       </div>
                     </div>
-                    <span className="px-2.5 py-1 rounded-lg bg-indigo-100 text-indigo-800 text-xs font-bold shrink-0">
+                    <span className="px-3 py-1 rounded-xl bg-[#EDE9FE] border-2 border-[#0D1B3E] text-[#0D1B3E] text-xs font-black shrink-0">
                       {language}
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3 text-xs">
-                    <div>
-                      <div className="text-slate-500">Target Audience</div>
-                      <div className="font-bold text-slate-800 mt-0.5 truncate">{collegeName}</div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+                    <div className="p-3 rounded-xl bg-[#E0F2FE] border-2 border-[#0D1B3E]">
+                      <div className="text-[11px] font-bold text-[#0D1B3E]/70 uppercase tracking-wide">Target Audience</div>
+                      <div className="font-black text-[#0D1B3E] mt-0.5 truncate">{collegeName}</div>
                     </div>
-                    <div>
-                      <div className="text-slate-500">Proficiency Level</div>
-                      <div className="font-bold text-slate-800 mt-0.5">{proficiencyLevel}</div>
+                    <div className="p-3 rounded-xl bg-[#EDE9FE] border-2 border-[#0D1B3E]">
+                      <div className="text-[11px] font-bold text-[#0D1B3E]/70 uppercase tracking-wide">Proficiency Level</div>
+                      <div className="font-black text-[#0D1B3E] mt-0.5">{proficiencyLevel}</div>
                     </div>
-                    <div>
-                      <div className="text-slate-500">Total Sessions</div>
-                      <div className="font-bold text-slate-800 mt-0.5">{totalSessions} Sessions</div>
+                    <div className="p-3 rounded-xl bg-[#D1FAE5] border-2 border-[#0D1B3E]">
+                      <div className="text-[11px] font-bold text-[#0D1B3E]/70 uppercase tracking-wide">Total Sessions</div>
+                      <div className="font-black text-[#0D1B3E] mt-0.5">{totalSessions} Sessions</div>
                     </div>
-                    <div>
-                      <div className="text-slate-500">Schedule Format</div>
-                      <div className="font-bold text-slate-800 mt-0.5">{scheduleFormat}</div>
+                    <div className="p-3 rounded-xl bg-[#FEF3C7] border-2 border-[#0D1B3E]">
+                      <div className="text-[11px] font-bold text-[#0D1B3E]/70 uppercase tracking-wide">Schedule Format</div>
+                      <div className="font-black text-[#0D1B3E] mt-0.5">{scheduleFormat}</div>
                     </div>
-                    <div>
-                      <div className="text-slate-500">Duration</div>
-                      <div className="font-bold text-slate-800 mt-0.5">{durationLabel}</div>
+                    <div className="p-3 rounded-xl bg-[#FEF9E7] border-2 border-[#0D1B3E]">
+                      <div className="text-[11px] font-bold text-[#0D1B3E]/70 uppercase tracking-wide">Duration</div>
+                      <div className="font-black text-[#0D1B3E] mt-0.5">{durationLabel}</div>
                     </div>
-                    <div>
-                      <div className="text-slate-500">Schedule Dates</div>
-                      <div className="font-bold text-slate-800 mt-0.5">{startDate} → {endDate}</div>
+                    <div className="p-3 rounded-xl bg-[#E0F2FE] border-2 border-[#0D1B3E]">
+                      <div className="text-[11px] font-bold text-[#0D1B3E]/70 uppercase tracking-wide">Schedule Dates</div>
+                      <div className="font-black text-[#0D1B3E] mt-0.5">{startDate} → {endDate}</div>
                     </div>
-                    <div>
-                      <div className="text-slate-500">Course Fee</div>
-                      <div className="font-bold text-slate-800 mt-0.5">
+                    <div className="p-3 rounded-xl bg-[#D1FAE5] border-2 border-[#0D1B3E] sm:col-span-2 lg:col-span-3">
+                      <div className="text-[11px] font-bold text-[#0D1B3E]/70 uppercase tracking-wide">Course Fee</div>
+                      <div className="font-black text-[#0D1B3E] mt-0.5">
                         {courseFee ? `₹${Number(courseFee).toLocaleString('en-IN')} (${feeType})` : `Free / Not set (${feeType})`}
                       </div>
                     </div>
@@ -1002,12 +982,12 @@ export default function CreateCourseDrawer({
           </div>
 
           {/* Footer Navigation */}
-          <div className="px-4 sm:px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-3 shrink-0">
+          <div className="px-3 sm:px-6 py-3 bg-[#FEF9E7] border-t-2 border-[#0D1B3E] flex items-center justify-between gap-3 shrink-0">
             {step > 1 ? (
               <button
                 type="button"
                 onClick={() => setStep((prev) => (prev === 3 ? 2 : 1))}
-                className="min-h-[44px] px-4 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-sm font-bold hover:bg-slate-100 transition-colors cursor-pointer"
+                className="px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl border-2 border-[#0D1B3E] bg-[#FFFDF5] hover:bg-[#FEF3C7] text-[#0D1B3E] text-xs font-bold shadow-[2px_2px_0px_#0D1B3E] active:translate-x-[1px] active:translate-y-[1px] transition-all cursor-pointer"
               >
                 Back
               </button>
@@ -1015,7 +995,7 @@ export default function CreateCourseDrawer({
               <button
                 type="button"
                 onClick={onClose}
-                className="min-h-[44px] px-4 py-2 rounded-xl border border-slate-300 bg-white text-slate-700 text-sm font-bold hover:bg-slate-100 transition-colors cursor-pointer"
+                className="px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl border-2 border-[#0D1B3E] bg-[#FFFDF5] hover:bg-[#FEF3C7] text-[#0D1B3E] text-xs font-bold shadow-[2px_2px_0px_#0D1B3E] active:translate-x-[1px] active:translate-y-[1px] transition-all cursor-pointer"
               >
                 Cancel
               </button>
@@ -1023,21 +1003,27 @@ export default function CreateCourseDrawer({
 
             {step < 3 ? (
               <button
+                key="next-step-btn"
                 type="button"
                 disabled={step === 1 ? !canProceedStep1 : !canProceedStep2}
-                onClick={() => setStep((prev) => (prev === 1 ? 2 : 3))}
-                className="min-h-[44px] px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-bold transition-colors cursor-pointer"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setStep((prev) => (prev === 1 ? 2 : 3));
+                }}
+                className="px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl border-2 border-[#0D1B3E] bg-[#F59E0B] hover:bg-[#D97706] disabled:opacity-50 disabled:cursor-not-allowed text-[#0D1B3E] text-xs font-bold shadow-[2px_2px_0px_#0D1B3E] active:translate-x-[1px] active:translate-y-[1px] transition-all cursor-pointer"
               >
                 Next
               </button>
             ) : (
               <button
+                key="submit-course-btn"
                 type="submit"
                 disabled={isSubmitting}
-                className="min-h-[44px] px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-bold transition-colors flex items-center gap-2 cursor-pointer"
+                className="px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl border-2 border-[#0D1B3E] bg-[#F59E0B] hover:bg-[#D97706] disabled:opacity-50 disabled:cursor-not-allowed text-[#0D1B3E] text-xs font-bold shadow-[2px_2px_0px_#0D1B3E] active:translate-x-[1px] active:translate-y-[1px] transition-all flex items-center gap-1.5 cursor-pointer"
               >
-                <Sparkles className="w-4 h-4" />
-                <span>{isSubmitting ? 'Saving...' : isEditMode ? 'Update Course' : 'Create Course'}</span>
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>{isSubmitting ? 'Saving...' : isEditMode ? 'Save Changes' : 'Create Course'}</span>
               </button>
             )}
           </div>

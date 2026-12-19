@@ -148,33 +148,33 @@ const LSRW_META: Record<
     label: 'Listening',
     subtitle: 'Audio MP3 or Text-to-MP3 script',
     icon: Headphones,
-    cardClass: 'border-violet-200 bg-violet-50/40',
-    badgeClass: 'bg-violet-100 text-violet-800',
-    accentText: 'text-violet-700',
+    cardClass: 'border-2 border-[#0D1B3E] bg-[#EDE9FE] shadow-[3px_3px_0px_#0D1B3E]',
+    badgeClass: 'bg-[#FFFDF5] text-[#0D1B3E] border-2 border-[#0D1B3E]',
+    accentText: 'text-[#0D1B3E]',
   },
   READING: {
     label: 'Reading',
     subtitle: 'Passage, comprehension PDF, or text',
     icon: BookOpenCheck,
-    cardClass: 'border-emerald-200 bg-emerald-50/40',
-    badgeClass: 'bg-emerald-100 text-emerald-800',
-    accentText: 'text-emerald-700',
+    cardClass: 'border-2 border-[#0D1B3E] bg-[#D1FAE5] shadow-[3px_3px_0px_#0D1B3E]',
+    badgeClass: 'bg-[#FFFDF5] text-[#0D1B3E] border-2 border-[#0D1B3E]',
+    accentText: 'text-[#0D1B3E]',
   },
   WRITING: {
     label: 'Writing',
     subtitle: 'Prompt, worksheet, or assignment link',
     icon: PenTool,
-    cardClass: 'border-amber-200 bg-amber-50/40',
-    badgeClass: 'bg-amber-100 text-amber-800',
-    accentText: 'text-amber-700',
+    cardClass: 'border-2 border-[#0D1B3E] bg-[#FEF3C7] shadow-[3px_3px_0px_#0D1B3E]',
+    badgeClass: 'bg-[#FFFDF5] text-[#0D1B3E] border-2 border-[#0D1B3E]',
+    accentText: 'text-[#0D1B3E]',
   },
   SPEAKING: {
     label: 'Speaking',
     subtitle: 'Oral prompt, dialogue, or roleplay',
     icon: Mic,
-    cardClass: 'border-rose-200 bg-rose-50/40',
-    badgeClass: 'bg-rose-100 text-rose-800',
-    accentText: 'text-rose-700',
+    cardClass: 'border-2 border-[#0D1B3E] bg-[#FCE7F3] shadow-[3px_3px_0px_#0D1B3E]',
+    badgeClass: 'bg-[#FFFDF5] text-[#0D1B3E] border-2 border-[#0D1B3E]',
+    accentText: 'text-[#0D1B3E]',
   },
 };
 
@@ -310,30 +310,30 @@ const LEVEL_GROUPS = [
     label: 'English / French / German / Spanish (CEFR)',
     range: 'A1 – C2',
     levels: ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'],
-    cardIdle: 'bg-sky-50/60 border-sky-200/80 text-sky-900 hover:bg-sky-50 hover:border-sky-300',
-    cardActive: 'bg-indigo-50 border-indigo-300 text-indigo-900 ring-2 ring-indigo-200/70 shadow-xs',
-    badgeClass: 'bg-sky-100/80 text-sky-800',
-    pillActive: 'bg-indigo-50 border-indigo-300 text-indigo-800 ring-2 ring-indigo-100',
+    cardIdle: 'bg-[#E0F2FE]/60 border-2 border-[#0D1B3E] text-[#0D1B3E] hover:bg-[#E0F2FE]',
+    cardActive: 'bg-[#E0F2FE] border-2 border-[#0D1B3E] text-[#0D1B3E] ring-2 ring-[#F59E0B] shadow-[3px_3px_0px_#0D1B3E]',
+    badgeClass: 'bg-[#FFFDF5] text-[#0D1B3E] border border-[#0D1B3E]',
+    pillActive: 'bg-[#0D1B3E] border-2 border-[#0D1B3E] text-[#FFFDF5] shadow-[2px_2px_0px_#F59E0B]',
   },
   {
     id: 'jlpt' as const,
     label: 'Japanese (JLPT)',
     range: 'N5 – N1',
     levels: ['N5', 'N4', 'N3', 'N2', 'N1'],
-    cardIdle: 'bg-rose-50/60 border-rose-200/80 text-rose-900 hover:bg-rose-50 hover:border-rose-300',
-    cardActive: 'bg-rose-50 border-rose-300 text-rose-900 ring-2 ring-rose-200/70 shadow-xs',
-    badgeClass: 'bg-rose-100/80 text-rose-800',
-    pillActive: 'bg-rose-50 border-rose-300 text-rose-800 ring-2 ring-rose-100',
+    cardIdle: 'bg-[#FCE7F3]/60 border-2 border-[#0D1B3E] text-[#0D1B3E] hover:bg-[#FCE7F3]',
+    cardActive: 'bg-[#FCE7F3] border-2 border-[#0D1B3E] text-[#0D1B3E] ring-2 ring-[#F59E0B] shadow-[3px_3px_0px_#0D1B3E]',
+    badgeClass: 'bg-[#FFFDF5] text-[#0D1B3E] border border-[#0D1B3E]',
+    pillActive: 'bg-[#0D1B3E] border-2 border-[#0D1B3E] text-[#FFFDF5] shadow-[2px_2px_0px_#F59E0B]',
   },
   {
     id: 'topik' as const,
     label: 'Korean (TOPIK)',
     range: 'TOPIK 1 – TOPIK 6',
     levels: ['TOPIK 1', 'TOPIK 2', 'TOPIK 3', 'TOPIK 4', 'TOPIK 5', 'TOPIK 6'],
-    cardIdle: 'bg-emerald-50/60 border-emerald-200/80 text-emerald-900 hover:bg-emerald-50 hover:border-emerald-300',
-    cardActive: 'bg-emerald-50 border-emerald-300 text-emerald-900 ring-2 ring-emerald-200/70 shadow-xs',
-    badgeClass: 'bg-emerald-100/80 text-emerald-800',
-    pillActive: 'bg-emerald-50 border-emerald-300 text-emerald-800 ring-2 ring-emerald-100',
+    cardIdle: 'bg-[#D1FAE5]/60 border-2 border-[#0D1B3E] text-[#0D1B3E] hover:bg-[#D1FAE5]',
+    cardActive: 'bg-[#D1FAE5] border-2 border-[#0D1B3E] text-[#0D1B3E] ring-2 ring-[#F59E0B] shadow-[3px_3px_0px_#0D1B3E]',
+    badgeClass: 'bg-[#FFFDF5] text-[#0D1B3E] border border-[#0D1B3E]',
+    pillActive: 'bg-[#0D1B3E] border-2 border-[#0D1B3E] text-[#FFFDF5] shadow-[2px_2px_0px_#F59E0B]',
   },
 ];
 
@@ -424,13 +424,13 @@ function renderSmartFilePreview(url: string, fileName: string, onRemove?: () => 
   const isVideo = /\.(mp4|webm)(\?|$)/.test(lower);
 
   return (
-    <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-2.5">
+    <div className="space-y-2 rounded-xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-2.5">
       <div className="flex items-center justify-between gap-2">
         <a
           href={url}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700 hover:underline truncate"
+          className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#0D1B3E] hover:underline truncate"
         >
           <FileText className="w-4 h-4 shrink-0" />
           <span className="truncate">{fileName || 'Open / Download'}</span>
@@ -440,15 +440,15 @@ function renderSmartFilePreview(url: string, fileName: string, onRemove?: () => 
           <button
             type="button"
             onClick={onRemove}
-            className="px-2 py-0.5 rounded-lg text-[11px] font-semibold text-rose-600 hover:bg-rose-50 cursor-pointer shrink-0"
+            className="px-2 py-0.5 rounded-lg text-[11px] font-extrabold text-[#0D1B3E] bg-[#FCE7F3] border border-[#0D1B3E] hover:bg-[#F59E0B] cursor-pointer shrink-0"
           >
             Remove
           </button>
         )}
       </div>
       {isAudio && <audio controls src={url} className="w-full h-9" />}
-      {isImage && <img src={url} alt={fileName || 'Uploaded image'} className="max-h-36 rounded-lg object-cover" />}
-      {isVideo && <video controls src={url} className="max-h-40 rounded-lg w-full" />}
+      {isImage && <img src={url} alt={fileName || 'Uploaded image'} className="max-h-36 rounded-lg object-cover border border-[#0D1B3E]" />}
+      {isVideo && <video controls src={url} className="max-h-40 rounded-lg w-full border border-[#0D1B3E]" />}
     </div>
   );
 }
@@ -1559,1056 +1559,996 @@ export default function AcademicManagerCurriculumPage() {
     step === 3;
 
   return (
-    <div className="min-h-screen bg-slate-50/70 pb-24">
-      <div className="-mx-4 sm:mx-0 w-auto sm:w-full max-w-none px-0 sm:px-6 py-2 sm:py-6 overflow-x-hidden space-y-4 sm:space-y-5">
-        {/* Compact Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-3 sm:px-0">
-          <div>
-            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-              <GraduationCap className="w-6 h-6 text-blue-600" />
+    <div className="w-full px-3 sm:px-6 py-4 sm:py-6 overflow-x-hidden bg-[#FFFBEB] text-[#0D1B3E] min-h-screen pb-24 space-y-4 sm:space-y-5 font-sans">
+      {/* Compact Header */}
+      <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="flex items-start gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-xl bg-[#FEF3C7] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] flex items-center justify-center shrink-0">
+            <GraduationCap className="w-5 h-5 text-[#0D1B3E]" />
+          </div>
+          <div className="min-w-0">
+            <h1 className="text-lg sm:text-2xl font-black text-[#0D1B3E] tracking-tight">
               Curriculum Builder
             </h1>
-            <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+            <p className="text-xs sm:text-sm text-[#0D1B3E]/75 font-medium mt-0.5">
               4-step guided setup for courses, syllabus, sessions &amp; LSRW.
             </p>
           </div>
-          {activeCourse && selectedLevel && (
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-blue-50 border border-blue-200 text-xs font-semibold text-blue-800 self-start sm:self-auto">
-              <span>{activeCourse.code}</span>
-              <span className="text-blue-300">•</span>
-              <span>{selectedLevel}</span>
+        </div>
+        {activeCourse && selectedLevel && (
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#FEF3C7] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] text-xs font-black text-[#0D1B3E] self-start sm:self-auto shrink-0">
+            <span>{activeCourse.code}</span>
+            <span className="text-[#0D1B3E]/50">•</span>
+            <span>{selectedLevel}</span>
+          </div>
+        )}
+      </div>
+
+      {/* Top-Level Tab Switcher */}
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setActiveTab('curriculum')}
+          className={`min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold border-2 border-[#0D1B3E] transition-all cursor-pointer ${
+            activeTab === 'curriculum'
+              ? 'bg-[#0D1B3E] text-[#FFFDF5] shadow-[2px_2px_0px_#F59E0B]'
+              : 'bg-[#FFFDF5] text-[#0D1B3E] hover:bg-[#FEF3C7]'
+          }`}
+        >
+          <BookOpen className="w-4 h-4" />
+          <span>Curriculum Builder</span>
+        </button>
+      </div>
+
+      {activeTab === 'approvals' && (
+        <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-3.5 sm:p-6 shadow-[3px_3px_0px_#0D1B3E] space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <h2 className="text-base sm:text-lg font-black text-[#0D1B3E]">
+                Pending Retail Student Registrations
+              </h2>
+              <p className="text-xs text-[#0D1B3E]/75 font-medium mt-0.5">
+                Review and approve or reject incoming retail student registration requests.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={fetchRetailApprovals}
+              disabled={approvalsLoading}
+              className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 border-[#0D1B3E] bg-[#FEF9E7] hover:bg-[#FEF3C7] shadow-[2px_2px_0px_#0D1B3E] text-xs font-extrabold text-[#0D1B3E] cursor-pointer disabled:opacity-50 self-start sm:self-auto"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${approvalsLoading ? 'animate-spin' : ''}`} />
+              Refresh
+            </button>
+          </div>
+
+          {approvalsLoading && retailApprovals.length === 0 ? (
+            <div className="flex items-center justify-center gap-2 py-12 text-sm font-bold text-[#0D1B3E]/70">
+              <Loader2 className="w-4 h-4 animate-spin" />
+              <span>Loading pending retail student registrations...</span>
+            </div>
+          ) : retailApprovals.length === 0 ? (
+            <div className="rounded-xl border-2 border-dashed border-[#0D1B3E]/40 bg-[#FEF9E7] py-12 px-4 text-center space-y-1.5">
+              <UserCheck className="w-8 h-8 text-[#0D1B3E]/50 mx-auto" />
+              <p className="text-sm font-black text-[#0D1B3E]">No pending retail student registrations</p>
+              <p className="text-xs font-medium text-[#0D1B3E]/70">All retail student requests have been processed.</p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto rounded-xl border-2 border-[#0D1B3E]">
+              <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                <thead>
+                  <tr className="bg-[#FEF3C7] border-b-2 border-[#0D1B3E] text-[#0D1B3E] font-black uppercase text-[11px] tracking-wider">
+                    <th className="py-3 px-4">Name</th>
+                    <th className="py-3 px-4">Email</th>
+                    <th className="py-3 px-4">Phone</th>
+                    <th className="py-3 px-4">Course</th>
+                    <th className="py-3 px-4">Batch</th>
+                    <th className="py-3 px-4">Requested At</th>
+                    <th className="py-3 px-4 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#0D1B3E]/15">
+                  {retailApprovals.map((item) => {
+                    const name = item.studentName || item.name || item.requestedBy || item.title || '—';
+                    const email = item.email || item.studentEmail || item.details?.email || item.metadata?.email || '—';
+                    const phone = item.phone || item.mobile || item.studentPhone || item.details?.phone || item.metadata?.phone || '—';
+                    const course =
+                      item.courseName ||
+                      (typeof item.course === 'string' ? item.course : item.course?.name) ||
+                      item.details?.courseName ||
+                      item.metadata?.courseName ||
+                      '—';
+                    const batch =
+                      item.batchName ||
+                      (typeof item.batch === 'string' ? item.batch : item.batch?.name) ||
+                      item.details?.batchName ||
+                      item.metadata?.batchName ||
+                      '—';
+                    const requestedAt = item.createdAt ? new Date(item.createdAt).toLocaleString() : '—';
+                    const isBusy = approvalBusyId === item.id;
+
+                    return (
+                      <tr key={item.id} className="hover:bg-[#FEF9E7] transition-colors">
+                        <td className="py-3 px-4 font-extrabold text-[#0D1B3E] whitespace-nowrap">{name}</td>
+                        <td className="py-3 px-4 text-[#0D1B3E]/80 whitespace-nowrap">{email}</td>
+                        <td className="py-3 px-4 text-[#0D1B3E]/80 whitespace-nowrap">{phone}</td>
+                        <td className="py-3 px-4 font-semibold text-[#0D1B3E] whitespace-nowrap">{course}</td>
+                        <td className="py-3 px-4 font-semibold text-[#0D1B3E] whitespace-nowrap">{batch}</td>
+                        <td className="py-3 px-4 text-[#0D1B3E]/70 whitespace-nowrap">{requestedAt}</td>
+                        <td className="py-3 px-4 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-2">
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => handleRetailApprovalAction(item.id, 'APPROVED')}
+                              className="min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-[#D1FAE5] hover:bg-[#F59E0B] text-[#0D1B3E] border-2 border-[#0D1B3E] text-xs font-extrabold cursor-pointer disabled:opacity-50"
+                            >
+                              {isBusy ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                              )}
+                              Approve
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => handleRetailApprovalAction(item.id, 'REJECTED')}
+                              className="min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1 rounded-xl border-2 border-[#0D1B3E] bg-[#FCE7F3] hover:bg-[#F59E0B] text-[#0D1B3E] text-xs font-extrabold cursor-pointer disabled:opacity-50"
+                            >
+                              {isBusy ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <XCircle className="w-3.5 h-3.5" />
+                              )}
+                              Reject
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           )}
         </div>
+      )}
 
-        {/* Top-Level Tab Switcher */}
-        <div className="flex flex-wrap items-center gap-2 px-3 sm:px-0">
-          <button
-            type="button"
-            onClick={() => setActiveTab('curriculum')}
-            className={`min-h-[42px] inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold border transition-all cursor-pointer ${
-              activeTab === 'curriculum'
-                ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
-                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-            }`}
-          >
-            <BookOpen className="w-4 h-4" />
-            <span>Curriculum Builder</span>
-          </button>
-        </div>
-
-        {activeTab === 'approvals' && (
-          <div className="bg-white rounded-none sm:rounded-2xl border border-x-0 sm:border-x border-slate-200/80 p-3 sm:p-6 shadow-xs space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-              <div>
-                <h2 className="text-base sm:text-lg font-bold text-slate-900">
-                  Pending Retail Student Registrations
-                </h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Review and approve or reject incoming retail student registration requests.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={fetchRetailApprovals}
-                disabled={approvalsLoading}
-                className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer disabled:opacity-50 self-start sm:self-auto"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${approvalsLoading ? 'animate-spin' : ''}`} />
-                Refresh
-              </button>
-            </div>
-
-            {approvalsLoading && retailApprovals.length === 0 ? (
-              <div className="flex items-center justify-center gap-2 py-12 text-sm text-slate-500">
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Loading pending retail student registrations...</span>
-              </div>
-            ) : retailApprovals.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 py-12 px-4 text-center space-y-1.5">
-                <UserCheck className="w-8 h-8 text-slate-300 mx-auto" />
-                <p className="text-sm font-semibold text-slate-700">No pending retail student registrations</p>
-                <p className="text-xs text-slate-500">All retail student requests have been processed.</p>
-              </div>
-            ) : (
-              <div className="overflow-x-auto rounded-xl border border-slate-200">
-                <table className="w-full text-left border-collapse text-xs sm:text-sm">
-                  <thead>
-                    <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
-                      <th className="py-3 px-4">Name</th>
-                      <th className="py-3 px-4">Email</th>
-                      <th className="py-3 px-4">Phone</th>
-                      <th className="py-3 px-4">Course</th>
-                      <th className="py-3 px-4">Batch</th>
-                      <th className="py-3 px-4">Requested At</th>
-                      <th className="py-3 px-4 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {retailApprovals.map((item) => {
-                      const name = item.studentName || item.name || item.requestedBy || item.title || '—';
-                      const email = item.email || item.studentEmail || item.details?.email || item.metadata?.email || '—';
-                      const phone = item.phone || item.mobile || item.studentPhone || item.details?.phone || item.metadata?.phone || '—';
-                      const course =
-                        item.courseName ||
-                        (typeof item.course === 'string' ? item.course : item.course?.name) ||
-                        item.details?.courseName ||
-                        item.metadata?.courseName ||
-                        '—';
-                      const batch =
-                        item.batchName ||
-                        (typeof item.batch === 'string' ? item.batch : item.batch?.name) ||
-                        item.details?.batchName ||
-                        item.metadata?.batchName ||
-                        '—';
-                      const requestedAt = item.createdAt ? new Date(item.createdAt).toLocaleString() : '—';
-                      const isBusy = approvalBusyId === item.id;
-
-                      return (
-                        <tr key={item.id} className="hover:bg-slate-50/70 transition-colors">
-                          <td className="py-3 px-4 font-semibold text-slate-900 whitespace-nowrap">{name}</td>
-                          <td className="py-3 px-4 text-slate-600 whitespace-nowrap">{email}</td>
-                          <td className="py-3 px-4 text-slate-600 whitespace-nowrap">{phone}</td>
-                          <td className="py-3 px-4 text-slate-700 whitespace-nowrap">{course}</td>
-                          <td className="py-3 px-4 text-slate-700 whitespace-nowrap">{batch}</td>
-                          <td className="py-3 px-4 text-slate-500 whitespace-nowrap">{requestedAt}</td>
-                          <td className="py-3 px-4 text-right whitespace-nowrap">
-                            <div className="inline-flex items-center gap-2">
-                              <button
-                                type="button"
-                                disabled={isBusy}
-                                onClick={() => handleRetailApprovalAction(item.id, 'APPROVED')}
-                                className="min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
-                              >
-                                {isBusy ? (
-                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                ) : (
-                                  <CheckCircle2 className="w-3.5 h-3.5" />
-                                )}
-                                Approve
-                              </button>
-                              <button
-                                type="button"
-                                disabled={isBusy}
-                                onClick={() => handleRetailApprovalAction(item.id, 'REJECTED')}
-                                className="min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold cursor-pointer disabled:opacity-50"
-                              >
-                                {isBusy ? (
-                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                ) : (
-                                  <XCircle className="w-3.5 h-3.5" />
-                                )}
-                                Reject
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        )}
-
-        {activeTab === 'curriculum' && (
-          <>
-        {/* Top Stepper Bar */}
-        <div className="bg-white rounded-none sm:rounded-2xl border border-x-0 sm:border-x border-slate-200/80 p-3 sm:p-4 shadow-xs">
-          <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
-            {WIZARD_STEPS.map((s) => {
-              const isActive = step === s.id;
-              const isCompleted = step > s.id;
-              const clickable = s.id === 1 || (Boolean(selectedCourseId && selectedLevel) && s.id <= 4);
-              return (
-                <button
-                  key={s.id}
-                  type="button"
-                  disabled={!clickable}
-                  onClick={() => clickable && setStep(s.id)}
-                  className={`min-h-[44px] min-w-0 flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-1 sm:gap-2.5 px-1.5 sm:px-2.5 py-2 rounded-xl border text-left transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
-                    isActive
-                      ? 'bg-blue-50 border-blue-200 text-blue-800 shadow-2xs'
-                      : isCompleted
-                        ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                        : 'bg-slate-50/70 border-slate-200 text-slate-500 hover:bg-slate-100'
-                  }`}
-                >
-                  <span
-                    className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
+      {activeTab === 'curriculum' && (
+        <>
+          {/* Top Stepper Bar */}
+          <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-3 sm:p-4 shadow-[3px_3px_0px_#0D1B3E]">
+            <div className="grid grid-cols-4 gap-1.5 sm:gap-2.5">
+              {WIZARD_STEPS.map((s) => {
+                const isActive = step === s.id;
+                const isCompleted = step > s.id;
+                const clickable = s.id === 1 || (Boolean(selectedCourseId && selectedLevel) && s.id <= 4);
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    disabled={!clickable}
+                    onClick={() => clickable && setStep(s.id)}
+                    className={`min-h-[44px] min-w-0 flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-1 sm:gap-2.5 px-1.5 sm:px-3 py-2 rounded-xl border-2 border-[#0D1B3E] text-left transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
                       isActive
-                        ? 'bg-blue-600 text-white'
+                        ? 'bg-[#FEF3C7] text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]'
                         : isCompleted
-                          ? 'bg-emerald-600 text-white'
-                          : 'bg-slate-200 text-slate-600'
+                          ? 'bg-[#D1FAE5] text-[#0D1B3E]'
+                          : 'bg-[#FEF9E7] text-[#0D1B3E]/70 hover:bg-[#FEF3C7]/60'
                     }`}
                   >
-                    {isCompleted ? <Check className="w-3.5 h-3.5" /> : s.id}
-                  </span>
-                  <span className="text-[11px] sm:text-xs font-semibold leading-tight text-center sm:text-left">
-                    <span className="sm:hidden">{s.short}</span>
-                    <span className="hidden sm:inline">{s.title}</span>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Alerts */}
-        {errorMsg && (
-          <div className="flex items-center justify-between gap-3 rounded-none sm:rounded-xl border border-x-0 sm:border-x border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
-            <div className="flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{errorMsg}</span>
+                    <span
+                      className={`w-6 h-6 rounded-full border border-[#0D1B3E] flex items-center justify-center text-xs font-black shrink-0 ${
+                        isActive
+                          ? 'bg-[#F59E0B] text-[#0D1B3E]'
+                          : isCompleted
+                            ? 'bg-[#0D1B3E] text-[#FFFDF5]'
+                            : 'bg-[#FFFDF5] text-[#0D1B3E]'
+                      }`}
+                    >
+                      {isCompleted ? <Check className="w-3.5 h-3.5" /> : s.id}
+                    </span>
+                    <span className="text-[11px] sm:text-xs font-extrabold leading-tight text-center sm:text-left">
+                      <span className="sm:hidden">{s.short}</span>
+                      <span className="hidden sm:inline">{s.title}</span>
+                    </span>
+                  </button>
+                );
+              })}
             </div>
-            <button type="button" onClick={() => setErrorMsg('')} className="p-1 hover:bg-rose-100 rounded-lg">
-              <X className="w-4 h-4" />
-            </button>
           </div>
-        )}
 
-        {savedToast && (
-          <div className="flex items-center gap-2 rounded-none sm:rounded-xl border border-x-0 sm:border-x border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
-            <CheckCircle2 className="w-4 h-4 shrink-0" />
-            <span>{savedToast}</span>
-          </div>
-        )}
-
-        {/* STEP 1: Course & Level */}
-        {step === 1 && (
-          <div className="space-y-4 sm:space-y-5">
-            <div className="bg-white rounded-none sm:rounded-2xl border border-x-0 sm:border-x border-slate-200/80 p-3 sm:p-6 shadow-xs space-y-4">
-              <div>
-                <h2 className="text-base font-bold text-slate-900">1. Select Course</h2>
-                <p className="text-xs text-slate-500 mt-0.5">Tap a course card to configure its curriculum.</p>
+          {/* Alerts */}
+          {errorMsg && (
+            <div className="flex items-center justify-between gap-3 rounded-xl border-2 border-[#0D1B3E] bg-[#FCE7F3] shadow-[2px_2px_0px_#0D1B3E] px-4 py-3 text-xs sm:text-sm font-bold text-[#0D1B3E]">
+              <div className="flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{errorMsg}</span>
               </div>
-
-              {loading ? (
-                <div className="flex items-center gap-2 text-sm text-slate-500 py-8 justify-center">
-                  <Loader2 className="w-4 h-4 animate-spin" /> Loading courses...
-                </div>
-              ) : filteredCourses.length === 0 ? (
-                <div className="text-sm text-slate-500 py-8 text-center">No published courses found.</div>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {filteredCourses.map((course) => {
-                    const selected = selectedCourseId === course.id;
-                    return (
-                      <button
-                        key={course.id}
-                        type="button"
-                        onClick={() => setSelectedCourseId(course.id)}
-                        className={`min-h-[44px] min-w-0 w-full text-left p-3.5 sm:p-4 rounded-2xl border transition-all cursor-pointer ${
-                          selected
-                            ? 'border-blue-300 bg-blue-50/70 ring-2 ring-blue-100'
-                            : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/60'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2 mb-1.5">
-                          <span className="text-xs font-bold uppercase tracking-wider text-blue-700 bg-blue-100/70 px-2 py-0.5 rounded-md">
-                            {course.code}
-                          </span>
-                          {course.language?.name && (
-                            <span className="text-[11px] font-medium text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full">
-                              {course.language.name}
-                            </span>
-                          )}
-                        </div>
-                        <div className="font-semibold text-sm text-slate-900 line-clamp-2">{course.name}</div>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
+              <button type="button" onClick={() => setErrorMsg('')} className="p-1 hover:bg-[#FFFDF5] rounded-lg cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
             </div>
+          )}
 
-            {activeCourse && (
-              <div className="bg-white rounded-none sm:rounded-2xl border border-x-0 sm:border-x border-slate-200/80 p-3 sm:p-6 shadow-xs space-y-5">
+          {savedToast && (
+            <div className="flex items-center gap-2 rounded-xl border-2 border-[#0D1B3E] bg-[#D1FAE5] shadow-[2px_2px_0px_#0D1B3E] px-4 py-3 text-xs sm:text-sm font-extrabold text-[#0D1B3E]">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>{savedToast}</span>
+            </div>
+          )}
+
+          {/* STEP 1: Course & Level */}
+          {step === 1 && (
+            <div className="space-y-4 sm:space-y-5">
+              <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-3.5 sm:p-6 shadow-[3px_3px_0px_#0D1B3E] space-y-4">
                 <div>
-                  <h2 className="text-base font-bold text-slate-900">2. Select Level &amp; Total Sessions</h2>
-                  <p className="text-xs text-slate-500 mt-0.5">Choose the proficiency level and planned session count.</p>
+                  <h2 className="text-base font-black text-[#0D1B3E]">1. Select Course</h2>
+                  <p className="text-xs font-medium text-[#0D1B3E]/75 mt-0.5">Tap a course card to configure its curriculum.</p>
                 </div>
 
-                <div className="space-y-3">
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                    {LEVEL_GROUPS.map((group) => {
-                      const isGroupExpanded = expandedGroupId === group.id;
-                      const hasSelectedLevel = group.levels.includes(selectedLevel);
+                {loading ? (
+                  <div className="flex items-center gap-2 text-sm font-bold text-[#0D1B3E]/70 py-8 justify-center">
+                    <Loader2 className="w-4 h-4 animate-spin" /> Loading courses...
+                  </div>
+                ) : filteredCourses.length === 0 ? (
+                  <div className="text-sm font-bold text-[#0D1B3E]/65 py-8 text-center">No published courses found.</div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {filteredCourses.map((course) => {
+                      const selected = selectedCourseId === course.id;
                       return (
                         <button
-                          key={group.id}
+                          key={course.id}
                           type="button"
-                          onClick={() => setExpandedGroupId(group.id)}
-                          className={`min-h-[44px] text-left px-3.5 py-3 rounded-xl border transition-all cursor-pointer flex flex-col justify-between gap-1.5 ${
-                            isGroupExpanded || hasSelectedLevel ? group.cardActive : group.cardIdle
+                          onClick={() => setSelectedCourseId(course.id)}
+                          className={`min-h-[44px] min-w-0 w-full text-left p-3.5 sm:p-4 rounded-2xl border-2 border-[#0D1B3E] transition-all cursor-pointer ${
+                            selected
+                              ? 'bg-[#FEF3C7] ring-2 ring-[#F59E0B] shadow-[3px_3px_0px_#0D1B3E]'
+                              : 'bg-[#FEF9E7] hover:bg-[#FEF3C7]/60 shadow-[2px_2px_0px_#0D1B3E]'
                           }`}
                         >
-                          <div className="flex items-center justify-between gap-2 w-full">
-                            <span className="text-xs font-bold leading-snug">{group.label}</span>
-                            {hasSelectedLevel && (
-                              <span className={`shrink-0 px-2 py-0.5 rounded-full text-[11px] font-bold ${group.badgeClass}`}>
-                                {selectedLevel}
+                          <div className="flex items-center justify-between gap-2 mb-1.5">
+                            <span className="text-[11px] font-black uppercase tracking-wider text-[#0D1B3E] bg-[#E0F2FE] border border-[#0D1B3E] px-2 py-0.5 rounded-lg">
+                              {course.code}
+                            </span>
+                            {course.language?.name && (
+                              <span className="text-[11px] font-bold text-[#0D1B3E] bg-[#FFFDF5] border border-[#0D1B3E] px-2 py-0.5 rounded-full">
+                                {course.language.name}
                               </span>
                             )}
                           </div>
-                          <span className="text-[11px] font-medium opacity-75">{group.range}</span>
+                          <div className="font-extrabold text-sm text-[#0D1B3E] line-clamp-2">{course.name}</div>
                         </button>
                       );
                     })}
                   </div>
-
-                  {(() => {
-                    const activeGroup = LEVEL_GROUPS.find((g) => g.id === expandedGroupId) || LEVEL_GROUPS[0];
-                    const visibleLevels = activeGroup.levels.filter((lvl) => courseLevels.includes(lvl));
-                    return (
-                      <div className="flex flex-wrap gap-2 pt-1">
-                        {visibleLevels.map((lvl) => {
-                          const active = selectedLevel === lvl;
-                          return (
-                            <button
-                              key={lvl}
-                              type="button"
-                              onClick={() => setSelectedLevel(lvl)}
-                              className={`min-h-[44px] min-w-0 px-4 py-2 rounded-xl border text-sm font-bold transition-all cursor-pointer ${
-                                active
-                                  ? activeGroup.pillActive
-                                  : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-                              }`}
-                            >
-                              {lvl}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    );
-                  })()}
-                </div>
-
-                <div className="w-full sm:max-w-xs">
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Total Planned Sessions
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={100}
-                    value={manualSessionTarget || activeCourse.totalSessions || 1}
-                    onChange={(e) => {
-                      const val = Math.max(1, Number(e.target.value) || 1);
-                      setManualSessionTarget(val);
-                      if (selectedCourseId && selectedLevel) {
-                        try {
-                          localStorage.setItem(`isml_session_target_${selectedCourseId}_${selectedLevel}`, String(val));
-                        } catch {
-                          // ignore
-                        }
-                      }
-                    }}
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  />
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* STEP 2: Syllabus */}
-        {step === 2 && (
-          <div className="space-y-4 sm:space-y-5">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="bg-white rounded-none sm:rounded-2xl border border-x-0 sm:border-x border-slate-200/80 p-3 sm:p-6 shadow-xs space-y-4">
-                <div>
-                  <h2 className="text-base font-bold text-slate-900">Master Syllabus</h2>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Upload the official syllabus PDF for {activeCourse?.code} ({selectedLevel}).
-                  </p>
-                </div>
-
-                <label className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/60 hover:bg-blue-50/40 hover:border-blue-300 p-6 cursor-pointer transition-colors">
-                  <input
-                    type="file"
-                    accept=".pdf"
-                    className="hidden"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (f) handleSyllabusPdfUpload(f);
-                    }}
-                  />
-                  {syllabusUploading ? (
-                    <Loader2 className="w-7 h-7 text-blue-600 animate-spin mb-2" />
-                  ) : (
-                    <Upload className="w-7 h-7 text-blue-600 mb-2" />
-                  )}
-                  <span className="text-sm font-semibold text-slate-800">
-                    {syllabusUploading ? 'Uploading Syllabus PDF...' : 'Click to upload Syllabus PDF'}
-                  </span>
-                  <span className="text-xs text-slate-500 mt-0.5">PDF up to 25MB</span>
-                </label>
-
-                {syllabusPdfUrl && renderSmartFilePreview(syllabusPdfUrl, syllabusPdfName || 'Syllabus.pdf', () => {
-                  setSyllabusPdfUrl('');
-                  setSyllabusPdfName('');
-                })}
-              </div>
-
-              <div className="bg-white rounded-none sm:rounded-2xl border border-x-0 sm:border-x border-slate-200/80 p-3 sm:p-6 shadow-xs space-y-4">
-                <div>
-                  <h2 className="text-base font-bold text-slate-900">Master Session Planner (80-Session Overview — PDF / XLSX)</h2>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Upload the master session planner for {activeCourse?.code} ({selectedLevel}).
-                  </p>
-                </div>
-
-                <label className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/60 hover:bg-blue-50/40 hover:border-blue-300 p-6 cursor-pointer transition-colors">
-                  <input
-                    type="file"
-                    accept=".pdf,.xlsx,.xls"
-                    className="hidden"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (f) handleMasterPlannerUpload(f);
-                    }}
-                  />
-                  {masterPlannerUploading ? (
-                    <Loader2 className="w-7 h-7 text-blue-600 animate-spin mb-2" />
-                  ) : (
-                    <Upload className="w-7 h-7 text-blue-600 mb-2" />
-                  )}
-                  <span className="text-sm font-semibold text-slate-800">
-                    {masterPlannerUploading ? 'Uploading Master Session Planner...' : 'Click to upload Master Session Planner'}
-                  </span>
-                  <span className="text-xs text-slate-500 mt-0.5">PDF or XLSX up to 25MB</span>
-                </label>
-
-                {masterPlannerUrl && renderSmartFilePreview(masterPlannerUrl, masterPlannerName || 'Master Session Planner', () => {
-                  setMasterPlannerUrl('');
-                  setMasterPlannerName('');
-                })}
-              </div>
-            </div>
-
-          </div>
-        )}
-
-        {/* STEP 3: Session Planner and LSRW */}
-        {step === 3 && (
-          <div className="space-y-4 sm:space-y-5">
-            {/* Mode Toggle */}
-            <div className="bg-white rounded-none sm:rounded-2xl border border-x-0 sm:border-x border-slate-200/80 p-2 flex sm:inline-flex gap-1.5 shadow-xs w-full sm:w-auto">
-              <button
-                type="button"
-                onClick={() => setSessionMode('SINGLE')}
-                className={`min-h-[44px] min-w-0 flex-1 sm:flex-none px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
-                  sessionMode === 'SINGLE'
-                    ? 'bg-blue-50 text-blue-800 border border-blue-200'
-                    : 'text-slate-600 hover:bg-slate-50'
-                }`}
-              >
-                Single Session Upload
-              </button>
-              <button
-                type="button"
-                onClick={() => setSessionMode('BULK_ZIP')}
-                className={`min-h-[44px] min-w-0 flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
-                  sessionMode === 'BULK_ZIP'
-                    ? 'bg-violet-50 text-violet-800 border border-violet-200'
-                    : 'text-slate-600 hover:bg-slate-50'
-                }`}
-              >
-                <FolderArchive className="w-4 h-4" /> Bulk ZIP Import
-              </button>
-            </div>
-
-            {sessionMode === 'BULK_ZIP' ? (
-              <div className="bg-white rounded-none sm:rounded-2xl border border-x-0 sm:border-x border-slate-200/80 p-3 sm:p-6 shadow-xs space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                  <div>
-                    <h2 className="text-base font-bold text-slate-900">Bulk ZIP Import with Auto-TTS</h2>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      Upload a ZIP with <code className="bg-slate-100 px-1 rounded">Session_01/</code> folders.{' '}
-                      <code className="bg-slate-100 px-1 rounded">listening.txt</code> auto-converts to MP3.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleDownloadSampleZip}
-                    className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-700 cursor-pointer self-start"
-                  >
-                    <Download className="w-4 h-4" /> Download Sample Template (.zip)
-                  </button>
-                </div>
-
-                <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3 text-xs text-slate-700 space-y-1.5">
-                  <div className="font-bold text-slate-800">Strict Naming Convention</div>
-                  <div>
-                    <span className="font-semibold">Folders:</span>{' '}
-                    <code className="bg-white border border-slate-200 px-1.5 py-0.5 rounded">S01/</code>,{' '}
-                    <code className="bg-white border border-slate-200 px-1.5 py-0.5 rounded">S02/</code>, ...{' '}
-                    <code className="bg-white border border-slate-200 px-1.5 py-0.5 rounded">S80/</code>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1">
-                    <span className="font-semibold">Files:</span>
-                    <code className="bg-white border border-slate-200 px-1.5 py-0.5 rounded">S01_student_resource.pdf</code>
-                    <code className="bg-white border border-slate-200 px-1.5 py-0.5 rounded">S01_listening.mp3</code>
-                    <span className="text-slate-500">(or</span>
-                    <code className="bg-white border border-slate-200 px-1.5 py-0.5 rounded">S01_listening.txt</code>
-                    <span className="text-slate-500">)</span>
-                    <code className="bg-white border border-slate-200 px-1.5 py-0.5 rounded">S01_speaking.pdf</code>
-                    <code className="bg-white border border-slate-200 px-1.5 py-0.5 rounded">S01_reading.pdf</code>
-                    <code className="bg-white border border-slate-200 px-1.5 py-0.5 rounded">S01_writing.pdf</code>
-                    <code className="bg-white border border-slate-200 px-1.5 py-0.5 rounded">S01_listening_questions.csv</code>
-                    <code className="bg-white border border-slate-200 px-1.5 py-0.5 rounded">S01_speaking_questions.csv</code>
-                    <code className="bg-white border border-slate-200 px-1.5 py-0.5 rounded">S01_reading_questions.csv</code>
-                    <code className="bg-white border border-slate-200 px-1.5 py-0.5 rounded">S01_writing_questions.csv</code>
-                    <span className="text-slate-500">(Excel/Google Sheets; or</span>
-                    <code className="bg-white border border-slate-200 px-1.5 py-0.5 rounded">S01_lsrw_questions.csv</code>
-                    <span className="text-slate-500">, plus optional</span>
-                    <code className="bg-white border border-slate-200 px-1.5 py-0.5 rounded">S01_tutor_deck.pptx</code>
-                    <span className="text-slate-500">)</span>
-                  </div>
-                </div>
-
-                <label className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-violet-300 bg-violet-50/30 hover:bg-violet-50/60 p-6 cursor-pointer transition-colors">
-                  <input
-                    type="file"
-                    accept=".zip"
-                    className="hidden"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (f) handleBulkZipFile(f);
-                    }}
-                  />
-                  {bulkZipParsing ? (
-                    <Loader2 className="w-7 h-7 text-violet-600 animate-spin mb-2" />
-                  ) : (
-                    <FolderArchive className="w-7 h-7 text-violet-600 mb-2" />
-                  )}
-                  <span className="text-sm font-semibold text-slate-800">
-                    {bulkZipFileName || 'Click to select Curriculum .zip'}
-                  </span>
-                </label>
-
-                {bulkZipError && (
-                  <div className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-xl p-3">
-                    {bulkZipError}
-                  </div>
                 )}
+              </div>
 
-                {unmatchedZipFiles.length > 0 && (
-                  <div className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-1.5">
-                    <div className="font-bold">
-                      Skipped {unmatchedZipFiles.length} unmatched file{unmatchedZipFiles.length === 1 ? '' : 's'} (check folder/file naming):
-                    </div>
-                    <ul className="list-disc list-inside max-h-32 overflow-y-auto space-y-0.5 font-mono text-[11px]">
-                      {unmatchedZipFiles.map((f) => (
-                        <li key={f}>{f}</li>
-                      ))}
-                    </ul>
+              {activeCourse && (
+                <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-3.5 sm:p-6 shadow-[3px_3px_0px_#0D1B3E] space-y-5">
+                  <div>
+                    <h2 className="text-base font-black text-[#0D1B3E]">2. Select Level &amp; Total Sessions</h2>
+                    <p className="text-xs font-medium text-[#0D1B3E]/75 mt-0.5">Choose the proficiency level and planned session count.</p>
                   </div>
-                )}
 
-                {bulkZipSessions.length > 0 && (
                   <div className="space-y-3">
-                    <div className="text-xs font-bold text-slate-700">
-                      Preview Checklist ({bulkZipSessions.length} sessions detected)
-                    </div>
-                    <div className="max-h-60 overflow-y-auto space-y-2 pr-1">
-                      {bulkZipSessions.map((s) => (
-                        <div
-                          key={s.sessionNumber}
-                          className="min-h-[44px] min-w-0 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2 text-xs"
-                        >
-                          <span className="font-bold text-slate-800 shrink-0">Session {s.sessionNumber}</span>
-                          <div className="flex flex-wrap gap-1.5 min-w-0">
-                            {(Object.entries(s.slots) as Array<[ZipSlotKey, ZipSlotFile[]]>).map(([slot, files]) => {
-                              if (!files || files.length === 0) return null;
-                              const shortLabel: Record<ZipSlotKey, string> = {
-                                listening: 'L',
-                                speaking: 'S',
-                                reading: 'R',
-                                writing: 'W',
-                                student_resource: 'Student',
-                                tutor_deck: 'Tutor',
-                              };
-                              return (
-                                <span
-                                  key={slot}
-                                  title={files.map((f) => f.fileName).join(', ')}
-                                  className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-700 font-semibold"
-                                >
-                                  {shortLabel[slot]}×{files.length}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      {LEVEL_GROUPS.map((group) => {
+                        const isGroupExpanded = expandedGroupId === group.id;
+                        const hasSelectedLevel = group.levels.includes(selectedLevel);
+                        return (
+                          <button
+                            key={group.id}
+                            type="button"
+                            onClick={() => setExpandedGroupId(group.id)}
+                            className={`min-h-[44px] text-left px-3.5 py-3 rounded-xl transition-all cursor-pointer flex flex-col justify-between gap-1.5 ${
+                              isGroupExpanded || hasSelectedLevel ? group.cardActive : group.cardIdle
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2 w-full">
+                              <span className="text-xs font-extrabold leading-snug">{group.label}</span>
+                              {hasSelectedLevel && (
+                                <span className={`shrink-0 px-2 py-0.5 rounded-full text-[11px] font-black ${group.badgeClass}`}>
+                                  {selectedLevel}
                                 </span>
-                              );
-                            })}
-                            {(() => {
-                              const totalQs = itemTotalQuestions(s.questionsBySkill);
-                              if (totalQs === 0) return null;
-                              return (
-                                <span className="px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-amber-800 font-semibold">
-                                  {totalQs} Qs
-                                </span>
-                              );
-                            })()}
-                          </div>
-                        </div>
-                      ))}
+                              )}
+                            </div>
+                            <span className="text-[11px] font-bold opacity-80">{group.range}</span>
+                          </button>
+                        );
+                      })}
                     </div>
 
-                    <button
-                      type="button"
-                      disabled={bulkImporting}
-                      onClick={handleConfirmBulkZipImport}
-                      className="min-h-[44px] w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold cursor-pointer disabled:opacity-50"
-                    >
-                      {bulkImporting ? (
-                        <>
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                          Importing {bulkImportProgress?.current}/{bulkImportProgress?.total}...
-                        </>
-                      ) : (
-                        <>
-                          <CheckCircle2 className="w-4 h-4" /> Confirm &amp; Import with Auto-TTS
-                        </>
-                      )}
-                    </button>
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div className="space-y-4 sm:space-y-5">
-                {/* Session Pill Selector */}
-                <div className="bg-white rounded-none sm:rounded-2xl border border-x-0 sm:border-x border-slate-200/80 p-3 sm:p-4 shadow-xs space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                      Select Session {loadingSessions && '(Loading...)'}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const next = (sessionNumbers[sessionNumbers.length - 1] || 0) + 1;
-                        setExtraSessionNumbers((prev) => [...prev, next]);
-                        setActiveSessionNumber(next);
-                      }}
-                      className="min-h-[44px] shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 border border-blue-200 text-xs font-semibold hover:bg-blue-100 cursor-pointer"
-                    >
-                      <Plus className="w-3.5 h-3.5" /> Add Session
-                    </button>
-                  </div>
-
-                  <div className="flex flex-wrap gap-2">
-                    {sessionNumbers.map((num) => {
-                      const active = activeSessionNumber === num;
-                      const hasSaved = levelSessions.some((s) => s.sessionNumber === num);
+                    {(() => {
+                      const activeGroup = LEVEL_GROUPS.find((g) => g.id === expandedGroupId) || LEVEL_GROUPS[0];
+                      const visibleLevels = activeGroup.levels.filter((lvl) => courseLevels.includes(lvl));
                       return (
-                        <button
-                          key={num}
-                          type="button"
-                          onClick={() => setActiveSessionNumber(num)}
-                          className={`min-h-[44px] min-w-0 px-3 py-1.5 rounded-xl border text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-                            active
-                              ? 'bg-blue-600 border-blue-600 text-white'
-                              : hasSaved
-                                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-                          }`}
-                        >
-                          <span>S{num}</span>
-                          {hasSaved && !active && <Check className="w-3 h-3" />}
-                        </button>
+                        <div className="flex flex-wrap gap-2 pt-1">
+                          {visibleLevels.map((lvl) => {
+                            const active = selectedLevel === lvl;
+                            return (
+                              <button
+                                key={lvl}
+                                type="button"
+                                onClick={() => setSelectedLevel(lvl)}
+                                className={`min-h-[38px] min-w-0 px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
+                                  active
+                                    ? activeGroup.pillActive
+                                    : 'bg-[#FEF9E7] border-2 border-[#0D1B3E] text-[#0D1B3E] hover:bg-[#FEF3C7]'
+                                }`}
+                              >
+                                {lvl}
+                              </button>
+                            );
+                          })}
+                        </div>
                       );
-                    })}
+                    })()}
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Session Title</label>
+                  <div className="w-full sm:max-w-xs">
+                    <label className="block text-xs font-extrabold text-[#0D1B3E] mb-1.5">
+                      Total Planned Sessions
+                    </label>
                     <input
-                      type="text"
-                      value={sessionTitle}
-                      onChange={(e) => setSessionTitle(e.target.value)}
-                      placeholder={`Session ${activeSessionNumber} Title`}
-                      className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      type="number"
+                      min={1}
+                      max={100}
+                      value={manualSessionTarget || activeCourse.totalSessions || 1}
+                      onChange={(e) => {
+                        const val = Math.max(1, Number(e.target.value) || 1);
+                        setManualSessionTarget(val);
+                        if (selectedCourseId && selectedLevel) {
+                          try {
+                            localStorage.setItem(`isml_session_target_${selectedCourseId}_${selectedLevel}`, String(val));
+                          } catch {
+                            // ignore
+                          }
+                        }
+                      }}
+                      className="w-full rounded-xl border-2 border-[#0D1B3E] bg-[#FEF9E7] px-3.5 py-2 text-sm font-extrabold text-[#0D1B3E] focus:outline-none focus:ring-2 focus:ring-[#F59E0B]"
                     />
                   </div>
                 </div>
+              )}
+            </div>
+          )}
 
-                {/* Session Resource PDF/PPTX (Student & Tutor) */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {/* Student Resource */}
-                  <div className="bg-white rounded-none sm:rounded-2xl border border-x-0 sm:border-x border-slate-200/80 p-3 sm:p-4 shadow-xs space-y-3 min-w-0">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <h3 className="text-sm font-bold text-slate-900">Student Resource (PDF/PPTX)</h3>
-                        <p className="text-xs text-slate-500">Handout or workbook for students</p>
-                      </div>
-                      <BookOpen className="w-4 h-4 text-blue-600" />
-                    </div>
-                    <label className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 hover:bg-blue-50/40 p-3 cursor-pointer text-xs font-semibold text-slate-700">
-                      <input
-                        type="file"
-                        accept=".pdf,.ppt,.pptx,.doc,.docx"
-                        className="hidden"
-                        onChange={(e) => {
-                          const f = e.target.files?.[0];
-                          if (f) handleSessionResourceUpload('STUDENT', f);
-                        }}
-                      />
-                      {studentResUploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
-                      {studentResUploading ? 'Uploading...' : 'Upload Student PDF/PPTX'}
-                    </label>
-                    {studentResourceBlock?.fileUrl &&
-                      renderSmartFilePreview(studentResourceBlock.fileUrl, studentResourceBlock.fileName, () =>
-                        setBlocks((prev) => prev.filter((b) => b.localKey !== studentResourceBlock.localKey))
-                      )}
+          {/* STEP 2: Syllabus */}
+          {step === 2 && (
+            <div className="space-y-4 sm:space-y-5">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-3.5 sm:p-6 shadow-[3px_3px_0px_#0D1B3E] space-y-4">
+                  <div>
+                    <h2 className="text-base font-black text-[#0D1B3E]">Master Syllabus</h2>
+                    <p className="text-xs font-medium text-[#0D1B3E]/75 mt-0.5">
+                      Upload the official syllabus PDF for {activeCourse?.code} ({selectedLevel}).
+                    </p>
                   </div>
 
-                  {/* Tutor Deck */}
-                  <div className="bg-white rounded-none sm:rounded-2xl border border-x-0 sm:border-x border-slate-200/80 p-3 sm:p-4 shadow-xs space-y-3 min-w-0">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <h3 className="text-sm font-bold text-slate-900">Tutor Deck (PDF/PPTX)</h3>
-                        <p className="text-xs text-slate-500">Lesson slides or teaching guide</p>
-                      </div>
-                      <Layers className="w-4 h-4 text-indigo-600" />
-                    </div>
-                    <label className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 hover:bg-indigo-50/40 p-3 cursor-pointer text-xs font-semibold text-slate-700">
-                      <input
-                        type="file"
-                        accept=".pdf,.ppt,.pptx,.doc,.docx"
-                        className="hidden"
-                        onChange={(e) => {
-                          const f = e.target.files?.[0];
-                          if (f) handleSessionResourceUpload('TUTOR', f);
-                        }}
-                      />
-                      {tutorResUploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
-                      {tutorResUploading ? 'Uploading...' : 'Upload Tutor PDF/PPTX'}
-                    </label>
-                    {tutorResourceBlock?.fileUrl &&
-                      renderSmartFilePreview(tutorResourceBlock.fileUrl, tutorResourceBlock.fileName, () =>
-                        setBlocks((prev) => prev.filter((b) => b.localKey !== tutorResourceBlock.localKey))
-                      )}
-                  </div>
+                  <label className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#0D1B3E] bg-[#FEF9E7] hover:bg-[#FEF3C7] p-6 cursor-pointer transition-colors">
+                    <input
+                      type="file"
+                      accept=".pdf"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) handleSyllabusPdfUpload(f);
+                      }}
+                    />
+                    {syllabusUploading ? (
+                      <Loader2 className="w-7 h-7 text-[#0D1B3E] animate-spin mb-2" />
+                    ) : (
+                      <Upload className="w-7 h-7 text-[#0D1B3E] mb-2" />
+                    )}
+                    <span className="text-sm font-extrabold text-[#0D1B3E]">
+                      {syllabusUploading ? 'Uploading Syllabus PDF...' : 'Click to upload Syllabus PDF'}
+                    </span>
+                    <span className="text-xs font-semibold text-[#0D1B3E]/70 mt-0.5">PDF up to 25MB</span>
+                  </label>
+
+                  {syllabusPdfUrl && renderSmartFilePreview(syllabusPdfUrl, syllabusPdfName || 'Syllabus.pdf', () => {
+                    setSyllabusPdfUrl('');
+                    setSyllabusPdfName('');
+                  })}
                 </div>
 
-                {/* 4 LSRW Cards */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {LSRW_KINDS.map((skill) => {
-                    const meta = LSRW_META[skill];
-                    const Icon = meta.icon;
-                    const drafts = lsrwDrafts[skill].length > 0 ? lsrwDrafts[skill] : [emptyLsrwDraft()];
+                <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-3.5 sm:p-6 shadow-[3px_3px_0px_#0D1B3E] space-y-4">
+                  <div>
+                    <h2 className="text-base font-black text-[#0D1B3E]">Master Session Planner (80-Session Overview — PDF / XLSX)</h2>
+                    <p className="text-xs font-medium text-[#0D1B3E]/75 mt-0.5">
+                      Upload the master session planner for {activeCourse?.code} ({selectedLevel}).
+                    </p>
+                  </div>
 
-                    return (
-                      <div key={skill} className={`rounded-none sm:rounded-2xl border border-x-0 sm:border-x p-3 sm:p-4 space-y-3 min-w-0 ${meta.cardClass}`}>
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <span className={`p-2 rounded-xl ${meta.badgeClass}`}>
-                              <Icon className="w-4 h-4" />
-                            </span>
-                            <div>
-                              <h3 className={`text-sm font-bold ${meta.accentText}`}>{meta.label}</h3>
-                              <p className="text-[11px] text-slate-500">{meta.subtitle}</p>
+                  <label className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#0D1B3E] bg-[#FEF9E7] hover:bg-[#FEF3C7] p-6 cursor-pointer transition-colors">
+                    <input
+                      type="file"
+                      accept=".pdf,.xlsx,.xls"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) handleMasterPlannerUpload(f);
+                      }}
+                    />
+                    {masterPlannerUploading ? (
+                      <Loader2 className="w-7 h-7 text-[#0D1B3E] animate-spin mb-2" />
+                    ) : (
+                      <Upload className="w-7 h-7 text-[#0D1B3E] mb-2" />
+                    )}
+                    <span className="text-sm font-extrabold text-[#0D1B3E]">
+                      {masterPlannerUploading ? 'Uploading Master Session Planner...' : 'Click to upload Master Session Planner'}
+                    </span>
+                    <span className="text-xs font-semibold text-[#0D1B3E]/70 mt-0.5">PDF or XLSX up to 25MB</span>
+                  </label>
+
+                  {masterPlannerUrl && renderSmartFilePreview(masterPlannerUrl, masterPlannerName || 'Master Session Planner', () => {
+                    setMasterPlannerUrl('');
+                    setMasterPlannerName('');
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* STEP 3: Session Planner and LSRW */}
+          {step === 3 && (
+            <div className="space-y-4 sm:space-y-5">
+              {/* Mode Toggle */}
+              <div className="bg-[#FEF9E7] rounded-2xl border-2 border-[#0D1B3E] p-1.5 flex sm:inline-flex gap-1.5 shadow-[2px_2px_0px_#0D1B3E] w-full sm:w-auto">
+                <button
+                  type="button"
+                  onClick={() => setSessionMode('SINGLE')}
+                  className={`min-h-[38px] min-w-0 flex-1 sm:flex-none px-3 sm:px-4 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer border-2 ${
+                    sessionMode === 'SINGLE'
+                      ? 'bg-[#0D1B3E] text-[#FFFDF5] border-[#0D1B3E] shadow-[2px_2px_0px_#F59E0B]'
+                      : 'bg-[#FFFDF5] text-[#0D1B3E] border-transparent hover:bg-[#FEF3C7]'
+                  }`}
+                >
+                  Single Session Upload
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSessionMode('BULK_ZIP')}
+                  className={`min-h-[38px] min-w-0 flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer border-2 ${
+                    sessionMode === 'BULK_ZIP'
+                      ? 'bg-[#0D1B3E] text-[#FFFDF5] border-[#0D1B3E] shadow-[2px_2px_0px_#F59E0B]'
+                      : 'bg-[#FFFDF5] text-[#0D1B3E] border-transparent hover:bg-[#FEF3C7]'
+                  }`}
+                >
+                  <FolderArchive className="w-4 h-4" /> Bulk ZIP Import
+                </button>
+              </div>
+
+              {sessionMode === 'BULK_ZIP' ? (
+                <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-3.5 sm:p-6 shadow-[3px_3px_0px_#0D1B3E] space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div>
+                      <h2 className="text-base font-black text-[#0D1B3E]">Bulk ZIP Import with Auto-TTS</h2>
+                      <p className="text-xs font-medium text-[#0D1B3E]/75 mt-0.5">
+                        Upload a ZIP with <code className="bg-[#FEF3C7] border border-[#0D1B3E]/30 px-1 rounded">Session_01/</code> folders.{' '}
+                        <code className="bg-[#FEF3C7] border border-[#0D1B3E]/30 px-1 rounded">listening.txt</code> auto-converts to MP3.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleDownloadSampleZip}
+                      className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border-2 border-[#0D1B3E] bg-[#FEF9E7] hover:bg-[#FEF3C7] shadow-[2px_2px_0px_#0D1B3E] text-xs font-extrabold text-[#0D1B3E] cursor-pointer self-start"
+                    >
+                      <Download className="w-4 h-4" /> Download Sample Template (.zip)
+                    </button>
+                  </div>
+
+                  <div className="rounded-xl border-2 border-[#0D1B3E] bg-[#FEF9E7] p-3 text-xs text-[#0D1B3E] space-y-1.5">
+                    <div className="font-black text-[#0D1B3E]">Strict Naming Convention</div>
+                    <div>
+                      <span className="font-extrabold">Folders:</span>{' '}
+                      <code className="bg-[#FFFDF5] border border-[#0D1B3E]/40 px-1.5 py-0.5 rounded">S01/</code>,{' '}
+                      <code className="bg-[#FFFDF5] border border-[#0D1B3E]/40 px-1.5 py-0.5 rounded">S02/</code>, ...{' '}
+                      <code className="bg-[#FFFDF5] border border-[#0D1B3E]/40 px-1.5 py-0.5 rounded">S80/</code>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1">
+                      <span className="font-extrabold">Files:</span>
+                      <code className="bg-[#FFFDF5] border border-[#0D1B3E]/40 px-1.5 py-0.5 rounded">S01_student_resource.pdf</code>
+                      <code className="bg-[#FFFDF5] border border-[#0D1B3E]/40 px-1.5 py-0.5 rounded">S01_listening.mp3</code>
+                      <span className="text-[#0D1B3E]/70">(or</span>
+                      <code className="bg-[#FFFDF5] border border-[#0D1B3E]/40 px-1.5 py-0.5 rounded">S01_listening.txt</code>
+                      <span className="text-[#0D1B3E]/70">)</span>
+                      <code className="bg-[#FFFDF5] border border-[#0D1B3E]/40 px-1.5 py-0.5 rounded">S01_speaking.pdf</code>
+                      <code className="bg-[#FFFDF5] border border-[#0D1B3E]/40 px-1.5 py-0.5 rounded">S01_reading.pdf</code>
+                      <code className="bg-[#FFFDF5] border border-[#0D1B3E]/40 px-1.5 py-0.5 rounded">S01_writing.pdf</code>
+                      <code className="bg-[#FFFDF5] border border-[#0D1B3E]/40 px-1.5 py-0.5 rounded">S01_listening_questions.csv</code>
+                      <code className="bg-[#FFFDF5] border border-[#0D1B3E]/40 px-1.5 py-0.5 rounded">S01_speaking_questions.csv</code>
+                      <code className="bg-[#FFFDF5] border border-[#0D1B3E]/40 px-1.5 py-0.5 rounded">S01_reading_questions.csv</code>
+                      <code className="bg-[#FFFDF5] border border-[#0D1B3E]/40 px-1.5 py-0.5 rounded">S01_writing_questions.csv</code>
+                      <span className="text-[#0D1B3E]/70">(Excel/Google Sheets; or</span>
+                      <code className="bg-[#FFFDF5] border border-[#0D1B3E]/40 px-1.5 py-0.5 rounded">S01_lsrw_questions.csv</code>
+                      <span className="text-[#0D1B3E]/70">, plus optional</span>
+                      <code className="bg-[#FFFDF5] border border-[#0D1B3E]/40 px-1.5 py-0.5 rounded">S01_tutor_deck.pptx</code>
+                      <span className="text-[#0D1B3E]/70">)</span>
+                    </div>
+                  </div>
+
+                  <label className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#0D1B3E] bg-[#EDE9FE]/60 hover:bg-[#EDE9FE] p-6 cursor-pointer transition-colors">
+                    <input
+                      type="file"
+                      accept=".zip"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) handleBulkZipFile(f);
+                      }}
+                    />
+                    {bulkZipParsing ? (
+                      <Loader2 className="w-7 h-7 text-[#0D1B3E] animate-spin mb-2" />
+                    ) : (
+                      <FolderArchive className="w-7 h-7 text-[#0D1B3E] mb-2" />
+                    )}
+                    <span className="text-sm font-extrabold text-[#0D1B3E]">
+                      {bulkZipFileName || 'Click to select Curriculum .zip'}
+                    </span>
+                  </label>
+
+                  {bulkZipError && (
+                    <div className="text-xs font-bold text-[#0D1B3E] bg-[#FCE7F3] border-2 border-[#0D1B3E] rounded-xl p-3">
+                      {bulkZipError}
+                    </div>
+                  )}
+
+                  {unmatchedZipFiles.length > 0 && (
+                    <div className="text-xs text-[#0D1B3E] bg-[#FEF3C7] border-2 border-[#0D1B3E] rounded-xl p-3 space-y-1.5">
+                      <div className="font-black">
+                        Skipped {unmatchedZipFiles.length} unmatched file{unmatchedZipFiles.length === 1 ? '' : 's'} (check folder/file naming):
+                      </div>
+                      <ul className="list-disc list-inside max-h-32 overflow-y-auto space-y-0.5 font-mono text-[11px]">
+                        {unmatchedZipFiles.map((f) => (
+                          <li key={f}>{f}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {bulkZipSessions.length > 0 && (
+                    <div className="space-y-3">
+                      <div className="text-xs font-black text-[#0D1B3E]">
+                        Preview Checklist ({bulkZipSessions.length} sessions detected)
+                      </div>
+                      <div className="max-h-60 overflow-y-auto space-y-2 pr-1">
+                        {bulkZipSessions.map((s) => (
+                          <div
+                            key={s.sessionNumber}
+                            className="min-h-[42px] min-w-0 flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-[#0D1B3E] bg-[#FEF9E7] px-3 py-2 text-xs"
+                          >
+                            <span className="font-black text-[#0D1B3E] shrink-0">Session {s.sessionNumber}</span>
+                            <div className="flex flex-wrap gap-1.5 min-w-0">
+                              {(Object.entries(s.slots) as Array<[ZipSlotKey, ZipSlotFile[]]>).map(([slot, files]) => {
+                                if (!files || files.length === 0) return null;
+                                const shortLabel: Record<ZipSlotKey, string> = {
+                                  listening: 'L',
+                                  speaking: 'S',
+                                  reading: 'R',
+                                  writing: 'W',
+                                  student_resource: 'Student',
+                                  tutor_deck: 'Tutor',
+                                };
+                                return (
+                                  <span
+                                    key={slot}
+                                    title={files.map((f) => f.fileName).join(', ')}
+                                    className="px-2 py-0.5 rounded-md bg-[#FFFDF5] border border-[#0D1B3E] text-[#0D1B3E] font-bold"
+                                  >
+                                    {shortLabel[slot]}×{files.length}
+                                  </span>
+                                );
+                              })}
+                              {(() => {
+                                const totalQs = itemTotalQuestions(s.questionsBySkill);
+                                if (totalQs === 0) return null;
+                                return (
+                                  <span className="px-2 py-0.5 rounded-md bg-[#FEF3C7] border border-[#0D1B3E] text-[#0D1B3E] font-extrabold">
+                                    {totalQs} Qs
+                                  </span>
+                                );
+                              })()}
                             </div>
                           </div>
+                        ))}
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={bulkImporting}
+                        onClick={handleConfirmBulkZipImport}
+                        className="min-h-[40px] w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] text-xs sm:text-sm font-extrabold cursor-pointer disabled:opacity-50"
+                      >
+                        {bulkImporting ? (
+                          <>
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                            Importing {bulkImportProgress?.current}/{bulkImportProgress?.total}...
+                          </>
+                        ) : (
+                          <>
+                            <CheckCircle2 className="w-4 h-4" /> Confirm &amp; Import with Auto-TTS
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="space-y-4 sm:space-y-5">
+                  {/* Session Pill Selector */}
+                  <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-3.5 sm:p-4 shadow-[3px_3px_0px_#0D1B3E] space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-black uppercase tracking-wider text-[#0D1B3E]/75">
+                        Select Session {loadingSessions && '(Loading...)'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = (sessionNumbers[sessionNumbers.length - 1] || 0) + 1;
+                          setExtraSessionNumbers((prev) => [...prev, next]);
+                          setActiveSessionNumber(next);
+                        }}
+                        className="min-h-[36px] shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#FEF3C7] hover:bg-[#F59E0B] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] text-xs font-extrabold cursor-pointer transition-colors"
+                      >
+                        <Plus className="w-3.5 h-3.5" /> Add Session
+                      </button>
+                    </div>
+
+                    <div className="flex flex-wrap gap-2">
+                      {sessionNumbers.map((num) => {
+                        const active = activeSessionNumber === num;
+                        const hasSaved = levelSessions.some((s) => s.sessionNumber === num);
+                        return (
                           <button
+                            key={num}
                             type="button"
-                            onClick={() =>
-                              setLsrwDrafts((prev) => ({
-                                ...prev,
-                                [skill]: [...prev[skill], emptyLsrwDraft()],
-                              }))
-                            }
-                            className="min-h-[36px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/90 hover:bg-white border border-slate-200 text-xs font-semibold text-slate-700 cursor-pointer shrink-0"
+                            onClick={() => setActiveSessionNumber(num)}
+                            className={`min-h-[38px] min-w-0 px-3 py-1.5 rounded-xl border-2 border-[#0D1B3E] text-xs font-extrabold transition-all cursor-pointer flex items-center gap-1.5 ${
+                              active
+                                ? 'bg-[#0D1B3E] text-[#FFFDF5] shadow-[2px_2px_0px_#F59E0B]'
+                                : hasSaved
+                                  ? 'bg-[#D1FAE5] text-[#0D1B3E]'
+                                  : 'bg-[#FEF9E7] text-[#0D1B3E] hover:bg-[#FEF3C7]'
+                            }`}
                           >
-                            <Plus className="w-3.5 h-3.5" /> Add {meta.label}
+                            <span>S{num}</span>
+                            {hasSaved && !active && <Check className="w-3 h-3" />}
                           </button>
+                        );
+                      })}
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-extrabold text-[#0D1B3E] mb-1">Session Title</label>
+                      <input
+                        type="text"
+                        value={sessionTitle}
+                        onChange={(e) => setSessionTitle(e.target.value)}
+                        placeholder={`Session ${activeSessionNumber} Title`}
+                        className="w-full rounded-xl border-2 border-[#0D1B3E] bg-[#FEF9E7] px-3.5 py-2 text-sm font-semibold text-[#0D1B3E] placeholder:text-[#0D1B3E]/45 focus:outline-none focus:ring-2 focus:ring-[#F59E0B]"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Session Resource PDF/PPTX (Student & Tutor) */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {/* Student Resource */}
+                    <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-3.5 sm:p-4 shadow-[3px_3px_0px_#0D1B3E] space-y-3 min-w-0">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <h3 className="text-sm font-black text-[#0D1B3E]">Student Resource (PDF/PPTX)</h3>
+                          <p className="text-xs font-medium text-[#0D1B3E]/70">Handout or workbook for students</p>
                         </div>
+                        <div className="w-8 h-8 rounded-lg bg-[#E0F2FE] border border-[#0D1B3E] flex items-center justify-center shrink-0">
+                          <BookOpen className="w-4 h-4 text-[#0D1B3E]" />
+                        </div>
+                      </div>
+                      <label className="flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#0D1B3E] bg-[#FEF9E7] hover:bg-[#FEF3C7] p-3 cursor-pointer text-xs font-extrabold text-[#0D1B3E]">
+                        <input
+                          type="file"
+                          accept=".pdf,.ppt,.pptx,.doc,.docx"
+                          className="hidden"
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            if (f) handleSessionResourceUpload('STUDENT', f);
+                          }}
+                        />
+                        {studentResUploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+                        {studentResUploading ? 'Uploading...' : 'Upload Student PDF/PPTX'}
+                      </label>
+                      {studentResourceBlock?.fileUrl &&
+                        renderSmartFilePreview(studentResourceBlock.fileUrl, studentResourceBlock.fileName, () =>
+                          setBlocks((prev) => prev.filter((b) => b.localKey !== studentResourceBlock.localKey))
+                        )}
+                    </div>
 
-                        <div className="space-y-3">
-                          {drafts.map((draft, idx) => {
-                            const tts = ttsStateByKey[draft.localKey] || { text: '', generating: false, error: null };
-                            const canRemove = drafts.length > 1 || isLsrwPopulated(draft);
+                    {/* Tutor Deck */}
+                    <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-3.5 sm:p-4 shadow-[3px_3px_0px_#0D1B3E] space-y-3 min-w-0">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <h3 className="text-sm font-black text-[#0D1B3E]">Tutor Deck (PDF/PPTX)</h3>
+                          <p className="text-xs font-medium text-[#0D1B3E]/70">Lesson slides or teaching guide</p>
+                        </div>
+                        <div className="w-8 h-8 rounded-lg bg-[#EDE9FE] border border-[#0D1B3E] flex items-center justify-center shrink-0">
+                          <Layers className="w-4 h-4 text-[#0D1B3E]" />
+                        </div>
+                      </div>
+                      <label className="flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#0D1B3E] bg-[#FEF9E7] hover:bg-[#FEF3C7] p-3 cursor-pointer text-xs font-extrabold text-[#0D1B3E]">
+                        <input
+                          type="file"
+                          accept=".pdf,.ppt,.pptx,.doc,.docx"
+                          className="hidden"
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            if (f) handleSessionResourceUpload('TUTOR', f);
+                          }}
+                        />
+                        {tutorResUploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+                        {tutorResUploading ? 'Uploading...' : 'Upload Tutor PDF/PPTX'}
+                      </label>
+                      {tutorResourceBlock?.fileUrl &&
+                        renderSmartFilePreview(tutorResourceBlock.fileUrl, tutorResourceBlock.fileName, () =>
+                          setBlocks((prev) => prev.filter((b) => b.localKey !== tutorResourceBlock.localKey))
+                        )}
+                    </div>
+                  </div>
 
-                            return (
-                              <div
-                                key={draft.localKey}
-                                className="rounded-xl border border-slate-200/80 bg-white/60 p-2.5 space-y-2.5"
-                              >
-                                {(drafts.length > 1 || canRemove) && (
-                                  <div className="flex items-center justify-between gap-2">
-                                    <span className="text-[11px] font-bold text-slate-600">
-                                      {meta.label} #{idx + 1}
-                                    </span>
-                                    {canRemove && (
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          if (draft.dbId) {
-                                            setDeletedLsrwIds((prev) =>
-                                              prev.includes(draft.dbId!) ? prev : [...prev, draft.dbId!]
-                                            );
-                                          }
-                                          setLsrwDrafts((prev) => {
-                                            const remaining = prev[skill].filter((item) => item.localKey !== draft.localKey);
-                                            return {
-                                              ...prev,
-                                              [skill]: remaining.length > 0 ? remaining : [emptyLsrwDraft()],
-                                            };
-                                          });
-                                        }}
-                                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-600 hover:text-rose-700 cursor-pointer"
-                                        title={`Remove ${meta.label} #${idx + 1}`}
-                                      >
-                                        <Trash2 className="w-3.5 h-3.5" /> Remove
-                                      </button>
-                                    )}
-                                  </div>
-                                )}
+                  {/* 4 LSRW Cards */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {LSRW_KINDS.map((skill) => {
+                      const meta = LSRW_META[skill];
+                      const Icon = meta.icon;
+                      const drafts = lsrwDrafts[skill].length > 0 ? lsrwDrafts[skill] : [emptyLsrwDraft()];
 
-                                {/* Text-to-MP3 for Listening */}
-                                {skill === 'LISTENING' && (
-                                  <div className="rounded-xl border border-violet-200 bg-white/90 p-3 space-y-2">
-                                    <div className="flex items-center justify-between">
-                                      <span className="text-xs font-bold text-violet-800 flex items-center gap-1">
-                                        <Sparkles className="w-3.5 h-3.5" /> Text-to-MP3 Generator
+                      return (
+                        <div key={skill} className={`rounded-2xl p-3.5 sm:p-4 space-y-3 min-w-0 ${meta.cardClass}`}>
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <span className={`p-2 rounded-xl ${meta.badgeClass}`}>
+                                <Icon className="w-4 h-4" />
+                              </span>
+                              <div>
+                                <h3 className={`text-sm font-black ${meta.accentText}`}>{meta.label}</h3>
+                                <p className="text-[11px] font-semibold text-[#0D1B3E]/75">{meta.subtitle}</p>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setLsrwDrafts((prev) => ({
+                                  ...prev,
+                                  [skill]: [...prev[skill], emptyLsrwDraft()],
+                                }))
+                              }
+                              className="min-h-[34px] inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#FFFDF5] hover:bg-[#F59E0B] border-2 border-[#0D1B3E] text-xs font-extrabold text-[#0D1B3E] cursor-pointer shrink-0 transition-colors"
+                            >
+                              <Plus className="w-3.5 h-3.5" /> Add {meta.label}
+                            </button>
+                          </div>
+
+                          <div className="space-y-3">
+                            {drafts.map((draft, idx) => {
+                              const tts = ttsStateByKey[draft.localKey] || { text: '', generating: false, error: null };
+                              const canRemove = drafts.length > 1 || isLsrwPopulated(draft);
+
+                              return (
+                                <div
+                                  key={draft.localKey}
+                                  className="rounded-xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-2.5 space-y-2.5"
+                                >
+                                  {(drafts.length > 1 || canRemove) && (
+                                    <div className="flex items-center justify-between gap-2">
+                                      <span className="text-[11px] font-black text-[#0D1B3E]">
+                                        {meta.label} #{idx + 1}
                                       </span>
-                                    </div>
-                                    <textarea
-                                      rows={2}
-                                      value={tts.text}
-                                      onChange={(e) =>
-                                        setTtsStateByKey((prev) => ({
-                                          ...prev,
-                                          [draft.localKey]: { ...tts, text: e.target.value, error: null },
-                                        }))
-                                      }
-                                      placeholder="Paste dialogue or script to generate MP3..."
-                                      className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-violet-400"
-                                    />
-                                    {tts.error && <p className="text-[11px] text-rose-600">{tts.error}</p>}
-                                    <button
-                                      type="button"
-                                      disabled={tts.generating}
-                                      onClick={() => handleGenerateListeningTts(draft.localKey)}
-                                      className="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
-                                    >
-                                      {tts.generating ? (
-                                        <>
-                                          <Loader2 className="w-3.5 h-3.5 animate-spin" /> Generating MP3...
-                                        </>
-                                      ) : (
-                                        <>
-                                          <Sparkles className="w-3.5 h-3.5" /> Generate MP3
-                                        </>
+                                      {canRemove && (
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            if (draft.dbId) {
+                                              setDeletedLsrwIds((prev) =>
+                                                prev.includes(draft.dbId!) ? prev : [...prev, draft.dbId!]
+                                              );
+                                            }
+                                            setLsrwDrafts((prev) => {
+                                              const remaining = prev[skill].filter((item) => item.localKey !== draft.localKey);
+                                              return {
+                                                ...prev,
+                                                [skill]: remaining.length > 0 ? remaining : [emptyLsrwDraft()],
+                                              };
+                                            });
+                                          }}
+                                          className="inline-flex items-center gap-1 text-[11px] font-extrabold text-[#0D1B3E] bg-[#FCE7F3] px-2 py-0.5 rounded-lg border border-[#0D1B3E] cursor-pointer"
+                                          title={`Remove ${meta.label} #${idx + 1}`}
+                                        >
+                                          <Trash2 className="w-3 h-3" /> Remove
+                                        </button>
                                       )}
-                                    </button>
-                                  </div>
-                                )}
-
-                                {/* File Upload */}
-                                <label className="min-h-[44px] flex items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-white/80 hover:bg-white p-2.5 cursor-pointer text-xs font-semibold text-slate-700">
-                                  <input
-                                    type="file"
-                                    accept={ACCEPTED_MEDIA_DOCS}
-                                    className="hidden"
-                                    onChange={(e) => {
-                                      const f = e.target.files?.[0];
-                                      if (f) handleLsrwFileUpload(skill, draft.localKey, f);
-                                    }}
-                                  />
-                                  {draft.uploading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
-                                  {draft.uploading ? 'Uploading...' : `Upload ${meta.label} File`}
-                                </label>
-
-                                {draft.fileUrl &&
-                                  renderSmartFilePreview(draft.fileUrl, draft.fileName, () =>
-                                    setLsrwDrafts((prev) => ({
-                                      ...prev,
-                                      [skill]: prev[skill].map((item) =>
-                                        item.localKey === draft.localKey ? { ...item, fileUrl: '', fileName: '' } : item
-                                      ),
-                                    }))
+                                    </div>
                                   )}
 
-                                {/* Notes / Prompt */}
-                                <textarea
-                                  rows={2}
-                                  value={skill === 'SPEAKING' ? draft.speakingPrompt : draft.content}
-                                  onChange={(e) => {
-                                    const val = e.target.value;
-                                    setLsrwDrafts((prev) => ({
-                                      ...prev,
-                                      [skill]: prev[skill].map((item) =>
-                                        item.localKey === draft.localKey
-                                          ? skill === 'SPEAKING'
-                                            ? { ...item, speakingPrompt: val }
-                                            : { ...item, content: val }
-                                          : item
-                                      ),
-                                    }));
-                                  }}
-                                  placeholder={
-                                    skill === 'SPEAKING'
-                                      ? 'Speaking prompt or roleplay instructions...'
-                                      : `${meta.label} instructions or text...`
-                                  }
-                                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-400"
-                                />
+                                  {/* Text-to-MP3 for Listening */}
+                                  {skill === 'LISTENING' && (
+                                    <div className="rounded-xl border-2 border-[#0D1B3E] bg-[#FEF9E7] p-3 space-y-2">
+                                      <div className="flex items-center justify-between">
+                                        <span className="text-xs font-black text-[#0D1B3E] flex items-center gap-1">
+                                          <Sparkles className="w-3.5 h-3.5" /> Text-to-MP3 Generator
+                                        </span>
+                                      </div>
+                                      <textarea
+                                        rows={2}
+                                        value={tts.text}
+                                        onChange={(e) =>
+                                          setTtsStateByKey((prev) => ({
+                                            ...prev,
+                                            [draft.localKey]: { ...tts, text: e.target.value, error: null },
+                                          }))
+                                        }
+                                        placeholder="Paste dialogue or script to generate MP3..."
+                                        className="w-full rounded-lg border-2 border-[#0D1B3E] bg-[#FFFDF5] px-2.5 py-1.5 text-xs font-medium text-[#0D1B3E] focus:outline-none focus:ring-2 focus:ring-[#F59E0B]"
+                                      />
+                                      {tts.error && <p className="text-[11px] font-bold text-[#0D1B3E] bg-[#FCE7F3] px-2 py-1 rounded border border-[#0D1B3E]">{tts.error}</p>}
+                                      <button
+                                        type="button"
+                                        disabled={tts.generating}
+                                        onClick={() => handleGenerateListeningTts(draft.localKey)}
+                                        className="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] text-xs font-extrabold cursor-pointer disabled:opacity-50"
+                                      >
+                                        {tts.generating ? (
+                                          <>
+                                            <Loader2 className="w-3.5 h-3.5 animate-spin" /> Generating MP3...
+                                          </>
+                                        ) : (
+                                          <>
+                                            <Sparkles className="w-3.5 h-3.5" /> Generate MP3
+                                          </>
+                                        )}
+                                      </button>
+                                    </div>
+                                  )}
 
-                                {/* Reference Audio (e.g. for Reading) */}
-                                {skill === 'READING' && (
-                                  <div className="rounded-xl border border-slate-200 bg-white/80 p-2.5 space-y-2">
-                                    <div className="flex items-center justify-between gap-2">
-                                      <span className="text-[11px] font-bold text-slate-700">
-                                        Reference Audio (Optional)
-                                      </span>
-                                      <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold cursor-pointer">
-                                        <input
-                                          type="file"
-                                          accept="audio/*"
-                                          className="hidden"
-                                          onChange={async (e) => {
-                                            const f = e.target.files?.[0];
-                                            if (!f) return;
-                                            setLsrwDrafts((prev) => ({
-                                              ...prev,
-                                              [skill]: prev[skill].map((item) =>
-                                                item.localKey === draft.localKey
-                                                  ? { ...item, referenceAudioUploading: true }
-                                                  : item
-                                              ),
-                                            }));
-                                            try {
-                                              const uploaded = await uploadFileToPortal(f);
-                                              if (uploaded) {
-                                                setLsrwDrafts((prev) => ({
-                                                  ...prev,
-                                                  [skill]: prev[skill].map((item) =>
-                                                    item.localKey === draft.localKey
-                                                      ? {
-                                                          ...item,
-                                                          referenceAudioUrl: uploaded.url,
-                                                          referenceAudioName: uploaded.fileName,
-                                                          referenceAudioUploading: false,
-                                                        }
-                                                      : item
-                                                  ),
-                                                }));
-                                              }
-                                            } catch (err) {
-                                              setErrorMsg(
-                                                err instanceof Error ? err.message : 'Reference audio upload failed'
-                                              );
+                                  {/* File Upload */}
+                                  <label className="min-h-[40px] flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#0D1B3E] bg-[#FEF9E7] hover:bg-[#FEF3C7] p-2.5 cursor-pointer text-xs font-extrabold text-[#0D1B3E]">
+                                    <input
+                                      type="file"
+                                      accept={ACCEPTED_MEDIA_DOCS}
+                                      className="hidden"
+                                      onChange={(e) => {
+                                        const f = e.target.files?.[0];
+                                        if (f) handleLsrwFileUpload(skill, draft.localKey, f);
+                                      }}
+                                    />
+                                    {draft.uploading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+                                    {draft.uploading ? 'Uploading...' : `Upload ${meta.label} File`}
+                                  </label>
+
+                                  {draft.fileUrl &&
+                                    renderSmartFilePreview(draft.fileUrl, draft.fileName, () =>
+                                      setLsrwDrafts((prev) => ({
+                                        ...prev,
+                                        [skill]: prev[skill].map((item) =>
+                                          item.localKey === draft.localKey ? { ...item, fileUrl: '', fileName: '' } : item
+                                        ),
+                                      }))
+                                    )}
+
+                                  {/* Notes / Prompt */}
+                                  <textarea
+                                    rows={2}
+                                    value={skill === 'SPEAKING' ? draft.speakingPrompt : draft.content}
+                                    onChange={(e) => {
+                                      const val = e.target.value;
+                                      setLsrwDrafts((prev) => ({
+                                        ...prev,
+                                        [skill]: prev[skill].map((item) =>
+                                          item.localKey === draft.localKey
+                                            ? skill === 'SPEAKING'
+                                              ? { ...item, speakingPrompt: val }
+                                              : { ...item, content: val }
+                                            : item
+                                        ),
+                                      }));
+                                    }}
+                                    placeholder={
+                                      skill === 'SPEAKING'
+                                        ? 'Speaking prompt or roleplay instructions...'
+                                        : `${meta.label} instructions or text...`
+                                    }
+                                    className="w-full rounded-xl border-2 border-[#0D1B3E] bg-[#FEF9E7] px-3 py-2 text-xs font-medium text-[#0D1B3E] focus:outline-none focus:ring-2 focus:ring-[#F59E0B]"
+                                  />
+
+                                  {/* Reference Audio (e.g. for Reading) */}
+                                  {skill === 'READING' && (
+                                    <div className="rounded-xl border-2 border-[#0D1B3E] bg-[#FEF9E7] p-2.5 space-y-2">
+                                      <div className="flex items-center justify-between gap-2">
+                                        <span className="text-[11px] font-black text-[#0D1B3E]">
+                                          Reference Audio (Optional)
+                                        </span>
+                                        <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FFFDF5] hover:bg-[#FEF3C7] border border-[#0D1B3E] text-[#0D1B3E] text-[11px] font-extrabold cursor-pointer">
+                                          <input
+                                            type="file"
+                                            accept="audio/*"
+                                            className="hidden"
+                                            onChange={async (e) => {
+                                              const f = e.target.files?.[0];
+                                              if (!f) return;
                                               setLsrwDrafts((prev) => ({
                                                 ...prev,
                                                 [skill]: prev[skill].map((item) =>
                                                   item.localKey === draft.localKey
-                                                    ? { ...item, referenceAudioUploading: false }
+                                                    ? { ...item, referenceAudioUploading: true }
                                                     : item
                                                 ),
                                               }));
-                                            }
-                                          }}
-                                        />
-                                        {draft.referenceAudioUploading ? (
-                                          <Loader2 className="w-3 h-3 animate-spin" />
-                                        ) : (
-                                          <Upload className="w-3 h-3" />
+                                              try {
+                                                const uploaded = await uploadFileToPortal(f);
+                                                if (uploaded) {
+                                                  setLsrwDrafts((prev) => ({
+                                                    ...prev,
+                                                    [skill]: prev[skill].map((item) =>
+                                                      item.localKey === draft.localKey
+                                                        ? {
+                                                            ...item,
+                                                            referenceAudioUrl: uploaded.url,
+                                                            referenceAudioName: uploaded.fileName,
+                                                            referenceAudioUploading: false,
+                                                          }
+                                                        : item
+                                                    ),
+                                                  }));
+                                                }
+                                              } catch (err) {
+                                                setErrorMsg(
+                                                  err instanceof Error ? err.message : 'Reference audio upload failed'
+                                                );
+                                                setLsrwDrafts((prev) => ({
+                                                  ...prev,
+                                                  [skill]: prev[skill].map((item) =>
+                                                    item.localKey === draft.localKey
+                                                      ? { ...item, referenceAudioUploading: false }
+                                                      : item
+                                                  ),
+                                                }));
+                                              }
+                                            }}
+                                          />
+                                          {draft.referenceAudioUploading ? (
+                                            <Loader2 className="w-3 h-3 animate-spin" />
+                                          ) : (
+                                            <Upload className="w-3 h-3" />
+                                          )}
+                                          {draft.referenceAudioUploading ? 'Uploading...' : 'Attach Audio'}
+                                        </label>
+                                      </div>
+                                      {draft.referenceAudioUrl &&
+                                        renderSmartFilePreview(
+                                          draft.referenceAudioUrl,
+                                          draft.referenceAudioName || 'Reference Audio',
+                                          () =>
+                                            setLsrwDrafts((prev) => ({
+                                              ...prev,
+                                              [skill]: prev[skill].map((item) =>
+                                                item.localKey === draft.localKey
+                                                  ? { ...item, referenceAudioUrl: '', referenceAudioName: '' }
+                                                  : item
+                                              ),
+                                            }))
                                         )}
-                                        {draft.referenceAudioUploading ? 'Uploading...' : 'Attach Audio'}
-                                      </label>
                                     </div>
-                                    {draft.referenceAudioUrl &&
-                                      renderSmartFilePreview(
-                                        draft.referenceAudioUrl,
-                                        draft.referenceAudioName || 'Reference Audio',
-                                        () =>
-                                          setLsrwDrafts((prev) => ({
-                                            ...prev,
-                                            [skill]: prev[skill].map((item) =>
-                                              item.localKey === draft.localKey
-                                                ? { ...item, referenceAudioUrl: '', referenceAudioName: '' }
-                                                : item
-                                            ),
-                                          }))
-                                      )}
-                                  </div>
-                                )}
+                                  )}
 
-                                {/* Assessments & Activities Builder */}
-                                <div className="rounded-xl border border-slate-200 bg-white/80 p-2.5 space-y-2">
-                                  <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <span className="text-[11px] font-bold text-slate-700">
-                                      Assessments &amp; Activities ({draft.questions.length})
-                                    </span>
-                                    <div className="flex items-center gap-1.5">
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          setLsrwDrafts((prev) => ({
-                                            ...prev,
-                                            [skill]: prev[skill].map((item) =>
-                                              item.localKey === draft.localKey
-                                                ? {
-                                                    ...item,
-                                                    questions: [
-                                                      ...item.questions,
-                                                      {
-                                                        id: makeLocalKey(),
-                                                        type: 'MCQ',
-                                                        prompt: '',
-                                                        options: ['', '', '', ''],
-                                                        correctIndex: 0,
-                                                      },
-                                                    ],
-                                                  }
-                                                : item
-                                            ),
-                                          }))
-                                        }
-                                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-[11px] font-semibold border border-blue-200 cursor-pointer"
-                                      >
-                                        <Plus className="w-3 h-3" /> Add MCQ
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          setLsrwDrafts((prev) => ({
-                                            ...prev,
-                                            [skill]: prev[skill].map((item) =>
-                                              item.localKey === draft.localKey
-                                                ? {
-                                                    ...item,
-                                                    questions: [
-                                                      ...item.questions,
-                                                      {
-                                                        id: makeLocalKey(),
-                                                        type: 'WRITTEN',
-                                                        prompt: '',
-                                                      },
-                                                    ],
-                                                  }
-                                                : item
-                                            ),
-                                          }))
-                                        }
-                                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-semibold border border-emerald-200 cursor-pointer"
-                                      >
-                                        <Plus className="w-3 h-3" /> Add Written Activity
-                                      </button>
-                                    </div>
-                                  </div>
-
-                                  {draft.questions.map((q, qIdx) => (
-                                    <div
-                                      key={q.id}
-                                      className="rounded-lg border border-slate-200 bg-slate-50/70 p-2 space-y-2"
-                                    >
-                                      <div className="flex items-center justify-between gap-2">
-                                        <span className="text-[11px] font-bold text-slate-700">
-                                          Q{qIdx + 1} • {q.type === 'MCQ' ? 'MCQ' : 'Written / Speaking'}
-                                        </span>
+                                  {/* Assessments & Activities Builder */}
+                                  <div className="rounded-xl border-2 border-[#0D1B3E] bg-[#FEF9E7] p-2.5 space-y-2">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                      <span className="text-[11px] font-black text-[#0D1B3E]">
+                                        Assessments &amp; Activities ({draft.questions.length})
+                                      </span>
+                                      <div className="flex items-center gap-1.5 flex-wrap">
                                         <button
                                           type="button"
                                           onClick={() =>
@@ -2618,305 +2558,370 @@ export default function AcademicManagerCurriculumPage() {
                                                 item.localKey === draft.localKey
                                                   ? {
                                                       ...item,
-                                                      questions: item.questions.filter((x) => x.id !== q.id),
+                                                      questions: [
+                                                        ...item.questions,
+                                                        {
+                                                          id: makeLocalKey(),
+                                                          type: 'MCQ',
+                                                          prompt: '',
+                                                          options: ['', '', '', ''],
+                                                          correctIndex: 0,
+                                                        },
+                                                      ],
                                                     }
                                                   : item
                                               ),
                                             }))
                                           }
-                                          className="text-[11px] font-semibold text-rose-600 hover:text-rose-700 cursor-pointer"
+                                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#E0F2FE] hover:bg-[#F59E0B] text-[#0D1B3E] text-[11px] font-extrabold border border-[#0D1B3E] cursor-pointer transition-colors"
                                         >
-                                          Remove
+                                          <Plus className="w-3 h-3" /> Add MCQ
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            setLsrwDrafts((prev) => ({
+                                              ...prev,
+                                              [skill]: prev[skill].map((item) =>
+                                                item.localKey === draft.localKey
+                                                  ? {
+                                                      ...item,
+                                                      questions: [
+                                                        ...item.questions,
+                                                        {
+                                                          id: makeLocalKey(),
+                                                          type: 'WRITTEN',
+                                                          prompt: '',
+                                                        },
+                                                      ],
+                                                    }
+                                                  : item
+                                              ),
+                                            }))
+                                          }
+                                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#D1FAE5] hover:bg-[#F59E0B] text-[#0D1B3E] text-[11px] font-extrabold border border-[#0D1B3E] cursor-pointer transition-colors"
+                                        >
+                                          <Plus className="w-3 h-3" /> Add Written Activity
                                         </button>
                                       </div>
-
-                                      <input
-                                        type="text"
-                                        value={q.prompt}
-                                        onChange={(e) => {
-                                          const val = e.target.value;
-                                          setLsrwDrafts((prev) => ({
-                                            ...prev,
-                                            [skill]: prev[skill].map((item) =>
-                                              item.localKey === draft.localKey
-                                                ? {
-                                                    ...item,
-                                                    questions: item.questions.map((x) =>
-                                                      x.id === q.id ? { ...x, prompt: val } : x
-                                                    ),
-                                                  }
-                                                : item
-                                            ),
-                                          }));
-                                        }}
-                                        placeholder={
-                                          q.type === 'MCQ'
-                                            ? 'Enter MCQ question prompt...'
-                                            : 'Enter written or speaking activity prompt...'
-                                        }
-                                        className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-400"
-                                      />
-
-                                      {q.type === 'MCQ' && (
-                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                                          {(['A', 'B', 'C', 'D'] as const).map((letter, optIdx) => {
-                                            const opts = q.options || ['', '', '', ''];
-                                            const isCorrect = (q.correctIndex ?? 0) === optIdx;
-                                            return (
-                                              <div
-                                                key={letter}
-                                                className={`flex items-center gap-1.5 rounded-lg border px-2 py-1 bg-white ${
-                                                  isCorrect ? 'border-emerald-400 ring-1 ring-emerald-200' : 'border-slate-200'
-                                                }`}
-                                              >
-                                                <input
-                                                  type="radio"
-                                                  name={`correct-${q.id}`}
-                                                  checked={isCorrect}
-                                                  onChange={() =>
-                                                    setLsrwDrafts((prev) => ({
-                                                      ...prev,
-                                                      [skill]: prev[skill].map((item) =>
-                                                        item.localKey === draft.localKey
-                                                          ? {
-                                                              ...item,
-                                                              questions: item.questions.map((x) =>
-                                                                x.id === q.id ? { ...x, correctIndex: optIdx } : x
-                                                              ),
-                                                            }
-                                                          : item
-                                                      ),
-                                                    }))
-                                                  }
-                                                  title={`Mark ${letter} as correct`}
-                                                  className="cursor-pointer accent-emerald-600"
-                                                />
-                                                <span className="text-[11px] font-bold text-slate-500">{letter}</span>
-                                                <input
-                                                  type="text"
-                                                  value={opts[optIdx] || ''}
-                                                  onChange={(e) => {
-                                                    const val = e.target.value;
-                                                    setLsrwDrafts((prev) => ({
-                                                      ...prev,
-                                                      [skill]: prev[skill].map((item) =>
-                                                        item.localKey === draft.localKey
-                                                          ? {
-                                                              ...item,
-                                                              questions: item.questions.map((x) => {
-                                                                if (x.id !== q.id) return x;
-                                                                const nextOpts = [...(x.options || ['', '', '', ''])];
-                                                                nextOpts[optIdx] = val;
-                                                                return { ...x, options: nextOpts };
-                                                              }),
-                                                            }
-                                                          : item
-                                                      ),
-                                                    }));
-                                                  }}
-                                                  placeholder={`Option ${letter}`}
-                                                  className="w-full text-xs text-slate-800 focus:outline-none"
-                                                />
-                                              </div>
-                                            );
-                                          })}
-                                        </div>
-                                      )}
                                     </div>
-                                  ))}
+
+                                    {draft.questions.map((q, qIdx) => (
+                                      <div
+                                        key={q.id}
+                                        className="rounded-lg border-2 border-[#0D1B3E]/40 bg-[#FFFDF5] p-2 space-y-2"
+                                      >
+                                        <div className="flex items-center justify-between gap-2">
+                                          <span className="text-[11px] font-black text-[#0D1B3E]">
+                                            Q{qIdx + 1} • {q.type === 'MCQ' ? 'MCQ' : 'Written / Speaking'}
+                                          </span>
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              setLsrwDrafts((prev) => ({
+                                                ...prev,
+                                                [skill]: prev[skill].map((item) =>
+                                                  item.localKey === draft.localKey
+                                                    ? {
+                                                        ...item,
+                                                        questions: item.questions.filter((x) => x.id !== q.id),
+                                                      }
+                                                    : item
+                                                ),
+                                              }))
+                                            }
+                                            className="text-[11px] font-extrabold text-[#0D1B3E] bg-[#FCE7F3] px-2 py-0.5 rounded border border-[#0D1B3E] cursor-pointer"
+                                          >
+                                            Remove
+                                          </button>
+                                        </div>
+
+                                        <input
+                                          type="text"
+                                          value={q.prompt}
+                                          onChange={(e) => {
+                                            const val = e.target.value;
+                                            setLsrwDrafts((prev) => ({
+                                              ...prev,
+                                              [skill]: prev[skill].map((item) =>
+                                                item.localKey === draft.localKey
+                                                  ? {
+                                                      ...item,
+                                                      questions: item.questions.map((x) =>
+                                                        x.id === q.id ? { ...x, prompt: val } : x
+                                                      ),
+                                                    }
+                                                  : item
+                                              ),
+                                            }));
+                                          }}
+                                          placeholder={
+                                            q.type === 'MCQ'
+                                              ? 'Enter MCQ question prompt...'
+                                              : 'Enter written or speaking activity prompt...'
+                                          }
+                                          className="w-full rounded-lg border-2 border-[#0D1B3E]/40 bg-[#FEF9E7] px-2.5 py-1.5 text-xs font-medium text-[#0D1B3E] focus:outline-none focus:ring-2 focus:ring-[#F59E0B]"
+                                        />
+
+                                        {q.type === 'MCQ' && (
+                                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                                            {(['A', 'B', 'C', 'D'] as const).map((letter, optIdx) => {
+                                              const opts = q.options || ['', '', '', ''];
+                                              const isCorrect = (q.correctIndex ?? 0) === optIdx;
+                                              return (
+                                                <div
+                                                  key={letter}
+                                                  className={`flex items-center gap-1.5 rounded-lg border-2 px-2 py-1 ${
+                                                    isCorrect ? 'border-[#0D1B3E] bg-[#D1FAE5]' : 'border-[#0D1B3E]/30 bg-[#FEF9E7]'
+                                                  }`}
+                                                >
+                                                  <input
+                                                    type="radio"
+                                                    name={`correct-${q.id}`}
+                                                    checked={isCorrect}
+                                                    onChange={() =>
+                                                      setLsrwDrafts((prev) => ({
+                                                        ...prev,
+                                                        [skill]: prev[skill].map((item) =>
+                                                          item.localKey === draft.localKey
+                                                            ? {
+                                                                ...item,
+                                                                questions: item.questions.map((x) =>
+                                                                  x.id === q.id ? { ...x, correctIndex: optIdx } : x
+                                                                ),
+                                                              }
+                                                            : item
+                                                        ),
+                                                      }))
+                                                    }
+                                                    title={`Mark ${letter} as correct`}
+                                                    className="cursor-pointer accent-[#0D1B3E]"
+                                                  />
+                                                  <span className="text-[11px] font-black text-[#0D1B3E]">{letter}</span>
+                                                  <input
+                                                    type="text"
+                                                    value={opts[optIdx] || ''}
+                                                    onChange={(e) => {
+                                                      const val = e.target.value;
+                                                      setLsrwDrafts((prev) => ({
+                                                        ...prev,
+                                                        [skill]: prev[skill].map((item) =>
+                                                          item.localKey === draft.localKey
+                                                            ? {
+                                                                ...item,
+                                                                questions: item.questions.map((x) => {
+                                                                  if (x.id !== q.id) return x;
+                                                                  const nextOpts = [...(x.options || ['', '', '', ''])];
+                                                                  nextOpts[optIdx] = val;
+                                                                  return { ...x, options: nextOpts };
+                                                                }),
+                                                              }
+                                                            : item
+                                                        ),
+                                                      }));
+                                                    }}
+                                                    placeholder={`Option ${letter}`}
+                                                    className="w-full text-xs font-medium text-[#0D1B3E] bg-transparent focus:outline-none"
+                                                  />
+                                                </div>
+                                              );
+                                            })}
+                                          </div>
+                                        )}
+                                      </div>
+                                    ))}
+                                  </div>
                                 </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* STEP 4: Review & Publish */}
-        {step === 4 && (
-          <div className="bg-white rounded-none sm:rounded-2xl border border-x-0 sm:border-x border-slate-200/80 p-3 sm:p-6 shadow-xs space-y-5">
-            <div>
-              <h2 className="text-base font-bold text-slate-900">Review &amp; Publish</h2>
-              <p className="text-xs text-slate-500 mt-0.5">Verify your curriculum details before saving.</p>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-              <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3.5">
-                <div className="text-xs font-semibold text-slate-500">Course &amp; Level</div>
-                <div className="font-bold text-slate-900 mt-0.5">
-                  {activeCourse?.code} — {activeCourse?.name}
-                </div>
-                <div className="text-xs text-blue-700 font-semibold mt-1">
-                  Level: {selectedLevel} • Planned Sessions: {manualSessionTarget || activeCourse?.totalSessions || 1}
-                </div>
-              </div>
-
-              <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3.5">
-                <div className="text-xs font-semibold text-slate-500">Syllabus</div>
-                <div className="font-bold text-slate-900 mt-0.5 truncate">
-                  {syllabusPdfUrl ? syllabusPdfName || 'PDF Attached' : 'No PDF uploaded'}
-                </div>
-                <div className="flex items-center justify-between gap-2 mt-1.5">
-                  <span className="text-xs text-slate-600">{syllabusModules.length} blueprint module(s)</span>
-                  {syllabusPdfUrl && (
-                    <a
-                      href={syllabusPdfUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold border border-blue-200"
-                    >
-                      <Eye className="w-3.5 h-3.5" />
-                      Preview PDF
-                    </a>
-                  )}
-                </div>
-              </div>
-
-              <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 sm:col-span-2">
-                <div className="text-xs font-semibold text-slate-500">Master Session Planner</div>
-                <div className="flex items-center justify-between gap-2 mt-1">
-                  <div className="font-bold text-slate-900 truncate">
-                    {masterPlannerUrl ? masterPlannerName || 'File Attached' : 'No file uploaded'}
-                  </div>
-                  {masterPlannerUrl && (
-                    <a
-                      href={masterPlannerUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold border border-blue-200 shrink-0"
-                    >
-                      <Eye className="w-3.5 h-3.5" />
-                      Preview
-                    </a>
-                  )}
-                </div>
-              </div>
-
-              <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 sm:col-span-2 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <div className="text-xs font-semibold text-slate-500">Student &amp; Tutor Preview — Active Session</div>
-                    <div className="font-bold text-slate-900 mt-0.5">
-                      Session {activeSessionNumber}: {sessionTitle || `Session ${activeSessionNumber}`}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Session Resource PDF / PPTX Preview */}
-                {blocks.filter((b) => b.fileUrl).length > 0 && (
-                  <div className="space-y-1.5">
-                    <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Session Materials</div>
-                    <div className="flex flex-wrap gap-2">
-                      {blocks.filter((b) => b.fileUrl).map((b) => {
-                        const isPpt = /\.(ppt|pptx)(\?|$)/i.test(b.fileName || b.fileUrl || '');
-                        const viewerUrl = isPpt
-                          ? `https://view.officeapps.live.com/op/view.aspx?src=${encodeURIComponent(b.fileUrl || '')}`
-                          : b.fileUrl;
-                        return (
-                          <a
-                            key={b.localKey}
-                            href={viewerUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-blue-50 text-slate-800 hover:text-blue-700 border border-slate-200 text-xs font-semibold"
-                          >
-                            <Eye className="w-3.5 h-3.5 text-blue-600" />
-                            <span>{b.fileName || b.title || 'View Material'}</span>
-                          </a>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-
-                {/* LSRW Preview Cards */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {LSRW_KINDS.map((skill) => {
-                    const items = lsrwDrafts[skill].filter(isLsrwPopulated);
-                    return (
-                      <div
-                        key={skill}
-                        className={`rounded-xl border p-3 space-y-2 ${
-                          items.length > 0 ? 'bg-white border-emerald-200' : 'bg-slate-50 border-slate-200 opacity-70'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-bold text-slate-800">{LSRW_META[skill].label}</span>
-                          <span className={`text-[11px] font-semibold ${items.length > 0 ? 'text-emerald-700' : 'text-slate-400'}`}>
-                            {items.length > 0 ? `${items.length} Ready` : 'Empty'}
-                          </span>
-                        </div>
-                        {items.map((item, idx) => (
-                          <div key={item.localKey} className="space-y-1.5 pt-1 border-t border-slate-100">
-                            {item.fileUrl && (item.fileUrl.startsWith('data:audio') || /\.(mp3|wav|ogg|m4a)(\?|$)/i.test(item.fileName || item.fileUrl)) ? (
-                              <audio controls src={item.fileUrl} className="w-full h-9" />
-                            ) : item.fileUrl ? (
-                              <a
-                                href={/\.(ppt|pptx)(\?|$)/i.test(item.fileName || item.fileUrl) ? `https://view.officeapps.live.com/op/view.aspx?src=${encodeURIComponent(item.fileUrl)}` : item.fileUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold"
-                              >
-                                <Eye className="w-3.5 h-3.5" />
-                                <span>Preview {item.fileName || `File ${idx + 1}`}</span>
-                              </a>
-                            ) : (
-                              <p className="text-xs text-slate-600 line-clamp-2">{item.instructions || item.title}</p>
-                            )}
+                              );
+                            })}
                           </div>
-                        ))}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* STEP 4: Review & Publish */}
+          {step === 4 && (
+            <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-3.5 sm:p-6 shadow-[3px_3px_0px_#0D1B3E] space-y-5">
+              <div>
+                <h2 className="text-base font-black text-[#0D1B3E]">Review &amp; Publish</h2>
+                <p className="text-xs font-medium text-[#0D1B3E]/75 mt-0.5">Verify your curriculum details before saving.</p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                <div className="rounded-xl border-2 border-[#0D1B3E] bg-[#E0F2FE] p-3.5">
+                  <div className="text-xs font-extrabold text-[#0D1B3E]/75">Course &amp; Level</div>
+                  <div className="font-black text-[#0D1B3E] mt-0.5">
+                    {activeCourse?.code} — {activeCourse?.name}
+                  </div>
+                  <div className="text-xs text-[#0D1B3E] font-extrabold mt-1">
+                    Level: {selectedLevel} • Planned Sessions: {manualSessionTarget || activeCourse?.totalSessions || 1}
+                  </div>
+                </div>
+
+                <div className="rounded-xl border-2 border-[#0D1B3E] bg-[#FEF3C7] p-3.5">
+                  <div className="text-xs font-extrabold text-[#0D1B3E]/75">Syllabus</div>
+                  <div className="font-black text-[#0D1B3E] mt-0.5 truncate">
+                    {syllabusPdfUrl ? syllabusPdfName || 'PDF Attached' : 'No PDF uploaded'}
+                  </div>
+                  <div className="flex items-center justify-between gap-2 mt-1.5">
+                    <span className="text-xs font-bold text-[#0D1B3E]/80">{syllabusModules.length} blueprint module(s)</span>
+                    {syllabusPdfUrl && (
+                      <a
+                        href={syllabusPdfUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FFFDF5] hover:bg-[#F59E0B] text-[#0D1B3E] text-xs font-extrabold border border-[#0D1B3E]"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        Preview PDF
+                      </a>
+                    )}
+                  </div>
+                </div>
+
+                <div className="rounded-xl border-2 border-[#0D1B3E] bg-[#FEF9E7] p-3.5 sm:col-span-2">
+                  <div className="text-xs font-extrabold text-[#0D1B3E]/75">Master Session Planner</div>
+                  <div className="flex items-center justify-between gap-2 mt-1">
+                    <div className="font-black text-[#0D1B3E] truncate">
+                      {masterPlannerUrl ? masterPlannerName || 'File Attached' : 'No file uploaded'}
+                    </div>
+                    {masterPlannerUrl && (
+                      <a
+                        href={masterPlannerUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FFFDF5] hover:bg-[#F59E0B] text-[#0D1B3E] text-xs font-extrabold border border-[#0D1B3E] shrink-0"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        Preview
+                      </a>
+                    )}
+                  </div>
+                </div>
+
+                <div className="rounded-xl border-2 border-[#0D1B3E] bg-[#FEF9E7] p-3.5 sm:col-span-2 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <div className="text-xs font-extrabold text-[#0D1B3E]/75">Student &amp; Tutor Preview — Active Session</div>
+                      <div className="font-black text-[#0D1B3E] mt-0.5">
+                        Session {activeSessionNumber}: {sessionTitle || `Session ${activeSessionNumber}`}
                       </div>
-                    );
-                  })}
+                    </div>
+                  </div>
+
+                  {/* Session Resource PDF / PPTX Preview */}
+                  {blocks.filter((b) => b.fileUrl).length > 0 && (
+                    <div className="space-y-1.5">
+                      <div className="text-[11px] font-black uppercase tracking-wider text-[#0D1B3E]/75">Session Materials</div>
+                      <div className="flex flex-wrap gap-2">
+                        {blocks.filter((b) => b.fileUrl).map((b) => {
+                          const isPpt = /\.(ppt|pptx)(\?|$)/i.test(b.fileName || b.fileUrl || '');
+                          const viewerUrl = isPpt
+                            ? `https://view.officeapps.live.com/op/view.aspx?src=${encodeURIComponent(b.fileUrl || '')}`
+                            : b.fileUrl;
+                          return (
+                            <a
+                              key={b.localKey}
+                              href={viewerUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FFFDF5] hover:bg-[#FEF3C7] text-[#0D1B3E] border-2 border-[#0D1B3E] text-xs font-extrabold"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              <span>{b.fileName || b.title || 'View Material'}</span>
+                            </a>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* LSRW Preview Cards */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {LSRW_KINDS.map((skill) => {
+                      const items = lsrwDrafts[skill].filter(isLsrwPopulated);
+                      return (
+                        <div
+                          key={skill}
+                          className={`rounded-xl border-2 border-[#0D1B3E] p-3 space-y-2 ${
+                            items.length > 0 ? 'bg-[#D1FAE5]' : 'bg-[#FFFDF5] opacity-75'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-black text-[#0D1B3E]">{LSRW_META[skill].label}</span>
+                            <span className={`text-[11px] font-black px-2 py-0.5 rounded-full border border-[#0D1B3E] ${items.length > 0 ? 'bg-[#FFFDF5] text-[#0D1B3E]' : 'bg-[#FEF9E7] text-[#0D1B3E]/60'}`}>
+                              {items.length > 0 ? `${items.length} Ready` : 'Empty'}
+                            </span>
+                          </div>
+                          {items.map((item, idx) => (
+                            <div key={item.localKey} className="space-y-1.5 pt-1.5 border-t border-[#0D1B3E]/15">
+                              {item.fileUrl && (item.fileUrl.startsWith('data:audio') || /\.(mp3|wav|ogg|m4a)(\?|$)/i.test(item.fileName || item.fileUrl)) ? (
+                                <audio controls src={item.fileUrl} className="w-full h-9" />
+                              ) : item.fileUrl ? (
+                                <a
+                                  href={/\.(ppt|pptx)(\?|$)/i.test(item.fileName || item.fileUrl) ? `https://view.officeapps.live.com/op/view.aspx?src=${encodeURIComponent(item.fileUrl)}` : item.fileUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#FFFDF5] hover:bg-[#FEF3C7] text-[#0D1B3E] border border-[#0D1B3E] text-xs font-extrabold"
+                                >
+                                  <Eye className="w-3.5 h-3.5" />
+                                  <span>Preview {item.fileName || `File ${idx + 1}`}</span>
+                                </a>
+                              ) : (
+                                <p className="text-xs font-medium text-[#0D1B3E] line-clamp-2">{item.content || item.speakingPrompt || item.title}</p>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
+
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={handleSaveAndPublish}
+                  className="min-h-[40px] w-full sm:w-auto justify-center inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] text-xs sm:text-sm font-extrabold cursor-pointer disabled:opacity-50"
+                >
+                  {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                  {submitting ? 'Saving & Publishing...' : 'Save & Publish'}
+                </button>
+              </div>
             </div>
+          )}
 
-            <div className="flex justify-end">
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={handleSaveAndPublish}
-                className="min-h-[44px] w-full sm:w-auto justify-center inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-xs cursor-pointer disabled:opacity-50"
-              >
-                {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-                {submitting ? 'Saving & Publishing...' : 'Save & Publish'}
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Bottom Wizard Navigation */}
-        <div className="flex items-center justify-between gap-3 pt-2 px-3 sm:px-0">
-          <button
-            type="button"
-            disabled={step === 1}
-            onClick={() => setStep((s) => Math.max(1, s - 1))}
-            className="min-h-[44px] min-w-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            <ArrowLeft className="w-4 h-4" /> Back
-          </button>
-
-          {step < 4 && (
+          {/* Bottom Wizard Navigation */}
+          <div className="flex items-center justify-between gap-3 pt-2">
             <button
               type="button"
-              disabled={!canGoNext}
-              onClick={() => setStep((s) => Math.min(4, s + 1))}
-              className="min-h-[44px] min-w-0 inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              disabled={step === 1}
+              onClick={() => setStep((s) => Math.max(1, s - 1))}
+              className="min-h-[40px] min-w-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border-2 border-[#0D1B3E] bg-[#FFFDF5] hover:bg-[#FEF3C7] shadow-[2px_2px_0px_#0D1B3E] text-xs sm:text-sm font-extrabold text-[#0D1B3E] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             >
-              Next <ArrowRight className="w-4 h-4" />
+              <ArrowLeft className="w-4 h-4" /> Back
             </button>
-          )}
-        </div>
-          </>
-        )}
-      </div>
+
+            {step < 4 && (
+              <button
+                type="button"
+                disabled={!canGoNext}
+                onClick={() => setStep((s) => Math.min(4, s + 1))}
+                className="min-h-[40px] min-w-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] text-xs sm:text-sm font-extrabold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                Next <ArrowRight className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+        </>
+      )}
     </div>
   );
 }

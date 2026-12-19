@@ -36,6 +36,9 @@ interface BatchOption {
   name: string;
   courseId?: string;
   schedule?: string;
+  maxStudents?: number;
+  enrolledCount?: number;
+  isFull?: boolean;
 }
 
 const COUNTRY_CODES = [
@@ -80,10 +83,15 @@ const FALLBACK_BATCHES: BatchOption[] = [
 ];
 
 function formatBatchLabel(batch: BatchOption): string {
-  if (batch.schedule && batch.schedule.trim()) {
-    return `${batch.name} • ${batch.schedule.trim()}`;
+  const base = batch.schedule && batch.schedule.trim()
+    ? `${batch.name} • ${batch.schedule.trim()}`
+    : batch.name;
+  if (batch.isFull) return `${base} (Batch Full)`;
+  if (batch.maxStudents && batch.maxStudents > 0) {
+    const left = Math.max(0, batch.maxStudents - (batch.enrolledCount ?? 0));
+    return `${base} (${left} seats left)`;
   }
-  return batch.name;
+  return base;
 }
 
 function RetailRegisterContent() {
@@ -144,6 +152,9 @@ function RetailRegisterContent() {
               name: String(b.name || b.batchName || b.title || "Batch"),
               courseId: b.courseId ? String(b.courseId) : undefined,
               schedule: b.schedule ? String(b.schedule) : undefined,
+              maxStudents: b.maxStudents !== undefined ? Number(b.maxStudents) : undefined,
+              enrolledCount: b.enrolledCount !== undefined ? Number(b.enrolledCount) : undefined,
+              isFull: Boolean(b.isFull),
             }));
             setBatches(mappedBatches);
           }
@@ -244,6 +255,11 @@ function RetailRegisterContent() {
     const fullPhone = `${countryCode}${phoneDigits}`;
     const selectedCourse = courses.find((c) => c.id === courseId);
     const selectedBatch = batches.find((b) => b.id === batchId);
+
+    if (selectedBatch?.isFull) {
+      setError(`Batch "${selectedBatch.name}" is full. Please select another available batch.`);
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -621,13 +637,23 @@ function RetailRegisterContent() {
                         className="w-full h-11 pl-10 pr-10 appearance-none rounded-xl bg-[#DCFCE7]/75 border-2 border-[#0B1B3D] text-sm font-bold text-[#0B1B3D] shadow-[2px_2px_0px_#0B1B3D] focus:bg-[#DCFCE7] focus:outline-none focus:ring-2 focus:ring-[#FF9500] disabled:opacity-60 cursor-pointer"
                       >
                         {filteredBatches.map((batch) => (
-                          <option key={batch.id} value={batch.id} className="bg-white text-[#0B1B3D] font-semibold">
+                          <option
+                            key={batch.id}
+                            value={batch.id}
+                            disabled={batch.isFull}
+                            className="bg-white text-[#0B1B3D] font-semibold disabled:text-gray-400"
+                          >
                             {formatBatchLabel(batch)}
                           </option>
                         ))}
                       </select>
                       <ChevronDown className="w-4 h-4 text-[#0B1B3D] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     </div>
+                    {filteredBatches.length > 0 && filteredBatches.every((b) => b.isFull) && (
+                      <p className="mt-1.5 text-xs font-bold text-[#DC2626]">
+                        All batches for this course are currently full. Please choose another course or contact support.
+                      </p>
+                    )}
                   </div>
                 </div>
 

@@ -79,7 +79,7 @@ function getSkillBadge(skill: string) {
       Icon: Mic,
     };
   return {
-    cls: "bg-slate-100 text-slate-700 border-slate-200",
+    cls: "bg-[#FEF3C7] text-[#0D1B3E]/90 border-[#0D1B3E]",
     Icon: ClipboardCheck,
   };
 }
@@ -120,8 +120,8 @@ function renderInlineAttachment(
   const lower = fileUrl.toLowerCase();
   if (/\.(mp3|wav|ogg|m4a|webm|aac|opus)(\?|$)/i.test(lower)) {
     return (
-      <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-        <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600">
+      <div className="p-3 rounded-xl bg-[#FFFBEB] border-2 border-[#0D1B3E] space-y-2">
+        <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#0D1B3E]/75">
           <Headphones className="w-3.5 h-3.5 text-indigo-600" />
           <span>Voice / Audio Recording</span>
         </div>
@@ -140,9 +140,9 @@ function renderInlineAttachment(
     lower.startsWith("data:image/")
   ) {
     return (
-      <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-50">
-        <div className="flex items-center justify-between px-3 py-2 bg-white border-b border-slate-200/80">
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-700">
+      <div className="rounded-xl overflow-hidden border-2 border-[#0D1B3E] bg-[#FFFBEB]">
+        <div className="flex items-center justify-between px-3 py-2 bg-[#FFFDF5] border-b border-[#0D1B3E]">
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#0D1B3E]/90">
             <ImageIcon className="w-3.5 h-3.5 text-amber-600" />
             Uploaded Image / Handwritten Sheet
           </span>
@@ -156,14 +156,14 @@ function renderInlineAttachment(
                   title: title || "Student Image Submission",
                 })
               }
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold transition cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FFFDF5] hover:bg-[#FEF3C7] text-[#0D1B3E] border-2 border-[#0D1B3E] font-bold text-[11px] font-bold transition cursor-pointer"
             >
               <Maximize2 className="w-3 h-3" />
               View Full Image
             </button>
           )}
         </div>
-        <div className="p-2 bg-slate-100/60 flex items-center justify-center">
+        <div className="p-2 bg-[#FEF3C7] flex items-center justify-center">
           <img
             src={fileUrl}
             alt="Student submission"
@@ -176,16 +176,16 @@ function renderInlineAttachment(
                 title: title || "Student Image Submission",
               })
             }
-            className="w-full max-h-80 object-contain rounded-lg bg-white cursor-zoom-in"
+            className="w-full max-h-80 object-contain rounded-lg bg-[#FFFDF5] cursor-zoom-in"
           />
         </div>
       </div>
     );
   }
   return (
-    <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-50">
-      <div className="flex items-center justify-between px-3 py-2 bg-white border-b border-slate-200/80">
-        <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-700">
+    <div className="rounded-xl overflow-hidden border-2 border-[#0D1B3E] bg-[#FFFBEB]">
+      <div className="flex items-center justify-between px-3 py-2 bg-[#FFFDF5] border-b border-[#0D1B3E]">
+        <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#0D1B3E]/90">
           <FileText className="w-3.5 h-3.5 text-indigo-600" />
           Uploaded Document
         </span>
@@ -199,7 +199,7 @@ function renderInlineAttachment(
                 title: title || "Student Document Submission",
               })
             }
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold transition cursor-pointer"
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FFFDF5] hover:bg-[#FEF3C7] text-[#0D1B3E] border-2 border-[#0D1B3E] font-bold text-[11px] font-bold transition cursor-pointer"
           >
             <Maximize2 className="w-3 h-3" />
             Expand View
@@ -210,7 +210,7 @@ function renderInlineAttachment(
         src={`${fileUrl}${fileUrl.includes("#") ? "&" : "#"}toolbar=0&navpanes=0`}
         title="Student Document Submission"
         onContextMenu={(e) => e.preventDefault()}
-        className="w-full h-80 border-0 bg-white"
+        className="w-full h-80 border-0 bg-[#FFFDF5]"
       />
     </div>
   );
@@ -327,7 +327,7 @@ export default function TutorAssignmentsPage() {
               onClick={(e) => e.stopPropagation()}
               onContextMenu={(e) => e.preventDefault()}
               style={{ transform: `scale(${imageZoom})`, transformOrigin: "center center" }}
-              className="max-w-full max-h-full object-contain rounded-xl shadow-2xl bg-white transition-transform duration-150"
+              className="max-w-full max-h-full object-contain rounded-xl shadow-2xl bg-[#FFFDF5] transition-transform duration-150"
             />
           ) : (
             <iframe
@@ -335,7 +335,7 @@ export default function TutorAssignmentsPage() {
               title={lightboxAttachment.title || "Document Preview"}
               onClick={(e) => e.stopPropagation()}
               onContextMenu={(e) => e.preventDefault()}
-              className="w-full max-w-5xl h-[85vh] rounded-xl bg-white shadow-2xl border-0"
+              className="w-full max-w-5xl h-[85vh] rounded-xl bg-[#FFFDF5] shadow-2xl border-0"
             />
           )}
         </div>
@@ -644,10 +644,19 @@ export default function TutorAssignmentsPage() {
 
   if (loading) {
     return (
-      <div className="min-h-[calc(100dvh-4rem)] bg-[#F7F6FB] flex items-center justify-center p-6">
-        <div className="flex items-center gap-2.5 text-sm font-bold text-slate-600">
-          <Loader2 className="w-5 h-5 animate-spin text-indigo-600" />
-          Loading LSRW &amp; Assignment Submissions...
+      <div className="min-h-[calc(100dvh-4rem)] bg-[#FFFBEB] p-4 sm:p-6 space-y-4">
+        <div className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] animate-pulse space-y-3">
+          <div className="h-5 w-48 rounded-lg bg-[#FEF3C7] border border-[#0D1B3E]/20" />
+          <div className="h-3.5 w-72 rounded-lg bg-[#0D1B3E]/10" />
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-4 shadow-[3px_3px_0px_#0D1B3E] animate-pulse space-y-2.5">
+              <div className="h-4 w-32 rounded bg-[#E0F2FE]" />
+              <div className="h-3 w-full rounded bg-[#0D1B3E]/10" />
+              <div className="h-3 w-2/3 rounded bg-[#0D1B3E]/10" />
+            </div>
+          ))}
         </div>
         {renderLightboxModal()}
       </div>
@@ -657,12 +666,12 @@ export default function TutorAssignmentsPage() {
   if (error) {
     return (
       <div className="min-h-[calc(100dvh-4rem)] bg-[#F7F6FB] flex items-center justify-center p-6">
-        <div className="w-full bg-white rounded-3xl border border-rose-200 p-6 text-center space-y-2 shadow-2xs">
+        <div className="w-full bg-[#FFFDF5] rounded-3xl border border-rose-200 p-6 text-center space-y-2 shadow-2xs">
           <AlertCircle className="w-8 h-8 text-rose-500 mx-auto" />
-          <h2 className="text-sm font-extrabold text-slate-900">
+          <h2 className="text-sm font-extrabold text-[#0D1B3E]">
             Could not load submissions
           </h2>
-          <p className="text-xs text-slate-500">{error}</p>
+          <p className="text-xs text-[#0D1B3E]/65">{error}</p>
         </div>
         {renderLightboxModal()}
       </div>
@@ -697,15 +706,15 @@ export default function TutorAssignmentsPage() {
     ).sort((a, b) => a - b);
 
     return (
-      <div className="-m-4 sm:-m-6 lg:-m-8 min-h-[calc(100dvh-4rem)] bg-[#F7F6FB] text-slate-900 p-0 w-[calc(100%+2rem)] sm:w-[calc(100%+3rem)] lg:w-[calc(100%+4rem)] overflow-x-hidden">
+      <div className="-m-4 sm:-m-6 lg:-m-8 min-h-[calc(100dvh-4rem)] bg-[#F7F6FB] text-[#0D1B3E] p-0 w-[calc(100%+2rem)] sm:w-[calc(100%+3rem)] lg:w-[calc(100%+4rem)] overflow-x-hidden">
         <div className="w-full space-y-4">
           {/* Back + Analytics Header */}
-          <div className="bg-white rounded-none border-x-0 border-y border-slate-200/80 p-4 sm:p-6 shadow-2xs space-y-4">
+          <div className="bg-[#FFFDF5] rounded-none border-x-0 border-y border-[#0D1B3E] p-4 sm:p-6 shadow-2xs space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <button
                 type="button"
                 onClick={() => setHubStudent(null)}
-                className="px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 cursor-pointer"
+                className="px-3.5 py-1.5 rounded-xl bg-[#FEF3C7] hover:bg-slate-200 text-xs font-bold text-[#0D1B3E]/90 cursor-pointer"
               >
                 ← Back to Student Roster
               </button>
@@ -717,8 +726,8 @@ export default function TutorAssignmentsPage() {
                     onClick={() => setHubSessionNum(num)}
                     className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
                       hubSessionNum === num
-                        ? "bg-indigo-600 text-white shadow-xs"
-                        : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                        ? "bg-[#F59E0B] text-[#0D1B3E] border-2 border-[#0D1B3E] font-bold shadow-[2px_2px_0px_#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]"
+                        : "bg-[#FEF3C7] text-[#0D1B3E]/75 hover:bg-slate-200"
                     }`}
                   >
                     Session {num}
@@ -727,16 +736,16 @@ export default function TutorAssignmentsPage() {
               </div>
             </div>
 
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pt-2 border-t border-slate-100">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pt-2 border-t border-[#0D1B3E]/20">
               <div className="flex items-center gap-3">
-                <div className="w-11 h-11 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                <div className="w-11 h-11 rounded-2xl bg-[#F59E0B] text-[#0D1B3E] border-2 border-[#0D1B3E] font-bold shadow-[2px_2px_0px_#0D1B3E] flex items-center justify-center shrink-0">
                   <User className="w-5 h-5" />
                 </div>
                 <div>
-                  <h1 className="text-lg font-black text-slate-900">
+                  <h1 className="text-lg font-black text-[#0D1B3E]">
                     {hubStudent.name}
                   </h1>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-[#0D1B3E]/65">
                     {hubStudent.email || "No email"}
                   </p>
                 </div>
@@ -747,7 +756,7 @@ export default function TutorAssignmentsPage() {
                   <p className="text-[10px] font-bold text-indigo-700 uppercase">
                     Completion
                   </p>
-                  <p className="text-sm font-black text-slate-900">
+                  <p className="text-sm font-black text-[#0D1B3E]">
                     {completionPct}%
                   </p>
                 </div>
@@ -755,13 +764,13 @@ export default function TutorAssignmentsPage() {
                   <p className="text-[10px] font-bold text-emerald-700 uppercase">
                     Avg Score
                   </p>
-                  <p className="text-sm font-black text-slate-900">{avgScore}</p>
+                  <p className="text-sm font-black text-[#0D1B3E]">{avgScore}</p>
                 </div>
                 <div className="px-3 py-2 rounded-xl bg-amber-50 border border-amber-100">
                   <p className="text-[10px] font-bold text-amber-700 uppercase">
                     Sub / Pend
                   </p>
-                  <p className="text-sm font-black text-slate-900">
+                  <p className="text-sm font-black text-[#0D1B3E]">
                     {submittedCount} / {pendingCount}
                   </p>
                 </div>
@@ -780,9 +789,9 @@ export default function TutorAssignmentsPage() {
                 return (
                   <div
                     key={sk}
-                    className="bg-white rounded-none border-x-0 lg:border-x border-y border-slate-200/80 p-5 shadow-2xs space-y-4"
+                    className="bg-[#FFFDF5] rounded-none border-x-0 lg:border-x border-y border-[#0D1B3E] p-5 shadow-2xs space-y-4"
                   >
-                    <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <div className="flex items-center justify-between border-b border-[#0D1B3E]/20 pb-3">
                       <span
                         className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border ${badge.cls}`}
                       >
@@ -808,7 +817,7 @@ export default function TutorAssignmentsPage() {
                         <span
                           className={`text-[11px] font-bold px-2.5 py-0.5 rounded-md ${
                             !sub
-                              ? "bg-slate-100 text-slate-500"
+                              ? "bg-[#FEF3C7] text-[#0D1B3E]/65"
                               : sub.status === "GRADED"
                               ? "bg-emerald-50 text-emerald-700"
                               : "bg-indigo-50 text-indigo-700"
@@ -830,11 +839,11 @@ export default function TutorAssignmentsPage() {
                     ) : (
                       <>
                         {sub.textResponse && (
-                          <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/70 space-y-1.5">
-                            <p className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
+                          <div className="p-3.5 rounded-2xl bg-[#FFFBEB] border-2 border-[#0D1B3E] space-y-1.5">
+                            <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#0D1B3E]/65">
                               {getSkillResponseLabel(sk)}
                             </p>
-                            <p className="text-xs text-slate-800 whitespace-pre-line leading-relaxed">
+                            <p className="text-xs text-[#0D1B3E] whitespace-pre-line leading-relaxed">
                               {sub.textResponse}
                             </p>
                           </div>
@@ -845,9 +854,9 @@ export default function TutorAssignmentsPage() {
                           openLightbox
                         )}
 
-                        <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end pt-2 border-t border-slate-100">
+                        <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end pt-2 border-t border-[#0D1B3E]/20">
                           <div className="sm:col-span-4 space-y-1">
-                            <label className="text-[10px] font-bold text-slate-600">
+                            <label className="text-[10px] font-bold text-[#0D1B3E]/75">
                               Score / Grade
                             </label>
                             <input
@@ -860,11 +869,11 @@ export default function TutorAssignmentsPage() {
                                   [sub.id]: e.target.value,
                                 }))
                               }
-                              className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                              className="w-full px-2.5 py-1.5 rounded-xl border-2 border-[#0D1B3E] text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
                             />
                           </div>
                           <div className="sm:col-span-5 space-y-1">
-                            <label className="text-[10px] font-bold text-slate-600">
+                            <label className="text-[10px] font-bold text-[#0D1B3E]/75">
                               Feedback
                             </label>
                             <input
@@ -877,7 +886,7 @@ export default function TutorAssignmentsPage() {
                                   [sub.id]: e.target.value,
                                 }))
                               }
-                              className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                              className="w-full px-2.5 py-1.5 rounded-xl border-2 border-[#0D1B3E] text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
                             />
                           </div>
                           <div className="sm:col-span-3">
@@ -910,39 +919,39 @@ export default function TutorAssignmentsPage() {
   }
 
   return (
-    <div className="-m-4 sm:-m-6 lg:-m-8 min-h-[calc(100dvh-4rem)] bg-[#F7F6FB] text-slate-900 p-0 w-[calc(100%+2rem)] sm:w-[calc(100%+3rem)] lg:w-[calc(100%+4rem)]">
+    <div className="-m-4 sm:-m-6 lg:-m-8 min-h-[calc(100dvh-4rem)] bg-[#F7F6FB] text-[#0D1B3E] p-0 w-[calc(100%+2rem)] sm:w-[calc(100%+3rem)] lg:w-[calc(100%+4rem)]">
       <div className="w-full space-y-4">
         {/* Header */}
-        <div className="bg-white rounded-none border-x-0 border-y border-slate-200/80 p-4 sm:p-6 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="bg-[#FFFDF5] rounded-none border-x-0 border-y border-[#0D1B3E] p-4 sm:p-6 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-[#F59E0B] text-[#0D1B3E] border-2 border-[#0D1B3E] font-bold shadow-[2px_2px_0px_#0D1B3E] flex items-center justify-center shrink-0">
               <ClipboardCheck className="w-5 h-5" />
             </div>
             <div>
-              <h1 className="text-base sm:text-lg font-black text-slate-900 tracking-tight">
+              <h1 className="text-base sm:text-lg font-black text-[#0D1B3E] tracking-tight">
                 Tutor LSRW &amp; Assignment Review Desk
               </h1>
-              <p className="text-xs text-slate-500 font-medium">
+              <p className="text-xs text-[#0D1B3E]/65 font-medium">
                 Review student Listening, Reading, Writing &amp; Speaking submissions
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2 text-xs font-bold">
-            <span className="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700">
+            <span className="px-3 py-1.5 rounded-xl bg-[#FEF3C7] text-[#0D1B3E]/90">
               {filtered.length} Submissions
             </span>
           </div>
         </div>
 
         {/* Student Roster Table FIRST */}
-        <div className="w-full bg-white rounded-none border-x-0 border-y border-slate-200/80 p-4 sm:p-6 shadow-2xs space-y-3">
+        <div className="w-full bg-[#FFFDF5] rounded-none border-x-0 border-y border-[#0D1B3E] p-4 sm:p-6 shadow-2xs space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-xs sm:text-sm font-extrabold text-slate-900">
+              <h2 className="text-xs sm:text-sm font-extrabold text-[#0D1B3E]">
                 Student Roster &amp; LSRW Status (Session {matrixSessionNum})
               </h2>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-[#0D1B3E]/65">
                 Click View on any student to open their Student LSRW Hub
               </p>
             </div>
@@ -951,7 +960,7 @@ export default function TutorAssignmentsPage() {
               <select
                 value={sessionFilter}
                 onChange={(e) => setSessionFilter(e.target.value)}
-                className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="px-3 py-1.5 rounded-xl border-2 border-[#0D1B3E] bg-[#FFFBEB] text-xs font-bold text-[#0D1B3E]/90 focus:outline-none focus:ring-2 focus:ring-indigo-500"
               >
                 <option value="ALL">All Sessions</option>
                 {sessionOptions.map((num) => (
@@ -972,7 +981,7 @@ export default function TutorAssignmentsPage() {
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-slate-200 text-[11px] font-bold text-slate-500">
+                  <tr className="border-b border-[#0D1B3E] text-[11px] font-bold text-[#0D1B3E]/65">
                     <th className="py-2 pr-3">Student</th>
                     <th className="py-2 px-2">Batch</th>
                     <th className="py-2 px-2">Submissions</th>
@@ -1005,14 +1014,14 @@ export default function TutorAssignmentsPage() {
                       : "—";
 
                     return (
-                      <tr key={st.id} className="hover:bg-slate-50/80 transition">
+                      <tr key={st.id} className="hover:bg-[#FFFBEB] transition">
                         <td className="py-3 pr-3">
-                          <p className="font-bold text-slate-800">{st.name}</p>
-                          <p className="text-[11px] text-slate-500">
+                          <p className="font-bold text-[#0D1B3E]">{st.name}</p>
+                          <p className="text-[11px] text-[#0D1B3E]/65">
                             {st.email || "—"}
                           </p>
                         </td>
-                        <td className="py-3 px-2 text-xs font-medium text-slate-600 whitespace-nowrap">
+                        <td className="py-3 px-2 text-xs font-medium text-[#0D1B3E]/75 whitespace-nowrap">
                           {st.batchName || "Assigned Batch"}
                         </td>
                         <td className="py-3 px-2 whitespace-nowrap">
@@ -1026,7 +1035,7 @@ export default function TutorAssignmentsPage() {
                             </span>
                           )}
                         </td>
-                        <td className="py-3 px-2 text-xs font-medium text-slate-600 whitespace-nowrap">
+                        <td className="py-3 px-2 text-xs font-medium text-[#0D1B3E]/75 whitespace-nowrap">
                           {lastSubmitted}
                         </td>
                         <td className="py-3 pl-2 text-right">
@@ -1036,7 +1045,7 @@ export default function TutorAssignmentsPage() {
                               setHubSessionNum(matrixSessionNum);
                               setHubStudent(st);
                             }}
-                            className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition cursor-pointer"
+                            className="px-3 py-1.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] font-bold shadow-[2px_2px_0px_#0D1B3E] text-[11px] font-bold transition cursor-pointer"
                           >
                             View Work →
                           </button>
@@ -1049,8 +1058,8 @@ export default function TutorAssignmentsPage() {
             </div>
 
             {students.length > pageSize && (
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100 text-xs">
-                <span className="text-slate-500 font-medium">
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#0D1B3E]/20 text-xs">
+                <span className="text-[#0D1B3E]/65 font-medium">
                   Showing {(rosterPage - 1) * pageSize + 1}–
                   {Math.min(rosterPage * pageSize, students.length)} of{" "}
                   {students.length} students
@@ -1060,7 +1069,7 @@ export default function TutorAssignmentsPage() {
                     type="button"
                     disabled={rosterPage === 1}
                     onClick={() => setRosterPage((p) => Math.max(1, p - 1))}
-                    className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-700 font-bold disabled:opacity-40 cursor-pointer"
+                    className="px-2.5 py-1 rounded-lg border-2 border-[#0D1B3E] bg-[#FFFDF5] text-[#0D1B3E]/90 font-bold disabled:opacity-40 cursor-pointer"
                   >
                     Previous
                   </button>
@@ -1088,8 +1097,8 @@ export default function TutorAssignmentsPage() {
                             onClick={() => setRosterPage(p)}
                             className={`px-2.5 py-1 rounded-lg font-bold cursor-pointer ${
                               rosterPage === p
-                                ? "bg-indigo-600 text-white"
-                                : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                                ? "bg-[#F59E0B] text-[#0D1B3E] border-2 border-[#0D1B3E] font-bold shadow-[2px_2px_0px_#0D1B3E]"
+                                : "border-2 border-[#0D1B3E] bg-[#FFFDF5] text-[#0D1B3E]/90 hover:bg-[#FFFBEB]"
                             }`}
                           >
                             {p}
@@ -1107,7 +1116,7 @@ export default function TutorAssignmentsPage() {
                         Math.min(Math.ceil(students.length / pageSize), p + 1)
                       )
                     }
-                    className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-slate-700 font-bold disabled:opacity-40 cursor-pointer"
+                    className="px-2.5 py-1 rounded-lg border-2 border-[#0D1B3E] bg-[#FFFDF5] text-[#0D1B3E]/90 font-bold disabled:opacity-40 cursor-pointer"
                   >
                     Next
                   </button>
@@ -1120,12 +1129,12 @@ export default function TutorAssignmentsPage() {
 
         {/* Submissions List */}
         {filtered.length === 0 ? (
-          <div className="bg-white rounded-3xl border border-slate-200/80 p-10 text-center space-y-2">
+          <div className="bg-[#FFFDF5] rounded-3xl border-2 border-[#0D1B3E] p-10 text-center space-y-2">
             <ClipboardCheck className="w-8 h-8 text-slate-300 mx-auto" />
-            <p className="text-sm font-bold text-slate-700">
+            <p className="text-sm font-bold text-[#0D1B3E]/90">
               No submissions match the selected filters
             </p>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-[#0D1B3E]/65">
               Student LSRW &amp; assignment submissions will appear here once submitted.
             </p>
           </div>
@@ -1139,19 +1148,19 @@ export default function TutorAssignmentsPage() {
               return (
                 <div
                   key={sub.id}
-                  className="bg-white rounded-3xl border border-slate-200/80 p-5 shadow-2xs space-y-4"
+                  className="bg-[#FFFDF5] rounded-3xl border-2 border-[#0D1B3E] p-5 shadow-2xs space-y-4"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#0D1B3E]/20 pb-3">
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+                      <div className="w-9 h-9 rounded-xl bg-[#FEF3C7] text-[#0D1B3E]/90 flex items-center justify-center shrink-0">
                         <User className="w-4 h-4" />
                       </div>
                       <div className="min-w-0">
-                        <p className="text-sm font-extrabold text-slate-900 truncate">
+                        <p className="text-sm font-extrabold text-[#0D1B3E] truncate">
                           {sub.studentName}
                         </p>
                         {sub.studentEmail && (
-                          <p className="text-[11px] text-slate-500 truncate">
+                          <p className="text-[11px] text-[#0D1B3E]/65 truncate">
                             {sub.studentEmail}
                           </p>
                         )}
@@ -1159,7 +1168,7 @@ export default function TutorAssignmentsPage() {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-100 text-slate-700">
+                      <span className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#FEF3C7] text-[#0D1B3E]/90">
                         Session {sub.sessionNumber}
                       </span>
                       <span
@@ -1186,13 +1195,13 @@ export default function TutorAssignmentsPage() {
                   </div>
 
                   {sub.title && (
-                    <p className="text-xs font-extrabold text-slate-800">
+                    <p className="text-xs font-extrabold text-[#0D1B3E]">
                       {sub.title}
                     </p>
                   )}
 
                   {sub.textResponse && (
-                    <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/70 text-xs text-slate-700 whitespace-pre-line">
+                    <div className="p-3.5 rounded-2xl bg-[#FFFBEB] border-2 border-[#0D1B3E] text-xs text-[#0D1B3E]/90 whitespace-pre-line">
                       {sub.textResponse}
                     </div>
                   )}
@@ -1204,9 +1213,9 @@ export default function TutorAssignmentsPage() {
                   )}
 
                   {/* Grading Controls */}
-                  <div className="pt-2 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                  <div className="pt-2 border-t border-[#0D1B3E]/20 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
                     <div className="sm:col-span-3 space-y-1">
-                      <label className="text-[11px] font-bold text-slate-600">
+                      <label className="text-[11px] font-bold text-[#0D1B3E]/75">
                         Score / Grade
                       </label>
                       <input
@@ -1219,11 +1228,11 @@ export default function TutorAssignmentsPage() {
                             [sub.id]: e.target.value,
                           }))
                         }
-                        className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        className="w-full px-3 py-2 rounded-xl border-2 border-[#0D1B3E] text-xs font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500"
                       />
                     </div>
                     <div className="sm:col-span-7 space-y-1">
-                      <label className="text-[11px] font-bold text-slate-600">
+                      <label className="text-[11px] font-bold text-[#0D1B3E]/75">
                         Tutor Feedback
                       </label>
                       <input
@@ -1236,7 +1245,7 @@ export default function TutorAssignmentsPage() {
                             [sub.id]: e.target.value,
                           }))
                         }
-                        className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                        className="w-full px-3 py-2 rounded-xl border-2 border-[#0D1B3E] text-xs font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500"
                       />
                     </div>
                     <div className="sm:col-span-2">

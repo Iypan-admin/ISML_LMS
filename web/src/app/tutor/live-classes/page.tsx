@@ -862,22 +862,22 @@ export default function TutorLiveClassesPage() {
   }
 
   return (
-    <div className="w-full overflow-x-hidden px-3 sm:px-6 space-y-5 pb-12 font-sans">
+    <div className="w-full overflow-x-hidden bg-[#FFFBEB] -m-4 sm:-m-6 px-3 sm:px-6 py-4 sm:py-6 space-y-5 pb-12 font-sans text-[#0D1B3E] min-h-screen">
       <FacultyRoleSwitcherBar />
 
-      {/* Royal-Navy Hero Header */}
-      <div className="bg-gradient-to-r from-[#071730] via-[#0B2447] to-[#0044AA] text-white rounded-2xl p-4 sm:p-6 shadow-md border border-blue-400/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      {/* Neo-Brutalist Hero Header */}
+      <div className="bg-[#FFFDF5] text-[#0D1B3E] rounded-2xl p-4 sm:p-6 shadow-[3px_3px_0px_#0D1B3E] border-2 border-[#0D1B3E] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1 min-w-0">
-          <div className="flex items-center gap-2 text-xs font-mono text-sky-300">
-            <ShieldCheck className="w-4 h-4 text-sky-300 shrink-0" />
+          <div className="flex items-center gap-2 text-xs font-mono font-bold text-[#0D1B3E]/80">
+            <ShieldCheck className="w-4 h-4 text-[#F59E0B] shrink-0" />
             <span className="truncate">
               Faculty Live Studio • {currentFaculty.name}
             </span>
           </div>
-          <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-white">
+          <h1 className="text-lg sm:text-2xl font-black tracking-tight text-[#0D1B3E]">
             Tutor Live Studio &amp; Academic Calendar
           </h1>
-          <p className="text-xs text-slate-300">
+          <p className="text-xs text-[#0D1B3E]/70 font-medium">
             Host live LiveKit classrooms, track scheduled sessions, and review class recordings.
           </p>
         </div>
@@ -892,12 +892,12 @@ export default function TutorLiveClassesPage() {
             }}
             className={`${
               activeLiveNow
-                ? 'bg-[#F4003B] hover:bg-[#D90035] text-white cursor-pointer shadow-sm'
-                : 'bg-slate-700/60 text-slate-400 cursor-not-allowed opacity-70'
-            } w-full sm:w-auto justify-center min-h-[44px] px-4 py-2.5 rounded-xl text-xs font-bold shrink-0 inline-flex items-center gap-2 transition-colors`}
+                ? 'bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] cursor-pointer'
+                : 'bg-[#FFFBEB] text-[#0D1B3E]/40 border-2 border-[#0D1B3E]/40 cursor-not-allowed'
+            } w-full sm:w-auto justify-center px-3 py-1.5 text-xs sm:px-4 sm:py-2 rounded-xl font-bold shrink-0 inline-flex items-center gap-2 transition-colors`}
           >
             {activeLiveNow ? (
-              <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
+              <span className="w-2 h-2 rounded-full bg-[#0D1B3E] animate-pulse" />
             ) : (
               <Radio className="w-3.5 h-3.5" />
             )}
@@ -910,18 +910,18 @@ export default function TutorLiveClassesPage() {
       {/* Main Grid: Dynamic Color-Coded Calendar + Selected Date Schedule */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Calendar Card */}
-        <div className="lg:col-span-7 bg-gradient-to-br from-white via-indigo-50/35 to-sky-50/45 rounded-2xl border border-indigo-200/70 shadow-xs p-3 sm:p-5 space-y-4">
+        <div className="lg:col-span-7 bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] p-3 sm:p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <CalendarDays className="w-5 h-5 text-indigo-600" />
-              <h2 className="text-base sm:text-lg font-extrabold text-slate-900">
+              <CalendarDays className="w-5 h-5 text-[#F59E0B]" />
+              <h2 className="text-base sm:text-lg font-black text-[#0D1B3E]">
                 {currentCalendarMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
               </h2>
             </div>
             <div className="flex items-center gap-1.5">
               <button
                 onClick={() => setCurrentCalendarMonth(new Date(calYear, calMonth - 1, 1))}
-                className="p-1.5 rounded-lg border border-indigo-200/80 bg-white hover:bg-indigo-50 text-slate-700 cursor-pointer"
+                className="p-1.5 rounded-lg border-2 border-[#0D1B3E] bg-[#FFFBEB] hover:bg-[#FEF3C7] text-[#0D1B3E] cursor-pointer"
                 aria-label="Previous month"
               >
                 <ChevronLeft className="w-4 h-4" />
@@ -932,13 +932,13 @@ export default function TutorLiveClassesPage() {
                   setCurrentCalendarMonth(now);
                   setSelectedCalendarDate(toYmd(now));
                 }}
-                className="px-2.5 py-1 rounded-lg border border-indigo-200/80 bg-white hover:bg-indigo-50 text-xs font-bold text-indigo-700 cursor-pointer"
+                className="px-2.5 py-1 rounded-lg border-2 border-[#0D1B3E] bg-[#FFFDF5] hover:bg-[#FEF3C7] text-xs font-bold text-[#0D1B3E] cursor-pointer"
               >
                 Today
               </button>
               <button
                 onClick={() => setCurrentCalendarMonth(new Date(calYear, calMonth + 1, 1))}
-                className="p-1.5 rounded-lg border border-indigo-200/80 bg-white hover:bg-indigo-50 text-slate-700 cursor-pointer"
+                className="p-1.5 rounded-lg border-2 border-[#0D1B3E] bg-[#FFFBEB] hover:bg-[#FEF3C7] text-[#0D1B3E] cursor-pointer"
                 aria-label="Next month"
               >
                 <ChevronRight className="w-4 h-4" />
@@ -1028,13 +1028,13 @@ export default function TutorLiveClassesPage() {
         </div>
 
         {/* Selected Date Schedule Card */}
-        <div className="lg:col-span-5 bg-gradient-to-br from-white via-slate-50/60 to-indigo-50/30 rounded-2xl border border-indigo-200/70 shadow-xs p-4 sm:p-5 space-y-4">
+        <div className="lg:col-span-5 bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] p-4 sm:p-5 space-y-4">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-wider text-indigo-600">
+              <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#0D1B3E]/70">
                 Selected Date
               </p>
-              <h3 className="text-base font-extrabold text-slate-900">
+              <h3 className="text-base font-black text-[#0D1B3E]">
                 {new Date(`${selectedCalendarDate}T00:00:00`).toLocaleDateString('en-US', {
                   weekday: 'short',
                   month: 'short',
@@ -1043,16 +1043,16 @@ export default function TutorLiveClassesPage() {
                 })}
               </h3>
             </div>
-            <span className="px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-800 text-xs font-bold">
+            <span className="px-2.5 py-1 rounded-full bg-[#FEF3C7] text-[#0D1B3E] border-2 border-[#0D1B3E] text-xs font-extrabold">
               {selectedDateEvents.length} {selectedDateEvents.length === 1 ? 'Event' : 'Events'}
             </span>
           </div>
 
           {selectedDateEvents.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-slate-200 bg-white/80 p-6 text-center space-y-1.5">
-              <Sparkles className="w-5 h-5 text-indigo-400 mx-auto" />
-              <p className="text-sm font-bold text-slate-700">No sessions scheduled</p>
-              <p className="text-xs text-slate-500">
+            <div className="rounded-xl border-2 border-dashed border-[#0D1B3E]/40 bg-[#FFFBEB] p-6 text-center space-y-1.5">
+              <Sparkles className="w-5 h-5 text-[#F59E0B] mx-auto" />
+              <p className="text-sm font-extrabold text-[#0D1B3E]">No sessions scheduled</p>
+              <p className="text-xs text-[#0D1B3E]/70 font-medium">
                 Select another highlighted date on the calendar to view classes or exams.
               </p>
             </div>
@@ -1061,25 +1061,25 @@ export default function TutorLiveClassesPage() {
               {selectedDateEvents.map((ev) => {
                 const badgeClass =
                   ev.category === 'LIVE_UPCOMING'
-                    ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                    ? 'bg-emerald-100 text-[#0D1B3E] border-[#0D1B3E]'
                     : ev.category === 'COMPLETED'
-                    ? 'bg-rose-100 text-rose-800 border-rose-200'
-                    : 'bg-amber-100 text-amber-800 border-amber-200';
+                    ? 'bg-rose-100 text-[#0D1B3E] border-[#0D1B3E]'
+                    : 'bg-amber-100 text-[#0D1B3E] border-[#0D1B3E]';
                 return (
                   <div
                     key={ev.id}
-                    className="rounded-xl border border-slate-200/80 bg-white p-3.5 space-y-2 shadow-2xs"
+                    className="rounded-xl border-2 border-[#0D1B3E] bg-[#FFFBEB] p-3.5 space-y-2 shadow-[2px_2px_0px_#0D1B3E]"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="text-sm font-bold text-slate-900 truncate">{ev.title}</p>
+                        <p className="text-sm font-extrabold text-[#0D1B3E] truncate">{ev.title}</p>
                         {(ev.batchName || ev.courseName) && (
-                          <p className="text-xs text-slate-500 truncate">
+                          <p className="text-xs text-[#0D1B3E]/70 font-medium truncate">
                             {[ev.batchName, ev.courseName].filter(Boolean).join(' • ')}
                           </p>
                         )}
                       </div>
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${badgeClass}`}>
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold border shrink-0 ${badgeClass}`}>
                         {ev.category === 'LIVE_UPCOMING'
                           ? 'Live / Upcoming'
                           : ev.category === 'COMPLETED'
@@ -1088,14 +1088,14 @@ export default function TutorLiveClassesPage() {
                       </span>
                     </div>
                     <div className="flex items-center justify-between gap-2 pt-1">
-                      <span className="inline-flex items-center gap-1 text-xs text-slate-500">
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#0D1B3E]/75">
                         <Clock className="w-3.5 h-3.5" />
                         {ev.timeSlot || 'Scheduled'}
                       </span>
                       {ev.liveClass && ev.category !== 'COMPLETED' && (
                         <button
                           onClick={() => handleStartClass(ev.liveClass!)}
-                          className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                          className="px-3 py-1.5 text-xs sm:px-4 sm:py-2 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                         >
                           <Video className="w-3.5 h-3.5" />
                           Host / Join
@@ -1110,18 +1110,18 @@ export default function TutorLiveClassesPage() {
         </div>
       </div>
 
-      {/* Filters & Search Bar (Mild-Pastel Card) */}
-      <div className="bg-gradient-to-r from-indigo-50/70 via-white to-sky-50/70 rounded-2xl border border-indigo-200/60 p-4 space-y-3 shadow-2xs">
+      {/* Filters & Search Bar */}
+      <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-4 space-y-3 shadow-[3px_3px_0px_#0D1B3E]">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-1.5">
             {(['ALL', 'LIVE_NOW', 'TODAY', 'UPCOMING', 'COMPLETED'] as const).map((tab) => (
               <button
                 key={tab}
                 onClick={() => setStatusFilter(tab)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold border-2 border-[#0D1B3E] transition-colors cursor-pointer ${
                   statusFilter === tab
-                    ? 'bg-indigo-600 text-white shadow-xs'
-                    : 'bg-white text-slate-600 border border-slate-200 hover:bg-indigo-50'
+                    ? 'bg-[#F59E0B] text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]'
+                    : 'bg-[#FFFBEB] text-[#0D1B3E] hover:bg-[#FEF3C7]'
                 }`}
               >
                 {tab === 'ALL'
@@ -1139,13 +1139,13 @@ export default function TutorLiveClassesPage() {
 
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative flex-1 sm:w-56">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-[#0D1B3E]/60 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search topic or batch..."
-                className="w-full pl-9 pr-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full pl-9 pr-3 py-1.5 rounded-xl border-2 border-[#0D1B3E] bg-[#FFFBEB] text-xs font-semibold text-[#0D1B3E] placeholder:text-[#0D1B3E]/50 focus:outline-none focus:ring-2 focus:ring-[#F59E0B]"
               />
             </div>
 
@@ -1153,7 +1153,7 @@ export default function TutorLiveClassesPage() {
               <select
                 value={selectedCourseFilter}
                 onChange={(e) => setSelectedCourseFilter(e.target.value)}
-                className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="px-2.5 py-1.5 rounded-xl border-2 border-[#0D1B3E] bg-[#FFFBEB] text-xs font-bold text-[#0D1B3E] focus:outline-none focus:ring-2 focus:ring-[#F59E0B]"
               >
                 <option value="ALL">All Courses</option>
                 {courseOptions.map((c) => (
@@ -1166,7 +1166,7 @@ export default function TutorLiveClassesPage() {
               <select
                 value={selectedBatchFilter}
                 onChange={(e) => setSelectedBatchFilter(e.target.value)}
-                className="px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="px-2.5 py-1.5 rounded-xl border-2 border-[#0D1B3E] bg-[#FFFBEB] text-xs font-bold text-[#0D1B3E] focus:outline-none focus:ring-2 focus:ring-[#F59E0B]"
               >
                 <option value="ALL">All Batches</option>
                 {batchOptions.map((b) => (
@@ -1178,23 +1178,23 @@ export default function TutorLiveClassesPage() {
         </div>
       </div>
 
-      {/* Mild-Pastel Session Cards Grid */}
+      {/* Session Cards Grid */}
       {filteredClasses.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-slate-200/80 p-8 text-center space-y-2">
-          <Video className="w-8 h-8 text-indigo-300 mx-auto" />
-          <h3 className="text-sm font-bold text-slate-800">No matching live classes</h3>
-          <p className="text-xs text-slate-500">
+        <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] p-8 text-center space-y-2">
+          <Video className="w-8 h-8 text-[#F59E0B] mx-auto" />
+          <h3 className="text-sm font-black text-[#0D1B3E]">No matching live classes</h3>
+          <p className="text-xs text-[#0D1B3E]/70 font-medium">
             Try clearing your filters or selecting a different status tab.
           </p>
         </div>
       ) : (
         <>
           {/* Desktop Table View */}
-          <div className="hidden md:block bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
+          <div className="hidden md:block bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="bg-gradient-to-r from-indigo-50/80 via-sky-50/60 to-emerald-50/50 border-b border-slate-200/80 text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                  <tr className="bg-[#FFFBEB] border-b-2 border-[#0D1B3E] text-[11px] font-black uppercase tracking-wider text-[#0D1B3E]">
                     <th className="py-3.5 px-4">Session / Topic</th>
                     <th className="py-3.5 px-4">Course &amp; Batch</th>
                     <th className="py-3.5 px-4">Date &amp; Time</th>
@@ -1271,7 +1271,7 @@ export default function TutorLiveClassesPage() {
                           {isCompleted ? (
                             <button
                               disabled
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 text-slate-400 text-xs font-bold cursor-not-allowed"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FFFBEB] text-[#0D1B3E]/40 border-2 border-[#0D1B3E]/30 text-xs font-bold cursor-not-allowed"
                             >
                               <CheckCircle2 className="w-3.5 h-3.5" />
                               Session Ended
@@ -1279,7 +1279,7 @@ export default function TutorLiveClassesPage() {
                           ) : isLive && hasPermission ? (
                             <button
                               onClick={() => handleStartClass(cls)}
-                              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer transition-colors shadow-2xs"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:px-4 sm:py-2 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] font-bold cursor-pointer transition-colors shadow-[2px_2px_0px_#0D1B3E]"
                             >
                               <Video className="w-3.5 h-3.5" />
                               Join Live Class
@@ -1287,7 +1287,7 @@ export default function TutorLiveClassesPage() {
                           ) : (
                             <button
                               disabled
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 text-slate-400 text-xs font-bold cursor-not-allowed"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FFFBEB] text-[#0D1B3E]/50 border-2 border-[#0D1B3E]/30 text-xs font-bold cursor-not-allowed"
                             >
                               <Lock className="w-3.5 h-3.5" />
                               {hasPermission ? 'Scheduled' : 'View Only'}
@@ -1312,12 +1312,10 @@ export default function TutorLiveClassesPage() {
               return (
                 <div
                   key={cls.id}
-                  className={`rounded-2xl border p-4 space-y-3 shadow-2xs bg-white ${
+                  className={`rounded-2xl border-2 border-[#0D1B3E] p-4 space-y-3 shadow-[3px_3px_0px_#0D1B3E] ${
                     isLive
-                      ? 'border-emerald-200/90 bg-emerald-50/20'
-                      : isCompleted
-                      ? 'border-rose-200/70'
-                      : 'border-slate-200/80'
+                      ? 'bg-[#FEF3C7]'
+                      : 'bg-[#FFFDF5]'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -1370,11 +1368,11 @@ export default function TutorLiveClassesPage() {
                     </span>
                   </div>
 
-                  <div className="pt-2 border-t border-slate-100">
+                  <div className="pt-2 border-t-2 border-[#0D1B3E]/15">
                     {isCompleted ? (
                       <button
                         disabled
-                        className="w-full py-2 px-3 rounded-xl bg-slate-100 text-slate-400 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-not-allowed"
+                        className="w-full py-1.5 px-3 rounded-xl bg-[#FFFBEB] text-[#0D1B3E]/40 border-2 border-[#0D1B3E]/30 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-not-allowed"
                       >
                         <CheckCircle2 className="w-3.5 h-3.5" />
                         Session Ended
@@ -1382,7 +1380,7 @@ export default function TutorLiveClassesPage() {
                     ) : isLive && hasPermission ? (
                       <button
                         onClick={() => handleStartClass(cls)}
-                        className="w-full py-2 px-3 rounded-xl text-xs font-bold text-white inline-flex items-center justify-center gap-2 cursor-pointer transition-colors bg-emerald-600 hover:bg-emerald-700"
+                        className="w-full py-1.5 px-3 rounded-xl text-xs font-bold text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] inline-flex items-center justify-center gap-2 cursor-pointer transition-colors bg-[#F59E0B] hover:bg-[#D97706]"
                       >
                         <Video className="w-3.5 h-3.5" />
                         Join Live Class
@@ -1390,7 +1388,7 @@ export default function TutorLiveClassesPage() {
                     ) : (
                       <button
                         disabled
-                        className="w-full py-2 px-3 rounded-xl bg-slate-100 text-slate-400 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-not-allowed"
+                        className="w-full py-1.5 px-3 rounded-xl bg-[#FFFBEB] text-[#0D1B3E]/50 border-2 border-[#0D1B3E]/30 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-not-allowed"
                       >
                         <Lock className="w-3.5 h-3.5" />
                         {hasPermission ? 'Scheduled' : 'View Only'}
@@ -1404,31 +1402,31 @@ export default function TutorLiveClassesPage() {
         </>
       )}
 
-      {/* Class Recordings Section — Table & Mobile Card View matching Student My Recordings */}
-      <div className="bg-gradient-to-br from-white via-sky-50/30 to-indigo-50/30 rounded-2xl border border-sky-200/70 p-4 sm:p-5 space-y-4 shadow-2xs">
+      {/* Class Recordings Section */}
+      <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-4 sm:p-5 space-y-4 shadow-[3px_3px_0px_#0D1B3E]">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-[#F59E0B] text-[#0D1B3E] border-2 border-[#0D1B3E] flex items-center justify-center shrink-0">
               <Film className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base sm:text-lg font-black text-slate-900">Class Recordings</h2>
-              <p className="text-xs text-slate-500">Watch past class recordings and review session materials</p>
+              <h2 className="text-base sm:text-lg font-black text-[#0D1B3E]">Class Recordings</h2>
+              <p className="text-xs text-[#0D1B3E]/70 font-medium">Watch past class recordings and review session materials</p>
             </div>
           </div>
-          <span className="px-3 py-1 rounded-full bg-white border border-sky-200 text-xs font-bold text-sky-700 self-start sm:self-auto">
+          <span className="px-3 py-1 rounded-full bg-[#FFFBEB] border-2 border-[#0D1B3E] text-xs font-extrabold text-[#0D1B3E] self-start sm:self-auto">
             {filteredRecordings.length} {filteredRecordings.length === 1 ? 'Recording' : 'Recordings'}
           </span>
         </div>
 
         <div className="relative sm:w-80">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-[#0D1B3E]/60 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={recSearch}
             onChange={(e) => setRecSearch(e.target.value)}
             placeholder="Search by session, topic, or batch..."
-            className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500"
+            className="w-full pl-9 pr-3 py-2 rounded-xl border-2 border-[#0D1B3E] bg-[#FFFBEB] text-xs font-semibold text-[#0D1B3E] placeholder:text-[#0D1B3E]/50 focus:outline-none focus:ring-2 focus:ring-[#F59E0B]"
           />
         </div>
 
@@ -1439,10 +1437,10 @@ export default function TutorLiveClassesPage() {
         ) : (
           <>
             {/* Desktop Table */}
-            <div className="hidden md:block overflow-x-auto rounded-xl border border-slate-200/80 bg-white">
+            <div className="hidden md:block overflow-x-auto rounded-xl border-2 border-[#0D1B3E] bg-[#FFFDF5]">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-500 bg-slate-50/70">
+                  <tr className="border-b-2 border-[#0D1B3E] text-[11px] font-black uppercase tracking-wider text-[#0D1B3E] bg-[#FFFBEB]">
                     <th className="py-3 px-4">Session</th>
                     <th className="py-3 px-4">Topic</th>
                     <th className="py-3 px-4">Date &amp; Time</th>
@@ -1475,14 +1473,14 @@ export default function TutorLiveClassesPage() {
                             <button
                               type="button"
                               onClick={() => setActiveRecording({ title, subtitle, url })}
-                              className="px-3 py-1.5 rounded-lg bg-[#0066CC] hover:bg-[#0052A3] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition"
+                              className="px-3 py-1.5 text-xs sm:px-4 sm:py-2 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] font-bold inline-flex items-center gap-1.5 cursor-pointer transition"
                             >
                               <Video className="w-3.5 h-3.5" />
                               View Recording
                             </button>
                             <Link
                               href="/tutor/curriculum"
-                              className="px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 text-xs font-bold inline-flex items-center gap-1.5 transition"
+                              className="px-3 py-1.5 text-xs sm:px-4 sm:py-2 rounded-xl bg-[#FFFDF5] hover:bg-[#FEF3C7] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] font-bold inline-flex items-center gap-1.5 transition"
                             >
                               <BookOpen className="w-3.5 h-3.5" />
                               View Materials
@@ -1510,26 +1508,26 @@ export default function TutorLiveClassesPage() {
                     new Date(dateStr).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true }).toLowerCase()
                   : 'Recorded';
                 return (
-                  <div key={rec.id || idx} className="rounded-xl border border-slate-200/80 bg-white p-3.5 space-y-3">
+                  <div key={rec.id || idx} className="rounded-xl border-2 border-[#0D1B3E] bg-[#FFFDF5] shadow-[2px_2px_0px_#0D1B3E] p-3.5 space-y-3">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-bold text-[10px]">
+                      <span className="px-2.5 py-0.5 rounded-full bg-[#FEF3C7] text-[#0D1B3E] border border-[#0D1B3E] font-extrabold text-[10px]">
                         {sessionLabel}
                       </span>
-                      <span className="text-[11px] text-slate-500">{formattedDate}</span>
+                      <span className="text-[11px] font-semibold text-[#0D1B3E]/70">{formattedDate}</span>
                     </div>
-                    <p className="text-sm font-bold text-slate-900">{title}</p>
+                    <p className="text-sm font-extrabold text-[#0D1B3E]">{title}</p>
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
                         onClick={() => setActiveRecording({ title, subtitle, url })}
-                        className="flex-1 py-2 rounded-lg bg-[#0066CC] hover:bg-[#0052A3] text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition"
+                        className="flex-1 py-1.5 px-3 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition"
                       >
                         <Video className="w-3.5 h-3.5" />
                         View Recording
                       </button>
                       <Link
                         href="/tutor/curriculum"
-                        className="flex-1 py-2 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition"
+                        className="flex-1 py-1.5 px-3 rounded-xl bg-[#FFFDF5] hover:bg-[#FEF3C7] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] text-xs font-bold inline-flex items-center justify-center gap-1.5 transition"
                       >
                         <BookOpen className="w-3.5 h-3.5" />
                         View Materials

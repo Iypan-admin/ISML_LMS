@@ -104,78 +104,106 @@ export default function AcademicManagerCareerPage() {
   };
 
   return (
-    <div className="w-full space-y-6">
+    <div className="w-full px-3 sm:px-6 py-4 sm:py-6 overflow-x-hidden bg-[#FFFBEB] text-[#0D1B3E] rounded-2xl border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] space-y-5 font-sans">
       {toast && (
-        <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl flex items-center gap-2 text-sm font-semibold">
-          <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+        <div className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-50 bg-[#0D1B3E] text-[#FFFBEB] px-4 py-3 rounded-xl border-2 border-[#F59E0B] shadow-[4px_4px_0px_#0D1B3E] flex items-center gap-2 text-xs sm:text-sm font-bold">
+          <CheckCircle2 className="w-4 h-4 text-[#D1FAE5] shrink-0" />
           <span>{toast}</span>
         </div>
       )}
 
       {/* Header */}
-      <div className="bg-gradient-to-r from-[#0F2747] to-[#1E40AF] rounded-2xl p-6 text-white shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-black tracking-tight">Career & Upskill Webinars Manager</h1>
-          <p className="text-sm text-blue-100 mt-1">
-            Publish course-aligned free webinars, inspect student resumes, and track placement applications.
-          </p>
+      <section className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="flex items-start gap-3 min-w-0">
+          <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-[#FEF3C7] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] flex items-center justify-center shrink-0">
+            <Briefcase className="w-5 h-5 text-[#0D1B3E]" />
+          </div>
+          <div className="min-w-0">
+            <h1 className="text-lg sm:text-2xl font-black tracking-tight text-[#0D1B3E]">
+              Career &amp; Upskill Webinars Manager
+            </h1>
+            <p className="text-xs sm:text-sm text-[#0D1B3E]/75 font-medium mt-0.5">
+              Publish course-aligned free webinars, inspect student resumes, and track placement applications.
+            </p>
+          </div>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
+            type="button"
             onClick={() => setActiveTab('webinars')}
-            className={`px-4 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap transition ${
-              activeTab === 'webinars' ? 'bg-white text-blue-900' : 'bg-white/15 text-white hover:bg-white/25'
+            className={`min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap border-2 border-[#0D1B3E] transition-all cursor-pointer ${
+              activeTab === 'webinars'
+                ? 'bg-[#0D1B3E] text-[#FFFBEB] shadow-[2px_2px_0px_#F59E0B]'
+                : 'bg-[#FEF9E7] text-[#0D1B3E] hover:bg-[#FEF3C7] shadow-[2px_2px_0px_#0D1B3E]'
             }`}
           >
             Webinars ({webinars.length})
           </button>
           <button
+            type="button"
             onClick={() => setActiveTab('resumes')}
-            className={`px-4 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap transition ${
-              activeTab === 'resumes' ? 'bg-white text-blue-900' : 'bg-white/15 text-white hover:bg-white/25'
+            className={`min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap border-2 border-[#0D1B3E] transition-all cursor-pointer ${
+              activeTab === 'resumes'
+                ? 'bg-[#0D1B3E] text-[#FFFBEB] shadow-[2px_2px_0px_#F59E0B]'
+                : 'bg-[#FEF9E7] text-[#0D1B3E] hover:bg-[#FEF3C7] shadow-[2px_2px_0px_#0D1B3E]'
             }`}
           >
             Student Resumes ({resumes.length})
           </button>
           <button
+            type="button"
             onClick={() => setActiveTab('applications')}
-            className={`px-4 py-2.5 rounded-xl text-xs font-bold whitespace-nowrap transition ${
-              activeTab === 'applications' ? 'bg-white text-blue-900' : 'bg-white/15 text-white hover:bg-white/25'
+            className={`min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap border-2 border-[#0D1B3E] transition-all cursor-pointer ${
+              activeTab === 'applications'
+                ? 'bg-[#0D1B3E] text-[#FFFBEB] shadow-[2px_2px_0px_#F59E0B]'
+                : 'bg-[#FEF9E7] text-[#0D1B3E] hover:bg-[#FEF3C7] shadow-[2px_2px_0px_#0D1B3E]'
             }`}
           >
             Applications ({applications.length})
           </button>
         </div>
-      </div>
+      </section>
 
       {/* TAB 1: CREATE & MANAGE WEBINARS */}
       {activeTab === 'webinars' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <form onSubmit={handleCreateWebinar} className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-6 space-y-4 h-fit">
-            <div className="flex items-center gap-2">
-              <Plus className="w-5 h-5 text-blue-600" />
-              <h2 className="text-base font-bold text-slate-900">Create Free Career Webinar</h2>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <form
+            onSubmit={handleCreateWebinar}
+            className="lg:col-span-5 bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] space-y-4 h-fit"
+          >
+            <div className="flex items-center gap-2 pb-2 border-b-2 border-[#0D1B3E]/10">
+              <span className="w-7 h-7 rounded-lg bg-[#FEF3C7] border border-[#0D1B3E] flex items-center justify-center shrink-0">
+                <Plus className="w-4 h-4 text-[#0D1B3E]" />
+              </span>
+              <h2 className="text-sm sm:text-base font-black text-[#0D1B3E]">
+                Create Free Career Webinar
+              </h2>
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Webinar Title *</label>
+              <label className="block text-xs font-extrabold text-[#0D1B3E] mb-1">
+                Webinar Title *
+              </label>
               <input
                 type="text"
                 required
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="e.g., DELF A1 Career & Translation Opportunities"
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
+                className="w-full min-h-[40px] px-3 py-2 text-xs sm:text-sm font-semibold bg-[#FEF9E7] border-2 border-[#0D1B3E] rounded-xl text-[#0D1B3E] placeholder:text-[#0D1B3E]/45 outline-none focus:ring-2 focus:ring-[#F59E0B]"
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Course / Track</label>
+                <label className="block text-xs font-extrabold text-[#0D1B3E] mb-1">
+                  Course / Track
+                </label>
                 <select
                   value={courseName}
                   onChange={(e) => setCourseName(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white"
+                  className="w-full min-h-[40px] px-3 py-2 text-xs sm:text-sm font-semibold border-2 border-[#0D1B3E] rounded-xl bg-[#FEF9E7] text-[#0D1B3E] outline-none focus:ring-2 focus:ring-[#F59E0B]"
                 >
                   <option value="All Courses">All Courses</option>
                   {courses.map((c) => (
@@ -186,11 +214,11 @@ export default function AcademicManagerCareerPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Mode</label>
+                <label className="block text-xs font-extrabold text-[#0D1B3E] mb-1">Mode</label>
                 <select
                   value={mode}
                   onChange={(e) => setMode(e.target.value as any)}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white"
+                  className="w-full min-h-[40px] px-3 py-2 text-xs sm:text-sm font-semibold border-2 border-[#0D1B3E] rounded-xl bg-[#FEF9E7] text-[#0D1B3E] outline-none focus:ring-2 focus:ring-[#F59E0B]"
                 >
                   <option value="LIVE_FREE">Live Free Webinar</option>
                   <option value="RECORDED_FREE">Recorded Free VOD</option>
@@ -198,43 +226,47 @@ export default function AcademicManagerCareerPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Speaker</label>
+                <label className="block text-xs font-extrabold text-[#0D1B3E] mb-1">Speaker</label>
                 <input
                   type="text"
                   value={speaker}
                   onChange={(e) => setSpeaker(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
+                  className="w-full min-h-[40px] px-3 py-2 text-xs sm:text-sm font-semibold bg-[#FEF9E7] border-2 border-[#0D1B3E] rounded-xl text-[#0D1B3E] outline-none focus:ring-2 focus:ring-[#F59E0B]"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Duration</label>
+                <label className="block text-xs font-extrabold text-[#0D1B3E] mb-1">Duration</label>
                 <input
                   type="text"
                   value={duration}
                   onChange={(e) => setDuration(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
+                  className="w-full min-h-[40px] px-3 py-2 text-xs sm:text-sm font-semibold bg-[#FEF9E7] border-2 border-[#0D1B3E] rounded-xl text-[#0D1B3E] outline-none focus:ring-2 focus:ring-[#F59E0B]"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Schedule Date & Time</label>
+              <label className="block text-xs font-extrabold text-[#0D1B3E] mb-1">
+                Schedule Date &amp; Time
+              </label>
               <input
                 type="datetime-local"
                 min={new Date().toISOString().slice(0, 16)}
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
+                className="w-full min-h-[40px] px-3 py-2 text-xs sm:text-sm font-semibold bg-[#FEF9E7] border-2 border-[#0D1B3E] rounded-xl text-[#0D1B3E] outline-none focus:ring-2 focus:ring-[#F59E0B]"
               />
             </div>
 
             {mode === 'RECORDED_FREE' && (
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Upload Recorded Video (MP4 / WebM)</label>
-                <label className="block border-2 border-dashed border-blue-200 rounded-xl p-3 text-center cursor-pointer hover:bg-blue-50/50 transition">
-                  <span className="text-xs font-bold text-blue-700">
+                <label className="block text-xs font-extrabold text-[#0D1B3E] mb-1">
+                  Upload Recorded Video (MP4 / WebM)
+                </label>
+                <label className="block border-2 border-dashed border-[#0D1B3E] bg-[#E0F2FE]/60 rounded-xl p-3 text-center cursor-pointer hover:bg-[#E0F2FE] transition">
+                  <span className="text-xs font-extrabold text-[#0D1B3E]">
                     {videoFileName ? `✓ ${videoFileName}` : 'Click to Upload Recorded Webinar Video'}
                   </span>
                   <input
@@ -259,69 +291,92 @@ export default function AcademicManagerCareerPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full py-2.5 bg-[#0052CC] text-white text-sm font-bold rounded-xl hover:bg-blue-700 transition"
+              className="w-full min-h-[42px] py-2 bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] text-xs sm:text-sm font-black rounded-xl border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] transition-all cursor-pointer disabled:opacity-60"
             >
               {submitting ? 'Publishing...' : 'Publish Webinar'}
             </button>
           </form>
 
           <div className="lg:col-span-7 space-y-3">
-            {webinars.map((w) => (
-              <div key={w.id} className="bg-white rounded-2xl border border-slate-200 p-5 flex items-start justify-between gap-4">
-                <div className="space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
-                        w.status === 'UPCOMING' ? 'bg-emerald-50 text-emerald-700' : 'bg-indigo-50 text-indigo-700'
-                      }`}
-                    >
-                      {w.status === 'UPCOMING' ? 'LIVE FREE' : 'RECORDED VOD'}
-                    </span>
-                    <span className="text-[11px] font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md inline-flex items-center gap-1">
-                      <BookOpen className="w-3 h-3" /> {w.courseName || 'All Courses'}
-                    </span>
-                  </div>
-                  <h3 className="text-sm font-bold text-slate-900">{w.title}</h3>
-                  <p className="text-xs text-slate-500">Speaker: {w.speaker}</p>
-                  <div className="flex items-center gap-4 text-xs text-slate-400 pt-1">
-                    <span className="inline-flex items-center gap-1">
-                      <Calendar className="w-3.5 h-3.5" />
-                      {new Date(w.date).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5" /> {w.duration}
-                    </span>
-                  </div>
-                </div>
-                <button
-                  onClick={() => handleDeleteWebinar(w.id)}
-                  className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition shrink-0"
-                  title="Delete Webinar"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
+            {webinars.length === 0 ? (
+              <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-8 text-center shadow-[3px_3px_0px_#0D1B3E] space-y-2">
+                <Video className="w-8 h-8 text-[#0D1B3E] mx-auto" />
+                <p className="text-sm font-black text-[#0D1B3E]">No career webinars published yet</p>
+                <p className="text-xs font-medium text-[#0D1B3E]/70">
+                  Use the form to publish a live or recorded career webinar.
+                </p>
               </div>
-            ))}
+            ) : (
+              webinars.map((w) => (
+                <article
+                  key={w.id}
+                  className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-4 shadow-[3px_3px_0px_#0D1B3E] flex items-start justify-between gap-3"
+                >
+                  <div className="space-y-1.5 min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span
+                        className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full border border-[#0D1B3E] ${
+                          w.status === 'UPCOMING'
+                            ? 'bg-[#D1FAE5] text-[#0D1B3E]'
+                            : 'bg-[#EDE9FE] text-[#0D1B3E]'
+                        }`}
+                      >
+                        {w.status === 'UPCOMING' ? 'LIVE FREE' : 'RECORDED VOD'}
+                      </span>
+                      <span className="text-[11px] font-extrabold text-[#0D1B3E] bg-[#E0F2FE] px-2 py-0.5 rounded-md border border-[#0D1B3E]/40 inline-flex items-center gap-1">
+                        <BookOpen className="w-3 h-3" /> {w.courseName || 'All Courses'}
+                      </span>
+                    </div>
+                    <h3 className="text-sm font-black text-[#0D1B3E] break-words">{w.title}</h3>
+                    <p className="text-xs font-semibold text-[#0D1B3E]/75">Speaker: {w.speaker}</p>
+                    <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-[#0D1B3E]/70 pt-0.5">
+                      <span className="inline-flex items-center gap-1">
+                        <Calendar className="w-3.5 h-3.5" />
+                        {new Date(w.date).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <Clock className="w-3.5 h-3.5" /> {w.duration}
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteWebinar(w.id)}
+                    className="min-h-[36px] min-w-[36px] p-2 text-[#0D1B3E] bg-[#FCE7F3] hover:bg-[#FBCFE8] border-2 border-[#0D1B3E] rounded-xl shadow-[2px_2px_0px_#0D1B3E] transition-all shrink-0 cursor-pointer flex items-center justify-center"
+                    title="Delete Webinar"
+                    aria-label="Delete Webinar"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </article>
+              ))
+            )}
           </div>
         </div>
       )}
 
       {/* TAB 2: STUDENT RESUMES */}
       {activeTab === 'resumes' && (
-        <div className="bg-white rounded-2xl border border-slate-200 p-6">
-          <h2 className="text-base font-bold text-slate-900 mb-4 flex items-center gap-2">
-            <FileText className="w-5 h-5 text-blue-600" /> Uploaded Student Resumes ({resumes.length})
+        <section className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E]">
+          <h2 className="text-sm sm:text-base font-black text-[#0D1B3E] mb-4 flex items-center gap-2">
+            <FileText className="w-5 h-5 text-[#0D1B3E]" />
+            <span>Uploaded Student Resumes ({resumes.length})</span>
           </h2>
           {resumes.length === 0 ? (
-            <p className="text-sm text-slate-500 py-8 text-center">No student resumes uploaded yet.</p>
+            <p className="text-xs sm:text-sm font-medium text-[#0D1B3E]/65 py-8 text-center bg-[#FEF9E7] rounded-xl border border-dashed border-[#0D1B3E]/25">
+              No student resumes uploaded yet.
+            </p>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
               {resumes.map((r) => (
-                <div key={r.id} className="p-4 rounded-xl border border-slate-200 space-y-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <h4 className="text-sm font-bold text-slate-900">{r.fileName}</h4>
-                      <p className="text-xs text-slate-500">
+                <div
+                  key={r.id}
+                  className="p-3.5 rounded-xl bg-[#FEF9E7] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] space-y-2.5"
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <h4 className="text-sm font-black text-[#0D1B3E] truncate">{r.fileName}</h4>
+                      <p className="text-xs font-semibold text-[#0D1B3E]/75">
                         {r.studentName || 'Student'} • Target: {r.targetRole}
                       </p>
                     </div>
@@ -331,45 +386,60 @@ export default function AcademicManagerCareerPage() {
                         download={r.fileName}
                         target="_blank"
                         rel="noreferrer"
-                        className="px-3 py-1.5 rounded-lg bg-[#0052CC] text-white text-xs font-bold inline-flex items-center gap-1 hover:bg-blue-700 shrink-0"
+                        className="min-h-[36px] px-3 py-1.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] text-xs font-extrabold inline-flex items-center justify-center gap-1 shrink-0"
                       >
-                        <Download className="w-3.5 h-3.5" /> View / Download
+                        <Download className="w-3.5 h-3.5" />
+                        <span>View / Download</span>
                       </a>
                     )}
                   </div>
-                  <p className="text-xs text-slate-600 bg-slate-50 p-2.5 rounded-lg">{r.aiReview}</p>
+                  <p className="text-xs font-medium text-[#0D1B3E]/85 bg-[#FFFDF5] border border-[#0D1B3E]/20 p-2.5 rounded-lg">
+                    {r.aiReview}
+                  </p>
                 </div>
               ))}
             </div>
           )}
-        </div>
+        </section>
       )}
 
       {/* TAB 3: APPLICATIONS */}
       {activeTab === 'applications' && (
-        <div className="bg-white rounded-2xl border border-slate-200 p-6">
-          <h2 className="text-base font-bold text-slate-900 mb-4 flex items-center gap-2">
-            <Briefcase className="w-5 h-5 text-blue-600" /> Student Job Applications ({applications.length})
+        <section className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E]">
+          <h2 className="text-sm sm:text-base font-black text-[#0D1B3E] mb-4 flex items-center gap-2">
+            <Briefcase className="w-5 h-5 text-[#0D1B3E]" />
+            <span>Student Job Applications ({applications.length})</span>
           </h2>
           {applications.length === 0 ? (
-            <p className="text-sm text-slate-500 py-8 text-center">No job applications recorded yet.</p>
+            <p className="text-xs sm:text-sm font-medium text-[#0D1B3E]/65 py-8 text-center bg-[#FEF9E7] rounded-xl border border-dashed border-[#0D1B3E]/25">
+              No job applications recorded yet.
+            </p>
           ) : (
             <div className="space-y-3">
               {applications.map((app) => (
-                <div key={app.id} className="p-4 rounded-xl border border-slate-200 flex items-center justify-between gap-4">
-                  <div>
-                    <h4 className="text-sm font-bold text-slate-900">{app.title}</h4>
-                    <p className="text-xs text-slate-500">
+                <div
+                  key={app.id}
+                  className="p-3.5 rounded-xl bg-[#FEF9E7] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <h4 className="text-sm font-black text-[#0D1B3E] truncate">{app.title}</h4>
+                    <p className="text-xs font-semibold text-[#0D1B3E]/75">
                       {app.company} • {app.source} • {new Date(app.appliedAt).toLocaleDateString('en-IN')}
                     </p>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-blue-50 text-blue-700">
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="text-[10px] font-black uppercase px-2.5 py-1 rounded-full bg-[#E0F2FE] text-[#0D1B3E] border border-[#0D1B3E]">
                       {app.status}
                     </span>
                     {app.url && (
-                      <a href={app.url} target="_blank" rel="noreferrer" className="text-slate-400 hover:text-blue-600">
-                        <ExternalLink className="w-4 h-4" />
+                      <a
+                        href={app.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="min-h-[34px] min-w-[34px] p-1.5 rounded-lg bg-[#FFFDF5] border-2 border-[#0D1B3E] text-[#0D1B3E] hover:bg-[#FEF3C7] flex items-center justify-center"
+                        aria-label="Open application link"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
                       </a>
                     )}
                   </div>
@@ -377,7 +447,7 @@ export default function AcademicManagerCareerPage() {
               ))}
             </div>
           )}
-        </div>
+        </section>
       )}
     </div>
   );

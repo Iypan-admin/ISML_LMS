@@ -21,6 +21,9 @@ import {
   BookOpen,
   PenTool,
   Filter,
+  ChevronLeft,
+  ChevronRight,
+  X,
 } from 'lucide-react';
 import { useCollege } from '@/context/CollegeContext';
 import CollegeFilterBar from '@/components/common/CollegeFilterBar';
@@ -406,34 +409,34 @@ export default function AcademicManagerResultsPage() {
     ];
 
     return (
-      <div className="bg-[#F7F6FB] -m-4 sm:-m-6 p-4 sm:p-6 min-h-screen space-y-5 pb-14 font-sans">
+      <div className="w-full px-3 sm:px-6 py-4 sm:py-6 overflow-x-hidden bg-[#FFFBEB] text-[#0D1B3E] rounded-2xl border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] space-y-5 pb-10 font-sans">
         {/* Back Button */}
         <div>
           <button
             type="button"
             onClick={() => setInspectStudent(null)}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-extrabold text-[#0B2447] hover:bg-slate-50 shadow-2xs transition-colors cursor-pointer"
+            className="min-h-[38px] inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-[#FFFDF5] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] text-xs font-extrabold text-[#0D1B3E] hover:bg-[#FEF3C7] transition-all cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
-            Back to Student Directory
+            <span>Back to Student Directory</span>
           </button>
         </div>
 
-        {/* Compact Royal-Navy Student Header Banner */}
-        <div className="bg-gradient-to-r from-[#0B2447] via-[#13325B] to-[#19376D] text-white p-5 rounded-2xl shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="space-y-1">
+        {/* Compact Student Header Banner */}
+        <section className="bg-[#FFFDF5] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] p-4 sm:p-5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-lg sm:text-xl font-black tracking-tight">{inspectStudent.name}</h1>
+              <h1 className="text-lg sm:text-xl font-black text-[#0D1B3E] tracking-tight">
+                {inspectStudent.name}
+              </h1>
               {inspectStudent.rollNo && (
-                <span className="px-2.5 py-0.5 rounded-full bg-white/10 border border-white/20 text-[11px] font-bold">
+                <span className="px-2.5 py-0.5 rounded-full bg-[#E0F2FE] border border-[#0D1B3E] text-[11px] font-extrabold text-[#0D1B3E]">
                   {inspectStudent.rollNo}
                 </span>
               )}
             </div>
-            <p className="text-xs text-slate-200/90">
-              {inspectStudent.email || '—'}
-            </p>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-sky-200/90 pt-0.5">
+            <p className="text-xs font-semibold text-[#0D1B3E]/75">{inspectStudent.email || '—'}</p>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-bold text-[#0D1B3E]/80 pt-0.5">
               <span className="inline-flex items-center gap-1">
                 <Building2 className="w-3.5 h-3.5" />
                 {inspectStudent.institutionName || inspectStudent.collegeName || selectedCollege?.name || labels.institution}
@@ -446,53 +449,53 @@ export default function AcademicManagerResultsPage() {
               </span>
             </div>
           </div>
-          <div className="self-start sm:self-auto">
-            <span className="px-3 py-1.5 rounded-full bg-white/10 border border-white/20 text-xs font-extrabold">
+          <div className="self-start sm:self-auto shrink-0">
+            <span className="px-3 py-1 rounded-full bg-[#FEF3C7] border-2 border-[#0D1B3E] text-xs font-black text-[#0D1B3E]">
               Student 360° View
             </span>
           </div>
-        </div>
+        </section>
 
-        {/* 3 Mild-Pastel KPI Tiles */}
+        {/* 3 Pastel KPI Tiles */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
-          <div className="bg-emerald-50/70 border border-emerald-100 p-4 rounded-2xl flex items-center justify-between">
+          <div className="bg-[#D1FAE5] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] p-4 rounded-2xl flex items-center justify-between">
             <div>
-              <p className="text-[11px] font-bold text-emerald-700/80 uppercase tracking-wider">
+              <p className="text-[11px] font-extrabold text-[#0D1B3E]/75 uppercase tracking-wider">
                 Attendance %
               </p>
-              <p className="text-2xl font-black text-[#0B2447] mt-1 tabular-nums">
+              <p className="text-2xl font-black text-[#0D1B3E] mt-1 tabular-nums">
                 {inspectMetrics?.attendancePct ?? 0}%
               </p>
             </div>
-            <div className="w-10 h-10 rounded-xl bg-white/80 text-emerald-600 flex items-center justify-center border border-emerald-100">
+            <div className="w-10 h-10 rounded-xl bg-[#FFFDF5] text-[#0D1B3E] flex items-center justify-center border-2 border-[#0D1B3E]">
               <CalendarCheck2 className="w-5 h-5" />
             </div>
           </div>
 
-          <div className="bg-indigo-50/70 border border-indigo-100 p-4 rounded-2xl flex items-center justify-between">
+          <div className="bg-[#EDE9FE] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] p-4 rounded-2xl flex items-center justify-between">
             <div>
-              <p className="text-[11px] font-bold text-indigo-700/80 uppercase tracking-wider">
+              <p className="text-[11px] font-extrabold text-[#0D1B3E]/75 uppercase tracking-wider">
                 LSRW Completion %
               </p>
-              <p className="text-2xl font-black text-[#0B2447] mt-1 tabular-nums">
+              <p className="text-2xl font-black text-[#0D1B3E] mt-1 tabular-nums">
                 {inspectMetrics?.lsrwPct ?? 0}%
               </p>
             </div>
-            <div className="w-10 h-10 rounded-xl bg-white/80 text-indigo-600 flex items-center justify-center border border-indigo-100">
+            <div className="w-10 h-10 rounded-xl bg-[#FFFDF5] text-[#0D1B3E] flex items-center justify-center border-2 border-[#0D1B3E]">
               <BookOpenCheck className="w-5 h-5" />
             </div>
           </div>
 
-          <div className="bg-amber-50/70 border border-amber-100 p-4 rounded-2xl flex items-center justify-between">
+          <div className="bg-[#FEF3C7] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] p-4 rounded-2xl flex items-center justify-between">
             <div>
-              <p className="text-[11px] font-bold text-amber-700/80 uppercase tracking-wider">
+              <p className="text-[11px] font-extrabold text-[#0D1B3E]/75 uppercase tracking-wider">
                 Avg Score
               </p>
-              <p className="text-2xl font-black text-[#0B2447] mt-1 tabular-nums">
+              <p className="text-2xl font-black text-[#0D1B3E] mt-1 tabular-nums">
                 {inspectMetrics?.avgScore ?? 0}%
               </p>
             </div>
-            <div className="w-10 h-10 rounded-xl bg-white/80 text-amber-600 flex items-center justify-center border border-amber-100">
+            <div className="w-10 h-10 rounded-xl bg-[#FFFDF5] text-[#0D1B3E] flex items-center justify-center border-2 border-[#0D1B3E]">
               <Award className="w-5 h-5" />
             </div>
           </div>
@@ -505,10 +508,10 @@ export default function AcademicManagerResultsPage() {
               key={t.id}
               type="button"
               onClick={() => setActiveTab(t.id)}
-              className={`px-3.5 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
+              className={`min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap border-2 border-[#0D1B3E] transition-all cursor-pointer ${
                 activeTab === t.id
-                  ? 'bg-[#0B2447] text-white shadow-2xs'
-                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+                  ? 'bg-[#0D1B3E] text-[#FFFBEB] shadow-[2px_2px_0px_#F59E0B]'
+                  : 'bg-[#FFFDF5] text-[#0D1B3E] hover:bg-[#FEF3C7]'
               }`}
             >
               {t.label}
@@ -520,27 +523,27 @@ export default function AcademicManagerResultsPage() {
         {activeTab === 'overview' && (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             {/* Attendance Summary */}
-            <div className="bg-white rounded-2xl border border-slate-200/80 p-4 space-y-3">
-              <h2 className="text-xs font-extrabold text-[#0B2447] uppercase tracking-wider flex items-center gap-1.5">
-                <CalendarCheck2 className="w-4 h-4 text-emerald-600" />
+            <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] p-4 space-y-3">
+              <h2 className="text-xs font-black text-[#0D1B3E] uppercase tracking-wider flex items-center gap-1.5">
+                <CalendarCheck2 className="w-4 h-4" />
                 Attendance Summary
               </h2>
               <div className="grid grid-cols-3 gap-2">
-                <div className="bg-emerald-50/70 border border-emerald-100 rounded-xl p-2.5 text-center">
-                  <p className="text-[10px] font-bold text-emerald-700 uppercase">Present</p>
-                  <p className="text-lg font-black text-[#0B2447] tabular-nums">
+                <div className="bg-[#D1FAE5] border border-[#0D1B3E] rounded-xl p-2.5 text-center">
+                  <p className="text-[10px] font-extrabold text-[#0D1B3E] uppercase">Present</p>
+                  <p className="text-lg font-black text-[#0D1B3E] tabular-nums">
                     {inspectMetrics?.presentCount ?? 0}
                   </p>
                 </div>
-                <div className="bg-rose-50/70 border border-rose-100 rounded-xl p-2.5 text-center">
-                  <p className="text-[10px] font-bold text-rose-700 uppercase">Absent</p>
-                  <p className="text-lg font-black text-[#0B2447] tabular-nums">
+                <div className="bg-[#FCE7F3] border border-[#0D1B3E] rounded-xl p-2.5 text-center">
+                  <p className="text-[10px] font-extrabold text-[#0D1B3E] uppercase">Absent</p>
+                  <p className="text-lg font-black text-[#0D1B3E] tabular-nums">
                     {inspectMetrics?.absentCount ?? 0}
                   </p>
                 </div>
-                <div className="bg-blue-50/70 border border-blue-100 rounded-xl p-2.5 text-center">
-                  <p className="text-[10px] font-bold text-blue-700 uppercase">Rate</p>
-                  <p className="text-lg font-black text-[#0B2447] tabular-nums">
+                <div className="bg-[#E0F2FE] border border-[#0D1B3E] rounded-xl p-2.5 text-center">
+                  <p className="text-[10px] font-extrabold text-[#0D1B3E] uppercase">Rate</p>
+                  <p className="text-lg font-black text-[#0D1B3E] tabular-nums">
                     {inspectMetrics?.attendancePct ?? 0}%
                   </p>
                 </div>
@@ -548,19 +551,19 @@ export default function AcademicManagerResultsPage() {
             </div>
 
             {/* LSRW 4-Skill Breakdown */}
-            <div className="bg-white rounded-2xl border border-slate-200/80 p-4 space-y-3">
-              <h2 className="text-xs font-extrabold text-[#0B2447] uppercase tracking-wider flex items-center gap-1.5">
-                <BookOpenCheck className="w-4 h-4 text-indigo-600" />
+            <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] p-4 space-y-3">
+              <h2 className="text-xs font-black text-[#0D1B3E] uppercase tracking-wider flex items-center gap-1.5">
+                <BookOpenCheck className="w-4 h-4" />
                 LSRW 4-Skill Breakdown
               </h2>
               <div className="grid grid-cols-2 gap-2">
                 {skillBreakdown.map((sb) => (
                   <div
                     key={sb.skill}
-                    className="p-2.5 rounded-xl bg-slate-50/80 border border-slate-100 flex items-center justify-between"
+                    className="p-2.5 rounded-xl bg-[#FEF9E7] border border-[#0D1B3E] flex items-center justify-between"
                   >
-                    <span className="text-[11px] font-bold text-[#0B2447]">{sb.skill}</span>
-                    <span className="text-xs font-black text-indigo-600 tabular-nums">
+                    <span className="text-[11px] font-extrabold text-[#0D1B3E]">{sb.skill}</span>
+                    <span className="text-xs font-black text-[#0D1B3E] tabular-nums">
                       {sb.done}/{sb.total}
                     </span>
                   </div>
@@ -569,19 +572,19 @@ export default function AcademicManagerResultsPage() {
             </div>
 
             {/* Assessments Summary */}
-            <div className="bg-white rounded-2xl border border-slate-200/80 p-4 space-y-3">
-              <h2 className="text-xs font-extrabold text-[#0B2447] uppercase tracking-wider flex items-center gap-1.5">
-                <Award className="w-4 h-4 text-amber-600" />
+            <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] p-4 space-y-3">
+              <h2 className="text-xs font-black text-[#0D1B3E] uppercase tracking-wider flex items-center gap-1.5">
+                <Award className="w-4 h-4" />
                 Assessments Summary
               </h2>
               <div className="grid grid-cols-2 gap-2">
-                <div className="bg-amber-50/70 border border-amber-100 rounded-xl p-2.5 text-center">
-                  <p className="text-[10px] font-bold text-amber-700 uppercase">Total</p>
-                  <p className="text-lg font-black text-[#0B2447] tabular-nums">{asmtList.length}</p>
+                <div className="bg-[#FEF3C7] border border-[#0D1B3E] rounded-xl p-2.5 text-center">
+                  <p className="text-[10px] font-extrabold text-[#0D1B3E] uppercase">Total</p>
+                  <p className="text-lg font-black text-[#0D1B3E] tabular-nums">{asmtList.length}</p>
                 </div>
-                <div className="bg-emerald-50/70 border border-emerald-100 rounded-xl p-2.5 text-center">
-                  <p className="text-[10px] font-bold text-emerald-700 uppercase">Avg Score</p>
-                  <p className="text-lg font-black text-[#0B2447] tabular-nums">
+                <div className="bg-[#D1FAE5] border border-[#0D1B3E] rounded-xl p-2.5 text-center">
+                  <p className="text-[10px] font-extrabold text-[#0D1B3E] uppercase">Avg Score</p>
+                  <p className="text-lg font-black text-[#0D1B3E] tabular-nums">
                     {inspectMetrics?.avgScore ?? 0}%
                   </p>
                 </div>
@@ -591,13 +594,13 @@ export default function AcademicManagerResultsPage() {
         )}
 
         {activeTab === 'attendance' && (
-          <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 space-y-3">
-            <h2 className="text-xs font-extrabold text-[#0B2447] uppercase tracking-wider flex items-center gap-1.5">
-              <CalendarCheck2 className="w-4 h-4 text-emerald-600" />
+          <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] p-4 sm:p-5 space-y-3">
+            <h2 className="text-xs font-black text-[#0D1B3E] uppercase tracking-wider flex items-center gap-1.5">
+              <CalendarCheck2 className="w-4 h-4" />
               Session-by-Session Attendance
             </h2>
             {attRecords.length === 0 ? (
-              <p className="text-xs text-slate-500 bg-slate-50 border border-slate-100 rounded-xl p-4">
+              <p className="text-xs font-semibold text-[#0D1B3E]/70 bg-[#FEF9E7] border border-[#0D1B3E]/30 rounded-xl p-4">
                 No session attendance records found for this student.
               </p>
             ) : (
@@ -608,28 +611,26 @@ export default function AcademicManagerResultsPage() {
                   return (
                     <div
                       key={rec.id || `${rec.date || 'att'}-${idx}`}
-                      className="p-3 rounded-xl border border-slate-200/80 bg-slate-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                      className="p-3 rounded-xl border border-[#0D1B3E]/40 bg-[#FEF9E7] flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                     >
                       <div className="min-w-0">
-                        <p className="text-xs font-bold text-[#0B2447] truncate">
+                        <p className="text-xs font-extrabold text-[#0D1B3E] truncate">
                           {rec.sessionTitle || rec.topic || rec.batchName || 'Class Session'}
                         </p>
-                        <p className="text-[11px] text-slate-500">
+                        <p className="text-[11px] font-semibold text-[#0D1B3E]/70">
                           {rec.date ? new Date(rec.date).toLocaleDateString() : 'Date N/A'}
                         </p>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
                         {typeof stay === 'number' && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-semibold">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#E0F2FE] border border-[#0D1B3E]/40 text-[#0D1B3E] text-[11px] font-bold">
                             <Clock className="w-3 h-3" />
                             {stay} min
                           </span>
                         )}
                         <span
-                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${
-                            isPresent
-                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                              : 'bg-rose-50 text-rose-700 border border-rose-200'
+                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border border-[#0D1B3E] ${
+                            isPresent ? 'bg-[#D1FAE5] text-[#0D1B3E]' : 'bg-[#FCE7F3] text-[#0D1B3E]'
                           }`}
                         >
                           {isPresent ? 'Present' : 'Absent'}
@@ -644,13 +645,13 @@ export default function AcademicManagerResultsPage() {
         )}
 
         {activeTab === 'lsrw' && (
-          <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 space-y-3">
-            <h2 className="text-xs font-extrabold text-[#0B2447] uppercase tracking-wider flex items-center gap-1.5">
-              <BookOpenCheck className="w-4 h-4 text-indigo-600" />
+          <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] p-4 sm:p-5 space-y-3">
+            <h2 className="text-xs font-black text-[#0D1B3E] uppercase tracking-wider flex items-center gap-1.5">
+              <BookOpenCheck className="w-4 h-4" />
               LSRW Assignments ({inspectMetrics?.lsrwCompleted ?? 0}/{inspectMetrics?.lsrwTotal ?? 0})
             </h2>
             {asgnList.length === 0 ? (
-              <p className="text-xs text-slate-500 bg-slate-50 border border-slate-100 rounded-xl p-4">
+              <p className="text-xs font-semibold text-[#0D1B3E]/70 bg-[#FEF9E7] border border-[#0D1B3E]/30 rounded-xl p-4">
                 No LSRW assignments recorded for this student yet.
               </p>
             ) : (
@@ -698,13 +699,13 @@ export default function AcademicManagerResultsPage() {
                     return (
                       <div
                         key={sessionNum}
-                        className="rounded-xl border border-slate-200/80 bg-slate-50/40 p-3.5 sm:p-4 space-y-3"
+                        className="rounded-xl border-2 border-[#0D1B3E] bg-[#FEF9E7] p-3.5 sm:p-4 space-y-3"
                       >
-                        <div className="flex items-center justify-between gap-2">
-                          <h3 className="text-xs font-extrabold text-[#0B2447] uppercase tracking-wider">
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <h3 className="text-xs font-black text-[#0D1B3E] uppercase tracking-wider">
                             Session {sessionNum}
                           </h3>
-                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-[#EDE9FE] text-[#0D1B3E] border border-[#0D1B3E]">
                             {completedCount} / 4 LSRW completed
                           </span>
                         </div>
@@ -716,20 +717,20 @@ export default function AcademicManagerResultsPage() {
                               return (
                                 <div
                                   key={key}
-                                  className="p-3 rounded-xl border border-dashed border-slate-200 bg-white/70 space-y-2 flex flex-col justify-between"
+                                  className="p-3 rounded-xl border-2 border-dashed border-[#0D1B3E]/40 bg-[#FFFDF5] space-y-2 flex flex-col justify-between"
                                 >
                                   <div className="flex items-center justify-between gap-2">
                                     <div className="flex items-center gap-2 min-w-0">
-                                      <div className="w-7 h-7 rounded-lg bg-slate-100 text-slate-400 flex items-center justify-center shrink-0">
+                                      <div className="w-7 h-7 rounded-lg bg-[#FEF9E7] border border-[#0D1B3E]/40 text-[#0D1B3E]/60 flex items-center justify-center shrink-0">
                                         <SkillIcon className="w-3.5 h-3.5" />
                                       </div>
-                                      <p className="text-xs font-bold text-slate-500 truncate">{label}</p>
+                                      <p className="text-xs font-extrabold text-[#0D1B3E]/70 truncate">{label}</p>
                                     </div>
-                                    <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-50 text-amber-700 border border-amber-200">
+                                    <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#FEF3C7] text-[#0D1B3E] border border-[#0D1B3E]/50">
                                       Pending
                                     </span>
                                   </div>
-                                  <p className="text-[11px] text-slate-400">No submission yet.</p>
+                                  <p className="text-[11px] font-medium text-[#0D1B3E]/55">No submission yet.</p>
                                 </div>
                               );
                             }
@@ -739,60 +740,59 @@ export default function AcademicManagerResultsPage() {
                               rawStatus === 'GRADED' || typeof a.score === 'number'
                                 ? 'Graded'
                                 : a.completed || a.submitted || rawStatus === 'SUBMITTED' || rawStatus === 'COMPLETED'
-                                  ? 'Submitted'
-                                  : 'Pending';
+                                ? 'Submitted'
+                                : 'Pending';
                             const fileLink = a.fileUrl || a.submissionUrl || a.attachmentUrl;
 
                             return (
                               <div
                                 key={a.id}
-                                className="p-3 rounded-xl border border-slate-200/80 bg-white space-y-2.5"
+                                className="p-3 rounded-xl border-2 border-[#0D1B3E] bg-[#FFFDF5] space-y-2.5"
                               >
                                 <div className="flex items-start justify-between gap-2">
                                   <div className="flex items-center gap-2 min-w-0">
-                                    <div className="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                                    <div className="w-7 h-7 rounded-lg bg-[#EDE9FE] border border-[#0D1B3E] text-[#0D1B3E] flex items-center justify-center shrink-0">
                                       <SkillIcon className="w-3.5 h-3.5" />
                                     </div>
                                     <div className="min-w-0">
-                                      <p className="text-xs font-bold text-[#0B2447] truncate">
-                                        {label}
-                                      </p>
-                                      <p className="text-[10px] text-slate-500 truncate">
+                                      <p className="text-xs font-extrabold text-[#0D1B3E] truncate">{label}</p>
+                                      <p className="text-[10px] font-semibold text-[#0D1B3E]/65 truncate">
                                         {a.title || `${label} Task`}
                                       </p>
                                     </div>
                                   </div>
                                   <div className="text-right shrink-0 space-y-1">
                                     <span
-                                      className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                                      className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-extrabold border border-[#0D1B3E] ${
                                         statusLabel === 'Graded'
-                                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                          ? 'bg-[#D1FAE5] text-[#0D1B3E]'
                                           : statusLabel === 'Submitted'
-                                            ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                                            : 'bg-amber-50 text-amber-700 border border-amber-200'
+                                          ? 'bg-[#E0F2FE] text-[#0D1B3E]'
+                                          : 'bg-[#FEF3C7] text-[#0D1B3E]'
                                       }`}
                                     >
                                       {statusLabel}
                                     </span>
                                     {typeof a.score === 'number' && (
-                                      <p className="text-xs font-black text-[#0B2447] tabular-nums">
-                                        {a.score}{a.maxScore ? ` / ${a.maxScore}` : '%'}
+                                      <p className="text-xs font-black text-[#0D1B3E] tabular-nums">
+                                        {a.score}
+                                        {a.maxScore ? ` / ${a.maxScore}` : '%'}
                                       </p>
                                     )}
                                   </div>
                                 </div>
 
                                 {(a.feedback || a.tutorFeedback) && (
-                                  <p className="text-[11px] text-slate-600 bg-slate-50 rounded-lg p-2 border border-slate-100">
-                                    <span className="font-bold text-[#0B2447]">Feedback: </span>
+                                  <p className="text-[11px] font-medium text-[#0D1B3E] bg-[#FEF9E7] rounded-lg p-2 border border-[#0D1B3E]/30">
+                                    <span className="font-extrabold">Feedback: </span>
                                     {a.feedback || a.tutorFeedback}
                                   </p>
                                 )}
 
                                 {a.audioUrl && (
-                                  <div className="bg-slate-50 rounded-lg p-2 border border-slate-100 space-y-1">
-                                    <p className="text-[10px] font-bold text-slate-500 flex items-center gap-1">
-                                      <Volume2 className="w-3 h-3 text-indigo-600" />
+                                  <div className="bg-[#FEF9E7] rounded-lg p-2 border border-[#0D1B3E]/30 space-y-1">
+                                    <p className="text-[10px] font-extrabold text-[#0D1B3E] flex items-center gap-1">
+                                      <Volume2 className="w-3 h-3" />
                                       Audio Submission
                                     </p>
                                     <audio controls src={a.audioUrl} className="w-full h-8" />
@@ -804,7 +804,7 @@ export default function AcademicManagerResultsPage() {
                                     href={fileLink}
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="inline-flex items-center gap-1.5 text-[11px] font-bold text-indigo-600 hover:text-indigo-800"
+                                    className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-[#0D1B3E] hover:text-[#D97706] underline decoration-2 underline-offset-2"
                                   >
                                     <FileText className="w-3.5 h-3.5" />
                                     View Submitted File
@@ -825,13 +825,13 @@ export default function AcademicManagerResultsPage() {
         )}
 
         {activeTab === 'assessments' && (
-          <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 space-y-3">
-            <h2 className="text-xs font-extrabold text-[#0B2447] uppercase tracking-wider flex items-center gap-1.5">
-              <Award className="w-4 h-4 text-amber-600" />
+          <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] p-4 sm:p-5 space-y-3">
+            <h2 className="text-xs font-black text-[#0D1B3E] uppercase tracking-wider flex items-center gap-1.5">
+              <Award className="w-4 h-4" />
               Speaking Viva &amp; Assessments
             </h2>
             {asmtList.length === 0 ? (
-              <p className="text-xs text-slate-500 bg-slate-50 border border-slate-100 rounded-xl p-4">
+              <p className="text-xs font-semibold text-[#0D1B3E]/70 bg-[#FEF9E7] border border-[#0D1B3E]/30 rounded-xl p-4">
                 No assessment or Speaking Viva records found for this student.
               </p>
             ) : (
@@ -839,14 +839,12 @@ export default function AcademicManagerResultsPage() {
                 {asmtList.map((asmt) => (
                   <div
                     key={asmt.id}
-                    className="p-3.5 rounded-xl border border-slate-200/80 bg-slate-50/50 space-y-1.5"
+                    className="p-3.5 rounded-xl border-2 border-[#0D1B3E] bg-[#FEF9E7] space-y-1.5"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div>
-                        <p className="text-xs font-bold text-[#0B2447]">
-                          {asmt.title || 'Assessment'}
-                        </p>
-                        <p className="text-[10px] text-slate-500">
+                        <p className="text-xs font-extrabold text-[#0D1B3E]">{asmt.title || 'Assessment'}</p>
+                        <p className="text-[10px] font-semibold text-[#0D1B3E]/70">
                           {asmt.assessmentType === 'FINAL_LIVE_TUTOR_SPEAKING'
                             ? 'Live Speaking Viva'
                             : asmt.lrwSkill || 'Online Assessment'}
@@ -854,16 +852,16 @@ export default function AcademicManagerResultsPage() {
                         </p>
                       </div>
                       <div className="text-right shrink-0">
-                        <p className="text-xs font-black text-[#0B2447] tabular-nums">
+                        <p className="text-xs font-black text-[#0D1B3E] tabular-nums">
                           {typeof asmt.score === 'number'
                             ? `${asmt.score}${asmt.totalMarks ? ` / ${asmt.totalMarks}` : '%'}`
                             : asmt.status || 'Pending'}
                         </p>
                         {asmt.resultStatus && (
                           <span
-                            className={`inline-flex items-center gap-0.5 text-[10px] font-extrabold ${
-                              asmt.resultStatus === 'PASSED' ? 'text-emerald-600' : 'text-rose-600'
-                            }`}
+                            className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10px] font-extrabold border border-[#0D1B3E] mt-0.5 ${
+                              asmt.resultStatus === 'PASSED' ? 'bg-[#D1FAE5]' : 'bg-[#FCE7F3]'
+                            } text-[#0D1B3E]`}
                           >
                             <CheckCircle2 className="w-3 h-3" />
                             {asmt.resultStatus}
@@ -872,8 +870,8 @@ export default function AcademicManagerResultsPage() {
                       </div>
                     </div>
                     {(asmt.feedback || asmt.tutorFeedback) && (
-                      <p className="text-[11px] text-slate-600 bg-white rounded-lg p-2.5 border border-slate-100">
-                        <span className="font-bold text-[#0B2447]">Feedback: </span>
+                      <p className="text-[11px] font-medium text-[#0D1B3E] bg-[#FFFDF5] rounded-lg p-2.5 border border-[#0D1B3E]/30">
+                        <span className="font-extrabold">Feedback: </span>
                         {asmt.feedback || asmt.tutorFeedback}
                       </p>
                     )}
@@ -888,99 +886,101 @@ export default function AcademicManagerResultsPage() {
   }
 
   return (
-    <div className="bg-[#F7F6FB] -m-4 sm:-m-6 p-4 sm:p-6 min-h-screen space-y-5 pb-14 font-sans">
-      {/* Compact Royal-Navy Header */}
-      <div className="bg-gradient-to-r from-[#0B2447] via-[#13325B] to-[#19376D] text-white p-5 rounded-2xl shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2">
-            <Award className="w-5 h-5 text-sky-300 shrink-0" />
-            <h1 className="text-lg sm:text-xl font-black tracking-tight">
+    <div className="w-full px-3 sm:px-6 py-4 sm:py-6 overflow-x-hidden bg-[#FFFBEB] text-[#0D1B3E] rounded-2xl border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] space-y-5 pb-10 font-sans">
+      {/* Compact Header Banner */}
+      <section className="bg-[#FFFDF5] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] p-4 sm:p-5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-start sm:items-center gap-3 min-w-0">
+          <div className="w-11 h-11 rounded-xl bg-[#FEF3C7] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] flex items-center justify-center shrink-0">
+            <Award className="w-5 h-5 text-[#0D1B3E]" />
+          </div>
+          <div className="min-w-0">
+            <h1 className="text-lg sm:text-xl font-black text-[#0D1B3E] tracking-tight">
               Student Results &amp; Analytics Hub
             </h1>
+            <p className="text-xs sm:text-sm text-[#0D1B3E]/75 font-medium mt-0.5">
+              Real-time attendance, LSRW completion, and assessment performance for{' '}
+              <span className="font-extrabold text-[#0D1B3E]">
+                {isOverall ? `All ${labels.institutionPlural}` : selectedCollege?.name || labels.institution}
+              </span>
+              .
+            </p>
           </div>
-          <p className="text-xs text-slate-200/90 mt-1">
-            Real-time attendance, LSRW completion, and assessment performance for{' '}
-            <span className="font-bold text-white">
-              {isOverall ? `All ${labels.institutionPlural}` : selectedCollege?.name || labels.institution}
-            </span>
-            .
-          </p>
         </div>
-        <div className="flex items-center gap-2 self-start sm:self-auto">
-          <span className="px-3 py-1.5 rounded-full bg-white/10 border border-white/20 text-xs font-extrabold tabular-nums">
+        <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
+          <span className="px-3 py-1.5 rounded-full bg-[#E0F2FE] border-2 border-[#0D1B3E] text-xs font-black text-[#0D1B3E] tabular-nums">
             {kpis.totalStudents} Students
           </span>
         </div>
-      </div>
+      </section>
 
       {/* Campus Scope Filter */}
-      <CollegeFilterBar />
+      <CollegeFilterBar className="!bg-[#FFFDF5] !border-2 !border-[#0D1B3E] !shadow-[3px_3px_0px_#0D1B3E]" />
 
-      {/* 4-Tile Mild Pastel KPI Strip */}
+      {/* 4-Tile Pastel KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div className="bg-blue-50/70 border border-blue-100 p-4 rounded-2xl flex items-center justify-between">
-          <div>
-            <p className="text-[11px] font-bold text-blue-700/80 uppercase tracking-wider">
+        <div className="bg-[#E0F2FE] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] p-3.5 sm:p-4 rounded-2xl flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <p className="text-[11px] font-extrabold text-[#0D1B3E]/75 uppercase tracking-wider truncate">
               Total Students
             </p>
-            <p className="text-2xl font-black text-[#0B2447] mt-1 tabular-nums">
+            <p className="text-xl sm:text-2xl font-black text-[#0D1B3E] mt-1 tabular-nums">
               {kpis.totalStudents}
             </p>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-white/80 text-blue-600 flex items-center justify-center border border-blue-100">
+          <div className="w-10 h-10 rounded-xl bg-[#FFFDF5] text-[#0D1B3E] flex items-center justify-center border-2 border-[#0D1B3E] shrink-0">
             <Users className="w-5 h-5" />
           </div>
         </div>
 
-        <div className="bg-emerald-50/70 border border-emerald-100 p-4 rounded-2xl flex items-center justify-between">
-          <div>
-            <p className="text-[11px] font-bold text-emerald-700/80 uppercase tracking-wider">
+        <div className="bg-[#D1FAE5] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] p-3.5 sm:p-4 rounded-2xl flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <p className="text-[11px] font-extrabold text-[#0D1B3E]/75 uppercase tracking-wider truncate">
               Avg Attendance %
             </p>
-            <p className="text-2xl font-black text-[#0B2447] mt-1 tabular-nums">
+            <p className="text-xl sm:text-2xl font-black text-[#0D1B3E] mt-1 tabular-nums">
               {kpis.avgAttendance}%
             </p>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-white/80 text-emerald-600 flex items-center justify-center border border-emerald-100">
+          <div className="w-10 h-10 rounded-xl bg-[#FFFDF5] text-[#0D1B3E] flex items-center justify-center border-2 border-[#0D1B3E] shrink-0">
             <CalendarCheck2 className="w-5 h-5" />
           </div>
         </div>
 
-        <div className="bg-indigo-50/70 border border-indigo-100 p-4 rounded-2xl flex items-center justify-between">
-          <div>
-            <p className="text-[11px] font-bold text-indigo-700/80 uppercase tracking-wider">
+        <div className="bg-[#EDE9FE] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] p-3.5 sm:p-4 rounded-2xl flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <p className="text-[11px] font-extrabold text-[#0D1B3E]/75 uppercase tracking-wider truncate">
               LSRW Completion %
             </p>
-            <p className="text-2xl font-black text-[#0B2447] mt-1 tabular-nums">
+            <p className="text-xl sm:text-2xl font-black text-[#0D1B3E] mt-1 tabular-nums">
               {kpis.avgLsrw}%
             </p>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-white/80 text-indigo-600 flex items-center justify-center border border-indigo-100">
+          <div className="w-10 h-10 rounded-xl bg-[#FFFDF5] text-[#0D1B3E] flex items-center justify-center border-2 border-[#0D1B3E] shrink-0">
             <BookOpenCheck className="w-5 h-5" />
           </div>
         </div>
 
-        <div className="bg-amber-50/70 border border-amber-100 p-4 rounded-2xl flex items-center justify-between">
-          <div>
-            <p className="text-[11px] font-bold text-amber-700/80 uppercase tracking-wider">
+        <div className="bg-[#FEF3C7] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] p-3.5 sm:p-4 rounded-2xl flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <p className="text-[11px] font-extrabold text-[#0D1B3E]/75 uppercase tracking-wider truncate">
               Avg Score
             </p>
-            <p className="text-2xl font-black text-[#0B2447] mt-1 tabular-nums">
+            <p className="text-xl sm:text-2xl font-black text-[#0D1B3E] mt-1 tabular-nums">
               {kpis.avgScore}%
             </p>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-white/80 text-amber-600 flex items-center justify-center border border-amber-100">
+          <div className="w-10 h-10 rounded-xl bg-[#FFFDF5] text-[#0D1B3E] flex items-center justify-center border-2 border-[#0D1B3E] shrink-0">
             <TrendingUp className="w-5 h-5" />
           </div>
         </div>
       </div>
 
       {/* Search & Batch/Course Filter + Responsive Student Directory */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
-        <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <section className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] overflow-hidden">
+        <div className="p-3.5 sm:p-4 bg-[#FEF9E7] border-b-2 border-[#0D1B3E] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <Filter className="w-4 h-4 text-[#0052CC]" />
-            <span className="text-xs font-extrabold text-[#0B2447] uppercase tracking-wider">
+            <Filter className="w-4 h-4 text-[#0D1B3E]" />
+            <span className="text-xs font-black text-[#0D1B3E] uppercase tracking-wider">
               Student Directory
             </span>
           </div>
@@ -989,7 +989,7 @@ export default function AcademicManagerResultsPage() {
             <select
               value={selectedBatch}
               onChange={(e) => setSelectedBatch(e.target.value)}
-              className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-[#0B2447] focus:outline-none focus:border-[#0052CC]"
+              className="min-h-[38px] px-3 py-1.5 rounded-xl border-2 border-[#0D1B3E] bg-[#FFFDF5] text-xs font-extrabold text-[#0D1B3E] focus:outline-none focus:ring-2 focus:ring-[#F59E0B] cursor-pointer"
             >
               <option value="">All Batches / Courses</option>
               {campusBatches.map((b) => (
@@ -1000,24 +1000,35 @@ export default function AcademicManagerResultsPage() {
             </select>
 
             <div className="relative w-full sm:w-64">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-[#0D1B3E]/60 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search name, email, roll no..."
-                className="w-full pl-8 pr-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs focus:outline-none focus:border-[#0052CC]"
+                aria-label="Search students"
+                className="w-full min-h-[38px] pl-8 pr-8 py-1.5 rounded-xl border-2 border-[#0D1B3E] bg-[#FFFDF5] text-xs font-semibold text-[#0D1B3E] placeholder:text-[#0D1B3E]/45 focus:outline-none focus:ring-2 focus:ring-[#F59E0B]"
               />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="Clear search"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-lg hover:bg-[#FEF3C7] text-[#0D1B3E]/70 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
           </div>
         </div>
 
         {loading ? (
-          <div className="p-10 text-center text-xs font-semibold text-slate-500">
+          <div className="p-10 text-center text-xs font-bold text-[#0D1B3E]/70">
             Loading student analytics from database...
           </div>
         ) : filteredStudents.length === 0 ? (
-          <div className="p-10 text-center text-xs font-semibold text-slate-500">
+          <div className="p-10 text-center text-xs font-bold text-[#0D1B3E]/70">
             No students match the current campus, batch, or search filter.
           </div>
         ) : (
@@ -1026,16 +1037,16 @@ export default function AcademicManagerResultsPage() {
             <div className="hidden sm:block overflow-x-auto max-h-[480px] overflow-y-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="bg-slate-50/80 border-b border-slate-200 text-[11px] font-extrabold text-slate-500 uppercase tracking-wider">
-                    <th className="px-4 py-3">Student &amp; Institution</th>
-                    <th className="px-4 py-3">Course &amp; Batch</th>
-                    <th className="px-4 py-3">Attendance</th>
-                    <th className="px-4 py-3">LSRW</th>
-                    <th className="px-4 py-3">Avg Score</th>
-                    <th className="px-4 py-3 text-right">Inspect</th>
+                  <tr className="bg-[#FEF9E7] border-b-2 border-[#0D1B3E] text-[11px] font-extrabold text-[#0D1B3E] uppercase tracking-wider">
+                    <th className="px-4 py-3.5">Student &amp; Institution</th>
+                    <th className="px-4 py-3.5">Course &amp; Batch</th>
+                    <th className="px-4 py-3.5">Attendance</th>
+                    <th className="px-4 py-3.5">LSRW</th>
+                    <th className="px-4 py-3.5">Avg Score</th>
+                    <th className="px-4 py-3.5 text-right">Inspect</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 text-xs">
+                <tbody className="divide-y divide-[#0D1B3E]/15 text-xs">
                   {paginatedStudents.map((s) => {
                     const m = studentMetricsMap.get(s.id);
                     const attPct = m?.attendancePct ?? 0;
@@ -1043,15 +1054,15 @@ export default function AcademicManagerResultsPage() {
                     const score = m?.avgScore ?? 0;
 
                     return (
-                      <tr key={s.id} className="hover:bg-slate-50/70 transition-colors">
+                      <tr key={s.id} className="hover:bg-[#FEF9E7]/85 transition-colors">
                         <td className="px-4 py-3">
-                          <p className="font-bold text-[#0B2447]">{s.name}</p>
-                          <p className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
+                          <p className="font-extrabold text-[#0D1B3E]">{s.name}</p>
+                          <p className="text-[11px] text-[#0D1B3E]/70 font-medium flex items-center gap-1 mt-0.5 flex-wrap">
                             <span>{s.email || s.rollNo || '—'}</span>
                             {(s.institutionName || s.collegeName) && (
                               <>
                                 <span>•</span>
-                                <span className="inline-flex items-center gap-0.5 text-slate-600 font-medium">
+                                <span className="inline-flex items-center gap-0.5 text-[#0D1B3E] font-bold">
                                   <Building2 className="w-3 h-3" />
                                   {s.institutionName || s.collegeName}
                                 </span>
@@ -1060,17 +1071,17 @@ export default function AcademicManagerResultsPage() {
                           </p>
                         </td>
                         <td className="px-4 py-3">
-                          <p className="font-semibold text-slate-700">{s.courseName || s.programName || '—'}</p>
-                          <p className="text-[11px] text-slate-500">{s.batchName || 'Unassigned'}</p>
+                          <p className="font-bold text-[#0D1B3E]">{s.courseName || s.programName || '—'}</p>
+                          <p className="text-[11px] font-semibold text-[#0D1B3E]/65">{s.batchName || 'Unassigned'}</p>
                         </td>
                         <td className="px-4 py-3">
                           <span
-                            className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold tabular-nums border ${
+                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-extrabold tabular-nums border border-[#0D1B3E] ${
                               attPct >= 75
-                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                ? 'bg-[#D1FAE5] text-[#0D1B3E]'
                                 : attPct >= 50
-                                  ? 'bg-amber-50 text-amber-700 border-amber-200'
-                                  : 'bg-rose-50 text-rose-700 border-rose-200'
+                                ? 'bg-[#FEF3C7] text-[#0D1B3E]'
+                                : 'bg-[#FCE7F3] text-[#0D1B3E]'
                             }`}
                           >
                             {attPct}%
@@ -1078,18 +1089,16 @@ export default function AcademicManagerResultsPage() {
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-2">
-                            <div className="w-20 h-2 rounded-full bg-slate-100 overflow-hidden">
+                            <div className="w-20 h-2.5 rounded-full bg-[#FEF3C7] border border-[#0D1B3E]/40 overflow-hidden">
                               <div
-                                className="h-full bg-indigo-500 rounded-full"
+                                className="h-full bg-[#0D1B3E] rounded-full"
                                 style={{ width: `${Math.min(100, Math.max(0, lsrwPct))}%` }}
                               />
                             </div>
-                            <span className="font-bold text-slate-700 tabular-nums">{lsrwPct}%</span>
+                            <span className="font-extrabold text-[#0D1B3E] tabular-nums">{lsrwPct}%</span>
                           </div>
                         </td>
-                        <td className="px-4 py-3 font-extrabold text-[#0B2447] tabular-nums">
-                          {score}%
-                        </td>
+                        <td className="px-4 py-3 font-black text-[#0D1B3E] tabular-nums">{score}%</td>
                         <td className="px-4 py-3 text-right">
                           <button
                             type="button"
@@ -1097,10 +1106,10 @@ export default function AcademicManagerResultsPage() {
                               setInspectStudent(s);
                               setActiveTab('overview');
                             }}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#0052CC] border border-blue-200/80 text-[11px] font-extrabold transition-colors cursor-pointer"
+                            className="min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] text-[11px] font-extrabold transition-all cursor-pointer"
                           >
                             <Eye className="w-3.5 h-3.5" />
-                            Inspect
+                            <span>Inspect</span>
                           </button>
                         </td>
                       </tr>
@@ -1111,7 +1120,7 @@ export default function AcademicManagerResultsPage() {
             </div>
 
             {/* Mobile Compact Cards */}
-            <div className="sm:hidden divide-y divide-slate-100">
+            <div className="sm:hidden divide-y-2 divide-[#0D1B3E]/15">
               {paginatedStudents.map((s) => {
                 const m = studentMetricsMap.get(s.id);
                 const attPct = m?.attendancePct ?? 0;
@@ -1119,42 +1128,39 @@ export default function AcademicManagerResultsPage() {
                 const score = m?.avgScore ?? 0;
 
                 return (
-                  <div key={s.id} className="p-4 space-y-3">
+                  <div key={s.id} className="p-3.5 space-y-2.5">
                     <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <p className="text-sm font-bold text-[#0B2447]">{s.name}</p>
-                        <p className="text-[11px] text-slate-500">
+                      <div className="min-w-0">
+                        <p className="text-sm font-extrabold text-[#0D1B3E] truncate">{s.name}</p>
+                        <p className="text-[11px] font-semibold text-[#0D1B3E]/70 truncate">
                           {s.batchName || s.courseName || 'Unassigned'}
                         </p>
                       </div>
                       <button
                         type="button"
-                        onClick={() => setInspectStudent(s)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-blue-50 text-[#0052CC] border border-blue-200/80 text-[11px] font-extrabold shrink-0"
+                        onClick={() => {
+                          setInspectStudent(s);
+                          setActiveTab('overview');
+                        }}
+                        className="min-h-[36px] inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] text-[11px] font-extrabold shrink-0 cursor-pointer"
                       >
                         <Eye className="w-3.5 h-3.5" />
-                        Inspect
+                        <span>Inspect</span>
                       </button>
                     </div>
 
                     <div className="grid grid-cols-3 gap-2 text-center">
-                      <div className="bg-emerald-50/70 border border-emerald-100 rounded-xl p-2">
-                        <p className="text-[10px] font-bold text-emerald-700 uppercase">Attendance</p>
-                        <p className="text-xs font-black text-[#0B2447] tabular-nums mt-0.5">
-                          {attPct}%
-                        </p>
+                      <div className="bg-[#D1FAE5] border border-[#0D1B3E] rounded-xl p-2">
+                        <p className="text-[10px] font-extrabold text-[#0D1B3E] uppercase">Attendance</p>
+                        <p className="text-xs font-black text-[#0D1B3E] tabular-nums mt-0.5">{attPct}%</p>
                       </div>
-                      <div className="bg-indigo-50/70 border border-indigo-100 rounded-xl p-2">
-                        <p className="text-[10px] font-bold text-indigo-700 uppercase">LSRW</p>
-                        <p className="text-xs font-black text-[#0B2447] tabular-nums mt-0.5">
-                          {lsrwPct}%
-                        </p>
+                      <div className="bg-[#EDE9FE] border border-[#0D1B3E] rounded-xl p-2">
+                        <p className="text-[10px] font-extrabold text-[#0D1B3E] uppercase">LSRW</p>
+                        <p className="text-xs font-black text-[#0D1B3E] tabular-nums mt-0.5">{lsrwPct}%</p>
                       </div>
-                      <div className="bg-amber-50/70 border border-amber-100 rounded-xl p-2">
-                        <p className="text-[10px] font-bold text-amber-700 uppercase">Avg Score</p>
-                        <p className="text-xs font-black text-[#0B2447] tabular-nums mt-0.5">
-                          {score}%
-                        </p>
+                      <div className="bg-[#FEF3C7] border border-[#0D1B3E] rounded-xl p-2">
+                        <p className="text-[10px] font-extrabold text-[#0D1B3E] uppercase">Avg Score</p>
+                        <p className="text-xs font-black text-[#0D1B3E] tabular-nums mt-0.5">{score}%</p>
                       </div>
                     </div>
                   </div>
@@ -1163,30 +1169,32 @@ export default function AcademicManagerResultsPage() {
             </div>
 
             {/* Pagination Bar */}
-            <div className="flex items-center justify-between px-4 py-3 border-t border-slate-200 bg-slate-50/60">
+            <div className="flex items-center justify-between px-4 py-3 border-t-2 border-[#0D1B3E] bg-[#FEF9E7]">
               <button
                 type="button"
                 onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                 disabled={safePage <= 1}
-                className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="min-h-[36px] px-3 py-1.5 rounded-xl border-2 border-[#0D1B3E] bg-[#FFFDF5] text-xs font-extrabold text-[#0D1B3E] hover:bg-[#FEF3C7] disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1 cursor-pointer"
               >
-                Previous
+                <ChevronLeft className="w-3.5 h-3.5" />
+                <span>Previous</span>
               </button>
-              <span className="text-xs font-semibold text-slate-600 tabular-nums">
+              <span className="text-xs font-extrabold text-[#0D1B3E] tabular-nums">
                 Page {safePage} of {totalPages}
               </span>
               <button
                 type="button"
                 onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
                 disabled={safePage >= totalPages}
-                className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="min-h-[36px] px-3 py-1.5 rounded-xl border-2 border-[#0D1B3E] bg-[#FFFDF5] text-xs font-extrabold text-[#0D1B3E] hover:bg-[#FEF3C7] disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1 cursor-pointer"
               >
-                Next
+                <span>Next</span>
+                <ChevronRight className="w-3.5 h-3.5" />
               </button>
             </div>
           </>
         )}
-      </div>
+      </section>
     </div>
   );
 }

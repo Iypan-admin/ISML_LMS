@@ -204,21 +204,21 @@ export default function TutorDoubtsMessengerPage() {
   };
 
   return (
-    <div className="w-full h-[calc(100vh-5.5rem)] flex flex-col bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden overflow-x-hidden">
-      {/* Pure White Facebook Messenger Header */}
-      <div className="px-3 sm:px-6 py-3.5 bg-white border-b border-slate-200 flex items-center justify-between gap-3 shrink-0">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-full bg-[#0084FF] flex items-center justify-center shadow-xs">
-            <MessageSquare className="w-4 h-4 text-white" />
+    <div className="w-full h-[calc(100vh-5.5rem)] flex flex-col bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] overflow-hidden overflow-x-hidden">
+      {/* Neo-Brutalist Header */}
+      <div className="px-3 sm:px-6 py-3 sm:py-3.5 bg-[#FFFBEB] border-b-2 border-[#0D1B3E] flex items-center justify-between gap-3 shrink-0">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-9 h-9 rounded-xl bg-[#F59E0B] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] flex items-center justify-center shrink-0">
+            <MessageSquare className="w-4 h-4 text-[#0D1B3E]" />
           </div>
-          <div>
-            <h1 className="text-sm sm:text-base font-extrabold text-slate-900 tracking-tight">
+          <div className="min-w-0">
+            <h1 className="text-sm sm:text-base font-extrabold text-[#0D1B3E] tracking-tight truncate">
               Student Doubt Support
             </h1>
-            <p className="text-[11px] text-slate-500">1-on-1 live chat with your batch students</p>
+            <p className="text-[11px] text-[#0D1B3E]/70 truncate">1-on-1 live chat with your batch students</p>
           </div>
         </div>
-        <span className="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-700">
+        <span className="px-2.5 py-1 rounded-full bg-[#FEF3C7] border-2 border-[#0D1B3E] text-[11px] font-bold text-[#0D1B3E] shrink-0">
           ● Live
         </span>
       </div>
@@ -226,25 +226,25 @@ export default function TutorDoubtsMessengerPage() {
       {/* Messenger Split Body */}
       <div className="flex-1 flex min-h-0">
         {/* Left Student List */}
-        <div className={`${mobileShowChat ? 'hidden sm:flex' : 'flex'} w-full sm:w-72 lg:w-80 border-r border-slate-200 flex-col bg-slate-50/50 shrink-0`}>
-          <div className="p-3 border-b border-slate-200 bg-white">
+        <div className={`${mobileShowChat ? 'hidden sm:flex' : 'flex'} w-full sm:w-72 lg:w-80 sm:border-r-2 border-[#0D1B3E] flex-col bg-[#FFFBEB] shrink-0`}>
+          <div className="p-3 border-b-2 border-[#0D1B3E] bg-[#FFFDF5]">
             <div className="relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-[#0D1B3E]/60 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search student..."
-                className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#0084FF]"
+                className="w-full pl-9 pr-3 py-2 text-xs bg-[#FFFDF5] text-[#0D1B3E] placeholder:text-[#0D1B3E]/50 border-2 border-[#0D1B3E] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#F59E0B]"
               />
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto divide-y divide-slate-100">
+          <div className="flex-1 overflow-y-auto divide-y-2 divide-[#0D1B3E]/15">
             {loading ? (
-              <div className="p-6 text-center text-xs text-slate-400">Loading student chats...</div>
+              <div className="p-6 text-center text-xs font-semibold text-[#0D1B3E]/60">Loading student chats...</div>
             ) : filteredThreads.length === 0 ? (
-              <div className="p-6 text-center text-xs text-slate-500">
+              <div className="p-6 text-center text-xs font-semibold text-[#0D1B3E]/60">
                 No student messages yet.
               </div>
             ) : (
@@ -256,18 +256,18 @@ export default function TutorDoubtsMessengerPage() {
                     key={th.studentId}
                     onClick={() => { setActiveStudentId(th.studentId); setMobileShowChat(true); }}
                     className={`w-full text-left p-3.5 transition-colors flex items-start gap-3 ${
-                      isActive ? 'bg-blue-50/80 border-l-4 border-l-[#0084FF]' : 'hover:bg-white'
+                      isActive ? 'bg-[#FEF3C7] border-l-4 border-l-[#0D1B3E]' : 'hover:bg-[#FFFDF5]'
                     }`}
                   >
-                    <div className="w-9 h-9 rounded-full bg-[#0084FF]/10 text-[#0084FF] font-extrabold text-xs flex items-center justify-center shrink-0">
+                    <div className="w-9 h-9 rounded-xl bg-[#F59E0B] border-2 border-[#0D1B3E] text-[#0D1B3E] font-extrabold text-xs flex items-center justify-center shrink-0">
                       {th.studentName.charAt(0).toUpperCase()}
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-extrabold text-slate-900 truncate">{th.studentName}</span>
-                        <span className="text-[10px] text-slate-400 shrink-0">Student</span>
+                        <span className="text-xs font-extrabold text-[#0D1B3E] truncate">{th.studentName}</span>
+                        <span className="text-[10px] font-bold text-[#0D1B3E]/60 shrink-0">Student</span>
                       </div>
-                      <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                      <p className="text-[11px] text-[#0D1B3E]/70 truncate mt-0.5">
                         {lastMsg ? lastMsg.text : 'No messages yet'}
                       </p>
                     </div>
@@ -279,61 +279,61 @@ export default function TutorDoubtsMessengerPage() {
         </div>
 
         {/* Right 1-on-1 Chat Window */}
-        <div className={`${mobileShowChat ? 'flex' : 'hidden sm:flex'} flex-1 flex-col bg-[#F0F4F8] min-w-0`}>
+        <div className={`${mobileShowChat ? 'flex' : 'hidden sm:flex'} flex-1 flex-col bg-[#FFFDF5] min-w-0`}>
           {!activeThread ? (
-            <div className="flex-1 flex flex-col items-center justify-center text-center p-6 text-slate-400">
-              <MessageSquare className="w-10 h-10 mb-2 text-slate-300" />
-              <p className="text-sm font-bold text-slate-600">Select a student to reply</p>
+            <div className="flex-1 flex flex-col items-center justify-center text-center p-6 text-[#0D1B3E]/60">
+              <MessageSquare className="w-10 h-10 mb-2 text-[#0D1B3E]/40" />
+              <p className="text-sm font-bold text-[#0D1B3E]">Select a student to reply</p>
             </div>
           ) : (
             <>
-              <div className="px-5 py-3 bg-white border-b border-slate-200 flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
+              <div className="px-3 sm:px-5 py-3 bg-[#FFFBEB] border-b-2 border-[#0D1B3E] flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
                   <button
                     type="button"
                     onClick={() => setMobileShowChat(false)}
-                    className="sm:hidden p-1.5 -ml-1 rounded-lg text-slate-600 hover:bg-slate-100"
+                    className="sm:hidden px-2.5 py-1 rounded-lg bg-[#FFFDF5] hover:bg-[#FEF3C7] text-[#0D1B3E] border-2 border-[#0D1B3E] text-xs font-bold shrink-0"
                     aria-label="Back to students"
                   >
                     ←
                   </button>
-                  <div className="w-8 h-8 rounded-full bg-[#0084FF] text-white font-bold text-xs flex items-center justify-center">
+                  <div className="w-8 h-8 rounded-xl bg-[#F59E0B] border-2 border-[#0D1B3E] text-[#0D1B3E] font-bold text-xs flex items-center justify-center shrink-0">
                     <User className="w-4 h-4" />
                   </div>
-                  <div>
-                    <h2 className="text-xs sm:text-sm font-extrabold text-slate-900">{activeThread.studentName}</h2>
-                    <p className="text-[11px] text-slate-500">{activeThread.studentEmail}</p>
+                  <div className="min-w-0">
+                    <h2 className="text-xs sm:text-sm font-extrabold text-[#0D1B3E] truncate">{activeThread.studentName}</h2>
+                    <p className="text-[11px] text-[#0D1B3E]/70 truncate">{activeThread.studentEmail}</p>
                   </div>
                 </div>
                 {activeThread.isOtherTyping && (
-                  <span className="text-[11px] font-semibold text-emerald-600 animate-pulse">
+                  <span className="text-[11px] font-bold text-emerald-700 animate-pulse shrink-0">
                     {activeThread.studentName} is typing...
                   </span>
                 )}
               </div>
 
-              <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3">
+              <div className="flex-1 overflow-y-auto p-3 sm:p-5 space-y-3">
                 {activeThread.messages.map((m) => {
                   const isMe = m.senderRole === 'TUTOR';
                   return (
                     <div key={m.id} className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}>
                       <div
-                        className={`max-w-[80%] sm:max-w-[70%] rounded-2xl px-4 py-2.5 shadow-2xs text-xs leading-relaxed ${
+                        className={`max-w-[85%] sm:max-w-[70%] rounded-2xl px-3.5 sm:px-4 py-2.5 text-xs leading-relaxed border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] ${
                           isMe
-                            ? 'bg-[#0084FF] text-white rounded-br-sm'
-                            : 'bg-white text-slate-800 border border-slate-200 rounded-bl-sm'
+                            ? 'bg-[#F59E0B] text-[#0D1B3E] rounded-br-sm'
+                            : 'bg-[#FFFBEB] text-[#0D1B3E] rounded-bl-sm'
                         }`}
                       >
-                        <p className="whitespace-pre-wrap">{m.text}</p>
-                        <div className={`mt-1 flex items-center justify-end gap-1 text-[10px] ${isMe ? 'text-blue-100' : 'text-slate-400'}`}>
+                        <p className="whitespace-pre-wrap font-medium">{m.text}</p>
+                        <div className="mt-1 flex items-center justify-end gap-1 text-[10px] font-bold text-[#0D1B3E]/70">
                           <span>
                             {new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                           </span>
                           {isMe && (
                             m.status === 'READ' ? (
-                              <CheckCheck className="w-3.5 h-3.5 text-emerald-300" />
+                              <CheckCheck className="w-3.5 h-3.5 text-[#0D1B3E]" />
                             ) : (
-                              <Check className="w-3.5 h-3.5 text-blue-200" />
+                              <Check className="w-3.5 h-3.5 text-[#0D1B3E]/70" />
                             )
                           )}
                         </div>
@@ -343,17 +343,17 @@ export default function TutorDoubtsMessengerPage() {
                 })}
                 {activeThread.isOtherTyping && (
                   <div className="flex justify-start">
-                    <div className="bg-white border border-slate-200 rounded-2xl rounded-bl-sm px-4 py-3 shadow-2xs flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-slate-400 animate-bounce [animation-delay:-0.3s]" />
-                      <span className="w-2 h-2 rounded-full bg-slate-400 animate-bounce [animation-delay:-0.15s]" />
-                      <span className="w-2 h-2 rounded-full bg-slate-400 animate-bounce" />
+                    <div className="bg-[#FFFBEB] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] rounded-2xl rounded-bl-sm px-4 py-3 flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-[#0D1B3E]/60 animate-bounce [animation-delay:-0.3s]" />
+                      <span className="w-2 h-2 rounded-full bg-[#0D1B3E]/60 animate-bounce [animation-delay:-0.15s]" />
+                      <span className="w-2 h-2 rounded-full bg-[#0D1B3E]/60 animate-bounce" />
                     </div>
                   </div>
                 )}
                 <div ref={endRef} />
               </div>
 
-              <div className="p-3 bg-white border-t border-slate-200 flex items-center gap-2.5">
+              <div className="p-2.5 sm:p-3 bg-[#FFFBEB] border-t-2 border-[#0D1B3E] flex items-center gap-2">
                 <input
                   type="text"
                   value={composer}
@@ -375,12 +375,12 @@ export default function TutorDoubtsMessengerPage() {
                     }
                   }}
                   placeholder={`Reply to ${activeThread.studentName}...`}
-                  className="flex-1 px-4 py-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-[#0084FF]"
+                  className="flex-1 min-w-0 px-3 sm:px-4 py-2 text-xs bg-[#FFFDF5] text-[#0D1B3E] placeholder:text-[#0D1B3E]/50 border-2 border-[#0D1B3E] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#F59E0B]"
                 />
                 <button
                   onClick={handleSendReply}
                   disabled={!composer.trim() || isSending}
-                  className="px-4 py-2.5 bg-[#0084FF] hover:bg-blue-600 disabled:opacity-50 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors"
+                  className="px-3 py-1.5 text-xs sm:px-4 sm:py-2 bg-[#F59E0B] hover:bg-[#D97706] disabled:opacity-50 text-[#0D1B3E] border-2 border-[#0D1B3E] font-bold shadow-[2px_2px_0px_#0D1B3E] rounded-xl flex items-center gap-1.5 transition-colors shrink-0"
                 >
                   <Send className="w-3.5 h-3.5" />
                   <span>Send</span>

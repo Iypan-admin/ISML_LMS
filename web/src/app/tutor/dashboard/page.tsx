@@ -379,21 +379,21 @@ export default function MasterTutorDashboardPage() {
     : Array.from(liveBatchStudentMap.values()).reduce((s, n) => s + n, 0);
 
   return (
-    <div className="-m-4 sm:-m-6 min-h-[calc(100dvh-4rem)] bg-[#F7F6FB] text-slate-900 px-3 py-4 pb-24 sm:px-6 sm:py-6 lg:p-8 font-sans overflow-x-hidden">
+    <div className="-m-4 sm:-m-6 min-h-[calc(100dvh-4rem)] bg-[#FFFBEB] text-[#0D1B3E] px-3 py-4 pb-24 sm:px-6 sm:py-6 lg:p-8 font-sans overflow-x-hidden">
       <div className="max-w-7xl mx-auto space-y-5">
-        {/* ─── 1. COMPACT ROYAL-NAVY HERO BANNER ─── */}
-        <div className="rounded-2xl bg-gradient-to-r from-[#071730] via-[#0B2447] to-[#0044AA] text-white px-4 py-4 sm:px-6 sm:py-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
+        {/* ─── 1. COMPACT NEO-BRUTALIST HERO BANNER ─── */}
+        <div className="rounded-2xl bg-[#FFFDF5] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] text-[#0D1B3E] px-4 py-4 sm:px-6 sm:py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
           <div className="min-w-0 space-y-1">
             <h1 className="text-base sm:text-xl font-black tracking-tight truncate">
               {timeGreeting}, {tutorName}
             </h1>
-            <p className="text-xs sm:text-sm text-blue-100/90 font-medium truncate">
+            <p className="text-xs sm:text-sm text-[#0D1B3E]/75 font-semibold truncate">
               {myAllocations.length} Assigned Batches • {leadBatches.length} Lead Cohorts • {pendingAssignmentsCount} Pending Grading
             </p>
           </div>
           <Link
             href="/tutor/live-classes"
-            className="w-full sm:w-auto shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#F4003B] hover:bg-[#d90035] text-white text-xs sm:text-sm font-extrabold shadow-sm transition"
+            className="w-full sm:w-auto shrink-0 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs sm:px-4 sm:py-2 sm:text-sm rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] font-bold shadow-[2px_2px_0px_#0D1B3E] transition"
           >
             <span>Live Studio →</span>
           </Link>
@@ -403,27 +403,27 @@ export default function MasterTutorDashboardPage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* LEFT 8 COLS */}
           <div className="lg:col-span-8 space-y-6">
-            {/* MILD-PASTEL KPI STRIP */}
+            {/* NEO-BRUTALIST KPI STRIP */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="rounded-3xl bg-[#FAF5EB] p-4 flex flex-col justify-between min-h-[110px]">
-                <span className="text-[11px] font-bold text-amber-800/70">Assigned Batches</span>
-                <div className="text-2xl font-black text-slate-900 tabular-nums">{myAllocations.length}</div>
-                <span className="text-[11px] text-slate-500 font-medium">{leadBatches.length} Lead</span>
+              <div className="rounded-2xl bg-[#FFFDF5] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] p-4 flex flex-col justify-between min-h-[104px]">
+                <span className="text-[11px] font-extrabold text-[#0D1B3E]/70 uppercase tracking-wider">Assigned Batches</span>
+                <div className="text-2xl font-black text-[#0D1B3E] tabular-nums">{myAllocations.length}</div>
+                <span className="text-[11px] text-[#0D1B3E]/70 font-bold">{leadBatches.length} Lead</span>
               </div>
-              <div className="rounded-3xl bg-[#EAFBF3] p-4 flex flex-col justify-between min-h-[110px]">
-                <span className="text-[11px] font-bold text-emerald-800/70">Total Students</span>
-                <div className="text-2xl font-black text-slate-900 tabular-nums">{totalStudentsCount}</div>
-                <span className="text-[11px] text-slate-500 font-medium">Enrolled</span>
+              <div className="rounded-2xl bg-[#FFFDF5] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] p-4 flex flex-col justify-between min-h-[104px]">
+                <span className="text-[11px] font-extrabold text-[#0D1B3E]/70 uppercase tracking-wider">Total Students</span>
+                <div className="text-2xl font-black text-[#0D1B3E] tabular-nums">{totalStudentsCount}</div>
+                <span className="text-[11px] text-[#0D1B3E]/70 font-bold">Enrolled</span>
               </div>
-              <div className="rounded-3xl bg-[#F9EEFA] p-4 flex flex-col justify-between min-h-[110px]">
-                <span className="text-[11px] font-bold text-fuchsia-800/70">Pending Grading</span>
-                <div className="text-2xl font-black text-slate-900 tabular-nums">{pendingAssignmentsCount}</div>
-                <span className="text-[11px] text-slate-500 font-medium">Assignments</span>
+              <div className="rounded-2xl bg-[#FFFDF5] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] p-4 flex flex-col justify-between min-h-[104px]">
+                <span className="text-[11px] font-extrabold text-[#0D1B3E]/70 uppercase tracking-wider">Pending Grading</span>
+                <div className="text-2xl font-black text-[#0D1B3E] tabular-nums">{pendingAssignmentsCount}</div>
+                <span className="text-[11px] text-[#0D1B3E]/70 font-bold">Assignments</span>
               </div>
-              <div className="rounded-3xl bg-[#EEF4FF] p-4 flex flex-col justify-between min-h-[110px]">
-                <span className="text-[11px] font-bold text-blue-800/70">Live Sessions</span>
-                <div className="text-2xl font-black text-slate-900 tabular-nums">{liveClassesList.length}</div>
-                <span className="text-[11px] text-slate-500 font-medium">Scheduled</span>
+              <div className="rounded-2xl bg-[#FFFDF5] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] p-4 flex flex-col justify-between min-h-[104px]">
+                <span className="text-[11px] font-extrabold text-[#0D1B3E]/70 uppercase tracking-wider">Live Sessions</span>
+                <div className="text-2xl font-black text-[#0D1B3E] tabular-nums">{liveClassesList.length}</div>
+                <span className="text-[11px] text-[#0D1B3E]/70 font-bold">Scheduled</span>
               </div>
             </div>
 
@@ -431,64 +431,64 @@ export default function MasterTutorDashboardPage() {
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <Link
                 href="/tutor/live-classes"
-                className="rounded-2xl bg-sky-50 hover:bg-sky-100/80 border border-sky-200/70 p-4 flex flex-col justify-between gap-3 transition group"
+                className="rounded-2xl bg-[#FFFDF5] hover:bg-[#FEF3C7] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] p-4 flex flex-col justify-between gap-3 transition group"
               >
-                <div className="w-9 h-9 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center">
+                <div className="w-9 h-9 rounded-xl bg-[#F59E0B] text-[#0D1B3E] border-2 border-[#0D1B3E] flex items-center justify-center">
                   <Video className="w-4 h-4" />
                 </div>
                 <div>
-                  <div className="text-xs font-extrabold text-slate-900 group-hover:text-sky-800">Live Webinar Studio</div>
-                  <div className="text-[11px] text-slate-500 font-medium mt-0.5">Host & stream</div>
+                  <div className="text-xs font-extrabold text-[#0D1B3E]">Live Webinar Studio</div>
+                  <div className="text-[11px] text-[#0D1B3E]/70 font-semibold mt-0.5">Host & stream</div>
                 </div>
               </Link>
               <Link
                 href="/tutor/attendance"
-                className="rounded-2xl bg-emerald-50 hover:bg-emerald-100/80 border border-emerald-200/70 p-4 flex flex-col justify-between gap-3 transition group"
+                className="rounded-2xl bg-[#FFFDF5] hover:bg-[#FEF3C7] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] p-4 flex flex-col justify-between gap-3 transition group"
               >
-                <div className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                <div className="w-9 h-9 rounded-xl bg-emerald-200 text-[#0D1B3E] border-2 border-[#0D1B3E] flex items-center justify-center">
                   <CheckSquare className="w-4 h-4" />
                 </div>
                 <div>
-                  <div className="text-xs font-extrabold text-slate-900 group-hover:text-emerald-800">Attendance Marking</div>
-                  <div className="text-[11px] text-slate-500 font-medium mt-0.5">Daily roll call</div>
+                  <div className="text-xs font-extrabold text-[#0D1B3E]">Attendance Marking</div>
+                  <div className="text-[11px] text-[#0D1B3E]/70 font-semibold mt-0.5">Daily roll call</div>
                 </div>
               </Link>
               <Link
                 href="/tutor/assignments"
-                className="rounded-2xl bg-amber-50 hover:bg-amber-100/80 border border-amber-200/70 p-4 flex flex-col justify-between gap-3 transition group"
+                className="rounded-2xl bg-[#FFFDF5] hover:bg-[#FEF3C7] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] p-4 flex flex-col justify-between gap-3 transition group"
               >
-                <div className="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center">
+                <div className="w-9 h-9 rounded-xl bg-amber-200 text-[#0D1B3E] border-2 border-[#0D1B3E] flex items-center justify-center">
                   <ClipboardList className="w-4 h-4" />
                 </div>
                 <div>
-                  <div className="text-xs font-extrabold text-slate-900 group-hover:text-amber-800">Assignments & Grading</div>
-                  <div className="text-[11px] text-slate-500 font-medium mt-0.5">Review work</div>
+                  <div className="text-xs font-extrabold text-[#0D1B3E]">Assignments & Grading</div>
+                  <div className="text-[11px] text-[#0D1B3E]/70 font-semibold mt-0.5">Review work</div>
                 </div>
               </Link>
               <Link
                 href="/tutor/doubts"
-                className="rounded-2xl bg-rose-50 hover:bg-rose-100/80 border border-rose-200/70 p-4 flex flex-col justify-between gap-3 transition group"
+                className="rounded-2xl bg-[#FFFDF5] hover:bg-[#FEF3C7] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] p-4 flex flex-col justify-between gap-3 transition group"
               >
-                <div className="w-9 h-9 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center">
+                <div className="w-9 h-9 rounded-xl bg-rose-200 text-[#0D1B3E] border-2 border-[#0D1B3E] flex items-center justify-center">
                   <MessageSquare className="w-4 h-4" />
                 </div>
                 <div>
-                  <div className="text-xs font-extrabold text-slate-900 group-hover:text-rose-800">Doubt Clearance Desk</div>
-                  <div className="text-[11px] text-slate-500 font-medium mt-0.5">Answer queries</div>
+                  <div className="text-xs font-extrabold text-[#0D1B3E]">Doubt Clearance Desk</div>
+                  <div className="text-[11px] text-[#0D1B3E]/70 font-semibold mt-0.5">Answer queries</div>
                 </div>
               </Link>
             </div>
 
             {/* ASSIGNED BATCHES */}
-            <div className="rounded-3xl bg-white p-5 shadow-2xs space-y-4">
+            <div className="rounded-2xl bg-[#FFFDF5] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] p-4 sm:p-5 space-y-4">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-extrabold text-slate-800">Courses & Batches</h3>
-                  <Link href="/tutor/batches" className="text-xs font-bold text-indigo-600 hover:underline">
+                  <h3 className="text-sm font-black text-[#0D1B3E]">Courses & Batches</h3>
+                  <Link href="/tutor/batches" className="px-3 py-1 rounded-xl bg-[#FFFBEB] hover:bg-[#FEF3C7] text-[#0D1B3E] border-2 border-[#0D1B3E] text-xs font-bold shadow-[2px_2px_0px_#0D1B3E] transition">
                     View all
                   </Link>
                 </div>
                 {filteredAllocations.length === 0 ? (
-                  <p className="text-xs text-slate-400 py-6 text-center">No batches assigned yet.</p>
+                  <p className="text-xs text-[#0D1B3E]/60 font-semibold py-6 text-center">No batches assigned yet.</p>
                 ) : (
                   <div className="space-y-2.5">
                     {filteredAllocations.slice(0, 5).map((alloc: any, idx: number) => {
@@ -497,11 +497,11 @@ export default function MasterTutorDashboardPage() {
                       return (
                         <div
                           key={alloc.id || idx}
-                          className="flex items-center justify-between p-2.5 rounded-2xl hover:bg-slate-50 transition gap-2"
+                          className="flex items-center justify-between p-2.5 rounded-xl bg-[#FFFBEB] border-2 border-[#0D1B3E]/20 hover:border-[#0D1B3E] transition gap-2"
                         >
                           <div className="min-w-0">
-                            <p className="text-xs font-bold text-slate-800 truncate">{alloc.batchName}</p>
-                            <p className="text-[11px] text-slate-400 truncate">
+                            <p className="text-xs font-extrabold text-[#0D1B3E] truncate">{alloc.batchName}</p>
+                            <p className="text-[11px] text-[#0D1B3E]/65 font-medium truncate">
                               {alloc.subjectName || alloc.courseName} • {alloc.tutorRole?.replace(/_/g, ' ')}
                             </p>
                           </div>
@@ -510,14 +510,14 @@ export default function MasterTutorDashboardPage() {
                               <button
                                 type="button"
                                 onClick={() => handleStartClass(alloc.batchName, alloc.subjectName || 'Live Class', alloc.tutorRole)}
-                                className="px-3 py-1.5 rounded-xl text-[11px] font-bold shrink-0 cursor-pointer transition bg-rose-600 text-white animate-pulse"
+                                className="px-3 py-1.5 text-xs sm:px-4 sm:py-2 rounded-xl font-bold shrink-0 cursor-pointer transition bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]"
                               >
                                 Join Live
                               </button>
                             ) : (
                               <Link
                                 href="/tutor/batches"
-                                className="px-3 py-1.5 rounded-xl text-[11px] font-bold shrink-0 bg-slate-100 text-slate-600 hover:bg-slate-200 transition"
+                                className="px-3 py-1.5 text-xs sm:px-3.5 sm:py-1.5 rounded-xl font-bold shrink-0 bg-[#FFFDF5] hover:bg-[#FEF3C7] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] transition"
                               >
                                 View Batch
                               </Link>
@@ -549,24 +549,24 @@ export default function MasterTutorDashboardPage() {
               const monthLabel = viewDate.toLocaleString('en-US', { month: 'long', year: 'numeric' });
 
               return (
-                <div className="rounded-3xl bg-white border border-slate-200/70 p-5 shadow-2xs space-y-4">
+                <div className="rounded-2xl bg-[#FFFDF5] border-2 border-[#0D1B3E] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] space-y-4">
                   <div className="flex items-center justify-between gap-2">
                     <div>
-                      <h3 className="text-sm font-extrabold text-slate-800">Scheduled</h3>
+                      <h3 className="text-sm font-black text-[#0D1B3E]">Scheduled</h3>
                       <div className="flex items-center gap-1.5 mt-0.5">
                         <button
                           type="button"
                           onClick={() => setCalendarMonthOffset((m) => m - 1)}
-                          className="px-1.5 py-0.5 rounded-md hover:bg-slate-100 text-slate-500 hover:text-slate-800 text-xs font-bold transition cursor-pointer"
+                          className="px-2 py-0.5 rounded-lg bg-[#FFFBEB] hover:bg-[#FEF3C7] border border-[#0D1B3E] text-[#0D1B3E] text-xs font-bold transition cursor-pointer"
                           aria-label="Previous month"
                         >
                           ‹
                         </button>
-                        <p className="text-[11px] font-bold text-slate-600 min-w-[95px] text-center">{monthLabel}</p>
+                        <p className="text-[11px] font-extrabold text-[#0D1B3E] min-w-[95px] text-center">{monthLabel}</p>
                         <button
                           type="button"
                           onClick={() => setCalendarMonthOffset((m) => m + 1)}
-                          className="px-1.5 py-0.5 rounded-md hover:bg-slate-100 text-slate-500 hover:text-slate-800 text-xs font-bold transition cursor-pointer"
+                          className="px-2 py-0.5 rounded-lg bg-[#FFFBEB] hover:bg-[#FEF3C7] border border-[#0D1B3E] text-[#0D1B3E] text-xs font-bold transition cursor-pointer"
                           aria-label="Next month"
                         >
                           ›
@@ -575,7 +575,7 @@ export default function MasterTutorDashboardPage() {
                     </div>
                     <Link
                       href="/tutor/live-classes"
-                      className="px-3 py-1 rounded-full bg-indigo-50 hover:bg-indigo-100 text-indigo-600 text-[11px] font-bold transition shrink-0"
+                      className="px-3 py-1.5 rounded-xl bg-[#FFFBEB] hover:bg-[#FEF3C7] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] text-xs font-bold transition shrink-0"
                     >
                       View all
                     </Link>
@@ -698,61 +698,61 @@ export default function MasterTutorDashboardPage() {
         </div>
 
         {/* ─── 3. MORE TEACHING TOOLS (FULL WIDTH) ─── */}
-        <div className="rounded-3xl bg-white p-5 shadow-2xs space-y-3.5">
+        <div className="rounded-2xl bg-[#FFFDF5] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] p-4 sm:p-5 space-y-3.5">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-extrabold text-slate-800">More Teaching Tools</h3>
-            <Link href="/tutor/batches" className="text-xs font-bold text-indigo-600 hover:underline">
+            <h3 className="text-sm font-black text-[#0D1B3E]">More Teaching Tools</h3>
+            <Link href="/tutor/batches" className="px-3 py-1 rounded-xl bg-[#FFFBEB] hover:bg-[#FEF3C7] text-[#0D1B3E] border-2 border-[#0D1B3E] text-xs font-bold shadow-[2px_2px_0px_#0D1B3E] transition">
               All tools
             </Link>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-            <Link href="/tutor/live-classes" className="flex items-center gap-3 p-3 rounded-2xl bg-emerald-50/70 hover:bg-emerald-50 border border-emerald-100/80 transition">
-              <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+            <Link href="/tutor/live-classes" className="flex items-center gap-3 p-3 rounded-xl bg-[#FFFBEB] hover:bg-[#FEF3C7] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] transition">
+              <div className="w-9 h-9 rounded-xl bg-emerald-200 text-[#0D1B3E] border-2 border-[#0D1B3E] flex items-center justify-center shrink-0">
                 <Video className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <p className="text-xs font-extrabold text-slate-900 truncate">Live Classes</p>
-                <p className="text-[11px] text-slate-500 truncate">Host studio sessions</p>
+                <p className="text-xs font-extrabold text-[#0D1B3E] truncate">Live Classes</p>
+                <p className="text-[11px] text-[#0D1B3E]/70 font-medium truncate">Host studio sessions</p>
               </div>
             </Link>
 
-            <Link href="/tutor/attendance" className="flex items-center gap-3 p-3 rounded-2xl bg-sky-50/70 hover:bg-sky-50 border border-sky-100/80 transition">
-              <div className="w-9 h-9 rounded-xl bg-sky-600 text-white flex items-center justify-center shrink-0">
+            <Link href="/tutor/attendance" className="flex items-center gap-3 p-3 rounded-xl bg-[#FFFBEB] hover:bg-[#FEF3C7] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] transition">
+              <div className="w-9 h-9 rounded-xl bg-sky-200 text-[#0D1B3E] border-2 border-[#0D1B3E] flex items-center justify-center shrink-0">
                 <CheckSquare className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <p className="text-xs font-extrabold text-slate-900 truncate">Attendance</p>
-                <p className="text-[11px] text-slate-500 truncate">Mark student presence</p>
+                <p className="text-xs font-extrabold text-[#0D1B3E] truncate">Attendance</p>
+                <p className="text-[11px] text-[#0D1B3E]/70 font-medium truncate">Mark student presence</p>
               </div>
             </Link>
 
-            <Link href="/tutor/assignments" className="flex items-center gap-3 p-3 rounded-2xl bg-amber-50/70 hover:bg-amber-50 border border-amber-100/80 transition">
-              <div className="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">
+            <Link href="/tutor/assignments" className="flex items-center gap-3 p-3 rounded-xl bg-[#FFFBEB] hover:bg-[#FEF3C7] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] transition">
+              <div className="w-9 h-9 rounded-xl bg-[#F59E0B] text-[#0D1B3E] border-2 border-[#0D1B3E] flex items-center justify-center shrink-0">
                 <ClipboardList className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <p className="text-xs font-extrabold text-slate-900 truncate">Assignments</p>
-                <p className="text-[11px] text-slate-500 truncate">Grade submissions</p>
+                <p className="text-xs font-extrabold text-[#0D1B3E] truncate">Assignments</p>
+                <p className="text-[11px] text-[#0D1B3E]/70 font-medium truncate">Grade submissions</p>
               </div>
             </Link>
 
-            <Link href="/tutor/curriculum" className="flex items-center gap-3 p-3 rounded-2xl bg-violet-50/70 hover:bg-violet-50 border border-violet-100/80 transition">
-              <div className="w-9 h-9 rounded-xl bg-violet-600 text-white flex items-center justify-center shrink-0">
+            <Link href="/tutor/curriculum" className="flex items-center gap-3 p-3 rounded-xl bg-[#FFFBEB] hover:bg-[#FEF3C7] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] transition">
+              <div className="w-9 h-9 rounded-xl bg-violet-200 text-[#0D1B3E] border-2 border-[#0D1B3E] flex items-center justify-center shrink-0">
                 <BookOpen className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <p className="text-xs font-extrabold text-slate-900 truncate">Curriculum</p>
-                <p className="text-[11px] text-slate-500 truncate">Syllabus & modules</p>
+                <p className="text-xs font-extrabold text-[#0D1B3E] truncate">Curriculum</p>
+                <p className="text-[11px] text-[#0D1B3E]/70 font-medium truncate">Syllabus & modules</p>
               </div>
             </Link>
 
-            <Link href="/tutor/doubts" className="flex items-center gap-3 p-3 rounded-2xl bg-rose-50/70 hover:bg-rose-50 border border-rose-100/80 transition">
-              <div className="w-9 h-9 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0">
+            <Link href="/tutor/doubts" className="flex items-center gap-3 p-3 rounded-xl bg-[#FFFBEB] hover:bg-[#FEF3C7] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] transition">
+              <div className="w-9 h-9 rounded-xl bg-rose-200 text-[#0D1B3E] border-2 border-[#0D1B3E] flex items-center justify-center shrink-0">
                 <MessageSquare className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <p className="text-xs font-extrabold text-slate-900 truncate">Doubt Support</p>
-                <p className="text-[11px] text-slate-500 truncate">Reply to students</p>
+                <p className="text-xs font-extrabold text-[#0D1B3E] truncate">Doubt Support</p>
+                <p className="text-[11px] text-[#0D1B3E]/70 font-medium truncate">Reply to students</p>
               </div>
             </Link>
           </div>

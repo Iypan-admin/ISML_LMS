@@ -9,28 +9,19 @@ import React, { useState, useMemo } from 'react';
 import {
   Video,
   Plus,
-  Edit2,
   Calendar as CalendarIcon,
   Clock,
   Users,
-  Wifi,
-  ExternalLink,
-  ShieldCheck,
   CheckCircle2,
-  AlertCircle,
-  PlayCircle,
-  ChevronLeft,
-  ChevronRight,
   LayoutGrid,
   List,
-  Sparkles,
-  School,
-  Building2,
   Radio,
-  Eye,
+  Search,
+  X,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import Breadcrumbs from '@/components/common/Breadcrumbs';
-import DataTable, { Column } from '@/components/common/DataTable';
 import { ClassSessionItem } from '@/types/rbac';
 import { useToast } from '@/context/ToastContext';
 import ScheduleClassModal from '@/components/academic-manager/ScheduleClassModal';
@@ -69,6 +60,8 @@ interface EnhancedLiveClass {
   formattedDate: string; // "13 Nov 2026"
 }
 
+const TABLE_PAGE_SIZE = 10;
+
 export default function AcademicManagerLiveClassesPage() {
   const { showSuccess, showWarning } = useToast();
   const { selectedCollegeId, isOverall, isSchoolMode } = useCollege();
@@ -76,6 +69,8 @@ export default function AcademicManagerLiveClassesPage() {
   const [viewMode, setViewMode] = useState<'CALENDAR' | 'TABLE'>('TABLE');
   const [selectedDayFilter, setSelectedDayFilter] = useState<string>('ALL'); // 'ALL' | 'TODAY' | 'YYYY-MM-DD'
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'LIVE_NOW' | 'TODAY' | 'UPCOMING'>('ALL');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
   const [isScheduleOpen, setIsScheduleOpen] = useState(false);
   const [editSession, setEditSession] = useState<ClassSessionItem | null>(null);
   const [deleteSession, setDeleteSession] = useState<ClassSessionItem | null>(null);
@@ -89,7 +84,9 @@ export default function AcademicManagerLiveClassesPage() {
       if (json?.data && Array.isArray(json.data)) {
         const mapped: EnhancedLiveClass[] = json.data.map((c: any) => {
           const startDate = c.scheduledStartTime ? new Date(c.scheduledStartTime) : new Date();
-          const endDate = c.scheduledEndTime ? new Date(c.scheduledEndTime) : new Date(startDate.getTime() + (c.durationMinutes || 60) * 60000);
+          const endDate = c.scheduledEndTime
+            ? new Date(c.scheduledEndTime)
+            : new Date(startDate.getTime() + (c.durationMinutes || 60) * 60000);
           const dateStr = `${startDate.getFullYear()}-${String(startDate.getMonth() + 1).padStart(2, '0')}-${String(startDate.getDate()).padStart(2, '0')}`;
           const dayName = startDate.toLocaleDateString('en-US', { weekday: 'long' });
           const formattedDate = startDate.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -119,7 +116,13 @@ export default function AcademicManagerLiveClassesPage() {
             durationMinutes: c.durationMinutes || 90,
             meetingUrl: c.meetingUrl || '',
             roomName: c.roomName || '',
-            status: inLiveWindow ? 'LIVE' : isEnded ? 'COMPLETED' : (startDate.toDateString() === new Date().toDateString() ? 'TODAY' : 'UPCOMING'),
+            status: inLiveWindow
+              ? 'LIVE'
+              : isEnded
+              ? 'COMPLETED'
+              : startDate.toDateString() === new Date().toDateString()
+              ? 'TODAY'
+              : 'UPCOMING',
             isBroadcastingNow: inLiveWindow,
             tutorJoined: Boolean(c.tutorJoined) || c.status === 'LIVE',
             isScheduledToday: Boolean(c.isScheduledToday),
@@ -145,15 +148,14 @@ export default function AcademicManagerLiveClassesPage() {
     return () => clearInterval(interval);
   }, [fetchLiveClasses]);
 
-  // Filter classes based on College/School scope and status
+  // Filter classes based on College/School scope, status, and search
   const filteredClasses = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
     return classes.filter((c) => {
-      // Status filter
       if (statusFilter === 'LIVE_NOW' && !c.isBroadcastingNow) return false;
       if (statusFilter === 'TODAY' && !c.isScheduledToday) return false;
       if (statusFilter === 'UPCOMING' && (c.status === 'COMPLETED' || c.isBroadcastingNow)) return false;
 
-      // School vs College type filter
       const isClassSchool =
         c.batchName.toLowerCase().includes('school') ||
         c.batchName.includes('Grade') ||
@@ -166,13 +168,27 @@ export default function AcademicManagerLiveClassesPage() {
         return false;
       }
 
+      if (q) {
+        const matchesSearch =
+          c.title.toLowerCase().includes(q) ||
+          c.batchName.toLowerCase().includes(q) ||
+          c.tutorName.toLowerCase().includes(q) ||
+          c.courseName.toLowerCase().includes(q);
+        if (!matchesSearch) return false;
+      }
+
       if (isOverall) return true;
       if (c.institutionId && c.institutionId === selectedCollegeId) return true;
       const batch = ([] as any[]).find((b) => b.name === c.batchName || b.code === c.batchCode);
       if (batch?.institutionId && batch.institutionId === selectedCollegeId) return true;
       return true;
     });
-  }, [classes, statusFilter, isSchoolMode, isOverall, selectedCollegeId]);
+  }, [classes, statusFilter, isSchoolMode, isOverall, selectedCollegeId, searchQuery]);
+
+  // Reset pagination when filters change
+  React.useEffect(() => {
+    setCurrentPage(1);
+  }, [statusFilter, searchQuery, selectedCollegeId, isSchoolMode]);
 
   // Unique list of dates available in sorted order
   const dateTabs = useMemo(() => {
@@ -241,238 +257,183 @@ export default function AcademicManagerLiveClassesPage() {
     });
   };
 
-  const tableData: Array<ClassSessionItem & { tutorJoined?: boolean }> = useMemo(() => {
-    return filteredClasses.map((c) => ({
-      id: c.id,
-      subjectName: c.title,
-      programName: c.courseName,
-      batchName: c.batchName,
-      facultyName: c.tutorName,
-      deliveryMode: 'ONLINE',
-      meetingUrl: c.meetingUrl,
-      roomOrLink: c.roomName || c.meetingUrl,
-      date: c.dateStr,
-      timeSlot: c.timeSlot,
-      attendeesCount: c.enrolledStudentsCount,
-      institutionId: c.institutionId,
-      tutorJoined: c.tutorJoined,
-      status: c.isBroadcastingNow ? 'LIVE_NOW' : c.status === 'DRAFT' ? 'DRAFT' : 'UPCOMING',
-    }));
-  }, [filteredClasses]);
+  const totalPages = Math.max(1, Math.ceil(filteredClasses.length / TABLE_PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedClasses = useMemo(() => {
+    const start = (safePage - 1) * TABLE_PAGE_SIZE;
+    return filteredClasses.slice(start, start + TABLE_PAGE_SIZE);
+  }, [filteredClasses, safePage]);
 
-  const columns: Column<ClassSessionItem & { tutorJoined?: boolean }>[] = [
-    {
-      key: 'date',
-      header: 'Date & Day',
-      sortable: true,
-      className: 'min-w-[150px]',
-      render: (row) => {
-        const d = new Date(row.date);
-        const day = d.toLocaleDateString('en-US', { weekday: 'short' });
-        return (
-          <div className="flex items-center gap-2">
-            <div className="w-9 h-9 rounded-xl bg-blue-50 border border-blue-200 flex flex-col items-center justify-center text-center">
-              <span className="text-[10px] font-black uppercase text-blue-600 leading-none">{day}</span>
-              <span className="text-xs font-black text-slate-800 leading-none mt-0.5">{d.getDate()}</span>
-            </div>
-            <div>
-              <p className="font-bold text-xs text-slate-800">{row.date}</p>
-              <p className="text-[10px] text-slate-500 font-semibold">{row.timeSlot}</p>
-            </div>
-          </div>
-        );
-      },
-    },
-    {
-      key: 'subjectName',
-      header: 'Course & Batch',
-      sortable: true,
-      className: 'min-w-[200px]',
-      render: (row) => (
-        <div>
-          <p className="font-bold text-[#0B2447] text-xs leading-snug">{row.subjectName}</p>
-          <div className="flex items-center gap-1.5 mt-0.5">
-            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
-              {row.batchName}
-            </span>
-          </div>
-        </div>
-      ),
-    },
-    {
-      key: 'facultyName',
-      header: 'Assigned Tutor',
-      render: (row) => (
-        <div className="flex items-center gap-2">
-          <div className="w-6 h-6 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center text-[10px] font-black">
-            {row.facultyName?.slice(0, 2).toUpperCase()}
-          </div>
-          <span className="text-xs font-semibold text-slate-800">{row.facultyName}</span>
-        </div>
-      ),
-    },
-    {
-      key: 'status',
-      header: 'Live Status',
-      render: (row) => (
-        <span
-          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-            row.status === 'LIVE_NOW'
-              ? 'bg-rose-100 text-rose-800 border border-rose-300 animate-pulse'
-              : 'bg-slate-100 text-slate-700 border border-slate-200'
-          }`}
-        >
-          {row.status === 'LIVE_NOW' ? (
-            <>
-              <span className="w-2 h-2 rounded-full bg-rose-600 animate-ping" />
-              <span>Broadcasting Live</span>
-            </>
-          ) : (
-            <span>Scheduled</span>
-          )}
-        </span>
-      ),
-    },
-    {
-      key: 'actions',
-      header: 'Inspection',
-      className: 'text-right',
-      render: (row) => {
-        const isLive = row.status === 'LIVE_NOW';
-        return (
-          <div className="flex items-center justify-end gap-2">
-            <button
-              onClick={() => {
-                const target = classes.find((c) => c.id === row.id);
-                if (target) handleLaunchInspect(target);
-              }}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
-                isLive
-                  ? 'bg-rose-600 hover:bg-rose-700 text-white shadow-sm animate-pulse'
-                  : 'bg-slate-100 hover:bg-slate-200 text-slate-600 border border-slate-200'
-              }`}
-            >
-              <Video className="w-3.5 h-3.5" />
-              <span>{isLive ? (row.tutorJoined ? 'Inspect Live' : 'Waiting for Tutor') : 'Scheduled'}</span>
-            </button>
-          </div>
-        );
-      },
-    },
-  ];
+  const liveNowCount = useMemo(() => classes.filter((c) => c.isBroadcastingNow).length, [classes]);
+  const todayCount = useMemo(() => classes.filter((c) => c.isScheduledToday).length, [classes]);
 
   return (
-    <div className="space-y-5 pb-8 font-sans">
-      <Breadcrumbs items={[{ label: 'Teaching & Learning' }, { label: 'Online Live Classes' }]} />
+    <div className="w-full px-3 sm:px-6 py-4 sm:py-6 overflow-x-hidden bg-[#FFFBEB] text-[#0D1B3E] rounded-2xl border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] space-y-5 font-sans">
+      <div className="space-y-3">
+        <Breadcrumbs items={[{ label: 'Teaching & Learning' }, { label: 'Online Live Classes' }]} />
+        <CollegeFilterBar className="!bg-[#FFFDF5] !border-2 !border-[#0D1B3E] !shadow-[3px_3px_0px_#0D1B3E]" />
+      </div>
 
-      <CollegeFilterBar />
-
-      {/* Header Banner */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs">
-        <div>
-          <div className="flex items-center gap-2">
-            <div className="p-2 rounded-xl bg-rose-50 text-rose-600 border border-rose-100">
-              <Video className="w-5 h-5" />
+      {/* Header Banner + Controls */}
+      <section className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex items-start gap-3 min-w-0">
+            <div className="w-11 h-11 rounded-xl bg-[#FCE7F3] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] flex items-center justify-center shrink-0">
+              <Video className="w-5 h-5 text-[#0D1B3E]" />
             </div>
-            <div>
-              <h1 className="text-lg md:text-xl font-bold text-[#0B2447] tracking-tight">
-                Live Class Schedule & Studio
-              </h1>
-              <p className="text-xs text-slate-500">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h1 className="text-lg sm:text-xl font-black text-[#0D1B3E] tracking-tight">
+                  Live Class Schedule &amp; Studio
+                </h1>
+                {liveNowCount > 0 && (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-[#FCE7F3] text-[#0D1B3E] border border-[#0D1B3E] animate-pulse">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#E11D48] animate-ping" />
+                    {liveNowCount} Live
+                  </span>
+                )}
+              </div>
+              <p className="text-xs sm:text-sm text-[#0D1B3E]/75 font-medium mt-0.5">
                 Weekly calendar timetable view of all foreign language live video classes.
               </p>
             </div>
           </div>
-        </div>
 
-        {/* Action Controls & View Switcher */}
-        <div className="flex items-center gap-2.5 flex-wrap">
-          {/* Quick Filters */}
-          <div className="bg-slate-100 p-1 rounded-xl flex items-center border border-slate-200 text-xs font-semibold">
-            <button
-              onClick={() => setStatusFilter('ALL')}
-              className={`px-3 py-1 rounded-lg transition cursor-pointer ${
-                statusFilter === 'ALL' ? 'bg-white text-slate-900 shadow-2xs font-bold' : 'text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              All Classes ({filteredClasses.length})
-            </button>
-            <button
-              onClick={() => setStatusFilter('LIVE_NOW')}
-              className={`px-3 py-1 rounded-lg transition flex items-center gap-1 cursor-pointer ${
-                statusFilter === 'LIVE_NOW' ? 'bg-rose-600 text-white shadow-2xs font-bold' : 'text-slate-500 hover:text-rose-600'
-              }`}
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-ping" />
-              Live Now
-            </button>
-            <button
-              onClick={() => setStatusFilter('TODAY')}
-              className={`px-3 py-1 rounded-lg transition cursor-pointer ${
-                statusFilter === 'TODAY' ? 'bg-blue-600 text-white shadow-2xs font-bold' : 'text-slate-500 hover:text-slate-800'
-              }`}
-            >
-              Today
-            </button>
-          </div>
-
-          {/* View Mode Toggle: Calendar vs Table */}
-          <div className="bg-slate-100 p-1 rounded-xl flex items-center border border-slate-200 text-xs font-semibold">
-            <button
-              onClick={() => setViewMode('CALENDAR')}
-              className={`px-3 py-1 rounded-lg transition flex items-center gap-1.5 cursor-pointer ${
-                viewMode === 'CALENDAR' ? 'bg-white text-blue-700 shadow-2xs font-bold' : 'text-slate-500 hover:text-slate-800'
-              }`}
-              title="Calendar & Day View"
-            >
-              <LayoutGrid className="w-3.5 h-3.5" />
-              <span>Calendar</span>
-            </button>
-            <button
-              onClick={() => setViewMode('TABLE')}
-              className={`px-3 py-1 rounded-lg transition flex items-center gap-1.5 cursor-pointer ${
-                viewMode === 'TABLE' ? 'bg-white text-blue-700 shadow-2xs font-bold' : 'text-slate-500 hover:text-slate-800'
-              }`}
-              title="Table View"
-            >
-              <List className="w-3.5 h-3.5" />
-              <span>Table</span>
-            </button>
-          </div>
-
-          {/* Schedule Meeting Drawer Button */}
+          {/* Primary Schedule CTA */}
           <button
+            type="button"
             onClick={() => {
               setEditSession(null);
               setIsScheduleOpen(true);
             }}
-            className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs"
+            className="min-h-[40px] w-full sm:w-auto px-3.5 py-2 bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] rounded-xl border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] active:translate-x-[1px] active:translate-y-[1px] active:shadow-[2px_2px_0px_#0D1B3E] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer shrink-0"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-4 h-4 stroke-[2.5]" />
             <span>Schedule Live Class</span>
           </button>
         </div>
-      </div>
+
+        {/* Toolbar: Search + Quick Filters + View Switcher */}
+        <div className="pt-3 border-t-2 border-[#0D1B3E]/10 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+          {/* Search Input */}
+          <div className="relative flex-1 w-full xl:max-w-sm">
+            <Search className="w-4 h-4 text-[#0D1B3E]/60 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search subject, tutor, or batch..."
+              aria-label="Search live classes"
+              className="w-full min-h-[38px] pl-9 pr-8 py-1.5 bg-[#FEF9E7] border-2 border-[#0D1B3E] rounded-xl text-xs font-semibold text-[#0D1B3E] placeholder:text-[#0D1B3E]/45 focus:outline-none focus:ring-2 focus:ring-[#F59E0B]"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Clear search"
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-lg hover:bg-[#FEF3C7] text-[#0D1B3E]/70 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2">
+            {/* Status Filter Pills */}
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <button
+                type="button"
+                onClick={() => setStatusFilter('ALL')}
+                className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-extrabold border-2 border-[#0D1B3E] transition-all cursor-pointer ${
+                  statusFilter === 'ALL'
+                    ? 'bg-[#0D1B3E] text-[#FFFBEB] shadow-[2px_2px_0px_#F59E0B]'
+                    : 'bg-[#FEF9E7] text-[#0D1B3E] hover:bg-[#FEF3C7]'
+                }`}
+              >
+                All ({filteredClasses.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setStatusFilter('LIVE_NOW')}
+                className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-extrabold border-2 border-[#0D1B3E] transition-all flex items-center gap-1.5 cursor-pointer ${
+                  statusFilter === 'LIVE_NOW'
+                    ? 'bg-[#FCE7F3] text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]'
+                    : 'bg-[#FEF9E7] text-[#0D1B3E] hover:bg-[#FCE7F3]/60'
+                }`}
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-[#E11D48] animate-ping" />
+                <span>Live ({liveNowCount})</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setStatusFilter('TODAY')}
+                className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-extrabold border-2 border-[#0D1B3E] transition-all cursor-pointer ${
+                  statusFilter === 'TODAY'
+                    ? 'bg-[#E0F2FE] text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]'
+                    : 'bg-[#FEF9E7] text-[#0D1B3E] hover:bg-[#E0F2FE]/60'
+                }`}
+              >
+                Today ({todayCount})
+              </button>
+            </div>
+
+            {/* View Mode Toggle: Calendar vs Table */}
+            <div className="bg-[#FEF9E7] p-1 rounded-xl flex items-center border-2 border-[#0D1B3E] text-xs font-extrabold">
+              <button
+                type="button"
+                onClick={() => setViewMode('CALENDAR')}
+                className={`min-h-[32px] px-2.5 py-1 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
+                  viewMode === 'CALENDAR'
+                    ? 'bg-[#0D1B3E] text-[#FFFBEB]'
+                    : 'text-[#0D1B3E]/75 hover:text-[#0D1B3E]'
+                }`}
+                title="Calendar & Day View"
+              >
+                <LayoutGrid className="w-3.5 h-3.5" />
+                <span>Calendar</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('TABLE')}
+                className={`min-h-[32px] px-2.5 py-1 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
+                  viewMode === 'TABLE'
+                    ? 'bg-[#0D1B3E] text-[#FFFBEB]'
+                    : 'text-[#0D1B3E]/75 hover:text-[#0D1B3E]'
+                }`}
+                title="Table View"
+              >
+                <List className="w-3.5 h-3.5" />
+                <span>Table</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
 
       {/* CALENDAR VIEW */}
       {viewMode === 'CALENDAR' ? (
         <div className="space-y-5">
           {/* Calendar Day Picker Bar */}
-          <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-2xs overflow-x-auto">
+          <div className="bg-[#FEF9E7] p-3 rounded-2xl border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] overflow-x-auto">
             <div className="flex items-center gap-2 min-w-max">
               <button
+                type="button"
                 onClick={() => setSelectedDayFilter('ALL')}
-                className={`px-4 py-2.5 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
+                className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-extrabold border-2 border-[#0D1B3E] transition-all flex items-center gap-2 cursor-pointer ${
                   selectedDayFilter === 'ALL'
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'bg-slate-50 text-slate-600 hover:bg-slate-100 border border-slate-200'
+                    ? 'bg-[#0D1B3E] text-[#FFFBEB] shadow-[2px_2px_0px_#F59E0B]'
+                    : 'bg-[#FFFDF5] text-[#0D1B3E] hover:bg-[#FEF3C7]'
                 }`}
               >
                 <CalendarIcon className="w-3.5 h-3.5" />
                 <span>All Days</span>
-                <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${
-                  selectedDayFilter === 'ALL' ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'
-                }`}>
+                <span
+                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-black tabular-nums ${
+                    selectedDayFilter === 'ALL'
+                      ? 'bg-[#F59E0B] text-[#0D1B3E]'
+                      : 'bg-[#FEF3C7] text-[#0D1B3E] border border-[#0D1B3E]/30'
+                  }`}
+                >
                   {filteredClasses.length}
                 </span>
               </button>
@@ -482,35 +443,38 @@ export default function AcademicManagerLiveClassesPage() {
                 return (
                   <button
                     key={tab.dateStr}
+                    type="button"
                     onClick={() => setSelectedDayFilter(tab.dateStr)}
-                    className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition flex items-center gap-2.5 cursor-pointer border ${
+                    className={`min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer border-2 border-[#0D1B3E] ${
                       isSelected
-                        ? 'bg-blue-600 text-white border-blue-600 shadow-sm'
+                        ? 'bg-[#0D1B3E] text-[#FFFBEB] shadow-[2px_2px_0px_#F59E0B]'
                         : tab.isToday
-                        ? 'bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100'
-                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                        ? 'bg-[#FEF3C7] text-[#0D1B3E] hover:bg-[#FDE68A]'
+                        : 'bg-[#FFFDF5] text-[#0D1B3E] hover:bg-[#FEF9E7]'
                     }`}
                   >
                     <div className="text-left leading-tight">
                       <div className="flex items-center gap-1">
-                        <span className="font-bold uppercase tracking-wider text-[11px]">{tab.dayName}</span>
+                        <span className="font-extrabold uppercase tracking-wider text-[11px]">{tab.dayName}</span>
                         {tab.isToday && (
-                          <span className={`text-[9px] px-1 py-0.2 rounded font-black uppercase ${
-                            isSelected ? 'bg-white/30 text-white' : 'bg-amber-200 text-amber-900'
-                          }`}>
+                          <span
+                            className={`text-[9px] px-1.5 py-0.5 rounded font-black uppercase ${
+                              isSelected ? 'bg-[#F59E0B] text-[#0D1B3E]' : 'bg-[#0D1B3E] text-[#FFFBEB]'
+                            }`}
+                          >
                             Today
                           </span>
                         )}
                       </div>
-                      <span className={`text-[10px] ${isSelected ? 'text-blue-100' : 'text-slate-500'}`}>
+                      <span className={`text-[10px] ${isSelected ? 'text-[#FFFBEB]/80' : 'text-[#0D1B3E]/65'}`}>
                         {tab.formattedDate}
                       </span>
                     </div>
                     <span
-                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${
+                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-black tabular-nums ${
                         isSelected
-                          ? 'bg-white/20 text-white'
-                          : 'bg-slate-100 text-slate-600'
+                          ? 'bg-[#F59E0B] text-[#0D1B3E]'
+                          : 'bg-[#E0F2FE] text-[#0D1B3E] border border-[#0D1B3E]/30'
                       }`}
                     >
                       {tab.count}
@@ -523,10 +487,12 @@ export default function AcademicManagerLiveClassesPage() {
 
           {/* Grouped Days with Session Cards */}
           {groupedByDate.length === 0 ? (
-            <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center">
-              <CalendarIcon className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-              <h3 className="text-sm font-bold text-slate-800">No live classes for this selection</h3>
-              <p className="text-xs text-slate-500 mt-1">
+            <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] p-10 text-center">
+              <div className="w-11 h-11 rounded-xl bg-[#FEF3C7] border-2 border-[#0D1B3E] flex items-center justify-center mx-auto mb-3">
+                <CalendarIcon className="w-5 h-5 text-[#0D1B3E]" />
+              </div>
+              <h3 className="text-sm font-extrabold text-[#0D1B3E]">No live classes for this selection</h3>
+              <p className="text-xs text-[#0D1B3E]/70 mt-1">
                 There are no scheduled live sessions for the selected day or campus filter.
               </p>
             </div>
@@ -536,34 +502,34 @@ export default function AcademicManagerLiveClassesPage() {
                 <div key={group.dateStr} className="space-y-3">
                   {/* Date Section Header */}
                   <div className="flex items-center gap-3">
-                    <div className="flex items-center gap-2">
-                      <div className={`w-8 h-8 rounded-xl flex items-center justify-center font-bold text-xs ${
-                        group.isToday
-                          ? 'bg-amber-500 text-white shadow-xs'
-                          : 'bg-[#0B2447] text-white'
-                      }`}>
+                    <div className="flex items-center gap-2.5">
+                      <div
+                        className={`w-9 h-9 rounded-xl border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] flex items-center justify-center font-bold text-xs ${
+                          group.isToday ? 'bg-[#F59E0B] text-[#0D1B3E]' : 'bg-[#0D1B3E] text-[#FFFBEB]'
+                        }`}
+                      >
                         <CalendarIcon className="w-4 h-4" />
                       </div>
                       <div>
-                        <div className="flex items-center gap-2">
-                          <h2 className="text-sm font-bold text-[#0B2447]">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h2 className="text-sm font-black text-[#0D1B3E]">
                             {group.dayName}, {group.formattedDate}
                           </h2>
                           {group.isToday && (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wide bg-amber-100 text-amber-900 border border-amber-300">
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wide bg-[#FEF3C7] text-[#0D1B3E] border border-[#0D1B3E]">
                               Today
                             </span>
                           )}
                         </div>
-                        <p className="text-[11px] text-slate-500">
+                        <p className="text-[11px] font-semibold text-[#0D1B3E]/70">
                           {group.items.length} {group.items.length === 1 ? 'Live Class' : 'Live Classes'} Scheduled
                         </p>
                       </div>
                     </div>
-                    <div className="h-px bg-slate-200 flex-1 ml-2" />
+                    <div className="h-0.5 bg-[#0D1B3E]/15 flex-1 ml-2" />
                   </div>
 
-                  {/* Grid of Clean Live Class Cards */}
+                  {/* Grid of Live Class Cards */}
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                     {group.items.map((session) => {
                       const isLive = session.isBroadcastingNow;
@@ -572,69 +538,68 @@ export default function AcademicManagerLiveClassesPage() {
                       return (
                         <div
                           key={session.id}
-                          className={`bg-white rounded-2xl border transition-all hover:shadow-md flex flex-col justify-between overflow-hidden ${
+                          className={`rounded-2xl border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] flex flex-col justify-between overflow-hidden transition-transform hover:-translate-y-0.5 ${
                             isLive
-                              ? 'border-rose-300 ring-2 ring-rose-200/50'
+                              ? 'bg-[#FFFDF5] ring-2 ring-[#F59E0B]'
                               : isCompleted
-                              ? 'border-slate-200 bg-slate-50/40'
-                              : 'border-slate-200 hover:border-blue-200'
+                              ? 'bg-[#FEF9E7]'
+                              : 'bg-[#FFFDF5]'
                           }`}
                         >
-                          {/* Card Top: Batch + Status Badges */}
-                          <div className="p-4.5 pb-3">
-                            <div className="flex items-center justify-between gap-2 mb-2.5">
-                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
-                                <Users className="w-3 h-3 text-blue-600" />
-                                {session.batchName}
+                          <div className="p-4 space-y-2.5">
+                            <div className="flex items-center justify-between gap-2 flex-wrap">
+                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-[#E0F2FE] text-[#0D1B3E] border border-[#0D1B3E]">
+                                <Users className="w-3 h-3" />
+                                <span className="truncate max-w-[140px]">{session.batchName}</span>
                               </span>
 
                               {isLive ? (
-                                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-rose-100 text-rose-800 border border-rose-300 animate-pulse">
-                                  <span className="w-2 h-2 rounded-full bg-rose-600 animate-ping" />
+                                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-[#FCE7F3] text-[#0D1B3E] border border-[#0D1B3E] animate-pulse">
+                                  <span className="w-2 h-2 rounded-full bg-[#E11D48] animate-ping" />
                                   Live Now
                                 </span>
                               ) : isCompleted ? (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
-                                  <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-[#FEF3C7] text-[#0D1B3E] border border-[#0D1B3E]">
+                                  <CheckCircle2 className="w-3 h-3" />
                                   Completed
                                 </span>
                               ) : (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-[#D1FAE5] text-[#0D1B3E] border border-[#0D1B3E]">
                                   ✓ Scheduled
                                 </span>
                               )}
                             </div>
 
-                            {/* Class Title & Details */}
-                            <h3 className="font-bold text-[#0B2447] text-sm leading-snug line-clamp-1 mb-1">
-                              {session.title}
-                            </h3>
-                            <p className="text-xs text-slate-500 font-medium line-clamp-1 mb-3">
-                              {session.campusName}
-                            </p>
+                            <div>
+                              <h3 className="font-extrabold text-[#0D1B3E] text-sm leading-snug line-clamp-1">
+                                {session.title}
+                              </h3>
+                              <p className="text-xs text-[#0D1B3E]/70 font-medium line-clamp-1 mt-0.5">
+                                {session.campusName}
+                              </p>
+                            </div>
 
-                            {/* Schedule Time & Trainer */}
-                            <div className="space-y-1.5 pt-2 border-t border-slate-100 text-xs">
-                              <div className="flex items-center justify-between text-slate-700 font-semibold">
-                                <span className="flex items-center gap-1.5 text-slate-600">
-                                  <Clock className="w-3.5 h-3.5 text-blue-600" />
+                            <div className="space-y-1.5 pt-2.5 border-t border-[#0D1B3E]/15 text-xs">
+                              <div className="flex items-center justify-between text-[#0D1B3E] font-bold">
+                                <span className="flex items-center gap-1.5">
+                                  <Clock className="w-3.5 h-3.5 text-[#0D1B3E]" />
                                   {session.timeSlot}
                                 </span>
-                                <span className="text-[11px] font-normal text-slate-500">
+                                <span className="text-[11px] font-semibold text-[#0D1B3E]/65">
                                   ({session.durationMinutes} Mins)
                                 </span>
                               </div>
 
                               <div className="flex items-center justify-between pt-1">
-                                <div className="flex items-center gap-1.5">
-                                  <div className="w-5 h-5 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center text-[10px] font-black">
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                  <div className="w-6 h-6 rounded-full bg-[#EDE9FE] border border-[#0D1B3E] text-[#0D1B3E] flex items-center justify-center text-[10px] font-black shrink-0">
                                     {session.tutorName?.slice(0, 2).toUpperCase()}
                                   </div>
-                                  <span className="text-xs font-semibold text-slate-800">
+                                  <span className="text-xs font-bold text-[#0D1B3E] truncate">
                                     {session.tutorName}
                                   </span>
                                 </div>
-                                <span className="text-[11px] text-slate-500 font-medium">
+                                <span className="text-[11px] text-[#0D1B3E]/75 font-bold shrink-0">
                                   {session.enrolledStudentsCount} Learners
                                 </span>
                               </div>
@@ -642,25 +607,24 @@ export default function AcademicManagerLiveClassesPage() {
                           </div>
 
                           {/* Card Footer: Join / Inspect CTA */}
-                          <div className="p-3 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-2">
-                            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
-                              <Radio className="w-3.5 h-3.5 text-blue-500" />
+                          <div className="p-3 bg-[#FEF9E7] border-t-2 border-[#0D1B3E] flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#0D1B3E]/75">
+                              <Radio className="w-3.5 h-3.5 text-[#0D1B3E]" />
                               <span>Live Class Session</span>
                             </span>
 
-                            <div className="flex items-center gap-1.5">
-                              <button
-                                onClick={() => handleLaunchInspect(session)}
-                                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs ${
-                                  isLive
-                                    ? 'bg-rose-600 hover:bg-rose-700 text-white animate-pulse'
-                                    : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200'
-                                }`}
-                              >
-                                <Video className={`w-3.5 h-3.5 ${isLive ? 'text-white' : 'text-slate-500'}`} />
-                                <span>{isLive ? 'Inspect Live' : 'Open Studio'}</span>
-                              </button>
-                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleLaunchInspect(session)}
+                              className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-extrabold border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] transition-all flex items-center gap-1.5 cursor-pointer ${
+                                isLive
+                                  ? 'bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] animate-pulse'
+                                  : 'bg-[#FFFDF5] hover:bg-[#FEF3C7] text-[#0D1B3E]'
+                              }`}
+                            >
+                              <Video className="w-3.5 h-3.5" />
+                              <span>{isLive ? 'Inspect Live' : 'Open Studio'}</span>
+                            </button>
                           </div>
                         </div>
                       );
@@ -672,17 +636,184 @@ export default function AcademicManagerLiveClassesPage() {
           )}
         </div>
       ) : (
-        /* TABLE VIEW (Clean fallback) */
-        <DataTable<ClassSessionItem & { tutorJoined?: boolean }>
-          data={tableData}
-          columns={columns}
-          rowKey={(row) => row.id}
-          searchKey="subjectName"
-          searchPlaceholder="Search online classes by subject, tutor, or batch..."
-          pageSize={10}
-          emptyTitle="No online live classes scheduled"
-          emptyDescription="No online classes scheduled for this campus scope."
-        />
+        /* TABLE VIEW (Desktop Table + Mobile Cards) */
+        <section className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] overflow-hidden">
+          {paginatedClasses.length === 0 ? (
+            <div className="p-10 text-center">
+              <div className="w-11 h-11 rounded-xl bg-[#FEF3C7] border-2 border-[#0D1B3E] flex items-center justify-center mx-auto mb-3">
+                <Video className="w-5 h-5 text-[#0D1B3E]" />
+              </div>
+              <h3 className="text-sm font-extrabold text-[#0D1B3E]">No online live classes scheduled</h3>
+              <p className="text-xs text-[#0D1B3E]/70 mt-1">
+                No online classes scheduled for this campus scope or filter.
+              </p>
+            </div>
+          ) : (
+            <>
+              {/* Mobile Compact Cards */}
+              <div className="lg:hidden divide-y-2 divide-[#0D1B3E]/15">
+                {paginatedClasses.map((c) => {
+                  const isLive = c.isBroadcastingNow;
+                  return (
+                    <div key={c.id} className="p-3.5 space-y-2.5 hover:bg-[#FEF9E7]/70 transition-colors">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-[#E0F2FE] text-[#0D1B3E] border border-[#0D1B3E]/50">
+                            {c.batchName}
+                          </span>
+                          <h3 className="text-sm font-extrabold text-[#0D1B3E] mt-1 line-clamp-1">
+                            {c.title}
+                          </h3>
+                        </div>
+                        <span
+                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase border border-[#0D1B3E] shrink-0 ${
+                            isLive ? 'bg-[#FCE7F3] text-[#0D1B3E] animate-pulse' : 'bg-[#D1FAE5] text-[#0D1B3E]'
+                          }`}
+                        >
+                          {isLive ? 'Live Now' : 'Scheduled'}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#0D1B3E]/80 font-semibold">
+                        <span className="inline-flex items-center gap-1">
+                          <CalendarIcon className="w-3.5 h-3.5" />
+                          {c.formattedDate} · {c.timeSlot}
+                        </span>
+                        <span className="inline-flex items-center gap-1 font-bold text-[#0D1B3E]">
+                          Tutor: {c.tutorName}
+                        </span>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => handleLaunchInspect(c)}
+                        className={`min-h-[38px] w-full px-3 py-1.5 rounded-xl text-xs font-extrabold border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] flex items-center justify-center gap-1.5 cursor-pointer ${
+                          isLive
+                            ? 'bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E]'
+                            : 'bg-[#FEF9E7] hover:bg-[#FEF3C7] text-[#0D1B3E]'
+                        }`}
+                      >
+                        <Video className="w-3.5 h-3.5" />
+                        <span>{isLive ? (c.tutorJoined ? 'Inspect Live' : 'Waiting for Tutor') : 'Scheduled'}</span>
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Desktop Table */}
+              <div className="hidden lg:block overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead className="bg-[#FEF9E7] border-b-2 border-[#0D1B3E]">
+                    <tr className="text-[11px] font-extrabold text-[#0D1B3E] uppercase tracking-wider">
+                      <th className="py-3.5 px-4">Date &amp; Day</th>
+                      <th className="py-3.5 px-4">Course &amp; Batch</th>
+                      <th className="py-3.5 px-4">Assigned Tutor</th>
+                      <th className="py-3.5 px-4">Live Status</th>
+                      <th className="py-3.5 px-4 text-right">Inspection</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#0D1B3E]/15 text-xs">
+                    {paginatedClasses.map((c) => {
+                      const d = new Date(c.dateStr);
+                      const day = isNaN(d.getTime()) ? c.dayName.slice(0, 3) : d.toLocaleDateString('en-US', { weekday: 'short' });
+                      const dayNum = isNaN(d.getTime()) ? '' : d.getDate();
+                      const isLive = c.isBroadcastingNow;
+
+                      return (
+                        <tr key={c.id} className="hover:bg-[#FEF9E7]/85 transition-colors">
+                          <td className="py-3.5 px-4 whitespace-nowrap">
+                            <div className="flex items-center gap-2.5">
+                              <div className="w-9 h-9 rounded-xl bg-[#E0F2FE] border-2 border-[#0D1B3E] flex flex-col items-center justify-center text-center shrink-0">
+                                <span className="text-[9px] font-black uppercase text-[#0D1B3E] leading-none">{day}</span>
+                                <span className="text-xs font-black text-[#0D1B3E] leading-none mt-0.5">{dayNum}</span>
+                              </div>
+                              <div>
+                                <p className="font-extrabold text-xs text-[#0D1B3E]">{c.dateStr}</p>
+                                <p className="text-[11px] text-[#0D1B3E]/70 font-semibold">{c.timeSlot}</p>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <p className="font-extrabold text-[#0D1B3E] text-xs leading-snug">{c.title}</p>
+                            <span className="inline-flex items-center px-2 py-0.5 mt-1 rounded-md text-[10px] font-extrabold bg-[#FEF3C7] text-[#0D1B3E] border border-[#0D1B3E]/40">
+                              {c.batchName}
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap">
+                            <div className="flex items-center gap-2">
+                              <div className="w-7 h-7 rounded-full bg-[#EDE9FE] border border-[#0D1B3E] text-[#0D1B3E] flex items-center justify-center text-[10px] font-black shrink-0">
+                                {c.tutorName?.slice(0, 2).toUpperCase()}
+                              </div>
+                              <span className="text-xs font-bold text-[#0D1B3E]">{c.tutorName}</span>
+                            </div>
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap">
+                            <span
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase border border-[#0D1B3E] ${
+                                isLive ? 'bg-[#FCE7F3] text-[#0D1B3E] animate-pulse' : 'bg-[#D1FAE5] text-[#0D1B3E]'
+                              }`}
+                            >
+                              {isLive ? (
+                                <>
+                                  <span className="w-2 h-2 rounded-full bg-[#E11D48] animate-ping" />
+                                  <span>Broadcasting Live</span>
+                                </>
+                              ) : (
+                                <span>Scheduled</span>
+                              )}
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                            <button
+                              type="button"
+                              onClick={() => handleLaunchInspect(c)}
+                              className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-extrabold border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] transition-all inline-flex items-center gap-1.5 cursor-pointer ${
+                                isLive
+                                  ? 'bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] animate-pulse'
+                                  : 'bg-[#FEF9E7] hover:bg-[#FEF3C7] text-[#0D1B3E]'
+                              }`}
+                            >
+                              <Video className="w-3.5 h-3.5" />
+                              <span>{isLive ? (c.tutorJoined ? 'Inspect Live' : 'Waiting for Tutor') : 'Scheduled'}</span>
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Pagination */}
+              {totalPages > 1 && (
+                <div className="flex items-center justify-between px-4 py-3 border-t-2 border-[#0D1B3E] bg-[#FEF9E7]">
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                    disabled={safePage <= 1}
+                    className="min-h-[36px] px-3 py-1.5 rounded-xl border-2 border-[#0D1B3E] bg-[#FFFDF5] text-xs font-extrabold text-[#0D1B3E] hover:bg-[#FEF3C7] disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" />
+                    <span>Prev</span>
+                  </button>
+                  <span className="text-xs font-extrabold text-[#0D1B3E] tabular-nums">
+                    Page {safePage} of {totalPages}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                    disabled={safePage >= totalPages}
+                    className="min-h-[36px] px-3 py-1.5 rounded-xl border-2 border-[#0D1B3E] bg-[#FFFDF5] text-xs font-extrabold text-[#0D1B3E] hover:bg-[#FEF3C7] disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <span>Next</span>
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+        </section>
       )}
 
       {/* Timetable-Style Schedule Live Class Modal */}

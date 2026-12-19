@@ -451,24 +451,24 @@ export default function TutorResourcesPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50/60 pb-16 px-3 sm:px-6 overflow-x-hidden">
+    <div className="min-h-screen bg-[#FFFBEB] pb-16 px-3 sm:px-6 overflow-x-hidden">
       {/* Header Banner */}
-      <div className="-mx-4 sm:mx-0 bg-gradient-to-br from-indigo-50 via-sky-50 to-emerald-50 border-b sm:border border-indigo-100/80 rounded-none sm:rounded-2xl p-5 sm:p-6 mb-5 shadow-sm">
+      <div className="-mx-4 sm:mx-0 bg-[#FFFDF5] border-y sm:border-2 border-[#0D1B3E] rounded-none sm:rounded-2xl p-5 sm:p-6 mb-5 shadow-[3px_3px_0px_#0D1B3E]">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/80 border border-indigo-200/70 text-indigo-700 text-xs font-semibold mb-2">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FEF3C7] border border-[#0D1B3E] text-[#0D1B3E] text-xs font-extrabold mb-2">
               <GraduationCap className="w-3.5 h-3.5" />
               <span>Tutor Teaching Hub • All Sessions Unlocked</span>
             </div>
-            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+            <h1 className="text-xl sm:text-2xl font-bold text-[#0D1B3E] tracking-tight">
               Teaching Resources &amp; Materials
             </h1>
-            <p className="text-sm text-slate-600 mt-1">
+            <p className="text-sm text-[#0D1B3E]/75 mt-1">
               {meta.courseName ? `${meta.courseName} ` : "Curriculum "}
               {meta.level ? `(${meta.level})` : ""} — Session plans, LSRW audio/prompts, and classroom decks.
             </p>
           </div>
-          <div className="flex items-center gap-2 text-xs font-medium text-slate-600 bg-white/80 px-3.5 py-2.5 rounded-xl border border-slate-200/80 self-start sm:self-auto">
+          <div className="flex items-center gap-2 text-xs font-medium text-[#0D1B3E]/75 bg-[#FFFDF5]/80 px-3.5 py-2.5 rounded-xl border-2 border-[#0D1B3E] self-start sm:self-auto">
             <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
             <span>{sessions.length} Sessions</span>
             <span className="text-slate-300">•</span>
@@ -478,14 +478,14 @@ export default function TutorResourcesPage() {
       </div>
 
       {/* 3 Clean Mild-Pastel Tabs */}
-      <div className="-mx-4 sm:mx-0 bg-white border-y sm:border border-slate-200/80 rounded-none sm:rounded-2xl p-1.5 mb-5 flex gap-1.5 overflow-x-auto no-scrollbar">
+      <div className="-mx-4 sm:mx-0 bg-[#FFFDF5] border-y sm:border-2 border-[#0D1B3E] rounded-none sm:rounded-2xl p-1.5 mb-5 flex gap-1.5 overflow-x-auto no-scrollbar">
         <button
           type="button"
           onClick={() => setActiveTab("syllabus")}
           className={`flex-1 min-w-[120px] min-h-[44px] px-4 py-2.5 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-all ${
             activeTab === "syllabus"
-              ? "bg-purple-100 text-purple-900 shadow-sm border border-purple-200/80"
-              : "text-slate-600 hover:bg-slate-50"
+              ? "bg-purple-100 text-purple-900 shadow-[3px_3px_0px_#0D1B3E] border border-purple-200/80"
+              : "text-[#0D1B3E]/75 hover:bg-[#FFFBEB]"
           }`}
         >
           <BookMarked className="w-4 h-4 shrink-0" />
@@ -497,8 +497,8 @@ export default function TutorResourcesPage() {
           onClick={() => setActiveTab("planner")}
           className={`flex-1 min-w-[150px] min-h-[44px] px-4 py-2.5 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-all ${
             activeTab === "planner"
-              ? "bg-sky-100 text-sky-900 shadow-sm border border-sky-200/80"
-              : "text-slate-600 hover:bg-slate-50"
+              ? "bg-sky-100 text-sky-900 shadow-[3px_3px_0px_#0D1B3E] border border-sky-200/80"
+              : "text-[#0D1B3E]/75 hover:bg-[#FFFBEB]"
           }`}
         >
           <CalendarDays className="w-4 h-4 shrink-0" />
@@ -510,8 +510,8 @@ export default function TutorResourcesPage() {
           onClick={() => setActiveTab("materials")}
           className={`flex-1 min-w-[130px] min-w-[130px] min-h-[44px] px-4 py-2.5 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-all ${
             activeTab === "materials"
-              ? "bg-emerald-100 text-emerald-900 shadow-sm border border-emerald-200/80"
-              : "text-slate-600 hover:bg-slate-50"
+              ? "bg-emerald-100 text-emerald-900 shadow-[3px_3px_0px_#0D1B3E] border border-emerald-200/80"
+              : "text-[#0D1B3E]/75 hover:bg-[#FFFBEB]"
           }`}
         >
           <FolderOpen className="w-4 h-4 shrink-0" />
@@ -521,7 +521,7 @@ export default function TutorResourcesPage() {
 
       {/* Loading / Error States */}
       {loading && sessions.length === 0 && (
-        <div className="-mx-4 sm:mx-0 bg-white border-y sm:border border-slate-200 rounded-none sm:rounded-2xl p-10 flex flex-col items-center justify-center text-slate-500">
+        <div className="-mx-4 sm:mx-0 bg-[#FFFDF5] border-y sm:border-2 border-[#0D1B3E] rounded-none sm:rounded-2xl p-10 flex flex-col items-center justify-center text-[#0D1B3E]/65">
           <Loader2 className="w-7 h-7 animate-spin text-indigo-500 mb-3" />
           <p className="text-sm font-medium">Loading teaching resources...</p>
         </div>
@@ -541,11 +541,11 @@ export default function TutorResourcesPage() {
       {activeTab === "planner" && (
         <div className="space-y-4">
           {masterSessionPlanner ? (
-            <div className="-mx-4 sm:mx-0 bg-white border-y sm:border border-slate-200/80 rounded-none sm:rounded-2xl overflow-hidden shadow-xs">
-              <div className="px-4 sm:px-6 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="-mx-4 sm:mx-0 bg-[#FFFDF5] border-y sm:border-2 border-[#0D1B3E] rounded-none sm:rounded-2xl overflow-hidden shadow-[2px_2px_0px_#0D1B3E]">
+              <div className="px-4 sm:px-6 py-4 border-b border-[#0D1B3E] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-xs font-bold uppercase tracking-wider text-sky-700">Master Session Planner</p>
-                  <h2 className="text-base sm:text-lg font-bold text-slate-900 truncate mt-0.5">
+                  <h2 className="text-base sm:text-lg font-bold text-[#0D1B3E] truncate mt-0.5">
                     {masterSessionPlanner.title}
                   </h2>
                 </div>
@@ -554,13 +554,13 @@ export default function TutorResourcesPage() {
                   target="_blank"
                   rel="noopener noreferrer"
                   download
-                  className="min-h-[40px] px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 shrink-0 shadow-sm transition-colors"
+                  className="min-h-[40px] px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 shrink-0 shadow-[3px_3px_0px_#0D1B3E] transition-colors"
                 >
                   <Eye className="w-4 h-4" />
                   <span>Open / Download</span>
                 </a>
               </div>
-              <div className="w-full h-[70vh] min-h-[480px] bg-slate-50">
+              <div className="w-full h-[70vh] min-h-[480px] bg-[#FFFBEB]">
                 <iframe
                   src={
                     /\.(xlsx|xls|ppt|pptx|doc|docx)(\?|#|$)/i.test(masterSessionPlanner.url)
@@ -574,7 +574,7 @@ export default function TutorResourcesPage() {
               </div>
             </div>
           ) : (
-            <div className="-mx-4 sm:mx-0 bg-white border-y sm:border border-slate-200/80 rounded-none sm:rounded-2xl p-8 text-center text-sm text-slate-500">
+            <div className="-mx-4 sm:mx-0 bg-[#FFFDF5] border-y sm:border-2 border-[#0D1B3E] rounded-none sm:rounded-2xl p-8 text-center text-sm text-[#0D1B3E]/65">
               No master session planner uploaded yet.
             </div>
           )}
@@ -584,11 +584,11 @@ export default function TutorResourcesPage() {
       {activeTab === "syllabus" && (
         <div className="space-y-4">
           {courseSyllabus ? (
-            <div className="-mx-4 sm:mx-0 bg-white border-y sm:border border-slate-200/80 rounded-none sm:rounded-2xl overflow-hidden shadow-xs">
-              <div className="px-4 sm:px-6 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="-mx-4 sm:mx-0 bg-[#FFFDF5] border-y sm:border-2 border-[#0D1B3E] rounded-none sm:rounded-2xl overflow-hidden shadow-[2px_2px_0px_#0D1B3E]">
+              <div className="px-4 sm:px-6 py-4 border-b border-[#0D1B3E] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-xs font-bold uppercase tracking-wider text-purple-700">Course Syllabus</p>
-                  <h2 className="text-base sm:text-lg font-bold text-slate-900 truncate mt-0.5">
+                  <h2 className="text-base sm:text-lg font-bold text-[#0D1B3E] truncate mt-0.5">
                     {courseSyllabus.title}
                   </h2>
                 </div>
@@ -597,13 +597,13 @@ export default function TutorResourcesPage() {
                   target="_blank"
                   rel="noopener noreferrer"
                   download
-                  className="min-h-[40px] px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 shrink-0 shadow-sm transition-colors"
+                  className="min-h-[40px] px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 shrink-0 shadow-[3px_3px_0px_#0D1B3E] transition-colors"
                 >
                   <Eye className="w-4 h-4" />
                   <span>Open / Download</span>
                 </a>
               </div>
-              <div className="w-full h-[70vh] min-h-[480px] bg-slate-50">
+              <div className="w-full h-[70vh] min-h-[480px] bg-[#FFFBEB]">
                 <iframe
                   src={
                     /\.(xlsx|xls|ppt|pptx|doc|docx)(\?|#|$)/i.test(courseSyllabus.url)
@@ -617,7 +617,7 @@ export default function TutorResourcesPage() {
               </div>
             </div>
           ) : (
-            <div className="-mx-4 sm:mx-0 bg-white border-y sm:border border-slate-200/80 rounded-none sm:rounded-2xl p-8 text-center text-sm text-slate-500">
+            <div className="-mx-4 sm:mx-0 bg-[#FFFDF5] border-y sm:border-2 border-[#0D1B3E] rounded-none sm:rounded-2xl p-8 text-center text-sm text-[#0D1B3E]/65">
               No syllabus document uploaded yet.
             </div>
           )}
@@ -640,14 +640,14 @@ export default function TutorResourcesPage() {
                 if (e.target.value.trim()) setSelectedSessionNum(null);
               }}
               placeholder="Search e.g. Session 1, Session 2, or topic..."
-              className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-9 text-sm text-slate-800 placeholder:text-slate-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100"
+              className="w-full rounded-xl border-2 border-[#0D1B3E] bg-[#FFFDF5] py-2.5 pl-9 pr-9 text-sm text-[#0D1B3E] placeholder:text-slate-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100"
             />
             {plannerSearch && (
               <button
                 type="button"
                 onClick={() => setPlannerSearch("")}
                 aria-label="Clear search"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-[#FEF3C7] hover:text-[#0D1B3E]/75"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -655,9 +655,9 @@ export default function TutorResourcesPage() {
           </div>
 
           {/* Session Selector Pills */}
-          <div className="-mx-4 sm:mx-0 bg-white border-y sm:border border-slate-200/80 rounded-none sm:rounded-2xl p-3 sm:p-4">
+          <div className="-mx-4 sm:mx-0 bg-[#FFFDF5] border-y sm:border-2 border-[#0D1B3E] rounded-none sm:rounded-2xl p-3 sm:p-4">
             <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
-              <label className="text-xs font-semibold uppercase tracking-wider text-slate-500 shrink-0">
+              <label className="text-xs font-semibold uppercase tracking-wider text-[#0D1B3E]/65 shrink-0">
                 Jump to Session
               </label>
               <select
@@ -675,7 +675,7 @@ export default function TutorResourcesPage() {
                     }
                   }
                 }}
-                className="w-full sm:flex-1 min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs sm:text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-400"
+                className="w-full sm:flex-1 min-h-[44px] px-3.5 py-2 rounded-xl border-2 border-[#0D1B3E] bg-[#FFFBEB] text-xs sm:text-sm font-semibold text-[#0D1B3E] focus:outline-none focus:ring-2 focus:ring-sky-400"
               >
                 <option value="">All Sessions ({sessions.length})</option>
                 {sessions.map((s) => (
@@ -690,7 +690,7 @@ export default function TutorResourcesPage() {
           {/* Expandable Session Cards */}
           <div className="space-y-4">
             {visibleSessions.length === 0 && (
-              <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
+              <div className="rounded-2xl border border-dashed border-slate-300 bg-[#FFFDF5] p-8 text-center text-sm text-[#0D1B3E]/65">
                 No sessions match &ldquo;{plannerSearch}&rdquo;.
               </div>
             )}
@@ -703,23 +703,23 @@ export default function TutorResourcesPage() {
               return (
                 <div
                   key={session.id}
-                  className="-mx-4 sm:mx-0 bg-white border-y sm:border border-slate-200/90 rounded-none sm:rounded-2xl overflow-hidden shadow-sm"
+                  className="-mx-4 sm:mx-0 bg-[#FFFDF5] border-y sm:border-2 border-[#0D1B3E] rounded-none sm:rounded-2xl overflow-hidden shadow-[3px_3px_0px_#0D1B3E]"
                 >
                   <button
                     type="button"
                     onClick={() => toggleSessionExpand(session.id)}
-                    className="w-full min-h-[60px] px-4 sm:px-6 py-4 flex items-center justify-between gap-3 text-left hover:bg-slate-50/70 transition-colors"
+                    className="w-full min-h-[60px] px-4 sm:px-6 py-4 flex items-center justify-between gap-3 text-left hover:bg-[#FFFBEB] transition-colors"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <span className="w-9 h-9 rounded-xl bg-sky-100 text-sky-800 font-bold text-sm flex items-center justify-center shrink-0">
                         {session.sessionNumber}
                       </span>
                       <div className="min-w-0">
-                        <h2 className="text-base font-bold text-slate-900 truncate">
+                        <h2 className="text-base font-bold text-[#0D1B3E] truncate">
                           {session.title}
                         </h2>
                         {session.coreConcept && (
-                          <p className="text-xs text-slate-500 truncate mt-0.5">
+                          <p className="text-xs text-[#0D1B3E]/65 truncate mt-0.5">
                             {session.coreConcept}
                           </p>
                         )}
@@ -740,15 +740,15 @@ export default function TutorResourcesPage() {
                   </button>
 
                   {isExpanded && (
-                    <div className="px-4 sm:px-6 pb-6 pt-2 border-t border-slate-100 space-y-5">
+                    <div className="px-4 sm:px-6 pb-6 pt-2 border-t border-[#0D1B3E]/20 space-y-5">
                       {/* Session Materials (PDF / PPTX) */}
                       <div>
-                        <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2.5 flex items-center gap-1.5">
+                        <h3 className="text-xs font-bold uppercase tracking-wider text-[#0D1B3E]/65 mb-2.5 flex items-center gap-1.5">
                           <Presentation className="w-4 h-4 text-indigo-500" />
                           Session Materials (PDF / PPTX)
                         </h3>
                         {sessionMaterials.length === 0 ? (
-                          <p className="text-xs text-slate-500 bg-slate-50 rounded-xl p-3 border border-slate-100">
+                          <p className="text-xs text-[#0D1B3E]/65 bg-[#FFFBEB] rounded-xl p-3 border border-[#0D1B3E]/20">
                             No PDF or PPTX slides attached to this session yet.
                           </p>
                         ) : (
@@ -756,7 +756,7 @@ export default function TutorResourcesPage() {
                             {sessionMaterials.map((mat) => (
                               <div
                                 key={mat.id}
-                                className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200/80"
+                                className="flex items-center justify-between gap-3 p-3 rounded-xl bg-[#FFFBEB] border-2 border-[#0D1B3E]"
                               >
                                 <div className="flex items-center gap-2.5 min-w-0">
                                   <span
@@ -773,10 +773,10 @@ export default function TutorResourcesPage() {
                                     )}
                                   </span>
                                   <div className="min-w-0">
-                                    <p className="text-sm font-semibold text-slate-800 truncate">
+                                    <p className="text-sm font-semibold text-[#0D1B3E] truncate">
                                       {mat.title}
                                     </p>
-                                    <p className="text-[11px] text-slate-500 uppercase">
+                                    <p className="text-[11px] text-[#0D1B3E]/65 uppercase">
                                       {mat.kind} • {mat.source}
                                     </p>
                                   </div>
@@ -790,7 +790,7 @@ export default function TutorResourcesPage() {
                                       mat.kind === "pptx" ? "pptx" : "pdf"
                                     )
                                   }
-                                  className="min-h-[44px] px-3.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 hover:border-indigo-200 text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors"
+                                  className="min-h-[44px] px-3.5 rounded-xl bg-[#FFFDF5] border-2 border-[#0D1B3E] text-[#0D1B3E]/90 hover:bg-indigo-50 hover:text-indigo-700 hover:border-indigo-200 text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors"
                                 >
                                   <Eye className="w-3.5 h-3.5" />
                                   <span>{mat.kind === "pptx" ? "View PPTX" : "View PDF"}</span>
@@ -803,7 +803,7 @@ export default function TutorResourcesPage() {
 
                       {/* LSRW Content */}
                       <div>
-                        <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2.5 flex items-center gap-1.5">
+                        <h3 className="text-xs font-bold uppercase tracking-wider text-[#0D1B3E]/65 mb-2.5 flex items-center gap-1.5">
                           <Sparkles className="w-4 h-4 text-sky-500" />
                           LSRW Teaching Content
                         </h3>
@@ -823,7 +823,7 @@ export default function TutorResourcesPage() {
                                     >
                                       <Icon className="w-4 h-4" />
                                     </span>
-                                    <span className="font-bold text-sm text-slate-900">
+                                    <span className="font-bold text-sm text-[#0D1B3E]">
                                       {cfg.label}
                                     </span>
                                   </div>
@@ -835,7 +835,7 @@ export default function TutorResourcesPage() {
                                 </div>
 
                                 {items.length === 0 ? (
-                                  <p className="text-xs text-slate-500 italic">
+                                  <p className="text-xs text-[#0D1B3E]/65 italic">
                                     No {cfg.label.toLowerCase()} activities for this session.
                                   </p>
                                 ) : (
@@ -850,15 +850,15 @@ export default function TutorResourcesPage() {
                                       return (
                                         <div
                                           key={idx}
-                                          className="bg-white/90 rounded-xl p-3 border border-white shadow-xs space-y-2.5"
+                                          className="bg-[#FFFDF5]/90 rounded-xl p-3 border border-white shadow-[2px_2px_0px_#0D1B3E] space-y-2.5"
                                         >
                                           {item.title && (
-                                            <h4 className="text-sm font-semibold text-slate-800">
+                                            <h4 className="text-sm font-semibold text-[#0D1B3E]">
                                               {item.title}
                                             </h4>
                                           )}
                                           {(item.instructions || item.description || item.speakingPrompt) && (
-                                            <p className="text-xs text-slate-600 leading-relaxed whitespace-pre-line">
+                                            <p className="text-xs text-[#0D1B3E]/75 leading-relaxed whitespace-pre-line">
                                               {item.instructions ||
                                                 item.speakingPrompt ||
                                                 item.description}
@@ -896,7 +896,7 @@ export default function TutorResourcesPage() {
                                           {/* Attached Questions (MCQ + Written/Speaking prompts) */}
                                           {questions.length > 0 && (
                                             <div className="pt-1 space-y-2">
-                                              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                                              <div className="text-[11px] font-bold uppercase tracking-wider text-[#0D1B3E]/65">
                                                 Activities &amp; Questions ({questions.length})
                                               </div>
                                               <div className="space-y-2">
@@ -910,11 +910,11 @@ export default function TutorResourcesPage() {
                                                   return (
                                                     <div
                                                       key={q.id || qIdx}
-                                                      className="rounded-lg bg-slate-50/80 border border-slate-200/80 p-2.5 space-y-2"
+                                                      className="rounded-lg bg-[#FFFBEB] border-2 border-[#0D1B3E] p-2.5 space-y-2"
                                                     >
                                                       <div className="flex items-start justify-between gap-2">
-                                                        <p className="text-xs font-medium text-slate-800 leading-snug">
-                                                          <span className="font-bold text-slate-500 mr-1">
+                                                        <p className="text-xs font-medium text-[#0D1B3E] leading-snug">
+                                                          <span className="font-bold text-[#0D1B3E]/65 mr-1">
                                                             Q{qIdx + 1}.
                                                           </span>
                                                           {qText}
@@ -951,7 +951,7 @@ export default function TutorResourcesPage() {
                                                                 className={`px-2.5 py-1.5 rounded-md text-xs flex items-center justify-between gap-2 border ${
                                                                   isCorrect
                                                                     ? "bg-emerald-50 border-emerald-200 text-emerald-900 font-semibold"
-                                                                    : "bg-white border-slate-200/70 text-slate-700"
+                                                                    : "bg-[#FFFDF5] border-[#0D1B3E] text-[#0D1B3E]/90"
                                                                 }`}
                                                               >
                                                                 <span className="min-w-0 break-words">
@@ -990,7 +990,7 @@ export default function TutorResourcesPage() {
                                                     fileKind
                                                   )
                                                 }
-                                                className="min-h-[44px] px-3 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold inline-flex items-center gap-1.5"
+                                                className="min-h-[44px] px-3 rounded-lg bg-[#FEF3C7] hover:bg-slate-200 text-[#0D1B3E] text-xs font-semibold inline-flex items-center gap-1.5"
                                               >
                                                 <Eye className="w-3.5 h-3.5" />
                                                 <span>
@@ -1002,7 +1002,7 @@ export default function TutorResourcesPage() {
                                                 download
                                                 target="_blank"
                                                 rel="noopener noreferrer"
-                                                className="min-h-[44px] px-3 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-semibold inline-flex items-center gap-1.5"
+                                                className="min-h-[44px] px-3 rounded-lg bg-[#FFFDF5] border-2 border-[#0D1B3E] text-[#0D1B3E]/90 hover:bg-[#FFFBEB] text-xs font-semibold inline-flex items-center gap-1.5"
                                               >
                                                 <Download className="w-3.5 h-3.5" />
                                                 <span>Download</span>
@@ -1030,7 +1030,7 @@ export default function TutorResourcesPage() {
 
 
           {/* Filter & Search Bar */}
-          <div className="-mx-4 sm:mx-0 bg-white border-y sm:border border-slate-200/80 rounded-none sm:rounded-2xl p-4 space-y-3">
+          <div className="-mx-4 sm:mx-0 bg-[#FFFDF5] border-y sm:border-2 border-[#0D1B3E] rounded-none sm:rounded-2xl p-4 space-y-3">
             <div className="relative">
               <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
@@ -1038,7 +1038,7 @@ export default function TutorResourcesPage() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search PDFs, PPTX decks, or audio files..."
-                className="w-full min-h-[44px] pl-10 pr-4 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-300"
+                className="w-full min-h-[44px] pl-10 pr-4 rounded-xl bg-[#FFFBEB] border-2 border-[#0D1B3E] text-sm text-[#0D1B3E] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-300"
               />
             </div>
 
@@ -1058,7 +1058,7 @@ export default function TutorResourcesPage() {
                   className={`min-h-[44px] px-4 rounded-xl text-xs font-semibold whitespace-nowrap border transition-colors ${
                     materialFilter === f.key
                       ? "bg-emerald-100 text-emerald-900 border-emerald-300"
-                      : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+                      : "bg-[#FFFBEB] text-[#0D1B3E]/75 border-[#0D1B3E] hover:bg-[#FEF3C7]"
                   }`}
                 >
                   {f.label}
@@ -1069,11 +1069,11 @@ export default function TutorResourcesPage() {
 
           {/* Materials List */}
           {filteredMaterials.length === 0 ? (
-            <div className="-mx-4 sm:mx-0 bg-white border-y sm:border border-slate-200/80 rounded-none sm:rounded-2xl p-8 text-center text-slate-500 text-sm">
+            <div className="-mx-4 sm:mx-0 bg-[#FFFDF5] border-y sm:border-2 border-[#0D1B3E] rounded-none sm:rounded-2xl p-8 text-center text-[#0D1B3E]/65 text-sm">
               No matching materials found.
             </div>
           ) : (
-            <div className="-mx-4 sm:mx-0 bg-white border-y sm:border border-slate-200/80 rounded-none sm:rounded-2xl divide-y divide-slate-100">
+            <div className="-mx-4 sm:mx-0 bg-[#FFFDF5] border-y sm:border-2 border-[#0D1B3E] rounded-none sm:rounded-2xl divide-y divide-slate-100">
               {filteredMaterials.map((mat) => (
                 <div
                   key={mat.id}
@@ -1098,8 +1098,8 @@ export default function TutorResourcesPage() {
                       )}
                     </span>
                     <div className="min-w-0">
-                      <p className="text-sm font-bold text-slate-900 truncate">{mat.title}</p>
-                      <p className="text-xs text-slate-500 truncate mt-0.5">
+                      <p className="text-sm font-bold text-[#0D1B3E] truncate">{mat.title}</p>
+                      <p className="text-xs text-[#0D1B3E]/65 truncate mt-0.5">
                         Session {mat.sessionNumber}: {mat.sessionTitle} • {mat.source}
                       </p>
                     </div>
@@ -1129,7 +1129,7 @@ export default function TutorResourcesPage() {
                           download
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="min-h-[44px] px-3.5 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold inline-flex items-center gap-1.5"
+                          className="min-h-[44px] px-3.5 rounded-xl bg-[#FFFBEB] hover:bg-[#FEF3C7] text-[#0D1B3E]/90 border-2 border-[#0D1B3E] text-xs font-semibold inline-flex items-center gap-1.5"
                         >
                           <Download className="w-4 h-4" />
                           <span className="hidden sm:inline">Download</span>
@@ -1152,14 +1152,14 @@ export default function TutorResourcesPage() {
           aria-modal="true"
           aria-label={viewer.title}
         >
-          <div className="bg-white w-full h-full sm:h-[90vh] sm:max-w-5xl rounded-none sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+          <div className="bg-[#FFFDF5] w-full h-full sm:h-[90vh] sm:max-w-5xl rounded-none sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden">
             {/* Modal Header */}
-            <div className="px-4 sm:px-6 py-3 border-b border-slate-200 flex items-center justify-between gap-3 bg-slate-50">
+            <div className="px-4 sm:px-6 py-3 border-b border-[#0D1B3E] flex items-center justify-between gap-3 bg-[#FFFBEB]">
               <div className="flex items-center gap-2.5 min-w-0">
                 <span className="px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-800 text-[11px] font-bold uppercase shrink-0">
                   {viewer.kind}
                 </span>
-                <h3 className="text-sm sm:text-base font-bold text-slate-900 truncate">
+                <h3 className="text-sm sm:text-base font-bold text-[#0D1B3E] truncate">
                   {viewer.title}
                 </h3>
               </div>
@@ -1169,7 +1169,7 @@ export default function TutorResourcesPage() {
                   download
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="min-h-[44px] px-3.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 text-xs font-semibold inline-flex items-center gap-1.5"
+                  className="min-h-[44px] px-3.5 rounded-xl bg-[#FFFDF5] border-2 border-[#0D1B3E] text-[#0D1B3E]/90 hover:bg-[#FEF3C7] text-xs font-semibold inline-flex items-center gap-1.5"
                 >
                   <Download className="w-4 h-4" />
                   <span className="hidden sm:inline">Download</span>
@@ -1178,7 +1178,7 @@ export default function TutorResourcesPage() {
                   href={viewer.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="min-h-[44px] px-3 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 text-xs font-semibold inline-flex items-center gap-1.5"
+                  className="min-h-[44px] px-3 rounded-xl bg-[#FFFDF5] border-2 border-[#0D1B3E] text-[#0D1B3E]/90 hover:bg-[#FEF3C7] text-xs font-semibold inline-flex items-center gap-1.5"
                   title="Open in new tab"
                 >
                   <ExternalLink className="w-4 h-4" />
@@ -1186,7 +1186,7 @@ export default function TutorResourcesPage() {
                 <button
                   type="button"
                   onClick={() => setViewer(null)}
-                  className="min-h-[44px] min-w-[44px] rounded-xl bg-slate-200/70 hover:bg-slate-300/70 text-slate-800 flex items-center justify-center"
+                  className="min-h-[44px] min-w-[44px] rounded-xl bg-slate-200/70 hover:bg-slate-300/70 text-[#0D1B3E] flex items-center justify-center"
                   aria-label="Close viewer"
                 >
                   <X className="w-5 h-5" />
@@ -1195,7 +1195,7 @@ export default function TutorResourcesPage() {
             </div>
 
             {/* Modal Body */}
-            <div className="flex-1 bg-slate-100 relative">
+            <div className="flex-1 bg-[#FEF3C7] relative">
               <iframe
                 src={
                   viewer.kind === "pptx"

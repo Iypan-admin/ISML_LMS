@@ -263,7 +263,7 @@ export function AcademicManagerHeader() {
 
   return (
     <>
-      <header className="fixed lg:sticky top-0 left-0 right-0 lg:left-auto lg:right-auto z-50 bg-white/98 backdrop-blur-md border-b border-slate-200/90 px-3 sm:px-6 py-2.5 shadow-2xs font-sans transition-all w-full">
+      <header className="fixed lg:sticky top-0 left-0 right-0 lg:left-auto lg:right-auto z-50 bg-[#FFFDF5]/95 backdrop-blur-md border-b-2 border-[#0D1B3E] px-3 sm:px-6 py-2.5 font-sans transition-all w-full">
         <div className="flex items-center justify-between gap-2 sm:gap-4">
           {/* Left: Brand Logo & Compact Segment/Campus Dropdowns */}
           <div className="flex items-center gap-2 sm:gap-3.5 shrink-0">
@@ -282,7 +282,7 @@ export function AcademicManagerHeader() {
             </Link>
 
             {/* Compact Segment & Campus Dropdowns */}
-            <div className="flex items-center gap-1 sm:gap-1.5 bg-slate-100/90 p-1 rounded-xl border border-slate-200/80">
+            <div className="flex items-center gap-1 sm:gap-1.5 bg-[#FEF9E7] p-1 rounded-xl border-2 border-[#0D1B3E]">
               <select
                 id="am-header-segment-select"
                 value={institutionCategory}
@@ -309,7 +309,7 @@ export function AcademicManagerHeader() {
                   id="am-header-college-select"
                   value={selectedCollegeId}
                   onChange={(e) => setSelectedCollegeId(e.target.value)}
-                  className="bg-white border border-slate-200/80 rounded-lg px-2 py-1 text-slate-700 font-semibold text-[11px] outline-none cursor-pointer truncate max-w-[110px] sm:max-w-[180px] lg:max-w-[220px]"
+                  className="bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-lg px-2 py-1 text-[#0D1B3E] font-bold text-[11px] outline-none cursor-pointer truncate max-w-[110px] sm:max-w-[180px] lg:max-w-[220px]"
                   title={`Select ${isSchoolMode ? 'School' : 'College'} Scope`}
                 >
                   <option value={OVERALL_COLLEGE_ID}>
@@ -330,7 +330,7 @@ export function AcademicManagerHeader() {
 
             <Link
               href="/academic-manager/live-classes"
-              className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-900 border border-rose-200 rounded-xl text-xs font-bold transition-colors"
+              className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 bg-[#FCE7F3] hover:bg-[#FBCFE8] text-[#0D1B3E] border-2 border-[#0D1B3E] rounded-xl text-xs font-extrabold shadow-[2px_2px_0px_#0D1B3E] transition-all"
             >
               <Video className="w-3.5 h-3.5 text-rose-600" />
               <span>Live Classes</span>
@@ -564,11 +564,11 @@ function AcademicManagerShellContent({ children }: { children: React.ReactNode }
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 font-sans antialiased w-full max-w-full overflow-x-hidden relative" suppressHydrationWarning>
+    <div className="min-h-screen bg-[#FFFBEB] text-[#0D1B3E] font-sans antialiased w-full max-w-full overflow-x-hidden relative" suppressHydrationWarning>
       <AcademicManagerSidebar />
       <div className="flex-1 flex flex-col min-w-0 w-full max-w-full min-h-screen pb-24 lg:pb-0 lg:pl-72 overflow-x-hidden pt-[53px] lg:pt-0">
         <AcademicManagerHeader />
-        <main className="flex-1 p-3 sm:p-5 md:p-6 lg:p-8 w-full max-w-full min-w-0 overflow-x-hidden">
+        <main className="flex-1 p-0 sm:p-4 md:p-5 lg:p-6 w-full max-w-full min-w-0 overflow-x-hidden">
           {children}
         </main>
       </div>

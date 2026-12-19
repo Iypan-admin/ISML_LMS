@@ -12,29 +12,18 @@ import {
   UserCheck,
   UserCog,
   Plus,
-  Mail,
-  Phone,
-  Globe2,
   GraduationCap,
   ShieldCheck,
   LifeBuoy,
   FileCheck2,
   Clock,
-  Sparkles,
   Users,
   Search,
-  Filter,
-  CheckCircle2,
   CheckCheck,
   Layers,
-  Calendar,
-  BookOpen,
-  UserPlus,
-  Trash2
 } from 'lucide-react';
 import Breadcrumbs from '@/components/common/Breadcrumbs';
 import CollegeFilterBar from '@/components/common/CollegeFilterBar';
-import StatusToggleSwitch from '@/components/common/StatusToggleSwitch';
 import { useToast } from '@/context/ToastContext';
 import type {
   FacultyMember,
@@ -58,9 +47,6 @@ export default function AcademicManagerFacultyUnifiedPage() {
   const [facultySearch, setFacultySearch] = useState('');
   const [selectedLanguageFilter, setSelectedLanguageFilter] = useState<string>('ALL');
   const [selectedRoleFilter, setSelectedRoleFilter] = useState<'ALL' | TutorRoleType>('ALL');
-
-  // Create Tutor Drawer Control
-  const [isCreateTutorOpen, setIsCreateTutorOpen] = useState(false);
 
   // Fetch Live Faculty from backend with 0ms fast cache
   const fetchFaculty = async () => {
@@ -133,17 +119,6 @@ export default function AcademicManagerFacultyUnifiedPage() {
     }
   };
 
-  const handleDeleteFaculty = async (facultyId: string, facultyName: string) => {
-    if (!confirm(`Are you sure you want to remove tutor ${facultyName}?`)) return;
-    try {
-      await fetch(`/api/portals/faculty/${facultyId}/delete`, { method: 'POST' });
-      setFacultyList((prev) => prev.filter((f) => f.id !== facultyId));
-      showSuccess(`Tutor ${facultyName} removed.`);
-    } catch (e) {
-      showInfo(`Could not remove tutor`);
-    }
-  };
-
   // Allocations State
   const [allocations, setAllocations] = useState<FacultyAllocationItem[]>([]);
   const [allocSearch, setAllocSearch] = useState('');
@@ -211,41 +186,46 @@ export default function AcademicManagerFacultyUnifiedPage() {
   };
 
   return (
-    <div className="space-y-6 pb-12 font-sans">
+    <div className="w-full px-3 sm:px-6 py-4 sm:py-6 overflow-x-hidden bg-[#FFFBEB] text-[#0D1B3E] space-y-5 pb-12 font-sans">
       <Breadcrumbs items={[{ label: 'People & Enrollment' }, { label: 'Faculty & Allocations' }]} />
 
-      <CollegeFilterBar />
+      <CollegeFilterBar className="!bg-[#FFFDF5] !border-2 !border-[#0D1B3E] !shadow-[3px_3px_0px_#0D1B3E]" />
 
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-[#0B2447] tracking-tight flex items-center gap-2">
-            <UserCheck className="w-6 h-6 text-[#0052CC]" />
-            <span>Faculty & Course Allocations Hub</span>
-          </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Unified control center for Native linguistic trainers, substitute rosters, doubt solvers, and cohort batch assignments.
-          </p>
+      <div className="bg-[#FFFDF5] p-4 sm:p-5 rounded-2xl border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-start gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-xl bg-[#FEF3C7] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] flex items-center justify-center shrink-0">
+            <UserCheck className="w-5 h-5 text-[#0D1B3E]" />
+          </div>
+          <div className="min-w-0">
+            <h1 className="text-lg sm:text-2xl font-black text-[#0D1B3E] tracking-tight leading-tight">
+              Faculty &amp; Course Allocations Hub
+            </h1>
+            <p className="text-xs text-[#0D1B3E]/75 font-medium mt-0.5">
+              Unified control center for Native linguistic trainers, substitute rosters, doubt solvers, and cohort batch assignments.
+            </p>
+          </div>
         </div>
 
         {!isSuperAdmin && (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap shrink-0">
             <button
               type="button"
               onClick={() => setIsAddAssistantOpen(true)}
-              className="px-3.5 py-2 bg-white hover:bg-slate-50 text-[#0B2447] border border-slate-200 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="min-h-[38px] px-3 py-2 bg-[#FFFDF5] hover:bg-[#FEF3C7] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] rounded-xl text-xs font-extrabold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer flex-1 sm:flex-none"
             >
-              <Plus className="w-4 h-4 text-[#0052CC]" />
+              <Plus className="w-3.5 h-3.5" />
               <span>Add Assistant</span>
             </button>
             <button
+              type="button"
               onClick={() => {
                 setDrawerDefaultRole('LEAD_TRAINER');
                 setIsAssignDrawerOpen(true);
               }}
-              className="px-3.5 py-2 bg-[#0052CC] hover:bg-blue-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-md"
+              className="min-h-[38px] px-3.5 py-2 bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] active:translate-x-[1px] active:translate-y-[1px] rounded-xl text-xs font-extrabold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer flex-1 sm:flex-none"
             >
-              <Plus className="w-4 h-4" />
+              <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
               <span>New Allocation</span>
             </button>
           </div>
@@ -253,36 +233,38 @@ export default function AcademicManagerFacultyUnifiedPage() {
       </div>
 
       {/* ─── Master View Tab Switcher (Directory vs Allocations) ─── */}
-      <div className="bg-slate-100 p-1.5 rounded-2xl flex items-center border border-slate-200 shadow-2xs max-w-md">
+      <div className="bg-[#FEF9E7] p-1.5 rounded-2xl flex items-center gap-1.5 border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] w-full sm:max-w-md">
         <button
+          type="button"
           onClick={() => setActiveTab('DIRECTORY')}
-          className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+          className={`min-h-[38px] flex-1 py-1.5 px-2.5 sm:px-3 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer border-2 ${
             activeTab === 'DIRECTORY'
-              ? 'bg-white text-[#0B2447] shadow-xs'
-              : 'text-slate-600 hover:text-slate-900'
+              ? 'bg-[#0D1B3E] text-[#FFFDF5] border-[#0D1B3E] shadow-[2px_2px_0px_#F59E0B]'
+              : 'bg-[#FFFDF5] text-[#0D1B3E] border-transparent hover:bg-[#FEF3C7]'
           }`}
         >
-          <UserCheck className="w-4 h-4 text-[#0052CC]" />
-          <span>Faculty Directory</span>
-          <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-            activeTab === 'DIRECTORY' ? 'bg-blue-50 text-[#0052CC]' : 'bg-slate-200 text-slate-600'
+          <UserCheck className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">Faculty Directory</span>
+          <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-black border border-[#0D1B3E] ${
+            activeTab === 'DIRECTORY' ? 'bg-[#F59E0B] text-[#0D1B3E]' : 'bg-[#FEF3C7] text-[#0D1B3E]'
           }`}>
             {facultyList.length}
           </span>
         </button>
 
         <button
+          type="button"
           onClick={() => setActiveTab('ALLOCATIONS')}
-          className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+          className={`min-h-[38px] flex-1 py-1.5 px-2.5 sm:px-3 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer border-2 ${
             activeTab === 'ALLOCATIONS'
-              ? 'bg-white text-[#0B2447] shadow-xs'
-              : 'text-slate-600 hover:text-slate-900'
+              ? 'bg-[#0D1B3E] text-[#FFFDF5] border-[#0D1B3E] shadow-[2px_2px_0px_#F59E0B]'
+              : 'bg-[#FFFDF5] text-[#0D1B3E] border-transparent hover:bg-[#FEF3C7]'
           }`}
         >
-          <UserCog className="w-4 h-4 text-indigo-600" />
-          <span>Batch Allocations</span>
-          <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-            activeTab === 'ALLOCATIONS' ? 'bg-indigo-50 text-indigo-700' : 'bg-slate-200 text-slate-600'
+          <UserCog className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">Batch Allocations</span>
+          <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-black border border-[#0D1B3E] ${
+            activeTab === 'ALLOCATIONS' ? 'bg-[#F59E0B] text-[#0D1B3E]' : 'bg-[#EDE9FE] text-[#0D1B3E]'
           }`}>
             {allocations.length}
           </span>
@@ -296,72 +278,85 @@ export default function AcademicManagerFacultyUnifiedPage() {
         <div className="space-y-5 animate-in fade-in duration-200">
           {/* Master Role Distribution KPI Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div 
+            <div
               onClick={() => setSelectedRoleFilter(selectedRoleFilter === 'LEAD_TRAINER' ? 'ALL' : 'LEAD_TRAINER')}
-              className={`p-4 rounded-2xl border transition-all cursor-pointer ${
-                selectedRoleFilter === 'LEAD_TRAINER' ? 'bg-blue-50 border-blue-600 ring-2 ring-blue-500' : 'bg-white border-slate-200 hover:border-blue-300'
+              className={`p-4 rounded-2xl border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] transition-all cursor-pointer ${
+                selectedRoleFilter === 'LEAD_TRAINER'
+                  ? 'bg-[#E0F2FE] ring-2 ring-[#F59E0B]'
+                  : 'bg-[#E0F2FE]/80 hover:bg-[#E0F2FE]'
               }`}
             >
               <div className="flex items-center justify-between mb-1.5">
-                <span className="text-[11px] font-bold text-blue-800">Lead Tutors</span>
-                <GraduationCap className="w-4 h-4 text-blue-600" />
+                <span className="text-[11px] font-black uppercase tracking-wider text-[#0D1B3E]">Lead Tutors</span>
+                <div className="w-7 h-7 rounded-lg bg-[#FFFDF5] border border-[#0D1B3E] flex items-center justify-center">
+                  <GraduationCap className="w-4 h-4 text-[#0D1B3E]" />
+                </div>
               </div>
-              <p className="text-2xl font-extrabold text-[#0B2447]">{totalLead}</p>
-              <p className="text-[10px] text-slate-500 mt-0.5">Primary course &amp; batch delivery leads</p>
+              <p className="text-2xl font-black text-[#0D1B3E] tabular-nums">{totalLead}</p>
+              <p className="text-[10px] font-bold text-[#0D1B3E]/70 mt-0.5">Primary course &amp; batch delivery leads</p>
             </div>
 
-            <div 
+            <div
               onClick={() => setSelectedRoleFilter(selectedRoleFilter === 'DOUBT_SOLVING_TUTOR' ? 'ALL' : 'DOUBT_SOLVING_TUTOR')}
-              className={`p-4 rounded-2xl border transition-all cursor-pointer ${
-                selectedRoleFilter === 'DOUBT_SOLVING_TUTOR' ? 'bg-emerald-50 border-emerald-600 ring-2 ring-emerald-500' : 'bg-white border-slate-200 hover:border-emerald-300'
+              className={`p-4 rounded-2xl border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] transition-all cursor-pointer ${
+                selectedRoleFilter === 'DOUBT_SOLVING_TUTOR'
+                  ? 'bg-[#D1FAE5] ring-2 ring-[#F59E0B]'
+                  : 'bg-[#D1FAE5]/80 hover:bg-[#D1FAE5]'
               }`}
             >
               <div className="flex items-center justify-between mb-1.5">
-                <span className="text-[11px] font-bold text-emerald-800">Moderators</span>
-                <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                <span className="text-[11px] font-black uppercase tracking-wider text-[#0D1B3E]">Moderators</span>
+                <div className="w-7 h-7 rounded-lg bg-[#FFFDF5] border border-[#0D1B3E] flex items-center justify-center">
+                  <ShieldCheck className="w-4 h-4 text-[#0D1B3E]" />
+                </div>
               </div>
-              <p className="text-2xl font-extrabold text-[#0B2447]">{totalDoubtSolvers + totalSubstitutes + totalAssistants}</p>
-              <p className="text-[10px] text-slate-500 mt-0.5">Live session &amp; student doubt moderators</p>
+              <p className="text-2xl font-black text-[#0D1B3E] tabular-nums">{totalDoubtSolvers + totalSubstitutes + totalAssistants}</p>
+              <p className="text-[10px] font-bold text-[#0D1B3E]/70 mt-0.5">Live session &amp; student doubt moderators</p>
             </div>
 
-            <div 
+            <div
               onClick={() => setSelectedRoleFilter(selectedRoleFilter === 'ASSISTANT_TUTOR' ? 'ALL' : 'ASSISTANT_TUTOR')}
-              className={`p-4 rounded-2xl border transition-all cursor-pointer ${
-                selectedRoleFilter === 'ASSISTANT_TUTOR' ? 'bg-purple-50 border-purple-600 ring-2 ring-purple-500' : 'bg-white border-slate-200 hover:border-purple-300'
+              className={`p-4 rounded-2xl border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] transition-all cursor-pointer ${
+                selectedRoleFilter === 'ASSISTANT_TUTOR'
+                  ? 'bg-[#EDE9FE] ring-2 ring-[#F59E0B]'
+                  : 'bg-[#EDE9FE]/80 hover:bg-[#EDE9FE]'
               }`}
             >
               <div className="flex items-center justify-between mb-1.5">
-                <span className="text-[11px] font-bold text-purple-800">Assistant Academic Managers</span>
-                <UserCog className="w-4 h-4 text-purple-600" />
+                <span className="text-[11px] font-black uppercase tracking-wider text-[#0D1B3E]">Assistant Academic Managers</span>
+                <div className="w-7 h-7 rounded-lg bg-[#FFFDF5] border border-[#0D1B3E] flex items-center justify-center">
+                  <UserCog className="w-4 h-4 text-[#0D1B3E]" />
+                </div>
               </div>
-              <p className="text-2xl font-extrabold text-[#0B2447]">{totalAssistants}</p>
-              <p className="text-[10px] text-slate-500 mt-0.5">Scoped academic operations assistants</p>
+              <p className="text-2xl font-black text-[#0D1B3E] tabular-nums">{totalAssistants}</p>
+              <p className="text-[10px] font-bold text-[#0D1B3E]/70 mt-0.5">Scoped academic operations assistants</p>
             </div>
           </div>
 
           {/* Filter & Search Bar */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-3 rounded-2xl border border-slate-200">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#FEF9E7] p-3 rounded-2xl border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E]">
             <div className="relative flex-1">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-[#0D1B3E]/60 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={facultySearch}
                 onChange={(e) => setFacultySearch(e.target.value)}
                 placeholder="Search faculty by name, qualification, language or nationality..."
-                className="w-full pl-9 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0052CC]"
+                className="w-full min-h-[38px] pl-9 pr-3 py-1.5 bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-xl text-xs font-semibold text-[#0D1B3E] placeholder:text-[#0D1B3E]/45 focus:outline-none focus:ring-2 focus:ring-[#F59E0B]"
               />
             </div>
 
             {/* Language Filter */}
-            <div className="flex items-center gap-1.5 overflow-x-auto">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:pb-0">
               {['ALL', ...Array.from(new Set(facultyList.map((f: any) => f.primaryLanguage).filter(Boolean)))].map((lang) => (
                 <button
                   key={lang}
+                  type="button"
                   onClick={() => setSelectedLanguageFilter(lang)}
-                  className={`px-3 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+                  className={`min-h-[34px] px-2.5 sm:px-3 py-1 rounded-xl text-[11px] sm:text-xs font-extrabold transition-all cursor-pointer whitespace-nowrap border-2 border-[#0D1B3E] ${
                     selectedLanguageFilter === lang
-                      ? 'bg-slate-900 text-white'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      ? 'bg-[#0D1B3E] text-[#FFFDF5] shadow-[2px_2px_0px_#F59E0B]'
+                      : 'bg-[#FFFDF5] text-[#0D1B3E] hover:bg-[#FEF3C7]'
                   }`}
                 >
                   {lang === 'ALL' ? 'All Languages' : lang}
@@ -370,40 +365,40 @@ export default function AcademicManagerFacultyUnifiedPage() {
             </div>
           </div>
 
-          {/* Faculty & Staff Table View */}
-          <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
+          {/* Faculty & Staff Table View (Desktop) */}
+          <div className="hidden sm:block bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="bg-slate-50/80 border-b border-slate-200 text-[11px] font-extrabold text-slate-500 uppercase tracking-wider">
+                  <tr className="bg-[#FEF3C7] border-b-2 border-[#0D1B3E] text-[11px] font-black text-[#0D1B3E] uppercase tracking-wider">
                     <th className="px-4 py-3">Name &amp; Email</th>
                     <th className="px-4 py-3">Role / Designation</th>
                     <th className="px-4 py-3">Status</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 text-xs">
+                <tbody className="divide-y divide-[#0D1B3E]/15 text-xs">
                   {filteredFaculty.length === 0 ? (
                     <tr>
-                      <td colSpan={4} className="px-4 py-10 text-center text-slate-500 font-medium">
+                      <td colSpan={3} className="px-4 py-10 text-center text-[#0D1B3E]/65 font-bold">
                         No faculty or assistant managers found.
                       </td>
                     </tr>
                   ) : (
                     filteredFaculty.map((faculty) => (
-                      <tr key={faculty.id} className="hover:bg-slate-50/70 transition-colors">
+                      <tr key={faculty.id} className="hover:bg-[#FEF9E7] transition-colors">
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-3">
-                            <div className="w-9 h-9 rounded-xl bg-[#0052CC] text-white font-black text-xs flex items-center justify-center shrink-0">
+                            <div className="w-9 h-9 rounded-xl bg-[#FEF3C7] border-2 border-[#0D1B3E] text-[#0D1B3E] font-black text-xs flex items-center justify-center shrink-0">
                               {(faculty.name || 'F').slice(0, 2).toUpperCase()}
                             </div>
                             <div className="min-w-0">
-                              <p className="font-bold text-[#0B2447] truncate">{faculty.name}</p>
-                              <p className="text-[11px] text-slate-500 truncate">{faculty.email || '—'}</p>
+                              <p className="font-extrabold text-[#0D1B3E] truncate">{faculty.name}</p>
+                              <p className="text-[11px] font-medium text-[#0D1B3E]/70 truncate">{faculty.email || '—'}</p>
                             </div>
                           </div>
                         </td>
                         <td className="px-4 py-3">
-                          <span className="px-2.5 py-1 rounded-full bg-blue-50 text-[#0052CC] border border-blue-100 text-[11px] font-bold">
+                          <span className="px-2.5 py-1 rounded-full bg-[#E0F2FE] text-[#0D1B3E] border border-[#0D1B3E] text-[11px] font-extrabold">
                             {faculty.designation || 'Faculty'}
                           </span>
                         </td>
@@ -413,13 +408,13 @@ export default function AcademicManagerFacultyUnifiedPage() {
                             role="switch"
                             aria-checked={faculty.status === 'ACTIVE'}
                             onClick={() => handleToggleFacultyStatus(faculty.id, faculty.status)}
-                            className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer ${
-                              faculty.status === 'ACTIVE' ? 'bg-emerald-500' : 'bg-slate-300'
+                            className={`relative inline-flex h-6 w-11 items-center rounded-full border-2 border-[#0D1B3E] transition-colors cursor-pointer ${
+                              faculty.status === 'ACTIVE' ? 'bg-[#D1FAE5]' : 'bg-[#FCE7F3]'
                             }`}
                           >
                             <span
-                              className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform shadow-xs ${
-                                faculty.status === 'ACTIVE' ? 'translate-x-6' : 'translate-x-1'
+                              className={`inline-block h-4 w-4 transform rounded-full bg-[#0D1B3E] transition-transform ${
+                                faculty.status === 'ACTIVE' ? 'translate-x-5' : 'translate-x-0.5'
                               }`}
                             />
                           </button>
@@ -431,39 +426,86 @@ export default function AcademicManagerFacultyUnifiedPage() {
               </table>
             </div>
           </div>
+
+          {/* Faculty Mobile Cards */}
+          <div className="sm:hidden space-y-2.5">
+            {filteredFaculty.length === 0 ? (
+              <div className="p-8 bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] text-center text-xs font-bold text-[#0D1B3E]/65">
+                No faculty or assistant managers found.
+              </div>
+            ) : (
+              filteredFaculty.map((faculty) => (
+                <div
+                  key={faculty.id}
+                  className="p-3.5 bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] flex items-center justify-between gap-3"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-9 h-9 rounded-xl bg-[#FEF3C7] border-2 border-[#0D1B3E] text-[#0D1B3E] font-black text-xs flex items-center justify-center shrink-0">
+                      {(faculty.name || 'F').slice(0, 2).toUpperCase()}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-black text-[#0D1B3E] truncate">{faculty.name}</p>
+                      <p className="text-[11px] font-medium text-[#0D1B3E]/70 truncate">{faculty.email || '—'}</p>
+                      <span className="mt-1 inline-block px-2 py-0.5 rounded-full bg-[#E0F2FE] text-[#0D1B3E] border border-[#0D1B3E] text-[10px] font-extrabold">
+                        {faculty.designation || 'Faculty'}
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={faculty.status === 'ACTIVE'}
+                    onClick={() => handleToggleFacultyStatus(faculty.id, faculty.status)}
+                    className={`relative inline-flex h-6 w-11 items-center rounded-full border-2 border-[#0D1B3E] transition-colors cursor-pointer shrink-0 ${
+                      faculty.status === 'ACTIVE' ? 'bg-[#D1FAE5]' : 'bg-[#FCE7F3]'
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-4 w-4 transform rounded-full bg-[#0D1B3E] transition-transform ${
+                        faculty.status === 'ACTIVE' ? 'translate-x-5' : 'translate-x-0.5'
+                      }`}
+                    />
+                  </button>
+                </div>
+              ))
+            )}
+          </div>
         </div>
       )}
+
+      {/* ═══════════════════════════════════════════════════════════════════ */}
+      {/* TAB 2: ALLOCATIONS VIEW */}
       {/* ═══════════════════════════════════════════════════════════════════ */}
       {activeTab === 'ALLOCATIONS' && (
         <div className="space-y-5 animate-in fade-in duration-200">
           {/* Timetable Clash Checker Health Bar */}
-          <div className="p-4 bg-gradient-to-r from-blue-50 via-indigo-50 to-emerald-50 rounded-2xl border border-blue-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+          <div className="p-4 bg-[#D1FAE5] rounded-2xl border-2 border-[#0D1B3E] flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-[3px_3px_0px_#0D1B3E]">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-emerald-100 border border-emerald-300 flex items-center justify-center text-emerald-700 shrink-0 shadow-xs">
+              <div className="w-10 h-10 rounded-xl bg-[#FFFDF5] border-2 border-[#0D1B3E] flex items-center justify-center text-[#0D1B3E] shrink-0 shadow-[2px_2px_0px_#0D1B3E]">
                 <CheckCheck className="w-5 h-5" />
               </div>
               <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold text-[#0B2447]">Timetable Clash Checker</span>
-                  <span className="text-[10px] font-black uppercase tracking-wider bg-emerald-600 text-white px-1.5 py-0.2 rounded">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-xs font-black text-[#0D1B3E]">Timetable Clash Checker</span>
+                  <span className="text-[10px] font-black uppercase tracking-wider bg-[#0D1B3E] text-[#FFFDF5] px-2 py-0.5 rounded-full">
                     LIVE CHECK ACTIVE
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-600 mt-0.5">
+                <p className="text-[11px] font-semibold text-[#0D1B3E]/80 mt-0.5">
                   Schedule checker verifies faculty class timings and batch room slots across all {allocations.length} active assignments.
                 </p>
               </div>
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
-              <span className="text-[11px] font-bold text-slate-700 bg-white px-2.5 py-1.5 rounded-xl border border-slate-200 shadow-2xs">
-                Current Overlaps: <strong className="text-emerald-700 font-extrabold">0 Time Clashes</strong>
+              <span className="text-[11px] font-extrabold text-[#0D1B3E] bg-[#FFFDF5] px-3 py-1.5 rounded-xl border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]">
+                Current Overlaps: <strong className="font-black">0 Time Clashes</strong>
               </span>
             </div>
           </div>
 
           {/* Role Category Tabs */}
-          <div className="flex items-center gap-2 overflow-x-auto border-b border-slate-200 pb-2">
+          <div className="flex items-center gap-2 overflow-x-auto pb-1">
             {[
               { key: 'ALL', label: 'All Allocations', icon: Layers, count: allocations.length },
               { key: 'LEAD_TRAINER', label: 'Lead Tutors', icon: GraduationCap, count: allocations.filter(a => a.tutorRole === 'LEAD_TRAINER').length },
@@ -474,17 +516,18 @@ export default function AcademicManagerFacultyUnifiedPage() {
               return (
                 <button
                   key={tab.key}
+                  type="button"
                   onClick={() => setAllocRoleFilter(tab.key as any)}
-                  className={`py-2 px-3.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer whitespace-nowrap ${
+                  className={`min-h-[36px] py-1.5 px-3 rounded-xl text-xs font-extrabold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap border-2 border-[#0D1B3E] ${
                     isActive
-                      ? 'bg-[#0052CC] text-white shadow-xs'
-                      : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
+                      ? 'bg-[#0D1B3E] text-[#FFFDF5] shadow-[2px_2px_0px_#F59E0B]'
+                      : 'bg-[#FFFDF5] text-[#0D1B3E] hover:bg-[#FEF3C7]'
                   }`}
                 >
-                  <Icon className="w-4 h-4" />
+                  <Icon className="w-3.5 h-3.5" />
                   <span>{tab.label}</span>
-                  <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-                    isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700'
+                  <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-black border border-[#0D1B3E] ${
+                    isActive ? 'bg-[#F59E0B] text-[#0D1B3E]' : 'bg-[#FEF9E7] text-[#0D1B3E]'
                   }`}>
                     {tab.count}
                   </span>
@@ -494,27 +537,28 @@ export default function AcademicManagerFacultyUnifiedPage() {
           </div>
 
           {/* Language Filter & Search Bar */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-3 rounded-2xl border border-slate-200">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#FEF9E7] p-3 rounded-2xl border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E]">
             <div className="relative flex-1">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-[#0D1B3E]/60 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={allocSearch}
                 onChange={(e) => setAllocSearch(e.target.value)}
                 placeholder="Search allocations by faculty, course, batch or code..."
-                className="w-full pl-9 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0052CC]"
+                className="w-full min-h-[38px] pl-9 pr-3 py-1.5 bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-xl text-xs font-semibold text-[#0D1B3E] placeholder:text-[#0D1B3E]/45 focus:outline-none focus:ring-2 focus:ring-[#F59E0B]"
               />
             </div>
 
-            <div className="flex items-center gap-1.5 overflow-x-auto">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:pb-0">
               {['ALL', ...Array.from(new Set(facultyList.map((f: any) => f.primaryLanguage).filter(Boolean)))].map((lang) => (
                 <button
                   key={lang}
+                  type="button"
                   onClick={() => setAllocLangFilter(lang)}
-                  className={`px-3 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+                  className={`min-h-[34px] px-2.5 sm:px-3 py-1 rounded-xl text-[11px] sm:text-xs font-extrabold transition-all cursor-pointer whitespace-nowrap border-2 border-[#0D1B3E] ${
                     allocLangFilter === lang
-                      ? 'bg-slate-900 text-white'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      ? 'bg-[#0D1B3E] text-[#FFFDF5] shadow-[2px_2px_0px_#F59E0B]'
+                      : 'bg-[#FFFDF5] text-[#0D1B3E] hover:bg-[#FEF3C7]'
                   }`}
                 >
                   {lang === 'ALL' ? 'All Languages' : lang}
@@ -528,21 +572,16 @@ export default function AcademicManagerFacultyUnifiedPage() {
             {filteredAllocations.map((alloc) => (
               <div
                 key={alloc.id}
-                className={`p-5 bg-white rounded-2xl border shadow-2xs space-y-4 hover:shadow-md transition-all flex flex-col justify-between ${
-                  alloc.tutorRole === 'SUBSTITUTE_TUTOR' ? 'border-amber-200/90' :
-                  alloc.tutorRole === 'DOUBT_SOLVING_TUTOR' ? 'border-emerald-200/90' :
-                  alloc.tutorRole === 'ASSISTANT_TUTOR' ? 'border-purple-200/90' :
-                  'border-blue-200/90'
-                }`}
+                className="p-4 sm:p-5 bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] space-y-3.5 transition-all flex flex-col justify-between"
               >
                 <div className="space-y-3">
                   {/* Header with Role Badge & Language */}
-                  <div className="flex items-center justify-between">
-                    <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${
-                      alloc.tutorRole === 'LEAD_TRAINER' ? 'bg-blue-100 text-blue-800' :
-                      alloc.tutorRole === 'SUBSTITUTE_TUTOR' ? 'bg-amber-100 text-amber-800' :
-                      alloc.tutorRole === 'DOUBT_SOLVING_TUTOR' ? 'bg-emerald-100 text-emerald-800' :
-                      'bg-purple-100 text-purple-800'
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black border border-[#0D1B3E] ${
+                      alloc.tutorRole === 'LEAD_TRAINER' ? 'bg-[#E0F2FE] text-[#0D1B3E]' :
+                      alloc.tutorRole === 'SUBSTITUTE_TUTOR' ? 'bg-[#FEF3C7] text-[#0D1B3E]' :
+                      alloc.tutorRole === 'DOUBT_SOLVING_TUTOR' ? 'bg-[#D1FAE5] text-[#0D1B3E]' :
+                      'bg-[#EDE9FE] text-[#0D1B3E]'
                     }`}>
                       {alloc.tutorRole === 'LEAD_TRAINER' && <GraduationCap className="w-3 h-3" />}
                       {alloc.tutorRole === 'SUBSTITUTE_TUTOR' && <ShieldCheck className="w-3 h-3" />}
@@ -551,60 +590,61 @@ export default function AcademicManagerFacultyUnifiedPage() {
                       <span>{alloc.tutorRole.replace(/_/g, ' ')}</span>
                     </span>
 
-                    <span className="font-mono text-[10px] font-bold text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">
+                    <span className="font-mono text-[10px] font-black text-[#0D1B3E] bg-[#FEF9E7] px-2 py-0.5 rounded-lg border border-[#0D1B3E]">
                       {alloc.subjectCode}
                     </span>
                   </div>
 
                   {/* Course & Cohort Info */}
                   <div>
-                    <h3 className="text-sm font-bold text-[#0B2447] leading-snug">{alloc.courseName}</h3>
-                    <p className="text-xs text-indigo-700 font-semibold flex items-center gap-1 mt-0.5">
-                      <Users className="w-3 h-3 shrink-0" />
+                    <h3 className="text-sm font-black text-[#0D1B3E] leading-snug">{alloc.courseName}</h3>
+                    <p className="text-xs text-[#0D1B3E]/80 font-bold flex items-center gap-1 mt-0.5">
+                      <Users className="w-3.5 h-3.5 shrink-0" />
                       <span>{alloc.batchName}</span>
                     </p>
                   </div>
 
                   {/* Assigned Staff Member Block */}
-                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-slate-500 font-medium">Assigned Tutor:</span>
-                      <strong className="text-slate-900 font-bold">{alloc.facultyName}</strong>
+                  <div className="p-3 rounded-xl bg-[#FEF9E7] border border-[#0D1B3E]/30 space-y-1.5">
+                    <div className="flex items-center justify-between text-xs gap-2">
+                      <span className="text-[#0D1B3E]/70 font-semibold">Assigned Tutor:</span>
+                      <strong className="text-[#0D1B3E] font-black truncate">{alloc.facultyName}</strong>
                     </div>
 
-                    <div className="text-[11px] text-slate-600 flex items-start gap-1.5 pt-1 border-t border-slate-200/60">
-                      <Clock className="w-3 h-3 text-slate-400 shrink-0 mt-0.5" />
+                    <div className="text-[11px] font-semibold text-[#0D1B3E]/80 flex items-start gap-1.5 pt-1 border-t border-[#0D1B3E]/15">
+                      <Clock className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                       <span>{(alloc.scheduleSlots || []).join(', ') || 'Scheduled'}</span>
                     </div>
                   </div>
 
                   {/* Status & Notes */}
                   {alloc.notes && (
-                    <p className="text-[11px] text-slate-500 italic bg-slate-50/50 p-2 rounded-lg border border-slate-100">
-                      "{alloc.notes}"
+                    <p className="text-[11px] font-medium text-[#0D1B3E]/75 italic bg-[#FEF3C7]/60 p-2 rounded-lg border border-[#0D1B3E]/20">
+                      &ldquo;{alloc.notes}&rdquo;
                     </p>
                   )}
                 </div>
 
                 {/* Card Footer Actions */}
-                <div className="pt-2 border-t border-slate-100 flex items-center justify-between">
-                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                    alloc.status === 'ACTIVE' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' :
-                    alloc.status === 'SUBSTITUTE_STANDBY' ? 'bg-amber-50 text-amber-700 border border-amber-200' :
-                    'bg-slate-100 text-slate-600'
+                <div className="pt-2.5 border-t border-[#0D1B3E]/15 flex items-center justify-between gap-2">
+                  <span className={`text-[10px] font-black px-2.5 py-0.5 rounded-full border border-[#0D1B3E] ${
+                    alloc.status === 'ACTIVE' ? 'bg-[#D1FAE5] text-[#0D1B3E]' :
+                    alloc.status === 'SUBSTITUTE_STANDBY' ? 'bg-[#FEF3C7] text-[#0D1B3E]' :
+                    'bg-[#FEF9E7] text-[#0D1B3E]'
                   }`}>
                     {alloc.status.replace(/_/g, ' ')}
                   </span>
 
                   {!isSuperAdmin ? (
                     <button
+                      type="button"
                       onClick={() => showSuccess(`Modifying schedule & standby for ${alloc.facultyName}`)}
-                      className="text-xs font-bold text-[#0052CC] hover:underline cursor-pointer"
+                      className="min-h-[32px] px-2.5 py-1 rounded-lg bg-[#FEF3C7] hover:bg-[#F59E0B] text-[#0D1B3E] border border-[#0D1B3E] text-[11px] font-extrabold cursor-pointer transition-colors"
                     >
                       Modify Allocation
                     </button>
                   ) : (
-                    <span className="text-[10px] font-bold text-slate-400">
+                    <span className="text-[10px] font-bold text-[#0D1B3E]/60">
                       Audited Allocation
                     </span>
                   )}

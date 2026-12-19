@@ -626,6 +626,15 @@ export default function AcademicManagerBatchesPage() {
                               {capacity > 0 ? `${enrolled} / ${capacity} Enrolled` : `${enrolled} Enrolled`}
                             </span>
                           </span>
+                          {capacity > 0 && (
+                            <p className={`text-[10px] font-bold ${capacity - enrolled > 0 ? 'text-[#065F46]' : 'text-[#991B1B]'}`}>
+                              {capacity - enrolled > 0
+                                ? `${capacity - enrolled} seats left`
+                                : enrolled > capacity
+                                ? `Full (+${enrolled - capacity} over cap)`
+                                : 'Batch Full'}
+                            </p>
+                          )}
                           {retailCount > 0 && (
                             <p className="text-[10px] font-extrabold text-[#0D1B3E] bg-[#FEF3C7] inline-block px-2 py-0.5 rounded-md border border-[#0D1B3E]/30">
                               incl. {retailCount} Retail

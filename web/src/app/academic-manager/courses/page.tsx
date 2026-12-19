@@ -227,45 +227,49 @@ export default function AcademicManagerCoursesPage() {
   };
 
   return (
-    <div className="space-y-4 sm:space-y-5 pb-8 font-sans">
-      <Breadcrumbs items={[{ label: 'Academic Structure' }, { label: 'Courses' }]} />
+    <div className="w-full px-3 sm:px-6 py-4 sm:py-6 overflow-x-hidden bg-[#FFFBEB] text-[#0D1B3E] rounded-2xl border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] space-y-5 font-sans">
+      <div className="space-y-3">
+        <Breadcrumbs items={[{ label: 'Academic Structure' }, { label: 'Courses' }]} />
+        <CollegeFilterBar className="!bg-[#FFFDF5] !border-2 !border-[#0D1B3E] !shadow-[3px_3px_0px_#0D1B3E]" />
+      </div>
 
-      <CollegeFilterBar />
-
-      {/* 1. Clean Hero Header */}
-      <div className="rounded-2xl bg-gradient-to-r from-[#0B2447] via-[#13325C] to-[#19376D] text-white p-4 sm:p-6 shadow-sm border border-[#1E3A8A]/40">
+      {/* 1. Hero Header */}
+      <section className="rounded-2xl bg-[#FFFDF5] text-[#0D1B3E] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] border-2 border-[#0D1B3E]">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight flex items-center gap-2.5">
-              <span className="p-2 rounded-xl bg-white/10 border border-white/15">
-                <BookOpen className="w-5 h-5 text-sky-200" />
-              </span>
-              <span>Courses</span>
-            </h1>
-            <p className="text-xs sm:text-sm text-sky-100/85">
-              Manage course curriculum, faculty allocation, and batch schedules across departments.
-            </p>
+          <div className="flex items-start gap-3 min-w-0">
+            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-[#E0F2FE] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] flex items-center justify-center shrink-0">
+              <BookOpen className="w-5 h-5 text-[#0D1B3E]" />
+            </div>
+            <div className="min-w-0">
+              <h1 className="text-lg sm:text-2xl font-black tracking-tight text-[#0D1B3E]">
+                Courses
+              </h1>
+              <p className="text-xs sm:text-sm text-[#0D1B3E]/75 font-medium mt-0.5">
+                Manage course curriculum, faculty allocation, and batch schedules across departments.
+              </p>
+            </div>
           </div>
 
           <button
+            type="button"
             onClick={() => {
               setEditCourse(null);
               setIsCreateOpen(true);
             }}
-            className="min-h-[44px] px-4 py-2.5 bg-white hover:bg-sky-50 text-[#0B2447] rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-sm shrink-0"
+            className="min-h-[40px] w-full sm:w-auto px-3.5 py-2 bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] rounded-xl border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] active:translate-x-[1px] active:translate-y-[1px] text-xs font-black flex items-center justify-center gap-1.5 transition-all cursor-pointer shrink-0"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-4 h-4 stroke-[2.5]" />
             <span>Create New Course</span>
           </button>
         </div>
-      </div>
+      </section>
 
-      {/* 2. Clean Filter Bar */}
-      <div className="bg-white border border-slate-200/90 rounded-2xl p-3.5 sm:p-4 shadow-2xs space-y-3">
+      {/* 2. Filter Bar */}
+      <section className="bg-[#FEF9E7] border-2 border-[#0D1B3E] rounded-2xl p-3.5 sm:p-4 shadow-[3px_3px_0px_#0D1B3E] space-y-3">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           {/* Institution Type Pills */}
           <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mr-1">Type:</span>
+            <span className="text-[11px] font-black text-[#0D1B3E]/70 uppercase tracking-wider mr-1">Type:</span>
             {[
               { id: 'ALL', label: 'All' },
               { id: 'COLLEGE', label: 'College' },
@@ -276,10 +280,10 @@ export default function AcademicManagerCoursesPage() {
                 key={tab.id}
                 type="button"
                 onClick={() => setInstitutionTypeFilter(tab.id as 'ALL' | 'COLLEGE' | 'SCHOOL' | 'RETAIL')}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer border ${
+                className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-extrabold transition cursor-pointer border-2 border-[#0D1B3E] ${
                   institutionTypeFilter === tab.id
-                    ? 'bg-indigo-50 text-indigo-700 border-indigo-200 shadow-2xs'
-                    : 'bg-slate-50/70 text-slate-600 border-slate-200 hover:bg-slate-100/80'
+                    ? 'bg-[#0D1B3E] text-[#FFFBEB] shadow-[2px_2px_0px_#F59E0B]'
+                    : 'bg-[#FFFDF5] text-[#0D1B3E] hover:bg-[#FEF3C7] shadow-[2px_2px_0px_#0D1B3E]'
                 }`}
               >
                 {tab.label}
@@ -289,31 +293,31 @@ export default function AcademicManagerCoursesPage() {
 
           {/* Search Input */}
           <div className="relative w-full lg:w-72">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-4 h-4 text-[#0D1B3E]/60 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search title, code, faculty..."
-              className="w-full min-h-[40px] pl-9 pr-3 py-1.5 text-xs bg-slate-50/80 border border-slate-200 rounded-xl text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-300"
+              className="w-full min-h-[40px] pl-9 pr-3 py-1.5 text-xs font-semibold bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-xl text-[#0D1B3E] placeholder:text-[#0D1B3E]/45 focus:outline-none focus:ring-2 focus:ring-[#F59E0B]"
             />
           </div>
         </div>
 
         {/* Retail (Individual) Schedule & Access Options */}
         {institutionTypeFilter === 'RETAIL' && (
-          <div className="flex flex-wrap items-center gap-4 bg-indigo-50/60 border border-indigo-200/80 rounded-xl px-3.5 py-2.5">
+          <div className="flex flex-wrap items-center gap-3 sm:gap-4 bg-[#EDE9FE] border-2 border-[#0D1B3E] rounded-xl px-3.5 py-2.5">
             <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="text-[11px] font-bold text-indigo-900">Schedule Format:</span>
+              <span className="text-[11px] font-black text-[#0D1B3E]">Schedule Format:</span>
               {(['Weekday', 'Weekend', 'Both'] as const).map((fmt) => (
                 <button
                   key={fmt}
                   type="button"
                   onClick={() => setDraftScheduleFormat(fmt)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer border ${
+                  className={`min-h-[32px] px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition cursor-pointer border-2 border-[#0D1B3E] ${
                     draftScheduleFormat === fmt
-                      ? 'bg-indigo-600 text-white border-indigo-600'
-                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                      ? 'bg-[#0D1B3E] text-[#FFFBEB]'
+                      : 'bg-[#FFFDF5] text-[#0D1B3E] hover:bg-[#FEF3C7]'
                   }`}
                 >
                   {fmt}
@@ -321,16 +325,16 @@ export default function AcademicManagerCoursesPage() {
               ))}
             </div>
             <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="text-[11px] font-bold text-indigo-900">Retail Access:</span>
+              <span className="text-[11px] font-black text-[#0D1B3E]">Retail Access:</span>
               {(['1st Course Free', 'Paid'] as const).map((access) => (
                 <button
                   key={access}
                   type="button"
                   onClick={() => setDraftRetailAccess(access)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer border ${
+                  className={`min-h-[32px] px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition cursor-pointer border-2 border-[#0D1B3E] ${
                     draftRetailAccess === access
-                      ? 'bg-emerald-600 text-white border-emerald-600'
-                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                      ? 'bg-[#D1FAE5] text-[#0D1B3E]'
+                      : 'bg-[#FFFDF5] text-[#0D1B3E] hover:bg-[#FEF3C7]'
                   }`}
                 >
                   {access}
@@ -341,7 +345,7 @@ export default function AcademicManagerCoursesPage() {
         )}
 
         {/* Status Tabs */}
-        <div className="flex items-center gap-1.5 flex-wrap pt-1 border-t border-slate-100">
+        <div className="flex items-center gap-1.5 flex-wrap pt-2 border-t-2 border-[#0D1B3E]/10">
           {[
             { id: 'ALL', label: 'All Courses' },
             { id: 'PUBLISHED', label: 'Approved / Published' },
@@ -351,36 +355,38 @@ export default function AcademicManagerCoursesPage() {
               key={tab.id}
               type="button"
               onClick={() => setStatusFilter(tab.id as 'ALL' | 'PUBLISHED' | 'DRAFT')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer border ${
+              className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-extrabold transition cursor-pointer border-2 border-[#0D1B3E] ${
                 statusFilter === tab.id
-                  ? 'bg-sky-50 text-[#0B2447] border-sky-200 shadow-2xs'
-                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                  ? 'bg-[#F59E0B] text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]'
+                  : 'bg-[#FFFDF5] text-[#0D1B3E] hover:bg-[#FEF3C7]'
               }`}
             >
               {tab.label}
             </button>
           ))}
         </div>
-      </div>
+      </section>
 
       {/* 3. Responsive Courses List */}
       {isLoading ? (
-        <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center text-xs font-semibold text-slate-500">
+        <div className="bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl p-8 text-center text-xs font-bold text-[#0D1B3E]/70 shadow-[3px_3px_0px_#0D1B3E]">
           Loading courses...
         </div>
       ) : displayCourses.length === 0 ? (
-        <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center space-y-1.5">
-          <p className="text-sm font-bold text-[#0B2447]">No active courses</p>
-          <p className="text-xs text-slate-500">No active courses found for the current campus scope or filter.</p>
+        <div className="bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl p-8 text-center space-y-1.5 shadow-[3px_3px_0px_#0D1B3E]">
+          <p className="text-sm font-black text-[#0D1B3E]">No active courses</p>
+          <p className="text-xs font-medium text-[#0D1B3E]/70">
+            No active courses found for the current campus scope or filter.
+          </p>
         </div>
       ) : (
         <>
           {/* Desktop Table */}
-          <div className="hidden md:block bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-2xs">
+          <section className="hidden md:block bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl overflow-hidden shadow-[4px_4px_0px_#0D1B3E]">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="bg-slate-50/90 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                  <tr className="bg-[#FEF9E7] border-b-2 border-[#0D1B3E] text-[11px] font-black uppercase tracking-wider text-[#0D1B3E]">
                     <th className="py-3 px-4">Course &amp; Code</th>
                     <th className="py-3 px-4">Target / Campus</th>
                     <th className="py-3 px-4">Schedule &amp; Access</th>
@@ -388,22 +394,24 @@ export default function AcademicManagerCoursesPage() {
                     <th className="py-3 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 text-xs">
+                <tbody className="divide-y divide-[#0D1B3E]/15 text-xs bg-[#FFFDF5]">
                   {displayCourses.map((row) => {
                     const meta = retailMetaByCourse[row.id];
                     const retail = isCourseRetail(row);
                     const scheduleFormat = meta?.scheduleFormat || (retail ? 'Weekday' : undefined);
                     const retailAccess = meta?.retailAccess || (retail ? 'Paid' : undefined);
                     return (
-                      <tr key={row.id} className="hover:bg-sky-50/30 transition-colors">
+                      <tr key={row.id} className="hover:bg-[#FEF9E7]/85 transition-colors">
                         <td className="py-3.5 px-4">
-                          <div className="space-y-1">
-                            <p className="font-bold text-[#0B2447] text-xs leading-snug line-clamp-1">{row.name}</p>
+                          <div className="space-y-1.5">
+                            <p className="font-extrabold text-[#0D1B3E] text-xs sm:text-sm leading-snug line-clamp-1">
+                              {row.name}
+                            </p>
                             <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="font-mono text-[10px] font-bold text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">
+                              <span className="font-mono text-[10px] font-extrabold text-[#0D1B3E] bg-[#E0F2FE] px-2 py-0.5 rounded-md border border-[#0D1B3E]/40">
                                 {row.code}
                               </span>
-                              <span className="text-[10px] font-semibold text-purple-700 bg-purple-50 px-1.5 py-0.5 rounded border border-purple-200">
+                              <span className="text-[10px] font-extrabold text-[#0D1B3E] bg-[#EDE9FE] px-2 py-0.5 rounded-md border border-[#0D1B3E]/40">
                                 {row.durationDays ? `${row.durationDays} Days` : (row.duration || '90 Days')}
                               </span>
                             </div>
@@ -411,10 +419,10 @@ export default function AcademicManagerCoursesPage() {
                         </td>
                         <td className="py-3.5 px-4">
                           <div className="space-y-0.5">
-                            <p className="text-xs font-bold text-slate-800 line-clamp-1">
+                            <p className="text-xs font-extrabold text-[#0D1B3E] line-clamp-1">
                               {retail ? 'Retail (Individual)' : (row.collegeName || 'Universal / All Campuses')}
                             </p>
-                            <p className="text-[11px] text-slate-500 font-medium line-clamp-1">
+                            <p className="text-[11px] text-[#0D1B3E]/70 font-semibold line-clamp-1">
                               Faculty: {row.facultyName || 'Unassigned'}
                             </p>
                           </div>
@@ -422,18 +430,20 @@ export default function AcademicManagerCoursesPage() {
                         <td className="py-3.5 px-4">
                           <div className="flex items-center gap-1.5 flex-wrap">
                             {scheduleFormat ? (
-                              <span className="text-[10px] font-bold text-sky-700 bg-sky-50 px-2 py-0.5 rounded-md border border-sky-200">
+                              <span className="text-[10px] font-extrabold text-[#0D1B3E] bg-[#E0F2FE] px-2 py-0.5 rounded-md border border-[#0D1B3E]/40">
                                 {scheduleFormat}
                               </span>
                             ) : (
-                              <span className="text-[11px] text-slate-500">{row.program || 'Standard Track'}</span>
+                              <span className="text-[11px] font-semibold text-[#0D1B3E]/75">
+                                {row.program || 'Standard Track'}
+                              </span>
                             )}
                             {retailAccess && (
                               <span
-                                className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${
+                                className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md border border-[#0D1B3E]/40 ${
                                   retailAccess === '1st Course Free'
-                                    ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
-                                    : 'text-amber-700 bg-amber-50 border-amber-200'
+                                    ? 'text-[#0D1B3E] bg-[#D1FAE5]'
+                                    : 'text-[#0D1B3E] bg-[#FEF3C7]'
                                 }`}
                               >
                                 {retailAccess}
@@ -442,47 +452,49 @@ export default function AcademicManagerCoursesPage() {
                           </div>
                         </td>
                         <td className="py-3.5 px-4">
-                          <div className="space-y-0.5">
-                            <span
-                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                                row.status === 'PUBLISHED'
-                                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                  : row.status === 'ARCHIVED' || (row.status as string) === 'REJECTED'
-                                    ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                                    : 'bg-amber-50 text-amber-800 border border-amber-200'
-                              }`}
-                            >
-                              {row.status === 'PUBLISHED' ? (
-                                <>
-                                  <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                                  <span>Active</span>
-                                </>
-                              ) : row.status === 'ARCHIVED' || (row.status as string) === 'REJECTED' ? (
-                                <span>Rejected</span>
-                              ) : (
-                                <span>Draft</span>
-                              )}
-                            </span>
-                          </div>
+                          <span
+                            className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border border-[#0D1B3E] ${
+                              row.status === 'PUBLISHED'
+                                ? 'bg-[#D1FAE5] text-[#0D1B3E]'
+                                : row.status === 'ARCHIVED' || (row.status as string) === 'REJECTED'
+                                  ? 'bg-[#FCE7F3] text-[#0D1B3E]'
+                                  : 'bg-[#FEF3C7] text-[#0D1B3E]'
+                            }`}
+                          >
+                            {row.status === 'PUBLISHED' ? (
+                              <>
+                                <CheckCircle2 className="w-3 h-3 text-[#0D1B3E]" />
+                                <span>Active</span>
+                              </>
+                            ) : row.status === 'ARCHIVED' || (row.status as string) === 'REJECTED' ? (
+                              <span>Rejected</span>
+                            ) : (
+                              <span>Draft</span>
+                            )}
+                          </span>
                         </td>
                         <td className="py-3.5 px-4 text-right">
-                          <div className="flex items-center justify-end gap-1.5">
+                          <div className="inline-flex items-center justify-end gap-1.5">
                             <button
+                              type="button"
                               onClick={() => setViewCourseDetail(row)}
-                              className="p-2 text-blue-600 hover:text-white bg-blue-50 hover:bg-blue-600 border border-blue-200 hover:border-blue-600 rounded-lg transition-all cursor-pointer"
+                              className="min-h-[36px] px-2.5 py-1.5 text-[#0D1B3E] bg-[#E0F2FE] hover:bg-[#BAE6FD] border-2 border-[#0D1B3E] rounded-xl shadow-[2px_2px_0px_#0D1B3E] text-xs font-extrabold inline-flex items-center gap-1 transition-all cursor-pointer"
                               title="View Full Curriculum Specifications"
                             >
                               <Eye className="w-3.5 h-3.5" />
+                              <span>View</span>
                             </button>
                             <button
+                              type="button"
                               onClick={() => {
                                 setEditCourse(row);
                                 setIsCreateOpen(true);
                               }}
-                              className="p-2 text-slate-700 hover:text-blue-600 bg-slate-50 hover:bg-blue-50 border border-slate-200 hover:border-blue-200 rounded-lg transition-colors cursor-pointer"
+                              className="min-h-[36px] px-2.5 py-1.5 text-[#0D1B3E] bg-[#FEF3C7] hover:bg-[#FDE68A] border-2 border-[#0D1B3E] rounded-xl shadow-[2px_2px_0px_#0D1B3E] text-xs font-extrabold inline-flex items-center gap-1 transition-all cursor-pointer"
                               title="Edit Course"
                             >
                               <Edit2 className="w-3.5 h-3.5" />
+                              <span>Edit</span>
                             </button>
                           </div>
                         </td>
@@ -492,78 +504,87 @@ export default function AcademicManagerCoursesPage() {
                 </tbody>
               </table>
             </div>
-          </div>
+          </section>
 
-          {/* Mobile Edge-to-Edge Cards */}
-          <div className="md:hidden -mx-4 sm:mx-0 divide-y divide-slate-200 border-y sm:border border-slate-200 bg-white rounded-none sm:rounded-2xl overflow-hidden">
+          {/* Mobile Cards */}
+          <div className="md:hidden grid grid-cols-1 gap-3">
             {displayCourses.map((row) => {
               const meta = retailMetaByCourse[row.id];
               const retail = isCourseRetail(row);
               const scheduleFormat = meta?.scheduleFormat || (retail ? 'Weekday' : undefined);
               const retailAccess = meta?.retailAccess || (retail ? 'Paid' : undefined);
               return (
-                <div key={row.id} className="p-4 space-y-3">
+                <article
+                  key={row.id}
+                  className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-3.5 shadow-[3px_3px_0px_#0D1B3E] space-y-3"
+                >
                   <div className="flex items-start justify-between gap-2">
-                    <div className="space-y-1 min-w-0">
-                      <p className="font-bold text-[#0B2447] text-sm leading-snug">{row.name}</p>
+                    <div className="space-y-1.5 min-w-0">
+                      <p className="font-black text-[#0D1B3E] text-sm leading-snug">{row.name}</p>
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="font-mono text-[10px] font-bold text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200">
+                        <span className="font-mono text-[10px] font-extrabold text-[#0D1B3E] bg-[#E0F2FE] px-2 py-0.5 rounded-md border border-[#0D1B3E]/40">
                           {row.code}
                         </span>
-                        <span className="text-[10px] font-semibold text-purple-700 bg-purple-50 px-1.5 py-0.5 rounded border border-purple-200">
+                        <span className="text-[10px] font-extrabold text-[#0D1B3E] bg-[#EDE9FE] px-2 py-0.5 rounded-md border border-[#0D1B3E]/40">
                           {row.durationDays ? `${row.durationDays} Days` : (row.duration || '90 Days')}
                         </span>
                       </div>
                     </div>
                     <span
-                      className={`shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                      className={`shrink-0 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border border-[#0D1B3E] ${
                         row.status === 'PUBLISHED'
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          ? 'bg-[#D1FAE5] text-[#0D1B3E]'
                           : row.status === 'ARCHIVED' || (row.status as string) === 'REJECTED'
-                            ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                            : 'bg-amber-50 text-amber-800 border border-amber-200'
+                            ? 'bg-[#FCE7F3] text-[#0D1B3E]'
+                            : 'bg-[#FEF3C7] text-[#0D1B3E]'
                       }`}
                     >
-                      {row.status === 'PUBLISHED' ? 'Active' : row.status === 'ARCHIVED' || (row.status as string) === 'REJECTED' ? 'Rejected' : 'Draft'}
+                      {row.status === 'PUBLISHED'
+                        ? 'Active'
+                        : row.status === 'ARCHIVED' || (row.status as string) === 'REJECTED'
+                          ? 'Rejected'
+                          : 'Draft'}
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2 text-xs text-slate-600 bg-slate-50/80 rounded-xl p-2.5 border border-slate-100">
+                  <div className="grid grid-cols-2 gap-2 text-xs font-semibold text-[#0D1B3E]/85 bg-[#FEF9E7] rounded-xl p-2.5 border border-[#0D1B3E]/20">
                     <div className="flex items-center gap-1.5 min-w-0">
-                      <Building2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                      <span className="truncate font-medium">
+                      <Building2 className="w-3.5 h-3.5 text-[#0D1B3E]/65 shrink-0" />
+                      <span className="truncate">
                         {retail ? 'Retail (Individual)' : (row.collegeName || 'All Campuses')}
                       </span>
                     </div>
                     <div className="flex items-center gap-1.5 min-w-0">
-                      <CalendarClock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                      <span className="truncate font-medium">
+                      <CalendarClock className="w-3.5 h-3.5 text-[#0D1B3E]/65 shrink-0" />
+                      <span className="truncate">
                         {scheduleFormat || row.program || 'Standard'}
                         {retailAccess ? ` · ${retailAccess}` : ''}
                       </span>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 pt-1">
+                  <div className="grid grid-cols-2 gap-2">
                     <button
+                      type="button"
                       onClick={() => setViewCourseDetail(row)}
-                      className="flex-1 min-h-[44px] px-3 py-2 text-xs font-bold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-xl flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                      className="min-h-[38px] px-3 py-1.5 text-xs font-extrabold text-[#0D1B3E] bg-[#E0F2FE] hover:bg-[#BAE6FD] border-2 border-[#0D1B3E] rounded-xl shadow-[2px_2px_0px_#0D1B3E] flex items-center justify-center gap-1.5 transition-all cursor-pointer"
                     >
-                      <Eye className="w-4 h-4" />
+                      <Eye className="w-3.5 h-3.5" />
                       <span>View Details</span>
                     </button>
                     <button
+                      type="button"
                       onClick={() => {
                         setEditCourse(row);
                         setIsCreateOpen(true);
                       }}
-                      className="flex-1 min-h-[44px] px-3 py-2 text-xs font-bold text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                      className="min-h-[38px] px-3 py-1.5 text-xs font-extrabold text-[#0D1B3E] bg-[#FEF3C7] hover:bg-[#FDE68A] border-2 border-[#0D1B3E] rounded-xl shadow-[2px_2px_0px_#0D1B3E] flex items-center justify-center gap-1.5 transition-all cursor-pointer"
                     >
-                      <Edit2 className="w-4 h-4" />
+                      <Edit2 className="w-3.5 h-3.5" />
                       <span>Edit Course</span>
                     </button>
                   </div>
-                </div>
+                </article>
               );
             })}
           </div>

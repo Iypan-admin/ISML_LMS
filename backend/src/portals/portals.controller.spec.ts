@@ -1774,4 +1774,144 @@ describe('PortalsDataController - Batch A.1 RBAC & Tenant Isolation', () => {
       if (prevWh !== undefined) process.env.RAZORPAY_WEBHOOK_SECRET = prevWh; else delete process.env.RAZORPAY_WEBHOOK_SECRET;
     });
   });
+
+  describe('Course Total Sessions -> Exact N LiveClasses Enforcement', () => {
+    it('createCourse stores totalSessions/sessionsCount/totalHours in Postgres and getCourses returns them', async () => {
+      let savedCourseData: any = null;
+      mockPrisma.languages = { findFirst: vi.fn().mockResolvedValue({ id: 'lang-fr', name: 'French' }) };
+      mockPrisma.courses = {
+        create: vi.fn().mockImplementation(async ({ data }: any) => {
+          savedCourseData = { id: 'crs-db-36', ...data, createdAt: new Date(), language: { name: 'French' } };
+          return savedCourseData;
+        }),
+        findMany: vi.fn().mockImplementation(async () => (savedCourseData ? [savedCourseData] : [])),
+        count: vi.fn().mockImplementation(async () => (savedCourseData ? 1 : 0)),
+      };
+
+      const createRes: any = await controller.createCourse(
+        { user: { role: 'ACADEMIC_MANAGER', sub: 'am-1' } },
+        {
+          name: 'French B1 Intensive',
+          code: 'FR-B1-36',
+          collegeId: 'inst-amer',
+          totalSessions: 36,
+          startDate: '2026-05-01',
+          endDate: '2026-07-31',
+          courseFee: 18000,
+        },
+      );
+
+      expect(createRes.status).toBe('success');
+      expect(createRes.data.id).toBe('crs-db-36');
+      expect(createRes.data.totalSessions).toBe(36);
+      expect(createRes.data.sessionsCount).toBe(36);
+      expect(createRes.data.totalHours).toBe(36);
+
+      const meta = JSON.parse(savedCourseData.description);
+      expect(meta.totalSessions).toBe(36);
+      expect(meta.sessionsCount).toBe(36);
+
+      const getRes: any = await controller.getCourses({ user: { role: 'ACADEMIC_MANAGER' } });
+      expect(getRes.data).toHaveLength(1);
+      expect(getRes.data[0].totalSessions).toBe(36);
+      expect(getRes.data[0].sessionsCount).toBe(36);
+      expect(getRes.data[0].totalHours).toBe(36);
+    });
+
+    it('createBatch with selectedClassDates creates LiveClasses for exact dates labeled Session 1..N up to totalSessions', async () => {
+      mockPrisma.courses = {
+        findUnique: vi.fn().mockResolvedValue({
+          id: 'crs-3',
+          tenantId: 'inst-amer',
+          name: 'German A1',
+          totalHours: 100,
+          description: JSON.stringify({ totalSessions: 3, durationDays: 60 }),
+        }),
+      };
+      mockPrisma.courseDurationPatterns = { findFirst: vi.fn().mockResolvedValue({ id: 'pat-1' }) };
+      mockPrisma.users.findUnique = vi.fn().mockResolvedValue({ id: 'tut-1', userType: 'TUTOR', tenantId: 'inst-amer' });
+      mockPrisma.batches = { create: vi.fn().mockResolvedValue({ id: 'bat-exp', name: 'German Morning', tenantId: 'inst-amer' }) };
+      mockPrisma.batchTutors = { create: vi.fn().mockResolvedValue({ id: 'bt-1' }) };
+      mockPrisma.liveClasses = { createMany: vi.fn().mockResolvedValue({ count: 3 }) };
+
+      const res: any = await controller.createBatch(
+        { user: { role: 'ACADEMIC_MANAGER', sub: 'am-1' } },
+        {
+          name: 'German Morning',
+          tenantId: 'inst-amer',
+          courseId: 'crs-3',
+          leadFacultyId: 'tut-1',
+          batchTiming: '10:00 AM - 11:30 AM',
+          selectedClassDates: ['2026-05-08', '2026-05-04', '2026-05-06', '2026-05-11', '2026-05-04'],
+        },
+      );
+
+      expect(res.status).toBe('success');
+      expect(res.data.liveClassesCount).toBe(3);
+      expect(mockPrisma.liveClasses.createMany).toHaveBeenCalledTimes(1);
+      const createdSessions = mockPrisma.liveClasses.createMany.mock.calls[0][0].data;
+      expect(createdSessions).toHaveLength(3);
+      expect(createdSessions.map((s: any) => s.title)).toEqual([
+        'German Morning — Session 1',
+        'German Morning — Session 2',
+        'German Morning — Session 3',
+      ]);
+      const ymds = createdSessions.map((s: any) => {
+        const dt = new Date(s.scheduledStartTime);
+        return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+      });
+      expect(ymds).toEqual(['2026-05-04', '2026-05-06', '2026-05-08']);
+    });
+
+    it('createBatch without selectedClassDates generates exact targetSessions across scheduleDays from startDate skipping holidays', async () => {
+      mockPrisma.courses = {
+        findUnique: vi.fn().mockResolvedValue({
+          id: 'crs-5',
+          tenantId: 'inst-amer',
+          name: 'French A1',
+          totalHours: 100,
+          description: JSON.stringify({ totalSessions: 5, durationDays: 14 }),
+        }),
+      };
+      mockPrisma.courseDurationPatterns = { findFirst: vi.fn().mockResolvedValue({ id: 'pat-1' }) };
+      mockPrisma.holidays = {
+        findMany: vi.fn().mockResolvedValue([{ holidayDate: new Date('2026-05-06T00:00:00.000Z') }]),
+      };
+      mockPrisma.batches = { create: vi.fn().mockResolvedValue({ id: 'bat-auto', name: 'French Evening', tenantId: 'inst-amer' }) };
+      mockPrisma.liveClasses = { createMany: vi.fn().mockResolvedValue({ count: 5 }) };
+
+      // 2026-05-04 is Monday. Mon/Wed/Fri skipping 2026-05-06 (DB holiday) and 2026-05-11 (payload holiday):
+      // Expected 5 dates: 2026-05-04 (Mon), 2026-05-08 (Fri), 2026-05-13 (Wed), 2026-05-15 (Fri), 2026-05-18 (Mon)
+      const res: any = await controller.createBatch(
+        { user: { role: 'ACADEMIC_MANAGER', sub: 'am-1' } },
+        {
+          name: 'French Evening',
+          tenantId: 'inst-amer',
+          courseId: 'crs-5',
+          startDate: '2026-05-04',
+          scheduleDays: ['MON', 'WED', 'FRI'],
+          holidays: ['2026-05-11'],
+          batchTiming: '06:00 PM - 07:30 PM',
+        },
+      );
+
+      expect(res.status).toBe('success');
+      expect(res.data.targetSessions).toBe(5);
+      expect(res.data.liveClassesCount).toBe(5);
+      const createdSessions = mockPrisma.liveClasses.createMany.mock.calls[0][0].data;
+      expect(createdSessions).toHaveLength(5);
+      expect(createdSessions.map((s: any) => s.title)).toEqual([
+        'French Evening — Session 1',
+        'French Evening — Session 2',
+        'French Evening — Session 3',
+        'French Evening — Session 4',
+        'French Evening — Session 5',
+      ]);
+      const ymds = createdSessions.map((s: any) => {
+        const dt = new Date(s.scheduledStartTime);
+        return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+      });
+      expect(ymds).toEqual(['2026-05-04', '2026-05-08', '2026-05-13', '2026-05-15', '2026-05-18']);
+    });
+  });
 });

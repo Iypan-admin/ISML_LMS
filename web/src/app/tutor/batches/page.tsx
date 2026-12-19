@@ -209,12 +209,12 @@ export default function TutorBatchesPage() {
                 String(matchedAlloc?.tutorRole || '').toUpperCase() === 'MODERATOR' || b.isModerator
                   ? 'Moderator'
                   : matchedAlloc?.tutorRole === 'LEAD_TRAINER'
-                  ? 'Lead Native Trainer'
+                  ? 'Main'
                   : matchedAlloc?.tutorRole === 'SUBSTITUTE_TUTOR'
                   ? 'Substitute Standby'
                   : matchedAlloc?.tutorRole === 'DOUBT_SOLVING_TUTOR'
                   ? 'Doubt Clearing Faculty'
-                  : 'Main Tutor';
+                  : 'Main';
 
               const schedule = b.batchTiming || matchedAlloc?.scheduleSlots?.[0] || '07:30 PM – 11:00 PM';
 
@@ -263,7 +263,7 @@ export default function TutorBatchesPage() {
                 schedule,
                 dutyRole,
                 dutyBadgeColor: 'bg-blue-50 text-[#0052CC] border-blue-200',
-                studentsCount: batchStudents.length > 0 ? batchStudents.length : (b.studentsCount || 0),
+                studentsCount: Number(b.enrolledCount ?? b._count?.enrollments ?? batchStudents.length ?? 0),
                 students: batchStudents,
               };
             });
@@ -347,38 +347,38 @@ export default function TutorBatchesPage() {
   }, [currentBatches, searchQuery]);
 
   return (
-    <div className="-m-4 sm:-m-6 min-h-[calc(100dvh-4rem)] bg-[#F7F6FB] text-slate-900 px-3 py-4 pb-24 sm:px-6 sm:py-6 lg:p-8 font-sans relative overflow-x-hidden">
+    <div className="-m-4 sm:-m-6 min-h-[calc(100dvh-4rem)] bg-[#FFFBEB] text-[#0D1B3E] px-3 py-4 pb-24 sm:px-6 sm:py-6 lg:p-8 font-sans relative overflow-x-hidden">
       <div className="max-w-7xl mx-auto space-y-5">
 
       {/* ─── Page Header Title ─── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="bg-[#FFFDF5] p-4 sm:p-5 rounded-2xl border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-            My Assigned Cohorts & Student Directory
+          <h1 className="text-lg sm:text-2xl font-black text-[#0D1B3E] tracking-tight">
+            My Assigned Cohorts &amp; Student Directory
           </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-[#0D1B3E]/70 mt-0.5 font-medium">
             Select your language course and explore allocated cohorts, student rosters, and performance dossiers.
           </p>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <span className="px-3 py-1.5 bg-blue-50 text-[#0052CC] border border-blue-200 rounded-xl text-xs font-bold">
+          <span className="px-3 py-1.5 bg-[#FFFBEB] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] rounded-xl text-xs font-extrabold">
             {coursesPortfolio.reduce((acc, c) => acc + c.batches.length, 0)} Active Teaching Cohorts
           </span>
         </div>
       </div>
 
-      {/* ─── STEP 1: SELECT COURSE (Mild Pastel Cards) ─── */}
+      {/* ─── STEP 1: SELECT COURSE ─── */}
       {coursesPortfolio.length === 0 ? (
-        <div className="p-8 bg-white rounded-2xl border border-slate-200 text-center space-y-3 shadow-2xs">
-          <div className="w-12 h-12 rounded-full bg-blue-50 text-[#0052CC] mx-auto flex items-center justify-center font-bold">
+        <div className="p-6 sm:p-8 bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] text-center space-y-3 shadow-[3px_3px_0px_#0D1B3E]">
+          <div className="w-12 h-12 rounded-full bg-[#F59E0B] text-[#0D1B3E] border-2 border-[#0D1B3E] mx-auto flex items-center justify-center font-bold">
             <BookOpen className="w-6 h-6" />
           </div>
           <div>
-            <h3 className="text-base font-extrabold text-slate-800">
+            <h3 className="text-base font-black text-[#0D1B3E]">
               {isLoading ? 'Loading Assigned Teaching Cohorts...' : 'No Course Allocations Assigned Yet'}
             </h3>
-            <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
+            <p className="text-xs text-[#0D1B3E]/70 mt-1 max-w-md mx-auto font-medium">
               {isLoading
                 ? 'Fetching your official assigned courses and cohorts from the Academic Manager...'
                 : 'You have not been assigned to any course or cohort batch yet. Please contact the Academic Manager to allocate your teaching workload.'}
@@ -387,7 +387,7 @@ export default function TutorBatchesPage() {
           {!isLoading && (
             <Link
               href="/tutor/dashboard"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-[#0052CC] hover:bg-blue-700 text-white text-xs font-bold rounded-xl transition-all shadow-xs"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs sm:px-4 sm:py-2 bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] font-bold rounded-xl transition-all shadow-[2px_2px_0px_#0D1B3E]"
             >
               <span>Back to Dashboard</span>
             </Link>
@@ -395,21 +395,21 @@ export default function TutorBatchesPage() {
         </div>
       ) : (
         <div className="space-y-2.5">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <span className="w-6 h-6 rounded-full bg-[#0052CC] text-white text-xs font-black flex items-center justify-center">
+              <span className="w-6 h-6 rounded-full bg-[#F59E0B] text-[#0D1B3E] border-2 border-[#0D1B3E] text-xs font-black flex items-center justify-center">
                 1
               </span>
-              <h2 className="text-sm font-black text-slate-900 uppercase tracking-wider">
+              <h2 className="text-sm font-black text-[#0D1B3E] uppercase tracking-wider">
                 Select Language Course
               </h2>
             </div>
-            <span className="text-xs text-slate-500 font-semibold">
+            <span className="text-xs text-[#0D1B3E]/70 font-semibold">
               Click course card to reveal assigned batches
             </span>
           </div>
 
-          {/* Dynamic Mild Pastel Course Cards */}
+          {/* Dynamic Course Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
             {coursesPortfolio.map((crs) => {
               const isSelected = selectedCourseId === crs.id;
@@ -419,44 +419,44 @@ export default function TutorBatchesPage() {
                 <button
                   key={crs.id}
                   onClick={() => setSelectedCourseId(crs.id)}
-                  className={`p-4 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between space-y-3 relative overflow-hidden ${
+                  className={`p-4 rounded-2xl border-2 border-[#0D1B3E] text-left transition-all cursor-pointer flex flex-col justify-between space-y-3 relative overflow-hidden shadow-[3px_3px_0px_#0D1B3E] ${
                     isSelected
-                      ? `${crs.pastelBg} border-[#0052CC] ring-2 ring-blue-500/20 shadow-md`
-                      : 'bg-white hover:bg-slate-50/80 border-slate-200/90 shadow-2xs'
+                      ? 'bg-[#FEF3C7]'
+                      : 'bg-[#FFFDF5] hover:bg-[#FFFBEB]'
                   }`}
                 >
                   {/* Active selection ribbon */}
                   {isSelected && (
                     <div className="absolute top-0 right-0 w-8 h-8 flex items-center justify-center">
-                      <span className="w-2.5 h-2.5 rounded-full bg-[#0052CC]"></span>
+                      <span className="w-2.5 h-2.5 rounded-full bg-[#0D1B3E]"></span>
                     </div>
                   )}
 
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider ${crs.iconBg}`}>
+                      <span className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-[#F59E0B] text-[#0D1B3E] border border-[#0D1B3E]">
                         {crs.code}
                       </span>
-                      <span className="text-[10px] font-extrabold text-slate-500">
+                      <span className="text-[10px] font-extrabold text-[#0D1B3E]/70">
                         {crs.levelBadge}
                       </span>
                     </div>
 
                     <div>
-                      <h3 className={`text-xs font-black leading-snug ${isSelected ? 'text-slate-900' : 'text-slate-800'}`}>
+                      <h3 className="text-xs font-black leading-snug text-[#0D1B3E]">
                         {crs.name}
                       </h3>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
+                      <p className="text-[11px] text-[#0D1B3E]/70 font-medium mt-0.5">
                         {crs.cefrTrack}
                       </p>
                     </div>
                   </div>
 
-                  <div className="pt-2 border-t border-slate-200/60 flex items-center justify-between text-[11px] font-bold">
-                    <span className="text-slate-600">
+                  <div className="pt-2 border-t-2 border-[#0D1B3E]/15 flex items-center justify-between text-[11px] font-bold">
+                    <span className="text-[#0D1B3E]/80">
                       {crs.batches.length} {crs.batches.length === 1 ? 'Cohort' : 'Cohorts'}
                     </span>
-                    <span className={crs.accentColor}>
+                    <span className="text-[#0D1B3E] font-black">
                       {totalCourseStudents} Learners
                     </span>
                   </div>
@@ -470,25 +470,25 @@ export default function TutorBatchesPage() {
       {/* ─── STEP 2: ASSIGNED BATCHES UNDER SELECTED COURSE ─── */}
       {coursesPortfolio.length > 0 && (
       <div className="space-y-3">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200/90 shadow-2xs">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-[#FFFDF5] p-3.5 sm:p-4 rounded-2xl border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E]">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="w-6 h-6 rounded-full bg-[#0052CC] text-white text-xs font-black flex items-center justify-center shrink-0">
+            <span className="w-6 h-6 rounded-full bg-[#F59E0B] text-[#0D1B3E] border-2 border-[#0D1B3E] text-xs font-black flex items-center justify-center shrink-0">
               2
             </span>
-            <h2 className="text-xs sm:text-sm font-black text-slate-900 uppercase tracking-wider">
-              Assigned Batches for <span className="text-[#0052CC]">{activeCourse.code}: {activeCourse.name}</span>
+            <h2 className="text-xs sm:text-sm font-black text-[#0D1B3E] uppercase tracking-wider">
+              Assigned Batches for <span className="underline decoration-[#F59E0B] decoration-2">{activeCourse.code}: {activeCourse.name}</span>
             </h2>
           </div>
 
           {/* Search within course batches */}
           <div className="relative w-full sm:w-64">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-3.5 h-3.5 text-[#0D1B3E]/60 absolute left-2.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               placeholder="Search batch or section..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#0052CC] text-slate-800"
+              className="w-full pl-8 pr-3 py-1.5 text-xs bg-[#FFFBEB] border-2 border-[#0D1B3E] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#F59E0B] text-[#0D1B3E] font-semibold placeholder:text-[#0D1B3E]/50"
             />
           </div>
         </div>
@@ -501,17 +501,17 @@ export default function TutorBatchesPage() {
               .map((b: any) => ({ ...b, courseName: c.name, courseCode: c.code }))
           );
           return (
-            <div className="bg-white rounded-2xl border border-violet-200/80 shadow-xs p-4 space-y-2.5">
+            <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] p-4 space-y-2.5">
               <div className="flex items-center justify-between">
-                <h3 className="text-xs font-extrabold uppercase tracking-wider text-violet-800">
+                <h3 className="text-xs font-black uppercase tracking-wider text-[#0D1B3E]">
                   Moderators List
                 </h3>
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-violet-50 text-violet-700 border border-violet-200">
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-[#FEF3C7] text-[#0D1B3E] border-2 border-[#0D1B3E]">
                   {moderatorBatches.length} Assigned
                 </span>
               </div>
               {moderatorBatches.length === 0 ? (
-                <p className="text-xs text-slate-500 font-medium">
+                <p className="text-xs text-[#0D1B3E]/65 font-semibold">
                   You are not assigned anything
                 </p>
               ) : (
@@ -519,10 +519,10 @@ export default function TutorBatchesPage() {
                   {moderatorBatches.map((mb: any) => (
                     <div
                       key={mb.id}
-                      className="px-3.5 py-2.5 rounded-xl bg-violet-50/60 border border-violet-200/70 text-xs"
+                      className="px-3.5 py-2.5 rounded-xl bg-[#FFFBEB] border-2 border-[#0D1B3E] text-xs shadow-[2px_2px_0px_#0D1B3E]"
                     >
-                      <div className="font-bold text-slate-900">{mb.courseName}</div>
-                      <div className="text-[11px] text-violet-700 font-semibold mt-0.5">
+                      <div className="font-extrabold text-[#0D1B3E]">{mb.courseName}</div>
+                      <div className="text-[11px] text-[#0D1B3E]/75 font-semibold mt-0.5">
                         {mb.batchName} • {mb.schedule}
                       </div>
                     </div>
@@ -538,10 +538,10 @@ export default function TutorBatchesPage() {
           const isModeratorInCourse = filteredBatches.some((b) => b.dutyRole === 'Moderator');
           return (
             <div
-              className={`px-4 py-3 rounded-xl border text-xs font-semibold flex items-center gap-2 ${
+              className={`px-4 py-3 rounded-xl border-2 border-[#0D1B3E] text-xs font-bold flex items-center gap-2 shadow-[2px_2px_0px_#0D1B3E] ${
                 isModeratorInCourse
-                  ? 'bg-violet-50 border-violet-200 text-violet-800'
-                  : 'bg-slate-50 border-slate-200 text-slate-600'
+                  ? 'bg-[#FEF3C7] text-[#0D1B3E]'
+                  : 'bg-[#FFFDF5] text-[#0D1B3E]/80'
               }`}
             >
               <span>
@@ -554,11 +554,11 @@ export default function TutorBatchesPage() {
         })()}
 
         {/* Batches Table under this Course */}
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden w-full">
+        <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] overflow-hidden w-full">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-gradient-to-r from-indigo-50 via-sky-50 to-violet-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                <tr className="bg-[#FFFBEB] border-b-2 border-[#0D1B3E] text-[11px] font-black uppercase tracking-wider text-[#0D1B3E]">
                   <th className="px-4 py-3.5">Batch &amp; Course</th>
                   <th className="px-4 py-3.5">Schedule</th>
                   <th className="px-4 py-3.5">Your Role</th>
@@ -567,24 +567,24 @@ export default function TutorBatchesPage() {
                   <th className="px-4 py-3.5 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-xs">
+              <tbody className="divide-y-2 divide-[#0D1B3E]/10 text-xs">
                 {filteredBatches.map((b) => {
                   const isCurrentlyInspecting = activeBatchDrawer?.batchId === b.batchId;
                   const isMod = b.dutyRole === 'Moderator';
                   return (
-                    <tr key={b.id} className={`transition-colors ${isCurrentlyInspecting ? 'bg-indigo-50/50' : 'hover:bg-slate-50/80'}`}>
+                    <tr key={b.id} className={`transition-colors ${isCurrentlyInspecting ? 'bg-[#FEF3C7]/60' : 'hover:bg-[#FFFBEB]'}`}>
                       <td className="px-4 py-3.5">
-                        <div className="font-bold text-slate-900">{b.batchName}</div>
-                        <div className="text-[11px] text-slate-500 mt-0.5">{activeCourse.name} • <span className="font-mono">{b.sectionCode}</span></div>
+                        <div className="font-extrabold text-[#0D1B3E]">{b.batchName}</div>
+                        <div className="text-[11px] text-[#0D1B3E]/65 font-medium mt-0.5">{activeCourse.name}</div>
                       </td>
-                      <td className="px-4 py-3.5 text-slate-600">{b.schedule}</td>
-                      <td className="px-4 py-3.5"><span className={`px-2.5 py-1 rounded-full text-[11px] font-bold border ${b.dutyBadgeColor}`}>{b.dutyRole}</span></td>
-                      <td className="px-4 py-3.5"><span className={`px-2.5 py-1 rounded-full text-[11px] font-bold border ${isMod ? 'bg-violet-50 text-violet-700 border-violet-200' : 'bg-slate-50 text-slate-500 border-slate-200'}`}>{isMod ? 'Moderator' : 'Not Moderator'}</span></td>
-                      <td className="px-4 py-3.5 font-semibold text-slate-700">{b.studentsCount}</td>
+                      <td className="px-4 py-3.5 text-[#0D1B3E]/80 font-medium">{b.schedule}</td>
+                      <td className="px-4 py-3.5"><span className="px-2.5 py-1 rounded-full text-[11px] font-extrabold border-2 border-[#0D1B3E] bg-[#FFFBEB] text-[#0D1B3E]">{b.dutyRole}</span></td>
+                      <td className="px-4 py-3.5"><span className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold border-2 border-[#0D1B3E] ${isMod ? 'bg-[#FEF3C7] text-[#0D1B3E]' : 'bg-[#FFFDF5] text-[#0D1B3E]/60'}`}>{isMod ? 'Moderator' : 'Not Moderator'}</span></td>
+                      <td className="px-4 py-3.5 font-black text-[#0D1B3E]">{b.studentsCount}</td>
                       <td className="px-4 py-3.5 text-right">
                         <div className="inline-flex flex-wrap items-center justify-end gap-2">
-                          <button onClick={() => setActiveBatchDrawer({ batchId: b.batchId, batchName: b.batchName, courseName: activeCourse.name, roleName: b.dutyRole, students: b.students })} className="px-3 py-1.5 bg-[#0052CC] hover:bg-blue-700 text-white rounded-lg text-xs font-bold transition-colors">View Students</button>
-                          <Link href="/tutor/attendance" className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg text-xs font-bold transition-colors">Attendance</Link>
+                          <button onClick={() => setActiveBatchDrawer({ batchId: b.batchId, batchName: b.batchName, courseName: activeCourse.name, roleName: b.dutyRole, students: b.students })} className="px-3 py-1.5 text-xs sm:px-4 sm:py-2 bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] rounded-xl font-bold shadow-[2px_2px_0px_#0D1B3E] transition-colors cursor-pointer">View Students</button>
+                          <Link href="/tutor/attendance" className="px-3 py-1.5 text-xs sm:px-4 sm:py-2 bg-[#FFFDF5] hover:bg-[#FEF3C7] text-[#0D1B3E] border-2 border-[#0D1B3E] rounded-xl font-bold shadow-[2px_2px_0px_#0D1B3E] transition-colors">Attendance</Link>
                         </div>
                       </td>
                     </tr>
@@ -597,23 +597,23 @@ export default function TutorBatchesPage() {
       </div>
       )}
 
-      {/* ─── 4. PROFESSIONAL RIGHT-SIDE SLIDE-OVER DRAWER (NO POP-UPS!) ─── */}
+      {/* ─── 4. PROFESSIONAL RIGHT-SIDE SLIDE-OVER DRAWER ─── */}
       {activeBatchDrawer && (
-        <div className="fixed inset-0 z-50 bg-slate-950/40 backdrop-blur-xs flex items-center justify-end p-0 font-sans animate-in fade-in duration-200">
-          <div className="bg-white w-full max-w-2xl h-full shadow-2xl border-l border-slate-200 flex flex-col justify-between overflow-hidden animate-in slide-in-from-right duration-200">
+        <div className="fixed inset-0 z-50 bg-[#0D1B3E]/40 backdrop-blur-xs flex items-center justify-end p-0 font-sans animate-in fade-in duration-200">
+          <div className="bg-[#FFFDF5] w-full max-w-2xl h-full shadow-2xl border-l-2 border-[#0D1B3E] flex flex-col justify-between overflow-hidden animate-in slide-in-from-right duration-200">
             {/* Drawer Top Navigation & Header */}
-            <div className="p-5 bg-gradient-to-r from-[#0B2447] via-[#092B5A] to-[#1E3A8A] text-white flex items-center justify-between gap-3 shrink-0">
+            <div className="p-4 sm:p-5 bg-[#FFFBEB] border-b-2 border-[#0D1B3E] text-[#0D1B3E] flex items-center justify-between gap-3 shrink-0">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <span className="px-2 py-0.5 rounded text-[10px] font-black bg-cyan-400 text-slate-950 uppercase tracking-wider">
+                  <span className="px-2 py-0.5 rounded-md text-[10px] font-black bg-[#F59E0B] text-[#0D1B3E] border border-[#0D1B3E] uppercase tracking-wider">
                     {activeBatchDrawer.roleName}
                   </span>
-                  <span className="text-xs text-slate-300">Cohort Roster Drawer</span>
+                  <span className="text-xs font-bold text-[#0D1B3E]/70">Cohort Roster Drawer</span>
                 </div>
-                <h2 className="text-base sm:text-lg font-black text-white mt-1 truncate">
+                <h2 className="text-base sm:text-lg font-black text-[#0D1B3E] mt-1 truncate">
                   {activeBatchDrawer.batchName}
                 </h2>
-                <p className="text-xs text-blue-200 truncate">{activeBatchDrawer.courseName}</p>
+                <p className="text-xs font-semibold text-[#0D1B3E]/75 truncate">{activeBatchDrawer.courseName}</p>
               </div>
 
               <button
@@ -621,7 +621,7 @@ export default function TutorBatchesPage() {
                   setActiveBatchDrawer(null);
                   setInspectStudent(null);
                 }}
-                className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer shrink-0"
+                className="p-2 rounded-xl bg-[#FFFDF5] hover:bg-[#FEF3C7] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] transition-colors cursor-pointer shrink-0"
                 title="Close Drawer"
               >
                 <X className="w-5 h-5" />
@@ -633,50 +633,50 @@ export default function TutorBatchesPage() {
               {inspectStudent ? (
                 /* Sub-view: Detailed Student Performance Inspection */
                 <div className="space-y-4 animate-in fade-in duration-150">
-                  <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+                  <div className="flex items-center justify-between pb-3 border-b-2 border-[#0D1B3E]/15">
                     <button
                       onClick={() => setInspectStudent(null)}
-                      className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
+                      className="px-3 py-1.5 bg-[#FFFDF5] hover:bg-[#FEF3C7] text-[#0D1B3E] border-2 border-[#0D1B3E] rounded-xl text-xs font-extrabold shadow-[2px_2px_0px_#0D1B3E] transition-all flex items-center gap-1.5 cursor-pointer"
                     >
                       <ChevronLeft className="w-4 h-4" />
                       <span>Back to Student Roster</span>
                     </button>
-                    <span className="text-xs font-extrabold text-[#0052CC]">
+                    <span className="px-2.5 py-1 rounded-lg bg-[#FEF3C7] border border-[#0D1B3E] text-[11px] font-black text-[#0D1B3E]">
                       Individual Student Dossier
                     </span>
                   </div>
 
                   {/* Student Header Card */}
-                  <div className="p-4 bg-gradient-to-r from-blue-50 to-indigo-50/50 rounded-2xl border border-blue-200/80 flex items-center gap-3.5">
-                    <div className="w-12 h-12 rounded-2xl bg-indigo-600 text-white font-black text-base flex items-center justify-center shrink-0 shadow-xs">
+                  <div className="p-4 bg-[#FEF3C7]/60 rounded-2xl border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] flex items-center gap-3.5">
+                    <div className="w-12 h-12 rounded-2xl bg-[#0D1B3E] text-[#F59E0B] border-2 border-[#0D1B3E] font-black text-base flex items-center justify-center shrink-0">
                       {(inspectStudent.name || 'S').charAt(0).toUpperCase()}
                     </div>
-                    <div>
-                      <h3 className="text-sm font-black text-slate-900">{inspectStudent.name}</h3>
-                      <p className="text-xs text-blue-700 font-mono font-bold">{inspectStudent.rollNo}</p>
-                      <p className="text-[11px] text-slate-500 mt-0.5">{inspectStudent.collegeName}</p>
+                    <div className="min-w-0">
+                      <h3 className="text-sm font-black text-[#0D1B3E] truncate">{inspectStudent.name}</h3>
+                      <p className="text-xs text-[#0D1B3E]/80 font-mono font-bold">{inspectStudent.rollNo}</p>
+                      <p className="text-[11px] text-[#0D1B3E]/65 font-semibold mt-0.5 truncate">{inspectStudent.collegeName}</p>
                     </div>
                   </div>
 
                   {/* Contact & Attendance */}
-                  <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2 text-xs">
-                    <div className="flex items-center justify-between">
-                      <span className="text-slate-500">Verified Email:</span>
-                      <span className="font-bold text-[#0052CC]">{inspectStudent.email}</span>
+                  <div className="p-3.5 bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] space-y-2 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[#0D1B3E]/70 font-bold">Verified Email:</span>
+                      <span className="font-extrabold text-[#0D1B3E] truncate">{inspectStudent.email}</span>
                     </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-slate-500">Mobile:</span>
-                      <span className="font-bold text-slate-800">{inspectStudent.mobile}</span>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[#0D1B3E]/70 font-bold">Mobile:</span>
+                      <span className="font-extrabold text-[#0D1B3E]">{inspectStudent.mobile}</span>
                     </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-slate-500">Current CEFR Level:</span>
-                      <span className="px-2 py-0.5 rounded text-[10px] font-black bg-blue-100 text-[#0052CC]">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[#0D1B3E]/70 font-bold">Current CEFR Level:</span>
+                      <span className="px-2 py-0.5 rounded-md border border-[#0D1B3E] text-[10px] font-black bg-[#E0F2FE] text-[#0D1B3E]">
                         {inspectStudent.cefrLevel}
                       </span>
                     </div>
-                    <div className="flex items-center justify-between pt-1 border-t border-slate-200/70">
-                      <span className="text-slate-500">Live Attendance:</span>
-                      <span className="font-black text-emerald-600 text-sm">
+                    <div className="flex items-center justify-between pt-2 border-t border-[#0D1B3E]/15">
+                      <span className="text-[#0D1B3E]/70 font-bold">Live Attendance:</span>
+                      <span className="px-2 py-0.5 rounded-md border border-[#0D1B3E] bg-[#D1FAE5] font-black text-[#0D1B3E] text-xs">
                         {inspectStudent.attendancePercentage}%
                       </span>
                     </div>
@@ -684,31 +684,31 @@ export default function TutorBatchesPage() {
 
                   {/* CEFR LSRW Competency Scores */}
                   <div className="space-y-2">
-                    <h4 className="text-xs font-black uppercase tracking-wider text-slate-700">
-                      DELF French LSRW Competency Matrix
+                    <h4 className="text-xs font-black uppercase tracking-wider text-[#0D1B3E]">
+                      LSRW Competency Matrix
                     </h4>
-                    <div className="grid grid-cols-2 gap-2 text-xs">
-                      <div className="p-3 bg-blue-50 rounded-xl border border-blue-200">
-                        <span className="text-[10px] font-bold text-blue-700">🎧 LISTENING</span>
-                        <div className="text-base font-black text-blue-900 mt-0.5">
+                    <div className="grid grid-cols-2 gap-2.5 text-xs">
+                      <div className="p-3 bg-[#E0F2FE] rounded-xl border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]">
+                        <span className="text-[10px] font-black text-[#0D1B3E]">🎧 LISTENING</span>
+                        <div className="text-base font-black text-[#0D1B3E] mt-0.5">
                           {inspectStudent.lsrwStatus.listening}/100
                         </div>
                       </div>
-                      <div className="p-3 bg-indigo-50 rounded-xl border border-indigo-200">
-                        <span className="text-[10px] font-bold text-indigo-700">🗣️ SPEAKING</span>
-                        <div className="text-base font-black text-indigo-900 mt-0.5">
+                      <div className="p-3 bg-[#EDE9FE] rounded-xl border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]">
+                        <span className="text-[10px] font-black text-[#0D1B3E]">🗣️ SPEAKING</span>
+                        <div className="text-base font-black text-[#0D1B3E] mt-0.5">
                           {inspectStudent.lsrwStatus.speaking}/100
                         </div>
                       </div>
-                      <div className="p-3 bg-purple-50 rounded-xl border border-purple-200">
-                        <span className="text-[10px] font-bold text-purple-700">📖 READING</span>
-                        <div className="text-base font-black text-purple-900 mt-0.5">
+                      <div className="p-3 bg-[#FEF3C7] rounded-xl border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]">
+                        <span className="text-[10px] font-black text-[#0D1B3E]">📖 READING</span>
+                        <div className="text-base font-black text-[#0D1B3E] mt-0.5">
                           {inspectStudent.lsrwStatus.reading}/100
                         </div>
                       </div>
-                      <div className="p-3 bg-emerald-50 rounded-xl border border-emerald-200">
-                        <span className="text-[10px] font-bold text-emerald-700">✍️ WRITING</span>
-                        <div className="text-base font-black text-emerald-900 mt-0.5">
+                      <div className="p-3 bg-[#D1FAE5] rounded-xl border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]">
+                        <span className="text-[10px] font-black text-[#0D1B3E]">✍️ WRITING</span>
+                        <div className="text-base font-black text-[#0D1B3E] mt-0.5">
                           {inspectStudent.lsrwStatus.writing}/100
                         </div>
                       </div>
@@ -716,16 +716,16 @@ export default function TutorBatchesPage() {
                   </div>
 
                   {/* Assessment Performance */}
-                  <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 grid grid-cols-2 gap-3 text-xs">
+                  <div className="p-3.5 bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] grid grid-cols-2 gap-3 text-xs">
                     <div>
-                      <span className="text-slate-500 text-[11px] block">Tests Completed</span>
-                      <span className="font-black text-slate-900 text-sm">
+                      <span className="text-[#0D1B3E]/70 font-bold text-[11px] block">Tests Completed</span>
+                      <span className="font-black text-[#0D1B3E] text-sm">
                         {inspectStudent.assessmentsCompleted} / 12 Submissions
                       </span>
                     </div>
                     <div>
-                      <span className="text-slate-500 text-[11px] block">Doubts Asked</span>
-                      <span className="font-black text-[#0052CC] text-sm">
+                      <span className="text-[#0D1B3E]/70 font-bold text-[11px] block">Doubts Asked</span>
+                      <span className="font-black text-[#0D1B3E] text-sm">
                         {inspectStudent.doubtsRaised} Q&A Tickets
                       </span>
                     </div>
@@ -758,20 +758,20 @@ export default function TutorBatchesPage() {
                       {activeBatchDrawer.students.map((st) => (
                         <div
                           key={st.id}
-                          className="p-3.5 rounded-xl border border-slate-200/90 hover:border-blue-300 hover:bg-slate-50/50 transition-all flex items-center justify-between gap-3 bg-white"
+                          className="p-3.5 rounded-xl border-2 border-[#0D1B3E] hover:bg-[#FFFBEB] transition-all flex items-center justify-between gap-3 bg-[#FFFDF5] shadow-[2px_2px_0px_#0D1B3E]"
                         >
                           <div className="flex items-center gap-3 min-w-0">
-                            <div className="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-700 font-extrabold text-xs flex items-center justify-center shrink-0">
+                            <div className="w-9 h-9 rounded-xl bg-[#F59E0B] text-[#0D1B3E] border-2 border-[#0D1B3E] font-black text-xs flex items-center justify-center shrink-0">
                               {(st.name || 'S').charAt(0).toUpperCase()}
                             </div>
                             <div className="min-w-0">
-                              <h4 className="text-xs font-bold text-slate-900 truncate">{st.name}</h4>
-                              <p className="text-[11px] font-mono text-slate-500">{st.rollNo}</p>
+                              <h4 className="text-xs font-extrabold text-[#0D1B3E] truncate">{st.name}</h4>
+                              <p className="text-[11px] font-mono text-[#0D1B3E]/70">{st.rollNo}</p>
                               <div className="flex items-center gap-2 mt-1">
-                                <span className="px-1.5 py-0.2 rounded text-[10px] font-extrabold bg-blue-50 text-[#0052CC] border border-blue-200">
+                                <span className="px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-[#FEF3C7] text-[#0D1B3E] border border-[#0D1B3E]">
                                   {st.cefrLevel}
                                 </span>
-                                <span className="text-[11px] font-bold text-emerald-600">
+                                <span className="text-[11px] font-extrabold text-emerald-700">
                                   {st.attendancePercentage}% Att.
                                 </span>
                               </div>
@@ -781,7 +781,7 @@ export default function TutorBatchesPage() {
                           <div className="flex items-center gap-2 shrink-0">
                             <button
                               onClick={() => setInspectStudent(st)}
-                              className="px-3 py-1.5 bg-blue-50 hover:bg-[#0052CC] hover:text-white text-[#0052CC] border border-blue-200 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1 shadow-2xs"
+                              className="px-3 py-1.5 text-xs sm:px-4 sm:py-2 bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] rounded-xl font-bold transition-all cursor-pointer flex items-center gap-1 shadow-[2px_2px_0px_#0D1B3E]"
                             >
                               <span>Inspect</span>
                               <ChevronRight className="w-3.5 h-3.5" />
@@ -796,8 +796,8 @@ export default function TutorBatchesPage() {
             </div>
 
             {/* Drawer Bottom Controls */}
-            <div className="p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-xs shrink-0">
-              <span className="text-slate-500">
+            <div className="p-4 bg-[#FFFBEB] border-t-2 border-[#0D1B3E] flex items-center justify-between text-xs shrink-0">
+              <span className="text-[#0D1B3E]/75 font-bold">
                 Official Roster • {activeBatchDrawer.students.length} Learners
               </span>
               <button
@@ -805,7 +805,7 @@ export default function TutorBatchesPage() {
                   setActiveBatchDrawer(null);
                   setInspectStudent(null);
                 }}
-                className="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-xl font-bold cursor-pointer transition-colors"
+                className="px-3 py-1.5 text-xs sm:px-4 sm:py-2 bg-[#FFFDF5] hover:bg-[#FEF3C7] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] rounded-xl font-bold cursor-pointer transition-colors"
               >
                 Close Drawer
               </button>

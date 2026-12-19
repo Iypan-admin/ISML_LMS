@@ -965,6 +965,19 @@ export class PortalsDataController {
           }
         } catch { }
         const dDays = meta.durationDays ? Number(meta.durationDays) : null;
+        const rawMetaSessions = meta.totalSessions ?? meta.sessionsCount;
+        const metaSessions =
+          rawMetaSessions !== undefined &&
+          rawMetaSessions !== null &&
+          Number.isFinite(Number(rawMetaSessions)) &&
+          Number(rawMetaSessions) > 0
+            ? Math.floor(Number(rawMetaSessions))
+            : null;
+        const resolvedTotalSessions =
+          metaSessions ??
+          (Number.isFinite(Number(c.totalHours)) && Number(c.totalHours) > 0
+            ? Math.floor(Number(c.totalHours))
+            : null);
         return {
           id: c.id,
           code: c.code,
@@ -976,6 +989,12 @@ export class PortalsDataController {
           duration: dDays ? `${dDays} Days` : (meta.duration || null),
           durationDays: dDays,
           durationType: meta.durationType || null,
+          startDate: meta.startDate || null,
+          endDate: meta.endDate || null,
+          totalSessions: resolvedTotalSessions,
+          sessionsCount: resolvedTotalSessions,
+          totalHours: c.totalHours ?? null,
+          teachingHours: c.teachingHours ?? null,
           academicYear: meta.academicYear || null,
           facultyName: meta.facultyName || null,
           substituteTutors: Array.isArray(meta.substituteTutors) ? meta.substituteTutors : [],
@@ -3677,6 +3696,23 @@ export class PortalsDataController {
       payload?.collegeId || payload?.institutionId || payload?.tenantId,
       ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'],
     );
+    const rawSessions = payload?.totalSessions ?? payload?.sessionsCount;
+    const parsedTotalSessions =
+      rawSessions !== undefined &&
+      rawSessions !== null &&
+      Number.isFinite(Number(rawSessions)) &&
+      Number(rawSessions) > 0
+        ? Math.floor(Number(rawSessions))
+        : null;
+    const rawTotalHours = payload?.totalHours;
+    const parsedTotalHours =
+      rawTotalHours !== undefined &&
+      rawTotalHours !== null &&
+      Number.isFinite(Number(rawTotalHours)) &&
+      Number(rawTotalHours) > 0
+        ? Math.floor(Number(rawTotalHours))
+        : (parsedTotalSessions ?? 100);
+
     const memoryCourse = {
       id: payload.id || `crs-${Date.now()}`,
       code: (payload.code || `CRS-${Date.now().toString().slice(-4)}`).toUpperCase(),
@@ -3690,6 +3726,10 @@ export class PortalsDataController {
       duration: payload.duration || (payload.durationDays ? `${payload.durationDays} Days` : null),
       durationDays: payload.durationDays ? Number(payload.durationDays) : null,
       durationType: payload.durationType || null,
+      totalSessions: parsedTotalSessions ?? parsedTotalHours,
+      sessionsCount: parsedTotalSessions ?? parsedTotalHours,
+      totalHours: parsedTotalHours,
+      teachingHours: Number(payload.teachingHours) || 80,
       startDate: payload.startDate || null,
       endDate: payload.endDate || null,
       facultyName: payload.facultyName || null,
@@ -3765,23 +3805,31 @@ export class PortalsDataController {
           ? Math.max(1, Math.round((endMs - startMs) / 86400000))
           : null;
       const courseMeta = JSON.stringify({
-        text: payload?.description || '',
+        text: typeof payload?.description === 'string' ? payload.description : '',
         startDate: payload?.startDate || null,
         endDate: payload?.endDate || null,
         durationDays: computedDurationDays,
+        durationType: payload?.durationType || null,
+        duration: memoryCourse.duration,
+        totalSessions: parsedTotalSessions ?? parsedTotalHours,
+        sessionsCount: parsedTotalSessions ?? parsedTotalHours,
+        collegeName: payload?.collegeName || null,
         academicYear: payload?.academicYear || null,
         department: payload?.department || null,
         facultyName: payload?.facultyName || null,
+        courseFee: payload?.courseFee !== undefined ? Number(payload.courseFee) || 0 : null,
+        substituteTutors: Array.isArray(payload?.substituteTutors) ? payload.substituteTutors : [],
+        doubtSupportTutor: payload?.doubtSupportTutor || null,
       });
 
-      await this.prisma.courses.create({
+      const createdCourse = await this.prisma.courses.create({
         data: {
           tenantId,
           code: memoryCourse.code,
           name: memoryCourse.name,
           displayName: memoryCourse.name,
           description: courseMeta,
-          totalHours: Number(payload.totalHours) || 100,
+          totalHours: parsedTotalHours,
           teachingHours: Number(payload.teachingHours) || 80,
           assessmentsCount: Number(payload.assessmentsCount) || 4,
           humanSpeakingMinutes: Number(payload.humanSpeakingMinutes) || 10,
@@ -3791,6 +3839,11 @@ export class PortalsDataController {
           isActive: true,
         },
       });
+      if (createdCourse?.id) {
+        memoryCourse.id = createdCourse.id;
+        courseApprovalRequest.entityId = createdCourse.id;
+        courseApprovalRequest.submittedPayload.courseId = createdCourse.id;
+      }
 
       await this.prisma.approvalRequests.create({
         data: {
@@ -4148,12 +4201,154 @@ export class PortalsDataController {
     const approvalId = `appr-bat-${nodeCrypto.randomUUID().slice(0, 8)}`;
 
     let durationDays = 30;
+    let courseTotalSessions: number | null = null;
     try {
       const parsedDesc = courseRow.description ? JSON.parse(courseRow.description) : null;
       if (parsedDesc?.durationDays && Number(parsedDesc.durationDays) > 0) {
         durationDays = Number(parsedDesc.durationDays);
       }
+      const rawCourseSessions = parsedDesc?.totalSessions ?? parsedDesc?.sessionsCount;
+      if (
+        rawCourseSessions !== undefined &&
+        rawCourseSessions !== null &&
+        Number.isFinite(Number(rawCourseSessions)) &&
+        Number(rawCourseSessions) > 0
+      ) {
+        courseTotalSessions = Math.floor(Number(rawCourseSessions));
+      }
     } catch { }
+
+    const rawBodySessions = payload?.totalSessions ?? payload?.sessionsCount;
+    const bodyTotalSessions =
+      rawBodySessions !== undefined &&
+      rawBodySessions !== null &&
+      Number.isFinite(Number(rawBodySessions)) &&
+      Number(rawBodySessions) > 0
+        ? Math.floor(Number(rawBodySessions))
+        : null;
+    const targetSessions =
+      courseTotalSessions ??
+      bodyTotalSessions ??
+      (Number.isFinite(Number(courseRow.totalHours)) && Number(courseRow.totalHours) > 0
+        ? Math.floor(Number(courseRow.totalHours))
+        : null);
+
+    const extractYmd = (raw: any): string | null => {
+      const str = String(raw || '').trim();
+      const m = str.match(/^(\d{4}-\d{2}-\d{2})/);
+      if (!m) return null;
+      const [y, mo, d] = m[1].split('-').map((n) => parseInt(n, 10));
+      const check = new Date(y, mo - 1, d);
+      if (check.getFullYear() !== y || check.getMonth() !== mo - 1 || check.getDate() !== d) {
+        return null;
+      }
+      return m[1];
+    };
+    const toDateStr = (dt: Date): string => {
+      const yy = dt.getFullYear();
+      const mm = String(dt.getMonth() + 1).padStart(2, '0');
+      const dd = String(dt.getDate()).padStart(2, '0');
+      return `${yy}-${mm}-${dd}`;
+    };
+
+    let parsedStart = payload?.startTime !== undefined ? this.parseBatchTimeString(payload.startTime) : null;
+    let parsedEnd = payload?.endTime !== undefined ? this.parseBatchTimeString(payload.endTime) : null;
+    const rawSlot = payload?.batchTiming ?? payload?.timingSlot;
+    if ((!parsedStart || !parsedEnd) && rawSlot) {
+      const parts = String(rawSlot).split(/\s*[-–]\s*/);
+      if (parts.length === 2) {
+        parsedStart = parsedStart || this.parseBatchTimeString(parts[0]);
+        parsedEnd = parsedEnd || this.parseBatchTimeString(parts[1]);
+      }
+    }
+    const sH = parsedStart ? parsedStart.hours : 9;
+    const sM = parsedStart ? parsedStart.minutes : 0;
+    const eH = parsedEnd ? parsedEnd.hours : 10;
+    const eM = parsedEnd ? parsedEnd.minutes : 30;
+    const durationMins = Math.max(30, (eH * 60 + eM) - (sH * 60 + sM));
+
+    const hasExplicitDates = Array.isArray(payload?.selectedClassDates) && payload.selectedClassDates.length > 0;
+    let sessionDates: string[] = [];
+    if (hasExplicitDates) {
+      const normalizedDates = Array.from(
+        new Set<string>(
+          payload.selectedClassDates
+            .map((d: any) => extractYmd(d))
+            .filter((d: string | null): d is string => Boolean(d)),
+        ),
+      ).sort((a, b) => a.localeCompare(b));
+      if (normalizedDates.length === 0) {
+        throw new BadRequestException('Invalid selectedClassDates provided. Expected YYYY-MM-DD dates.');
+      }
+      const explicitCap = courseTotalSessions ?? bodyTotalSessions;
+      sessionDates = explicitCap && explicitCap > 0 ? normalizedDates.slice(0, explicitCap) : normalizedDates;
+    } else {
+      const rawDays = Array.isArray(payload?.scheduleDays) && payload.scheduleDays.length > 0
+        ? this.parseBatchDayNumbers(payload.scheduleDays)
+        : [1, 2, 3, 4, 5, 6];
+      const allowedDayNums = new Set<number>(rawDays.length > 0 ? rawDays : [1, 2, 3, 4, 5, 6]);
+
+      const holidaySet = new Set<string>();
+      const addHolidayEntry = (raw: any) => {
+        const ymd = extractYmd(typeof raw === 'string' ? raw : (raw?.date || raw?.holidayDate || raw?.startDate));
+        if (ymd) holidaySet.add(ymd);
+      };
+      if (Array.isArray(payload?.holidays)) {
+        payload.holidays.forEach(addHolidayEntry);
+      } else if (payload?.holidays && typeof payload.holidays === 'object') {
+        Object.keys(payload.holidays).forEach(addHolidayEntry);
+      }
+      if (Array.isArray(payload?.excludedDates)) {
+        payload.excludedDates.forEach(addHolidayEntry);
+      }
+      if (typeof this.prisma.holidays?.findMany === 'function') {
+        try {
+          const dbHolidays = await this.prisma.holidays.findMany({
+            where: { tenantId },
+            select: { holidayDate: true },
+          });
+          for (const h of dbHolidays) {
+            if (h?.holidayDate) {
+              const hd = new Date(h.holidayDate);
+              const ymd = `${hd.getUTCFullYear()}-${String(hd.getUTCMonth() + 1).padStart(2, '0')}-${String(hd.getUTCDate()).padStart(2, '0')}`;
+              holidaySet.add(ymd);
+            }
+          }
+        } catch { }
+      }
+
+      const startYmd = extractYmd(payload?.startDate) || toDateStr(new Date());
+      const [sy, sm, sd] = startYmd.split('-').map((n) => parseInt(n, 10));
+      if (targetSessions && targetSessions > 0) {
+        const maxScanDays = Math.max(365 * 5, targetSessions * 30);
+        for (let offset = 0; offset < maxScanDays && sessionDates.length < targetSessions; offset++) {
+          const cursor = new Date(sy, sm - 1, sd + offset);
+          if (!allowedDayNums.has(cursor.getDay())) continue;
+          const ymd = toDateStr(cursor);
+          if (holidaySet.has(ymd)) continue;
+          sessionDates.push(ymd);
+        }
+      } else {
+        for (let offset = 0; offset < durationDays; offset++) {
+          const cursor = new Date(sy, sm - 1, sd + offset);
+          if (!allowedDayNums.has(cursor.getDay())) continue;
+          const ymd = toDateStr(cursor);
+          if (holidaySet.has(ymd)) continue;
+          sessionDates.push(ymd);
+        }
+      }
+    }
+
+    const resolvedStartYmd = extractYmd(payload?.startDate) || sessionDates[0] || toDateStr(new Date());
+    const [bsY, bsM, bsD] = resolvedStartYmd.split('-').map((n) => parseInt(n, 10));
+    const batchStartDate = new Date(bsY, bsM - 1, bsD, 0, 0, 0, 0);
+    const resolvedEndYmd = extractYmd(payload?.endDate) || (sessionDates.length > 0 ? sessionDates[sessionDates.length - 1] : null);
+    const batchEndDate = resolvedEndYmd
+      ? (() => {
+        const [beY, beM, beD] = resolvedEndYmd.split('-').map((n) => parseInt(n, 10));
+        return new Date(beY, beM - 1, beD, 23, 59, 59, 999);
+      })()
+      : new Date(batchStartDate.getTime() + durationDays * 24 * 60 * 60 * 1000);
 
     const pattern = await this.prisma.courseDurationPatterns.findFirst({ where: { courseId } });
 
@@ -4202,6 +4397,9 @@ export class PortalsDataController {
         studentsCount: payload?.studentsCount ? Number(payload.studentsCount) : null,
         batchTiming: payload?.batchTiming || null,
         scheduleDays: Array.isArray(payload?.scheduleDays) ? payload.scheduleDays : [],
+        selectedClassDates: sessionDates,
+        targetSessions: targetSessions ?? sessionDates.length,
+        liveClassesCount: sessionDates.length,
         assignedFacultyId: validatedTutorId,
         category: 'ACADEMIC_BATCH',
         urgency: 'MEDIUM',
@@ -4220,9 +4418,9 @@ export class PortalsDataController {
             courseId,
             tenantId,
             durationPatternId: pattern?.id || 'STANDARD',
-            maxStudents: payload?.studentsCount ? Number(payload.studentsCount) : 60,
-            startDate: new Date(),
-            endDate: new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000),
+            maxStudents: (payload?.maxStudents ?? payload?.studentsCount) ? Number(payload.maxStudents ?? payload.studentsCount) : 60,
+            startDate: batchStartDate,
+            endDate: batchEndDate,
             status: 'ONGOING',
           } as any,
         });
@@ -4250,44 +4448,25 @@ export class PortalsDataController {
               institutionId: tenantId,
             },
           });
+        }
 
-          const dayNames = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
-          const allowedDays = Array.isArray(payload?.scheduleDays) && payload.scheduleDays.length > 0
-            ? payload.scheduleDays.map((d: string) => d.toLowerCase().slice(0, 3))
-            : ['mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
-          const timingMatch = String(payload?.batchTiming || '').match(/(\d{1,2}):(\d{2})\s*(AM|PM)\s*[-–]\s*(\d{1,2}):(\d{2})\s*(AM|PM)/i);
-          let sH = 9, sM = 0, eH = 10, eM = 30;
-          if (timingMatch) {
-            sH = parseInt(timingMatch[1], 10);
-            sM = parseInt(timingMatch[2], 10);
-            if (timingMatch[3].toUpperCase() === 'PM' && sH < 12) sH += 12;
-            if (timingMatch[3].toUpperCase() === 'AM' && sH === 12) sH = 0;
-            eH = parseInt(timingMatch[4], 10);
-            eM = parseInt(timingMatch[5], 10);
-            if (timingMatch[6].toUpperCase() === 'PM' && eH < 12) eH += 12;
-            if (timingMatch[6].toUpperCase() === 'AM' && eH === 12) eH = 0;
-          }
-          const durationMins = Math.max(30, (eH * 60 + eM) - (sH * 60 + sM));
-          const sessions: any[] = [];
-          for (let offset = 0; offset < durationDays; offset++) {
-            const d = new Date(Date.now() + offset * 86400000);
-            if (!allowedDays.includes(dayNames[d.getDay()])) continue;
-            const start = new Date(d);
-            start.setHours(sH, sM, 0, 0);
+        if (sessionDates.length > 0 && typeof tx.liveClasses?.createMany === 'function') {
+          const tutorForLiveClasses = validatedTutorId || 'UNASSIGNED';
+          const sessions = sessionDates.map((dateStr, idx) => {
+            const [y, m, d] = dateStr.split('-').map((n) => parseInt(n, 10));
+            const start = new Date(y, m - 1, d, sH, sM, 0, 0);
             const end = new Date(start.getTime() + durationMins * 60000);
-            sessions.push({
+            return {
               tenantId,
               batchId: dbBatch.id,
-              mainTutorUserId: validatedTutorId,
-              title: `${batchName} — Live Session`,
+              mainTutorUserId: tutorForLiveClasses,
+              title: `${batchName} — Session ${idx + 1}`,
               scheduledStartTime: start,
               scheduledEndTime: end,
               status: 'SCHEDULED',
-            });
-          }
-          if (sessions.length > 0) {
-            await tx.liveClasses.createMany({ data: sessions, skipDuplicates: true });
-          }
+            };
+          });
+          await tx.liveClasses.createMany({ data: sessions, skipDuplicates: true });
         }
 
         await tx.approvalRequests.create({
@@ -4323,7 +4502,11 @@ export class PortalsDataController {
     return {
       status: 'success',
       message: 'Batch created and submitted for Super Admin authorization',
-      data: createdBatch,
+      data: {
+        ...createdBatch,
+        targetSessions: targetSessions ?? sessionDates.length,
+        liveClassesCount: sessionDates.length,
+      },
       approvalId: batchApprovalRequest.id,
     };
   }
@@ -7946,7 +8129,13 @@ export class PortalsDataController {
       this.prisma.batches
         .findMany({
           where: { status: { not: 'COMPLETED' } },
-          select: { id: true, name: true, courseId: true },
+          select: {
+            id: true,
+            name: true,
+            courseId: true,
+            maxStudents: true,
+            _count: { select: { enrollments: true } },
+          },
           orderBy: { name: 'asc' },
           take: 300,
         })
@@ -7965,7 +8154,18 @@ export class PortalsDataController {
         ...c,
         courseFee: feeMap.get(String(c.id)) ?? 0,
       })),
-      batches,
+      batches: batches.map((b: any) => {
+        const maxStudents = Number(b.maxStudents ?? 0);
+        const enrolledCount = Number(b._count?.enrollments ?? 0);
+        return {
+          id: b.id,
+          name: b.name,
+          courseId: b.courseId,
+          maxStudents,
+          enrolledCount,
+          isFull: maxStudents > 0 && enrolledCount >= maxStudents,
+        };
+      }),
     };
   }
 
@@ -7988,6 +8188,29 @@ export class PortalsDataController {
     const email = (body?.email || '').trim().toLowerCase();
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       throw new BadRequestException('Please provide a valid email address.');
+    }
+
+    if (body?.batchId) {
+      const targetBatch = await this.prisma.batches
+        .findUnique({
+          where: { id: body.batchId },
+          select: {
+            id: true,
+            name: true,
+            maxStudents: true,
+            _count: { select: { enrollments: true } },
+          },
+        })
+        .catch(() => null);
+      if (
+        targetBatch &&
+        Number(targetBatch.maxStudents ?? 0) > 0 &&
+        Number(targetBatch._count?.enrollments ?? 0) >= Number(targetBatch.maxStudents)
+      ) {
+        throw new BadRequestException(
+          `Batch "${targetBatch.name}" is full (${targetBatch._count.enrollments}/${targetBatch.maxStudents} seats). Please choose another batch.`,
+        );
+      }
     }
 
     const rawPhone = (body?.phone || '').trim();

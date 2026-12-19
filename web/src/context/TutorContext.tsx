@@ -131,6 +131,9 @@ export function TutorProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     fetchFacultyData();
+    // Pre-fetch courses & students into fastCache for 0ms navigation to /tutor/batches
+    fastFetch('/api/portals/courses', () => {});
+    fastFetch('/api/portals/students', () => {});
 
     // Instant SSE Realtime synchronization
     const handleRealtime = (e: any) => {
