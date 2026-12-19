@@ -56,9 +56,9 @@ export default function AcademicManagerApprovalsPage() {
           ? json
           : [];
       const retailPending = list.filter(
-        (item) =>
+        (item: any) =>
           (item.entityType === 'RETAIL_STUDENT' || item.requestType === 'RETAIL_STUDENT') &&
-          String(item.status || '').toUpperCase() === 'PENDING'
+          String(item.status || item.currentStatus || '').toUpperCase() === 'PENDING'
       );
       setApprovals(retailPending);
     } catch {

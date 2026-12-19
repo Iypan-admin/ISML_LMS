@@ -80,6 +80,21 @@ const WEEK_DAYS = [
   { id: 'SUN', label: 'Sun' },
 ];
 
+type SchedulePreset = 'MWF' | 'TTS' | 'WEEKDAYS' | 'WEEKEND' | 'CUSTOM';
+
+function inferSchedulePreset(days: string[]): SchedulePreset {
+  const set = new Set(days.map((d) => d.toUpperCase()));
+  if (set.size === 3 && set.has('MON') && set.has('WED') && set.has('FRI')) return 'MWF';
+  if (set.size === 3 && set.has('TUE') && set.has('THU') && set.has('SAT')) return 'TTS';
+  if (set.size === 5 && ['MON', 'TUE', 'WED', 'THU', 'FRI'].every((d) => set.has(d))) {
+    return 'WEEKDAYS';
+  }
+  if (set.size > 0 && Array.from(set).every((d) => d === 'SAT' || d === 'SUN')) {
+    return 'WEEKEND';
+  }
+  return 'CUSTOM';
+}
+
 const PRESET_STAFFS = [
   'Joy Jk',
   'Mme. Claire Fontaine',
@@ -351,6 +366,7 @@ export default function CreateBatchDrawer({
   const [startTime, setStartTime] = useState(isSchoolMode ? '08:30' : '09:00');
   const [endTime, setEndTime] = useState(isSchoolMode ? '09:10' : '10:30');
   const [selectedDays, setSelectedDays] = useState<string[]>(['MON', 'WED', 'FRI']);
+  const [schedulePreset, setSchedulePreset] = useState<SchedulePreset>('MWF');
   const [excludedDates, setExcludedDates] = useState<string[]>([]);
   const [extraDates, setExtraDates] = useState<string[]>([]);
   const [recurrence, setRecurrence] = useState<'WEEKLY' | 'BIWEEKLY'>('WEEKLY');
@@ -459,7 +475,11 @@ export default function CreateBatchDrawer({
               .map((d) => String(d).trim().toUpperCase().slice(0, 3))
               .filter((d) => WEEK_DAYS.some((wd) => wd.id === d))
           : [];
-        setSelectedDays(normalizedDays.length > 0 ? normalizedDays : ['MON', 'WED', 'FRI']);
+        const resolvedDays = normalizedDays.length > 0 ? normalizedDays : ['MON', 'WED', 'FRI'];
+        setSelectedDays(resolvedDays);
+        setSchedulePreset(inferSchedulePreset(resolvedDays));
+        setExcludedDates([]);
+        setExtraDates([]);
         setAssignedFaculty(editBatch.assignedFacultyName || PRESET_STAFFS[0]);
         setAssignedStaffTutor(editBatch.assignedStaffNames?.[0] || PRESET_STAFFS[5]);
       } else {
@@ -475,6 +495,9 @@ export default function CreateBatchDrawer({
         setStartTime('09:00');
         setEndTime('10:30');
         setSelectedDays(['MON', 'WED', 'FRI']);
+        setSchedulePreset('MWF');
+        setExcludedDates([]);
+        setExtraDates([]);
         setAssignedFaculty(PRESET_STAFFS[0]);
         setAssignedStaffTutor(PRESET_STAFFS[5]);
       }
@@ -504,10 +527,45 @@ export default function CreateBatchDrawer({
     };
   }, [isOpen, onClose]);
 
+  const disabledDays = useMemo<string[]>(() => {
+    if (schedulePreset === 'WEEKDAYS') return ['SAT', 'SUN'];
+    if (schedulePreset === 'WEEKEND') return ['MON', 'TUE', 'WED', 'THU', 'FRI'];
+    return [];
+  }, [schedulePreset]);
+
+  const applySchedulePreset = (preset: SchedulePreset) => {
+    setSchedulePreset(preset);
+    if (preset === 'MWF') {
+      setSelectedDays(['MON', 'WED', 'FRI']);
+    } else if (preset === 'TTS') {
+      setSelectedDays(['TUE', 'THU', 'SAT']);
+    } else if (preset === 'WEEKDAYS') {
+      setSelectedDays(['MON', 'TUE', 'WED', 'THU', 'FRI']);
+      setExtraDates((prev) =>
+        prev.filter((d) => {
+          const day = new Date(d + 'T00:00:00').getDay();
+          return day !== 0 && day !== 6;
+        })
+      );
+    } else if (preset === 'WEEKEND') {
+      setSelectedDays(['SAT', 'SUN']);
+      setExtraDates((prev) =>
+        prev.filter((d) => {
+          const day = new Date(d + 'T00:00:00').getDay();
+          return day === 0 || day === 6;
+        })
+      );
+    }
+  };
+
   const toggleDay = (dayId: string) => {
+    if (disabledDays.includes(dayId)) return;
     setSelectedDays((prev) =>
       prev.includes(dayId) ? prev.filter((d) => d !== dayId) : [...prev, dayId]
     );
+    if (schedulePreset === 'MWF' || schedulePreset === 'TTS') {
+      setSchedulePreset('CUSTOM');
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -915,18 +973,18 @@ export default function CreateBatchDrawer({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 lg:left-64 z-50 flex flex-col bg-slate-50/95 backdrop-blur-sm font-sans overflow-hidden">
+    <div className="fixed inset-0 lg:left-64 z-50 flex flex-col bg-[#FFFBEB] text-[#0D1B3E] font-sans overflow-hidden">
       {/* Header */}
-      <div className="bg-white border-b border-slate-200 px-4 sm:px-6 py-3.5 flex items-center justify-between shrink-0">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-indigo-50 border border-indigo-200/80 flex items-center justify-center text-indigo-600 shrink-0">
-            <Layers className="w-4 h-4 sm:w-5 sm:h-5" />
+      <div className="bg-[#FEF9E7] border-b-2 border-[#0D1B3E] px-3 sm:px-6 py-3.5 flex items-center justify-between gap-3 shrink-0">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-xl bg-[#FEF3C7] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] flex items-center justify-center text-[#0D1B3E] shrink-0">
+            <Layers className="w-5 h-5" />
           </div>
-          <div>
-            <h2 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight">
+          <div className="min-w-0">
+            <h2 className="text-sm sm:text-lg font-extrabold text-[#0D1B3E] tracking-tight truncate">
               {isEditMode ? 'Edit Batch Cohort' : 'Create Batch Cohort'}
             </h2>
-            <p className="text-[11px] sm:text-xs text-slate-500">
+            <p className="text-[11px] sm:text-xs font-medium text-[#0D1B3E]/70 truncate">
               4-step cohort setup: curriculum, schedule, roster &amp; review
             </p>
           </div>
@@ -934,15 +992,16 @@ export default function CreateBatchDrawer({
         <button
           type="button"
           onClick={onClose}
-          className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+          aria-label="Close batch wizard"
+          className="min-h-[40px] min-w-[40px] p-2 rounded-xl bg-[#FFFDF5] border-2 border-[#0D1B3E] text-[#0D1B3E] hover:bg-[#FEF3C7] shadow-[2px_2px_0px_#0D1B3E] transition-colors flex items-center justify-center cursor-pointer shrink-0"
         >
           <X className="w-4 h-4 sm:w-5 sm:h-5" />
         </button>
       </div>
 
-      {/* Top Stepper Bar */}
-      <div className="bg-white/80 border-b border-slate-200/80 px-3 sm:px-6 py-2.5 shrink-0 overflow-x-auto">
-        <div className="w-full max-w-none flex items-center gap-1.5 sm:gap-2 min-w-max">
+      {/* Top 4-Step Progress Bar */}
+      <div className="bg-[#FFFDF5] border-b-2 border-[#0D1B3E] px-3 sm:px-6 py-2.5 shrink-0">
+        <div className="w-full max-w-6xl mx-auto grid grid-cols-2 sm:flex sm:flex-wrap lg:flex-nowrap items-center gap-1.5 sm:gap-2">
           {[
             { num: 1 as const, label: '1. Course & Batch' },
             { num: 2 as const, label: '2. Timings & Calendar' },
@@ -968,20 +1027,24 @@ export default function CreateBatchDrawer({
                   onClick={() => {
                     if (canAccessStep) setStep(item.num);
                   }}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 ${
-                    !canAccessStep ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
+                  className={`w-full sm:w-auto min-h-[38px] px-2.5 sm:px-3.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-extrabold border-2 transition-all flex items-center justify-center sm:justify-start gap-1.5 ${
+                    !canAccessStep ? 'opacity-45 cursor-not-allowed' : 'cursor-pointer'
                   } ${
                     isActive
-                      ? 'bg-indigo-50 text-indigo-700 border border-indigo-200 shadow-xs'
+                      ? 'bg-[#0D1B3E] text-[#FFFBEB] border-[#0D1B3E] shadow-[2px_2px_0px_#F59E0B]'
                       : isCompleted
-                      ? 'bg-emerald-50/80 text-emerald-700 border border-emerald-200/70'
-                      : 'bg-slate-100/70 text-slate-500 border border-transparent hover:bg-slate-100'
+                      ? 'bg-[#D1FAE5] text-[#0D1B3E] border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]'
+                      : 'bg-[#FEF9E7] text-[#0D1B3E] border-[#0D1B3E]/40 hover:border-[#0D1B3E] hover:bg-[#FEF3C7]'
                   }`}
                 >
-                  {isCompleted && <Check className="w-3.5 h-3.5 text-emerald-600" />}
-                  <span>{item.label}</span>
+                  {isCompleted && <Check className="w-3.5 h-3.5 text-[#0D1B3E] stroke-[3] shrink-0" />}
+                  <span className="truncate">{item.label}</span>
                 </button>
-                {idx < 3 && <span className="text-slate-300 text-xs">→</span>}
+                {idx < 3 && (
+                  <span className="hidden sm:inline text-[#0D1B3E]/40 text-xs font-black shrink-0">
+                    →
+                  </span>
+                )}
               </React.Fragment>
             );
           })}
@@ -989,641 +1052,708 @@ export default function CreateBatchDrawer({
       </div>
 
       {/* Form */}
-      <form noValidate onSubmit={handleSubmit} className="flex-1 flex flex-col overflow-hidden">
+      <form noValidate onSubmit={handleSubmit} className="flex-1 flex flex-col overflow-hidden bg-[#FFFBEB]">
         <div className="flex-1 overflow-y-auto py-4 sm:py-6">
-          <div className="w-full max-w-none px-3 sm:px-6 space-y-6">
+          <div className="w-full max-w-6xl mx-auto px-3 sm:px-6 space-y-5">
             {step === 1 && (
-              <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs space-y-5">
-            {/* ─── 2. SELECT COURSE CURRICULUM ─── */}
-            <div className="pb-4 border-b border-slate-100 space-y-2">
-              <label className="block text-xs font-extrabold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
-                <BookOpen className="w-4 h-4 text-[#0052CC]" />
-                <span>Select Course Curriculum *</span>
-              </label>
-
-              {coursesList.length === 0 ? (
-                <div className="p-3 bg-white rounded-xl border border-dashed border-amber-300 text-amber-800 text-xs">
-                  <p className="font-bold">No courses available</p>
-                  <p className="text-[11px] text-amber-700 mt-0.5">
-                    Please create a course first in Course Builder before creating a batch cohort.
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  <select
-                    value={selectedCourseId}
-                    onChange={(e) => handleCourseChange(e.target.value)}
-                    required
-                    className="w-full px-3 py-2.5 bg-white border border-blue-300 rounded-xl text-xs font-bold text-slate-900 focus:ring-2 focus:ring-blue-600 outline-none shadow-2xs cursor-pointer"
-                  >
-                    <option value="" disabled>-- Select Created Course --</option>
-                    {coursesList.map((crs) => (
-                      <option key={crs.id} value={crs.id}>
-                        {crs.name}
-                      </option>
-                    ))}
-                  </select>
-
-                  {selectedCourse && (
-                    <div className="flex items-center gap-2 text-[11px] text-blue-900 font-semibold bg-white/80 p-2 rounded-lg border border-blue-100">
-                      <span className="font-mono px-1.5 py-0.5 bg-blue-100 text-blue-800 rounded font-bold text-[10px]">
-                        {selectedCourse.code}
-                      </span>
-                      <span className="truncate">{selectedCourse.name}</span>
-                      <span className="text-slate-400">•</span>
-                      <span className="text-purple-700">{selectedCourse.duration || '90 Days'}</span>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* ─── 3. Batch Cohort Title ─── */}
-            <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                Batch Cohort Title *
-              </label>
-              <input
-                type="text"
-                required
-                placeholder="e.g. French A1 — Morning Cohort Alpha"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none"
-              />
-            </div>
-
-            {/* Academic Year, Sections, Students Cap */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-100">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                  Academic Year
-                </label>
-                <input
-                  type="text"
-                  value={academicYear}
-                  onChange={(e) => setAcademicYear(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                  Sections
-                </label>
-                <input
-                  type="number"
-                  min="1"
-                  max="10"
-                  value={sectionsCount}
-                  onChange={(e) => setSectionsCount(Number(e.target.value))}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                  Students Cap
-                </label>
-                <input
-                  type="number"
-                  min="1"
-                  max="500"
-                  value={studentsCount}
-                  onChange={(e) => setStudentsCount(Number(e.target.value))}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none"
-                />
-              </div>
-            </div>
-              </div>
-            )}
-
-            {step === 2 && (
-              <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs space-y-5">
-            {/* ─── 3. CLASS TIMINGS & SCHEDULE DAYS ─── */}
-            <div className="pb-4 border-b border-slate-100 space-y-3">
-              <div className="flex items-center justify-between">
-                <label className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5 uppercase tracking-wider">
-                  <Clock className="w-3.5 h-3.5 text-[#0052CC]" />
-                  <span>Class Timings & Schedule *</span>
-                </label>
-                <span className="text-[10px] font-bold text-[#0052CC] bg-blue-50 px-2.5 py-0.5 rounded-full">
-                  {selectedDays.length} Days/Wk
-                </span>
-              </div>
-
-              {/* Timing Mode Toggle */}
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-[11px] font-bold text-slate-700">
-                    Session Timing Slot
+              <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-4 sm:p-6 shadow-[4px_4px_0px_#0D1B3E] space-y-5">
+                {/* ─── 1. SELECT COURSE CURRICULUM ─── */}
+                <div className="pb-4 border-b-2 border-[#0D1B3E]/10 space-y-2.5">
+                  <label className="text-xs font-extrabold text-[#0D1B3E] uppercase tracking-wider flex items-center gap-1.5">
+                    <BookOpen className="w-4 h-4 text-[#0D1B3E]" />
+                    <span>Select Course Curriculum *</span>
                   </label>
-                  <div className="flex items-center p-0.5 bg-slate-200/80 rounded-lg text-[10px] font-bold">
-                    <button
-                      type="button"
-                      onClick={() => setIsCustomTiming(false)}
-                      className={`px-2 py-0.5 rounded-md transition-all cursor-pointer ${!isCustomTiming ? 'bg-white text-indigo-900 shadow-2xs font-extrabold' : 'text-slate-600'
-                        }`}
-                    >
-                      Presets
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setIsCustomTiming(true)}
-                      className={`px-2 py-0.5 rounded-md transition-all cursor-pointer ${isCustomTiming ? 'bg-indigo-600 text-white shadow-2xs font-extrabold' : 'text-slate-600'
-                        }`}
-                    >
-                      Custom Time
-                    </button>
-                  </div>
-                </div>
 
-                {!isCustomTiming ? (
-                  <select
-                    value={batchTiming}
-                    onChange={(e) => setBatchTiming(e.target.value)}
-                    className="w-full px-3 py-2 bg-white border border-indigo-200 rounded-xl text-xs font-bold text-indigo-950 focus:ring-2 focus:ring-indigo-500 outline-none shadow-2xs"
-                  >
-                    {activePresetTimings.map((t) => (
-                      <option key={t} value={t}>
-                        {t}
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <div className="grid grid-cols-2 gap-2 bg-white p-2.5 rounded-xl border border-indigo-200 shadow-2xs">
-                    <div>
-                      <span className="text-[10px] font-bold text-slate-500 block mb-0.5">Start Time</span>
-                      <input
-                        type="time"
-                        value={startTime}
-                        onChange={(e) => setStartTime(e.target.value)}
-                        className="w-full px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold text-slate-800"
-                      />
-                    </div>
-                    <div>
-                      <span className="text-[10px] font-bold text-slate-500 block mb-0.5">End Time</span>
-                      <input
-                        type="time"
-                        value={endTime}
-                        onChange={(e) => setEndTime(e.target.value)}
-                        className="w-full px-2 py-1 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold text-slate-800"
-                      />
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Day of Week Selector */}
-              <div>
-                <div className="flex items-center justify-between mb-1.5 flex-wrap gap-1">
-                  <label className="block text-[11px] font-bold text-slate-700">
-                    Schedule Days
-                  </label>
-                  <div className="flex items-center gap-1 flex-wrap">
-                    {[
-                      {
-                        label: 'MWF',
-                        days: ['MON', 'WED', 'FRI'],
-                        activeCls: 'bg-emerald-100 border-emerald-400 text-emerald-800 shadow-2xs',
-                        idleCls: 'bg-emerald-50/60 border-emerald-200 text-emerald-700 hover:bg-emerald-100/80',
-                      },
-                      {
-                        label: 'TTS',
-                        days: ['TUE', 'THU', 'SAT'],
-                        activeCls: 'bg-violet-100 border-violet-400 text-violet-800 shadow-2xs',
-                        idleCls: 'bg-violet-50/60 border-violet-200 text-violet-700 hover:bg-violet-100/80',
-                      },
-                      {
-                        label: 'Weekdays',
-                        days: ['MON', 'TUE', 'WED', 'THU', 'FRI'],
-                        activeCls: 'bg-sky-100 border-sky-400 text-sky-800 shadow-2xs',
-                        idleCls: 'bg-sky-50/60 border-sky-200 text-sky-700 hover:bg-sky-100/80',
-                      },
-                      {
-                        label: 'Weekend',
-                        days: ['SAT', 'SUN'],
-                        activeCls: 'bg-amber-100 border-amber-400 text-amber-800 shadow-2xs',
-                        idleCls: 'bg-amber-50/60 border-amber-200 text-amber-700 hover:bg-amber-100/80',
-                      },
-                    ].map((preset) => {
-                      const isPresetActive =
-                        preset.days.length === selectedDays.length &&
-                        preset.days.every((d) => selectedDays.includes(d));
-                      return (
-                        <button
-                          key={preset.label}
-                          type="button"
-                          onClick={() => setSelectedDays(preset.days)}
-                          className={`px-2 py-0.5 rounded-md border text-[10px] font-bold transition-all cursor-pointer ${
-                            isPresetActive ? preset.activeCls : preset.idleCls
-                          }`}
-                        >
-                          {preset.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-                <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
-                  {WEEK_DAYS.map((d) => {
-                    const isSelected = selectedDays.includes(d.id);
-                    const isWeekendDay = d.id === 'SAT' || d.id === 'SUN';
-                    const isWeekendMode =
-                      selectedDays.length > 0 &&
-                      selectedDays.every((id) => id === 'SAT' || id === 'SUN');
-                    const isWeekdayMode =
-                      selectedDays.length === 5 &&
-                      ['MON', 'TUE', 'WED', 'THU', 'FRI'].every((id) => selectedDays.includes(id));
-                    const isDayDisabled =
-                      (isWeekendMode && !isWeekendDay) || (isWeekdayMode && isWeekendDay);
-                    const dayColors: Record<string, string> = {
-                      MON: 'bg-sky-100 text-sky-800 border-sky-300 shadow-2xs',
-                      TUE: 'bg-indigo-100 text-indigo-800 border-indigo-300 shadow-2xs',
-                      WED: 'bg-emerald-100 text-emerald-800 border-emerald-300 shadow-2xs',
-                      THU: 'bg-violet-100 text-violet-800 border-violet-300 shadow-2xs',
-                      FRI: 'bg-teal-100 text-teal-800 border-teal-300 shadow-2xs',
-                      SAT: 'bg-amber-100 text-amber-800 border-amber-300 shadow-2xs',
-                      SUN: 'bg-orange-100 text-orange-800 border-orange-300 shadow-2xs',
-                    };
-                    return (
-                      <button
-                        key={d.id}
-                        type="button"
-                        disabled={isDayDisabled}
-                        onClick={() => toggleDay(d.id)}
-                        className={`py-1.5 rounded-lg text-[11px] font-bold border transition-all text-center ${
-                          isDayDisabled
-                            ? 'bg-slate-100 text-slate-300 border-slate-200 cursor-not-allowed opacity-50'
-                            : isSelected
-                              ? `${dayColors[d.id] || 'bg-indigo-100 text-indigo-800 border-indigo-300'} cursor-pointer`
-                              : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300 hover:bg-slate-50 cursor-pointer'
-                        }`}
-                      >
-                        {d.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Course Date Range (Read-Only) */}
-              <div className="grid grid-cols-2 gap-2 pt-1">
-                <div>
-                  <span className="text-[10px] font-bold text-slate-600 block mb-1">Start Date (From Course)</span>
-                  <input
-                    type="date"
-                    value={scheduleStartDate}
-                    disabled
-                    className="w-full px-2.5 py-1.5 bg-slate-100 border border-slate-200 rounded-xl text-xs font-bold text-slate-500 cursor-not-allowed outline-none"
-                  />
-                </div>
-                <div>
-                  <span className="text-[10px] font-bold text-slate-600 block mb-1">End Date (From Course)</span>
-                  <input
-                    type="date"
-                    value={scheduleEndDate}
-                    disabled
-                    className="w-full px-2.5 py-1.5 bg-slate-100 border border-slate-200 rounded-xl text-xs font-bold text-slate-500 cursor-not-allowed outline-none"
-                  />
-                </div>
-              </div>
-
-              {/* Interactive Monthly Calendar with Academic Holidays */}
-              <BatchScheduleCalendar
-                selectedDays={selectedDays}
-                startDate={scheduleStartDate}
-                endDate={scheduleEndDate}
-                excludedDates={excludedDates}
-                extraDates={extraDates}
-                onToggleDate={(dateStr, isAuto) => {
-                  if (isAuto) {
-                    setExcludedDates((prev) =>
-                      prev.includes(dateStr) ? prev.filter((d) => d !== dateStr) : [...prev, dateStr]
-                    );
-                  } else {
-                    setExtraDates((prev) =>
-                      prev.includes(dateStr) ? prev.filter((d) => d !== dateStr) : [...prev, dateStr]
-                    );
-                  }
-                }}
-              />
-            </div>
-
-              </div>
-            )}
-
-            {step === 3 && (
-              <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs space-y-6">
-            {/* ─── 4. TUTOR & FACULTY ASSIGNMENT (Lead, Substitute, Doubt Solver) ─── */}
-            <div className="pb-5 border-b border-slate-100 space-y-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-lg bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600">
-                    <UserCheck className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <h3 className="text-xs font-bold text-slate-900 tracking-tight">Faculty & Tutor Assignment</h3>
-                    <p className="text-[11px] text-slate-500">Allocate verified teaching staff for this batch</p>
-                  </div>
-                </div>
-                <span className="text-[10px] font-bold text-indigo-700 bg-indigo-50/80 px-2.5 py-0.5 rounded-full border border-indigo-100/80">
-                  {availableFaculty.length} Available Staff
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {/* 1. Main / Lead Tutor */}
-                <div className="p-3.5 bg-slate-50/90 rounded-xl border border-slate-200/90 transition-all space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold text-slate-700 flex items-center gap-1.5">
-                      <UserPlus className="w-3.5 h-3.5 text-[#0052CC]" />
-                      <span>Main / Lead Tutor</span>
-                    </span>
-                    <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded-md bg-rose-50 text-rose-600 border border-rose-100 uppercase tracking-wide">
-                      Required
-                    </span>
-                  </div>
-                  <select
-                    value={leadFacultyId}
-                    onChange={(e) => setLeadFacultyId(e.target.value)}
-                    className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0052CC]/20 focus:border-[#0052CC] transition-all cursor-pointer shadow-2xs"
-                  >
-                    <option value="">-- Select Main / Lead Tutor --</option>
-                    {availableFaculty.map((fac) => (
-                      <option key={fac.id} value={fac.id}>
-                        {fac.name} ({fac.primaryLanguage || 'Native'})
-                      </option>
-                    ))}
-                  </select>
-                  <p className="text-[10px] text-slate-500 leading-tight">Select the primary tutor for this batch.</p>
-                </div>
-
-                {/* 2. Moderator (Single Campus or Per-Institute when Overall) */}
-                <div className="p-3.5 bg-slate-50/80 hover:bg-slate-50 rounded-xl border border-slate-200 transition-all space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold text-slate-700 flex items-center gap-1.5">
-                      <ShieldCheck className="w-3.5 h-3.5 text-[#0052CC]" />
-                      <span>{selectedCollegeId === 'ALL' ? 'Moderators (Per Institute)' : 'Moderator'}</span>
-                    </span>
-                    <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded-md bg-blue-100 text-[#0052CC] uppercase tracking-wide">
-                      Optional
-                    </span>
-                  </div>
-                  {selectedCollegeId === 'ALL' && filteredInstitutions.length > 0 ? (
-                    <div className="space-y-2 max-h-40 overflow-y-auto pr-1">
-                      {filteredInstitutions.map((inst) => (
-                        <div key={inst.id} className="space-y-1">
-                          <span className="text-[10px] font-bold text-slate-600 block truncate">
-                            {inst.name}
-                          </span>
-                          <select
-                            onChange={(e) => setDoubtFacultyId(e.target.value)}
-                            className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-900 focus:outline-none focus:border-[#0052CC] cursor-pointer"
-                          >
-                            <option value="">-- Select Moderator ({inst.code}) --</option>
-                            {availableFaculty.map((fac) => (
-                              <option key={fac.id} value={fac.id}>
-                                {fac.name} ({fac.primaryLanguage || 'Moderator'})
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      ))}
+                  {coursesList.length === 0 ? (
+                    <div className="p-3.5 bg-[#FEF3C7] rounded-xl border-2 border-dashed border-[#0D1B3E] text-[#0D1B3E] text-xs">
+                      <p className="font-extrabold">No courses available</p>
+                      <p className="text-[11px] text-[#0D1B3E]/80 mt-0.5">
+                        Please create a course first in Course Builder before creating a batch cohort.
+                      </p>
                     </div>
                   ) : (
-                    <select
-                      value={doubtFacultyId}
-                      onChange={(e) => setDoubtFacultyId(e.target.value)}
-                      className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#0052CC]/20 focus:border-[#0052CC] transition-all cursor-pointer shadow-2xs"
-                    >
-                      <option value="">-- Select Moderator (Optional) --</option>
-                      {availableFaculty.map((fac) => (
-                        <option key={fac.id} value={fac.id}>
-                          {fac.name} ({fac.primaryLanguage || 'Moderator'})
-                        </option>
-                      ))}
-                    </select>
+                    <div className="space-y-2.5">
+                      <select
+                        value={selectedCourseId}
+                        onChange={(e) => handleCourseChange(e.target.value)}
+                        required
+                        className="w-full min-h-[42px] px-3 py-2.5 bg-[#FFFBEB] border-2 border-[#0D1B3E] rounded-xl text-xs sm:text-sm font-bold text-[#0D1B3E] focus:ring-2 focus:ring-[#F59E0B] outline-none cursor-pointer"
+                      >
+                        <option value="" disabled>-- Select Created Course --</option>
+                        {coursesList.map((crs) => (
+                          <option key={crs.id} value={crs.id}>
+                            {crs.name}
+                          </option>
+                        ))}
+                      </select>
+
+                      {selectedCourse && (
+                        <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#0D1B3E] font-bold bg-[#E0F2FE] p-2.5 rounded-xl border-2 border-[#0D1B3E]">
+                          <span className="font-mono px-2 py-0.5 bg-[#FFFDF5] text-[#0D1B3E] border border-[#0D1B3E] rounded-md font-extrabold text-[10px]">
+                            {selectedCourse.code}
+                          </span>
+                          <span className="truncate font-extrabold">{selectedCourse.name}</span>
+                          <span className="text-[#0D1B3E]/40">•</span>
+                          <span className="px-2 py-0.5 rounded-md bg-[#EDE9FE] border border-[#0D1B3E]/30 text-[#0D1B3E] font-extrabold">
+                            {selectedCourse.duration || '90 Days'}
+                          </span>
+                        </div>
+                      )}
+                    </div>
                   )}
-                  <p className="text-[10px] text-slate-500 leading-tight">Oversees live sessions & student doubts.</p>
                 </div>
-              </div>
-            </div>
 
-            {/* ─── 5. ENROLLED STUDENTS SELECTION (Directly from Chosen Campus) ─── */}
-            <div className="pb-4 space-y-4">
-              <div className="flex items-center justify-between flex-wrap gap-2">
-                <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600">
-                    <Users className="w-4 h-4" />
-                  </div>
+                {/* ─── 2. Batch Cohort Title ─── */}
+                <div>
+                  <label className="block text-xs font-extrabold text-[#0D1B3E] uppercase tracking-wider mb-1.5">
+                    Batch Cohort Title *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. French A1 — Morning Cohort Alpha"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className="w-full min-h-[42px] px-3.5 py-2 bg-[#FFFBEB] border-2 border-[#0D1B3E] rounded-xl text-xs sm:text-sm font-bold text-[#0D1B3E] placeholder:text-[#0D1B3E]/40 focus:bg-[#FFFDF5] focus:ring-2 focus:ring-[#F59E0B] outline-none"
+                  />
+                </div>
+
+                {/* Academic Year, Sections, Students Cap */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t-2 border-[#0D1B3E]/10">
                   <div>
-                    <h3 className="text-xs font-bold text-slate-900 tracking-tight">Student Enrollment Roster</h3>
-                    <p className="text-[11px] text-slate-500">Pick eligible students admitted under this institution scope</p>
-                    <p className="text-[11px] text-amber-700 font-semibold mt-0.5">
-                      Note: Retail (Individual) learners can also enroll and join this batch anytime directly.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-bold text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-100">
-                    {selectedStudentIds.length} / {availableStudents.length} Selected
-                  </span>
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={selectAllStudents}
-                      className="px-2.5 py-1 text-[11px] font-semibold text-blue-600 hover:bg-blue-50 rounded-lg border border-blue-200/80 transition-colors cursor-pointer"
-                    >
-                      All
-                    </button>
-                    <button
-                      type="button"
-                      onClick={deselectAllStudents}
-                      className="px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-100 rounded-lg border border-slate-200 transition-colors cursor-pointer"
-                    >
-                      None
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* In-Roster Quick Institution Filter Dropdown */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-2.5 bg-slate-50/80 rounded-xl border border-slate-200/80">
-                <div>
-                  <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
-                    Filter By Institution / College
-                  </label>
-                  <select
-                    value={targetInstitutionId}
-                    onChange={(e) => setTargetInstitutionId(e.target.value)}
-                    className="w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500 shadow-2xs"
-                  >
-                    {(() => {
-                      const scopedInsts = institutions;
-                      return (
-                        <>
-                          {scopedInsts.length > 1 && <option value="ALL">🏛️ All Course Institutes</option>}
-                          {scopedInsts.map((inst) => (
-                            <option key={inst.id} value={inst.id}>
-                              {inst.type === 'SCHOOL' ? '🏫' : '🎓'} {inst.name} ({inst.code})
-                            </option>
-                          ))}
-                        </>
-                      );
-                    })()}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">
-                    Quick Search Student
-                  </label>
-                  <div className="relative">
-                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                    <label className="block text-xs font-extrabold text-[#0D1B3E] uppercase tracking-wider mb-1.5">
+                      Academic Year
+                    </label>
                     <input
                       type="text"
-                      placeholder="Search name, roll ID..."
-                      value={studentSearchTerm}
-                      onChange={(e) => setStudentSearchTerm(e.target.value)}
-                      className="w-full pl-8 pr-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-500 shadow-2xs"
+                      value={academicYear}
+                      onChange={(e) => setAcademicYear(e.target.value)}
+                      className="w-full min-h-[42px] px-3 py-2 bg-[#FFFBEB] border-2 border-[#0D1B3E] rounded-xl text-xs sm:text-sm font-bold text-[#0D1B3E] focus:bg-[#FFFDF5] focus:ring-2 focus:ring-[#F59E0B] outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-extrabold text-[#0D1B3E] uppercase tracking-wider mb-1.5">
+                      Sections
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      max="10"
+                      value={sectionsCount}
+                      onChange={(e) => setSectionsCount(Number(e.target.value))}
+                      className="w-full min-h-[42px] px-3 py-2 bg-[#FFFBEB] border-2 border-[#0D1B3E] rounded-xl text-xs sm:text-sm font-bold text-[#0D1B3E] focus:bg-[#FFFDF5] focus:ring-2 focus:ring-[#F59E0B] outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-extrabold text-[#0D1B3E] uppercase tracking-wider mb-1.5">
+                      Students Cap
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      max="500"
+                      value={studentsCount}
+                      onChange={(e) => setStudentsCount(Number(e.target.value))}
+                      className="w-full min-h-[42px] px-3 py-2 bg-[#FFFBEB] border-2 border-[#0D1B3E] rounded-xl text-xs sm:text-sm font-bold text-[#0D1B3E] focus:bg-[#FFFDF5] focus:ring-2 focus:ring-[#F59E0B] outline-none"
                     />
                   </div>
                 </div>
               </div>
+            )}
 
-              {/* Students Roster Picklist */}
-              {loadingStudents ? (
-                <div className="py-8 text-center text-xs text-slate-500 font-medium bg-slate-50/50 rounded-xl border border-dashed border-slate-200">
-                  Fetching enrolled students directory...
-                </div>
-              ) : displayedStudents.length === 0 ? (
-                <div className="py-8 text-center text-xs text-slate-400 bg-slate-50/50 rounded-xl border border-dashed border-slate-200">
-                  No students found matching your criteria under this institution.
-                </div>
-              ) : (
-                <div className="max-h-60 overflow-y-auto space-y-1.5 pr-1 divide-y divide-slate-100/80 bg-slate-50/50 p-2 rounded-xl border border-slate-200/80">
-                  {displayedStudents.map((stu) => {
-                    const isSelected = selectedStudentIds.includes(stu.id);
-                    const isSchoolStudent = stu.tenantCode?.includes('SIVA') || stu.tenantName?.toLowerCase().includes('school');
-                    return (
-                      <div
-                        key={stu.id}
-                        onClick={() => toggleStudent(stu.id)}
-                        className={`p-2.5 rounded-xl border transition-all flex items-center justify-between gap-3 cursor-pointer ${isSelected
-                            ? 'bg-blue-50/60 border-blue-200 shadow-2xs'
-                            : 'bg-white border-transparent hover:border-slate-200 hover:bg-white'
+            {step === 2 && (
+              <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-4 sm:p-6 shadow-[4px_4px_0px_#0D1B3E] space-y-5">
+                {/* ─── CLASS TIMINGS & SCHEDULE DAYS ─── */}
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <label className="text-xs font-extrabold text-[#0D1B3E] flex items-center gap-1.5 uppercase tracking-wider">
+                      <Clock className="w-4 h-4 text-[#0D1B3E]" />
+                      <span>Class Timings &amp; Schedule *</span>
+                    </label>
+                    <span className="text-[11px] font-extrabold text-[#0D1B3E] bg-[#D1FAE5] border-2 border-[#0D1B3E] px-2.5 py-0.5 rounded-full">
+                      {selectedDays.length} Days/Wk
+                    </span>
+                  </div>
+
+                  {/* Timing Mode Toggle */}
+                  <div>
+                    <div className="flex items-center justify-between flex-wrap gap-2 mb-2">
+                      <label className="block text-xs font-extrabold text-[#0D1B3E]">
+                        Session Timing Slot
+                      </label>
+                      <div className="flex items-center p-0.5 bg-[#FEF9E7] border-2 border-[#0D1B3E] rounded-xl text-[11px] font-extrabold">
+                        <button
+                          type="button"
+                          onClick={() => setIsCustomTiming(false)}
+                          className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${
+                            !isCustomTiming
+                              ? 'bg-[#0D1B3E] text-[#FFFBEB]'
+                              : 'text-[#0D1B3E] hover:bg-[#FEF3C7]'
                           }`}
+                        >
+                          Presets
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setIsCustomTiming(true)}
+                          className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${
+                            isCustomTiming
+                              ? 'bg-[#F59E0B] text-[#0D1B3E]'
+                              : 'text-[#0D1B3E] hover:bg-[#FEF3C7]'
+                          }`}
+                        >
+                          Custom Time
+                        </button>
+                      </div>
+                    </div>
+
+                    {!isCustomTiming ? (
+                      <select
+                        value={batchTiming}
+                        onChange={(e) => setBatchTiming(e.target.value)}
+                        className="w-full min-h-[42px] px-3 py-2 bg-[#FFFBEB] border-2 border-[#0D1B3E] rounded-xl text-xs sm:text-sm font-bold text-[#0D1B3E] focus:ring-2 focus:ring-[#F59E0B] outline-none cursor-pointer"
                       >
-                        <div className="flex items-center gap-3 min-w-0">
-                          {/* Checkbox Icon */}
-                          <div
-                            className={`w-4 h-4 rounded-md flex items-center justify-center border transition-colors shrink-0 ${isSelected
-                                ? 'bg-blue-600 border-blue-600 text-white'
-                                : 'border-slate-300 bg-white'
-                              }`}
-                          >
-                            {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
-                          </div>
-
-                          {/* Student Details */}
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <span className="text-xs font-bold text-slate-900 leading-tight">
-                                {stu.name}
-                              </span>
-                              <span className="text-[10px] font-mono font-medium text-slate-500 px-1.5 py-0.2 bg-slate-100 rounded">
-                                {stu.studentId}
-                              </span>
-                            </div>
-                            <div className="flex items-center gap-1.5 mt-0.5 text-[11px] text-slate-500 truncate">
-                              <span>{isSchoolStudent ? '🏫' : '🎓'}</span>
-                              <span className="truncate">{stu.tenantName || stu.collegeName}</span>
-                              {stu.email && (
-                                <>
-                                  <span className="text-slate-300">•</span>
-                                  <span className="text-slate-400 truncate">{stu.email}</span>
-                                </>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Status Badge */}
-                        <div className="shrink-0 flex items-center gap-2">
-                          <span
-                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${isSelected
-                                ? 'bg-blue-100/80 text-blue-800 border-blue-200'
-                                : 'bg-slate-100 text-slate-600 border-slate-200'
-                              }`}
-                          >
-                            {isSelected ? 'Enrolled' : 'Available'}
+                        {activePresetTimings.map((t) => (
+                          <option key={t} value={t}>
+                            {t}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-[#FEF9E7] p-3 rounded-xl border-2 border-[#0D1B3E]">
+                        <div>
+                          <span className="text-[11px] font-extrabold text-[#0D1B3E] block mb-1">
+                            Start Time
                           </span>
+                          <input
+                            type="time"
+                            value={startTime}
+                            onChange={(e) => setStartTime(e.target.value)}
+                            className="w-full min-h-[40px] px-2.5 py-1.5 bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-xl text-xs font-bold text-[#0D1B3E]"
+                          />
+                        </div>
+                        <div>
+                          <span className="text-[11px] font-extrabold text-[#0D1B3E] block mb-1">
+                            End Time
+                          </span>
+                          <input
+                            type="time"
+                            value={endTime}
+                            onChange={(e) => setEndTime(e.target.value)}
+                            className="w-full min-h-[40px] px-2.5 py-1.5 bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-xl text-xs font-bold text-[#0D1B3E]"
+                          />
                         </div>
                       </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
+                    )}
+                  </div>
 
+                  {/* Day of Week Selector + Mutual Lock Presets */}
+                  <div className="space-y-2.5 pt-2 border-t-2 border-[#0D1B3E]/10">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <label className="block text-xs font-extrabold text-[#0D1B3E]">
+                          Schedule Days
+                        </label>
+                        {schedulePreset === 'WEEKDAYS' && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#E0F2FE] border border-[#0D1B3E] text-[10px] font-extrabold text-[#0D1B3E]">
+                            <Lock className="w-2.5 h-2.5" />
+                            Sat &amp; Sun locked
+                          </span>
+                        )}
+                        {schedulePreset === 'WEEKEND' && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#FEF3C7] border border-[#0D1B3E] text-[10px] font-extrabold text-[#0D1B3E]">
+                            <Lock className="w-2.5 h-2.5" />
+                            Mon–Fri locked
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {[
+                          {
+                            id: 'MWF' as const,
+                            label: 'MWF',
+                            activeCls: 'bg-[#D1FAE5] border-[#0D1B3E] text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]',
+                            idleCls: 'bg-[#FFFBEB] border-[#0D1B3E]/40 text-[#0D1B3E] hover:bg-[#D1FAE5]/60 hover:border-[#0D1B3E]',
+                          },
+                          {
+                            id: 'TTS' as const,
+                            label: 'TTS',
+                            activeCls: 'bg-[#EDE9FE] border-[#0D1B3E] text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]',
+                            idleCls: 'bg-[#FFFBEB] border-[#0D1B3E]/40 text-[#0D1B3E] hover:bg-[#EDE9FE]/60 hover:border-[#0D1B3E]',
+                          },
+                          {
+                            id: 'WEEKDAYS' as const,
+                            label: 'Weekdays',
+                            activeCls: 'bg-[#E0F2FE] border-[#0D1B3E] text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]',
+                            idleCls: 'bg-[#FFFBEB] border-[#0D1B3E]/40 text-[#0D1B3E] hover:bg-[#E0F2FE]/60 hover:border-[#0D1B3E]',
+                          },
+                          {
+                            id: 'WEEKEND' as const,
+                            label: 'Weekend',
+                            activeCls: 'bg-[#FEF3C7] border-[#0D1B3E] text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]',
+                            idleCls: 'bg-[#FFFBEB] border-[#0D1B3E]/40 text-[#0D1B3E] hover:bg-[#FEF3C7]/70 hover:border-[#0D1B3E]',
+                          },
+                          {
+                            id: 'CUSTOM' as const,
+                            label: 'Custom',
+                            activeCls: 'bg-[#0D1B3E] border-[#0D1B3E] text-[#FFFBEB] shadow-[2px_2px_0px_#F59E0B]',
+                            idleCls: 'bg-[#FFFBEB] border-[#0D1B3E]/40 text-[#0D1B3E] hover:bg-[#FEF9E7] hover:border-[#0D1B3E]',
+                          },
+                        ].map((preset) => {
+                          const isPresetActive = schedulePreset === preset.id;
+                          return (
+                            <button
+                              key={preset.id}
+                              type="button"
+                              onClick={() => applySchedulePreset(preset.id)}
+                              className={`min-h-[30px] px-2.5 py-1 rounded-lg border-2 text-[11px] font-extrabold transition-all cursor-pointer ${
+                                isPresetActive ? preset.activeCls : preset.idleCls
+                              }`}
+                            >
+                              {preset.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-4 sm:grid-cols-7 gap-1.5 sm:gap-2">
+                      {WEEK_DAYS.map((d) => {
+                        const isSelected = selectedDays.includes(d.id);
+                        const isDayDisabled = disabledDays.includes(d.id);
+                        const dayColors: Record<string, string> = {
+                          MON: 'bg-[#E0F2FE] text-[#0D1B3E] border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]',
+                          TUE: 'bg-[#EDE9FE] text-[#0D1B3E] border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]',
+                          WED: 'bg-[#D1FAE5] text-[#0D1B3E] border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]',
+                          THU: 'bg-[#FCE7F3] text-[#0D1B3E] border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]',
+                          FRI: 'bg-[#D1FAE5] text-[#0D1B3E] border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]',
+                          SAT: 'bg-[#FEF3C7] text-[#0D1B3E] border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]',
+                          SUN: 'bg-[#FEF3C7] text-[#0D1B3E] border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]',
+                        };
+                        return (
+                          <button
+                            key={d.id}
+                            type="button"
+                            disabled={isDayDisabled}
+                            onClick={() => toggleDay(d.id)}
+                            className={`min-h-[38px] py-1.5 rounded-xl text-xs font-extrabold border-2 transition-all text-center flex items-center justify-center gap-1 ${
+                              isDayDisabled
+                                ? 'bg-[#FEF9E7]/60 text-[#0D1B3E]/40 border-[#0D1B3E]/20 opacity-40 cursor-not-allowed'
+                                : isSelected
+                                  ? `${dayColors[d.id] || 'bg-[#D1FAE5] text-[#0D1B3E] border-[#0D1B3E]'} cursor-pointer`
+                                  : 'bg-[#FFFBEB] text-[#0D1B3E] border-[#0D1B3E]/30 hover:border-[#0D1B3E] hover:bg-[#FEF9E7] cursor-pointer'
+                            }`}
+                          >
+                            <span>{d.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Course Date Range (Read-Only) */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                    <div>
+                      <span className="text-[11px] font-extrabold text-[#0D1B3E]/80 block mb-1">
+                        Start Date (From Course)
+                      </span>
+                      <input
+                        type="date"
+                        value={scheduleStartDate}
+                        disabled
+                        className="w-full min-h-[40px] px-3 py-1.5 bg-[#FEF9E7] border-2 border-[#0D1B3E]/30 rounded-xl text-xs font-bold text-[#0D1B3E]/60 cursor-not-allowed outline-none"
+                      />
+                    </div>
+                    <div>
+                      <span className="text-[11px] font-extrabold text-[#0D1B3E]/80 block mb-1">
+                        End Date (From Course)
+                      </span>
+                      <input
+                        type="date"
+                        value={scheduleEndDate}
+                        disabled
+                        className="w-full min-h-[40px] px-3 py-1.5 bg-[#FEF9E7] border-2 border-[#0D1B3E]/30 rounded-xl text-xs font-bold text-[#0D1B3E]/60 cursor-not-allowed outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Interactive Monthly Calendar with Academic Holidays & Day Locks */}
+                  <BatchScheduleCalendar
+                    selectedDays={selectedDays}
+                    startDate={scheduleStartDate}
+                    endDate={scheduleEndDate}
+                    excludedDates={excludedDates}
+                    extraDates={extraDates}
+                    disabledDays={disabledDays}
+                    onToggleDate={(dateStr, isAuto) => {
+                      if (isAuto) {
+                        setExcludedDates((prev) =>
+                          prev.includes(dateStr) ? prev.filter((d) => d !== dateStr) : [...prev, dateStr]
+                        );
+                      } else {
+                        setExtraDates((prev) =>
+                          prev.includes(dateStr) ? prev.filter((d) => d !== dateStr) : [...prev, dateStr]
+                        );
+                      }
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {step === 3 && (
+              <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-4 sm:p-6 shadow-[4px_4px_0px_#0D1B3E] space-y-6">
+                {/* ─── TUTOR & FACULTY ASSIGNMENT ─── */}
+                <div className="pb-5 border-b-2 border-[#0D1B3E]/10 space-y-4">
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-8 h-8 rounded-xl bg-[#EDE9FE] border-2 border-[#0D1B3E] flex items-center justify-center text-[#0D1B3E] shrink-0">
+                        <UserCheck className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <h3 className="text-xs sm:text-sm font-extrabold text-[#0D1B3E] tracking-tight">
+                          Faculty &amp; Tutor Assignment
+                        </h3>
+                        <p className="text-[11px] font-medium text-[#0D1B3E]/70">
+                          Allocate verified teaching staff for this batch
+                        </p>
+                      </div>
+                    </div>
+                    <span className="text-[11px] font-extrabold text-[#0D1B3E] bg-[#EDE9FE] px-2.5 py-0.5 rounded-full border-2 border-[#0D1B3E]">
+                      {availableFaculty.length} Available Staff
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                    {/* 1. Main / Lead Tutor */}
+                    <div className="p-3.5 bg-[#FEF9E7] rounded-xl border-2 border-[#0D1B3E] space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-extrabold text-[#0D1B3E] flex items-center gap-1.5">
+                          <UserPlus className="w-3.5 h-3.5 text-[#0D1B3E]" />
+                          <span>Main / Lead Tutor</span>
+                        </span>
+                        <span className="text-[9px] font-extrabold px-2 py-0.5 rounded-md bg-[#FCE7F3] text-[#0D1B3E] border border-[#0D1B3E] uppercase tracking-wide">
+                          Required
+                        </span>
+                      </div>
+                      <select
+                        value={leadFacultyId}
+                        onChange={(e) => setLeadFacultyId(e.target.value)}
+                        className="w-full min-h-[40px] px-3 py-2 bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-xl text-xs font-bold text-[#0D1B3E] focus:outline-none focus:ring-2 focus:ring-[#F59E0B] transition-all cursor-pointer"
+                      >
+                        <option value="">-- Select Main / Lead Tutor --</option>
+                        {availableFaculty.map((fac) => (
+                          <option key={fac.id} value={fac.id}>
+                            {fac.name} ({fac.primaryLanguage || 'Native'})
+                          </option>
+                        ))}
+                      </select>
+                      <p className="text-[10px] font-medium text-[#0D1B3E]/70 leading-tight">
+                        Select the primary tutor for this batch.
+                      </p>
+                    </div>
+
+                    {/* 2. Moderator */}
+                    <div className="p-3.5 bg-[#FEF9E7] rounded-xl border-2 border-[#0D1B3E] space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-extrabold text-[#0D1B3E] flex items-center gap-1.5">
+                          <ShieldCheck className="w-3.5 h-3.5 text-[#0D1B3E]" />
+                          <span>{selectedCollegeId === 'ALL' ? 'Moderators (Per Institute)' : 'Moderator'}</span>
+                        </span>
+                        <span className="text-[9px] font-extrabold px-2 py-0.5 rounded-md bg-[#E0F2FE] text-[#0D1B3E] border border-[#0D1B3E] uppercase tracking-wide">
+                          Optional
+                        </span>
+                      </div>
+                      {selectedCollegeId === 'ALL' && filteredInstitutions.length > 0 ? (
+                        <div className="space-y-2 max-h-40 overflow-y-auto pr-1">
+                          {filteredInstitutions.map((inst) => (
+                            <div key={inst.id} className="space-y-1">
+                              <span className="text-[10px] font-extrabold text-[#0D1B3E]/80 block truncate">
+                                {inst.name}
+                              </span>
+                              <select
+                                onChange={(e) => setDoubtFacultyId(e.target.value)}
+                                className="w-full min-h-[38px] px-2.5 py-1.5 bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-xl text-xs font-bold text-[#0D1B3E] focus:outline-none focus:ring-2 focus:ring-[#F59E0B] cursor-pointer"
+                              >
+                                <option value="">-- Select Moderator ({inst.code}) --</option>
+                                {availableFaculty.map((fac) => (
+                                  <option key={fac.id} value={fac.id}>
+                                    {fac.name} ({fac.primaryLanguage || 'Moderator'})
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <select
+                          value={doubtFacultyId}
+                          onChange={(e) => setDoubtFacultyId(e.target.value)}
+                          className="w-full min-h-[40px] px-3 py-2 bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-xl text-xs font-bold text-[#0D1B3E] focus:outline-none focus:ring-2 focus:ring-[#F59E0B] transition-all cursor-pointer"
+                        >
+                          <option value="">-- Select Moderator (Optional) --</option>
+                          {availableFaculty.map((fac) => (
+                            <option key={fac.id} value={fac.id}>
+                              {fac.name} ({fac.primaryLanguage || 'Moderator'})
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                      <p className="text-[10px] font-medium text-[#0D1B3E]/70 leading-tight">
+                        Oversees live sessions &amp; student doubts.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* ─── ENROLLED STUDENTS SELECTION ─── */}
+                <div className="space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-start gap-2.5">
+                      <div className="w-8 h-8 rounded-xl bg-[#E0F2FE] border-2 border-[#0D1B3E] flex items-center justify-center text-[#0D1B3E] shrink-0">
+                        <Users className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <h3 className="text-xs sm:text-sm font-extrabold text-[#0D1B3E] tracking-tight">
+                          Student Enrollment Roster
+                        </h3>
+                        <p className="text-[11px] font-medium text-[#0D1B3E]/70">
+                          Pick eligible students admitted under this institution scope
+                        </p>
+                        <p className="text-[11px] text-[#0D1B3E] bg-[#FEF3C7] border border-[#0D1B3E]/40 px-2 py-0.5 rounded-lg font-bold mt-1 inline-block">
+                          Note: Retail (Individual) learners can also enroll and join this batch anytime directly.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-[11px] font-extrabold text-[#0D1B3E] bg-[#E0F2FE] px-2.5 py-1 rounded-full border-2 border-[#0D1B3E]">
+                        {selectedStudentIds.length} / {availableStudents.length} Selected
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={selectAllStudents}
+                          className="min-h-[32px] px-3 py-1 text-[11px] font-extrabold text-[#0D1B3E] bg-[#D1FAE5] hover:brightness-95 rounded-lg border-2 border-[#0D1B3E] transition-all cursor-pointer"
+                        >
+                          All
+                        </button>
+                        <button
+                          type="button"
+                          onClick={deselectAllStudents}
+                          className="min-h-[32px] px-3 py-1 text-[11px] font-extrabold text-[#0D1B3E] bg-[#FFFBEB] hover:bg-[#FEF3C7] rounded-lg border-2 border-[#0D1B3E] transition-all cursor-pointer"
+                        >
+                          None
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* In-Roster Quick Institution Filter Dropdown */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 bg-[#FEF9E7] rounded-xl border-2 border-[#0D1B3E]">
+                    <div>
+                      <label className="block text-[10px] font-extrabold text-[#0D1B3E]/75 uppercase tracking-wider mb-1">
+                        Filter By Institution / College
+                      </label>
+                      <select
+                        value={targetInstitutionId}
+                        onChange={(e) => setTargetInstitutionId(e.target.value)}
+                        className="w-full min-h-[38px] px-2.5 py-1.5 bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-xl text-xs font-bold text-[#0D1B3E] focus:outline-none focus:ring-2 focus:ring-[#F59E0B] cursor-pointer"
+                      >
+                        {(() => {
+                          const scopedInsts = institutions;
+                          return (
+                            <>
+                              {scopedInsts.length > 1 && <option value="ALL">All Course Institutes</option>}
+                              {scopedInsts.map((inst) => (
+                                <option key={inst.id} value={inst.id}>
+                                  {inst.type === 'SCHOOL' ? '🏫' : '🎓'} {inst.name} ({inst.code})
+                                </option>
+                              ))}
+                            </>
+                          );
+                        })()}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] font-extrabold text-[#0D1B3E]/75 uppercase tracking-wider mb-1">
+                        Quick Search Student
+                      </label>
+                      <div className="relative">
+                        <Search className="w-3.5 h-3.5 text-[#0D1B3E]/60 absolute left-3 top-1/2 -translate-y-1/2" />
+                        <input
+                          type="text"
+                          placeholder="Search name, roll ID..."
+                          value={studentSearchTerm}
+                          onChange={(e) => setStudentSearchTerm(e.target.value)}
+                          className="w-full min-h-[38px] pl-8 pr-3 py-1.5 bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-xl text-xs font-bold text-[#0D1B3E] placeholder:text-[#0D1B3E]/40 focus:outline-none focus:ring-2 focus:ring-[#F59E0B]"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Students Roster Picklist */}
+                  {loadingStudents ? (
+                    <div className="py-8 text-center text-xs text-[#0D1B3E]/70 font-bold bg-[#FFFBEB] rounded-xl border-2 border-dashed border-[#0D1B3E]/30">
+                      Fetching enrolled students directory...
+                    </div>
+                  ) : displayedStudents.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-[#0D1B3E]/60 font-bold bg-[#FFFBEB] rounded-xl border-2 border-dashed border-[#0D1B3E]/30">
+                      No students found matching your criteria under this institution.
+                    </div>
+                  ) : (
+                    <div className="max-h-64 overflow-y-auto space-y-2 bg-[#FFFBEB] p-2.5 rounded-xl border-2 border-[#0D1B3E]">
+                      {displayedStudents.map((stu) => {
+                        const isSelected = selectedStudentIds.includes(stu.id);
+                        const isSchoolStudent =
+                          stu.tenantCode?.includes('SIVA') || stu.tenantName?.toLowerCase().includes('school');
+                        return (
+                          <div
+                            key={stu.id}
+                            onClick={() => toggleStudent(stu.id)}
+                            className={`p-2.5 rounded-xl border-2 transition-all flex items-center justify-between gap-3 cursor-pointer ${
+                              isSelected
+                                ? 'bg-[#D1FAE5] border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]'
+                                : 'bg-[#FFFDF5] border-[#0D1B3E]/20 hover:border-[#0D1B3E]'
+                            }`}
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              <div
+                                className={`w-4 h-4 rounded-md flex items-center justify-center border-2 transition-colors shrink-0 ${
+                                  isSelected
+                                    ? 'bg-[#0D1B3E] border-[#0D1B3E] text-[#FFFBEB]'
+                                    : 'border-[#0D1B3E]/40 bg-[#FFFBEB]'
+                                }`}
+                              >
+                                {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
+                              </div>
+
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <span className="text-xs font-extrabold text-[#0D1B3E] leading-tight">
+                                    {stu.name}
+                                  </span>
+                                  <span className="text-[10px] font-mono font-bold text-[#0D1B3E] px-1.5 py-0.5 bg-[#FEF9E7] border border-[#0D1B3E]/25 rounded">
+                                    {stu.studentId}
+                                  </span>
+                                </div>
+                                <div className="flex items-center gap-1.5 mt-0.5 text-[11px] font-medium text-[#0D1B3E]/70 truncate">
+                                  <span>{isSchoolStudent ? '🏫' : '🎓'}</span>
+                                  <span className="truncate">{stu.tenantName || stu.collegeName}</span>
+                                  {stu.email && (
+                                    <>
+                                      <span className="text-[#0D1B3E]/35">•</span>
+                                      <span className="text-[#0D1B3E]/60 truncate">{stu.email}</span>
+                                    </>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="shrink-0 flex items-center gap-2">
+                              <span
+                                className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full border ${
+                                  isSelected
+                                    ? 'bg-[#FFFDF5] text-[#0D1B3E] border-[#0D1B3E]'
+                                    : 'bg-[#FEF9E7] text-[#0D1B3E]/70 border-[#0D1B3E]/25'
+                                }`}
+                              >
+                                {isSelected ? 'Enrolled' : 'Available'}
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               </div>
             )}
 
             {step === 4 && (
-              <div className="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs space-y-5">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-4 sm:p-6 shadow-[4px_4px_0px_#0D1B3E] space-y-5">
+                <div className="flex items-center justify-between flex-wrap gap-2 border-b-2 border-[#0D1B3E]/10 pb-3">
                   <div>
-                    <h3 className="text-sm font-bold text-slate-900">Review &amp; Confirm Batch Cohort</h3>
-                    <p className="text-xs text-slate-500">Verify all cohort details before submitting</p>
+                    <h3 className="text-sm sm:text-base font-extrabold text-[#0D1B3E]">
+                      Review &amp; Confirm Batch Cohort
+                    </h3>
+                    <p className="text-xs font-medium text-[#0D1B3E]/70">
+                      Verify all cohort details before submitting
+                    </p>
                   </div>
-                  <span className="px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 text-[11px] font-bold border border-indigo-200/70">
+                  <span className="px-3 py-1 rounded-full bg-[#D1FAE5] text-[#0D1B3E] text-[11px] font-extrabold border-2 border-[#0D1B3E]">
                     Ready to Submit
                   </span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 space-y-1">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Course Curriculum</span>
-                    <p className="font-bold text-slate-800">
+                  <div className="p-3.5 rounded-xl bg-[#E0F2FE] border-2 border-[#0D1B3E] space-y-1">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#0D1B3E]/70">
+                      Course Curriculum
+                    </span>
+                    <p className="font-extrabold text-[#0D1B3E]">
                       {coursesList.find((c) => c.id === selectedCourseId)?.name || 'Not selected'}
                     </p>
                   </div>
-                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 space-y-1">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Batch Cohort Title</span>
-                    <p className="font-bold text-slate-800">{name || 'Untitled Batch'}</p>
+                  <div className="p-3.5 rounded-xl bg-[#FEF9E7] border-2 border-[#0D1B3E] space-y-1">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#0D1B3E]/70">
+                      Batch Cohort Title
+                    </span>
+                    <p className="font-extrabold text-[#0D1B3E]">{name || 'Untitled Batch'}</p>
                   </div>
-                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 space-y-1">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Academic Cycle &amp; Capacity</span>
-                    <p className="font-semibold text-slate-800">
+                  <div className="p-3.5 rounded-xl bg-[#EDE9FE] border-2 border-[#0D1B3E] space-y-1">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#0D1B3E]/70">
+                      Academic Cycle &amp; Capacity
+                    </span>
+                    <p className="font-bold text-[#0D1B3E]">
                       {academicYear} • {sectionsCount} Section(s) • Cap {studentsCount}
                     </p>
                   </div>
-                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 space-y-1">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Timings &amp; Days</span>
-                    <p className="font-semibold text-slate-800">
+                  <div className="p-3.5 rounded-xl bg-[#D1FAE5] border-2 border-[#0D1B3E] space-y-1">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#0D1B3E]/70">
+                      Timings &amp; Days
+                    </span>
+                    <p className="font-bold text-[#0D1B3E]">
                       {effectiveTiming} ({selectedDays.join(', ')})
                     </p>
                   </div>
-                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 space-y-1">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Schedule Dates</span>
-                    <p className="font-semibold text-slate-800">
+                  <div className="p-3.5 rounded-xl bg-[#FFFBEB] border-2 border-[#0D1B3E] space-y-1">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#0D1B3E]/70">
+                      Schedule Dates
+                    </span>
+                    <p className="font-bold text-[#0D1B3E]">
                       {scheduleStartDate || 'TBD'} → {scheduleEndDate || 'TBD'}
                     </p>
                   </div>
-                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 space-y-1">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Faculty &amp; Students</span>
-                    <p className="font-semibold text-slate-800">
-                      Lead: {availableFaculty.find((f) => f.id === leadFacultyId)?.name || 'Default'} • {selectedStudentIds.length} Student(s)
+                  <div className="p-3.5 rounded-xl bg-[#FCE7F3] border-2 border-[#0D1B3E] space-y-1">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#0D1B3E]/70">
+                      Faculty &amp; Students
+                    </span>
+                    <p className="font-bold text-[#0D1B3E]">
+                      Lead: {availableFaculty.find((f) => f.id === leadFacultyId)?.name || 'Default'} •{' '}
+                      {selectedStudentIds.length} Student(s)
                     </p>
                   </div>
                 </div>
 
-                <div className="p-3 bg-indigo-50/70 border border-indigo-200/80 rounded-xl text-[11px] text-indigo-800 leading-relaxed flex items-start gap-2">
-                  <Info className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
+                <div className="p-3.5 bg-[#FEF3C7] border-2 border-[#0D1B3E] rounded-xl text-xs font-medium text-[#0D1B3E] leading-relaxed flex items-start gap-2.5">
+                  <Info className="w-4 h-4 text-[#0D1B3E] shrink-0 mt-0.5" />
                   <span>
-                    Batch will be submitted as <strong>DRAFT</strong> awaiting Super Admin authorization. Scheduled sessions: <strong>{effectiveTiming}</strong> ({selectedDays.join(', ')}).
+                    {isEditMode ? (
+                      <>
+                        Changes will update <strong>{name || 'this batch cohort'}</strong> with schedule{' '}
+                        <strong>{effectiveTiming}</strong> ({selectedDays.join(', ')}).
+                      </>
+                    ) : (
+                      <>
+                        Batch will be submitted as <strong>DRAFT</strong> awaiting Super Admin authorization. Scheduled
+                        sessions: <strong>{effectiveTiming}</strong> ({selectedDays.join(', ')}).
+                      </>
+                    )}
                   </span>
                 </div>
               </div>
@@ -1632,12 +1762,12 @@ export default function CreateBatchDrawer({
         </div>
 
         {/* Sticky Footer */}
-        <div className="bg-white border-t border-slate-200 px-4 sm:px-6 py-3.5 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-2">
+        <div className="bg-[#FEF9E7] border-t-2 border-[#0D1B3E] px-3 sm:px-6 py-3.5 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-2.5 shrink-0">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 border border-slate-200 text-slate-600 rounded-xl text-xs font-semibold hover:bg-slate-50 transition-colors cursor-pointer"
+              className="w-full sm:w-auto min-h-[42px] px-4 py-2 bg-[#FFFDF5] border-2 border-[#0D1B3E] text-[#0D1B3E] rounded-xl text-xs font-extrabold hover:bg-[#FEF3C7] shadow-[2px_2px_0px_#0D1B3E] transition-colors cursor-pointer"
             >
               Cancel
             </button>
@@ -1645,14 +1775,14 @@ export default function CreateBatchDrawer({
               <button
                 type="button"
                 onClick={() => setStep((s) => (s - 1) as 1 | 2 | 3 | 4)}
-                className="px-4 py-2 border border-slate-200 text-slate-700 bg-slate-50 rounded-xl text-xs font-semibold hover:bg-slate-100 transition-colors cursor-pointer"
+                className="w-full sm:w-auto min-h-[42px] px-4 py-2 bg-[#FFFBEB] border-2 border-[#0D1B3E] text-[#0D1B3E] rounded-xl text-xs font-extrabold hover:bg-[#FEF3C7] shadow-[2px_2px_0px_#0D1B3E] transition-colors cursor-pointer"
               >
-                Back
+                ← Back
               </button>
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 w-full sm:w-auto">
             {step < 4 ? (
               (() => {
                 const canProceedCurrentStep =
@@ -1672,10 +1802,10 @@ export default function CreateBatchDrawer({
                       if (!canProceedCurrentStep) return;
                       setStep((s) => (s < 4 ? ((s + 1) as 1 | 2 | 3 | 4) : 4));
                     }}
-                    className={`px-5 py-2 bg-indigo-600 text-white rounded-xl text-xs font-bold transition-all shadow-sm ${
+                    className={`w-full sm:w-auto min-h-[42px] px-5 py-2 bg-[#F59E0B] text-[#0D1B3E] border-2 border-[#0D1B3E] rounded-xl text-xs sm:text-sm font-black shadow-[3px_3px_0px_#0D1B3E] transition-all ${
                       !canProceedCurrentStep
-                        ? 'opacity-50 cursor-not-allowed'
-                        : 'hover:bg-indigo-700 cursor-pointer'
+                        ? 'opacity-45 cursor-not-allowed'
+                        : 'hover:bg-[#D97706] active:translate-x-[1px] active:translate-y-[1px] active:shadow-[2px_2px_0px_#0D1B3E] cursor-pointer'
                     }`}
                   >
                     Next Step →
@@ -1686,9 +1816,9 @@ export default function CreateBatchDrawer({
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 disabled:cursor-not-allowed text-white rounded-xl text-xs font-bold transition-all shadow-md flex items-center gap-1.5 cursor-pointer"
+                className="w-full sm:w-auto min-h-[42px] px-5 py-2 bg-[#F59E0B] hover:bg-[#D97706] disabled:opacity-55 disabled:cursor-not-allowed text-[#0D1B3E] border-2 border-[#0D1B3E] rounded-xl text-xs sm:text-sm font-black shadow-[3px_3px_0px_#0D1B3E] active:translate-x-[1px] active:translate-y-[1px] active:shadow-[2px_2px_0px_#0D1B3E] transition-all flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                <Plus className="w-4 h-4" />
+                <Plus className="w-4 h-4 stroke-[2.5]" />
                 <span>
                   {isSubmitting
                     ? isEditMode
