@@ -23,6 +23,14 @@ import {
   ChevronRight,
   Film,
   Radio,
+  FolderOpen,
+  FileText,
+  ExternalLink,
+  X,
+  ArrowLeft,
+  Volume2,
+  Presentation,
+  Loader2,
 } from 'lucide-react';
 import FacultyRoleSwitcherBar from '@/components/tutor/FacultyRoleSwitcherBar';
 import { useTutor } from '@/context/TutorContext';
@@ -30,7 +38,7 @@ import { useToast } from '@/context/ToastContext';
 import { LiveClass } from '@/mock/liveClasses';
 import LiveWebinarStudioModal from '@/components/tutor/LiveWebinarStudioModal';
 import RecordingPlayerModal from '@/components/live/RecordingPlayerModal';
-import { fastFetch } from '@/lib/fastCache';
+import { fastCache, fastFetch } from '@/lib/fastCache';
 
 type CalendarCategory = 'LIVE_UPCOMING' | 'COMPLETED' | 'EXAM';
 
@@ -66,6 +74,17 @@ export default function TutorLiveClassesPage() {
 
   const [activeWebinar, setActiveWebinar] = useState<LiveClass | null>(null);
 
+  // Session-wise Teaching Materials Side Panel state (inside active Live Class)
+  const [materialsPanelOpen, setMaterialsPanelOpen] = useState(false);
+  const [curriculumSessions, setCurriculumSessions] = useState<any[]>([]);
+  const [materialsLoading, setMaterialsLoading] = useState(false);
+  const [selectedMaterialSessionNum, setSelectedMaterialSessionNum] = useState<number | null>(null);
+  const [activeMaterialViewer, setActiveMaterialViewer] = useState<{
+    title: string;
+    url: string;
+    kind: 'pdf' | 'pptx' | 'audio' | 'link';
+  } | null>(null);
+
   // Calendar state
   const [currentCalendarMonth, setCurrentCalendarMonth] = useState<Date>(() => new Date());
   const [selectedCalendarDate, setSelectedCalendarDate] = useState<string>(() => toYmd(new Date()));
@@ -97,17 +116,24 @@ export default function TutorLiveClassesPage() {
       const formatDate = (d: Date) =>
         d.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
 
-      const formattedTimeSlot = item.timeSlot
-        ? item.timeSlot.replace('–', '-')
-        : `${formatTime(startDate)} - ${formatTime(endDate)}`;
+      const formattedTimeSlot = item.scheduledStartTime
+        ? `${formatTime(startDate)} - ${formatTime(endDate)}`
+        : item.timeSlot
+          ? item.timeSlot.replace('–', '-')
+          : `${formatTime(startDate)} - ${formatTime(endDate)}`;
       const formattedDate = formatDate(startDate);
 
+      const now = Date.now();
+      const isBroadcasting = item.status === 'LIVE' || item.isBroadcastingNow === true;
+      const isEnded = item.status === 'COMPLETED' || item.status === 'ENDED' || (!isBroadcasting && endDate.getTime() < now);
+      const isWithinWindow = now >= startDate.getTime() && now <= endDate.getTime();
+
       let computedStatus: LiveClass['status'] = 'UPCOMING';
-      if (item.status === 'LIVE' || item.isBroadcastingNow) {
-        computedStatus = 'LIVE_NOW';
-      } else if (item.status === 'COMPLETED' || item.status === 'ENDED') {
+      if (isEnded) {
         computedStatus = 'COMPLETED';
-      } else if (item.status === 'TODAY' || item.isScheduledToday) {
+      } else if (isBroadcasting || isWithinWindow) {
+        computedStatus = 'LIVE_NOW';
+      } else if (item.status === 'TODAY' || item.isScheduledToday || startDate.toDateString() === new Date(now).toDateString()) {
         computedStatus = 'TODAY';
       } else {
         computedStatus = 'UPCOMING';
@@ -152,13 +178,20 @@ export default function TutorLiveClassesPage() {
   }, [mapItems]);
 
   // 1. Fetch live classes, calendar events, attendance, and recordings
-  useEffect(() => {
+  const refreshLiveClassesAndCalendar = useCallback((bypassCache = false) => {
+    if (bypassCache) {
+      fastCache.clear('/api/live-classes');
+      fastCache.clear('/api/portals/calendar');
+    }
+    const fetchOpts: RequestInit | undefined = bypassCache ? { cache: 'no-store' } : undefined;
+
     fastFetch('/api/live-classes', (json) => {
       if (json?.data && Array.isArray(json.data)) {
         setRawClasses(json.data);
         const { list, windows } = mapItems(json.data);
         setClasses(list);
         setTimeWindows(windows);
+        setNowMs(Date.now());
         if (typeof window !== 'undefined') {
           try {
             const serialized = JSON.stringify(json.data);
@@ -167,12 +200,36 @@ export default function TutorLiveClassesPage() {
           } catch {}
         }
       }
-    });
+    }, fetchOpts);
 
     fastFetch('/api/portals/calendar', (json) => {
       const list = Array.isArray(json) ? json : Array.isArray(json?.data) ? json.data : [];
       if (Array.isArray(list)) setCalendarEvents(list);
-    });
+    }, fetchOpts);
+  }, [mapItems]);
+
+  useEffect(() => {
+    refreshLiveClassesAndCalendar(false);
+
+    const handleRealtime = (e: any) => {
+      const type = e?.detail?.type;
+      if (
+        type === 'BATCH_UPDATED' ||
+        type === 'BATCHES_UPDATED' ||
+        type === 'LIVE_CLASS_UPDATED' ||
+        type === 'LIVE_CLASSES_UPDATED' ||
+        type === 'LIVE_CLASS_ENDED' ||
+        type === 'LIVE_CLASS_DELETED' ||
+        type === 'LIVE_CLASSES_CLEARED' ||
+        type === 'PORTAL_UPDATE' ||
+        type === 'APPROVAL_REVIEWED' ||
+        type === 'FACULTY_ASSIGNED'
+      ) {
+        refreshLiveClassesAndCalendar(true);
+      }
+    };
+
+    window.addEventListener('isml-realtime-event', handleRealtime);
 
     fastFetch('/api/portals/attendance', (json) => {
       const list = Array.isArray(json) ? json : Array.isArray(json?.data) ? json.data : [];
@@ -227,8 +284,9 @@ export default function TutorLiveClassesPage() {
     loadRecordings();
     return () => {
       cancelled = true;
+      window.removeEventListener('isml-realtime-event', handleRealtime);
     };
-  }, [currentFaculty.name]);
+  }, [currentFaculty.name, refreshLiveClassesAndCalendar]);
 
   // Restore active webinar on client mount from localStorage / sessionStorage
   useEffect(() => {
@@ -267,9 +325,34 @@ export default function TutorLiveClassesPage() {
     }
   };
 
-  // Filter classes strictly assigned to this faculty
+  // Filter classes strictly assigned to this faculty and dynamically evaluate live window against nowMs
   const myFilteredClasses = useMemo(() => {
-    return classes.filter((c) => {
+    const rawMap = new Map<string, any>();
+    rawClasses.forEach((r: any) => {
+      if (r?.id) rawMap.set(r.id, r);
+    });
+
+    return classes
+      .map((c) => {
+        const raw = rawMap.get(c.id);
+        const win = timeWindows[c.id];
+        const isBroadcasting = raw?.status === 'LIVE' || raw?.isBroadcastingNow === true;
+        const isRawEnded = raw?.status === 'COMPLETED' || raw?.status === 'ENDED';
+        if (!win) return c;
+
+        let status: LiveClass['status'] = c.status;
+        if (isRawEnded || (!isBroadcasting && nowMs > win.endMs)) {
+          status = 'COMPLETED';
+        } else if (isBroadcasting || (nowMs >= win.startMs && nowMs <= win.endMs)) {
+          status = 'LIVE_NOW';
+        } else if (new Date(win.startMs).toDateString() === new Date(nowMs).toDateString()) {
+          status = 'TODAY';
+        } else {
+          status = 'UPCOMING';
+        }
+        return status === c.status ? c : { ...c, status };
+      })
+      .filter((c) => {
       if (c.id === 'live-class-french-01' || c.topic.includes('live-class-french-01')) {
         return false;
       }
@@ -297,7 +380,7 @@ export default function TutorLiveClassesPage() {
       }
       return true;
     });
-  }, [classes, myAllocations, statusFilter, searchQuery]);
+  }, [classes, rawClasses, timeWindows, nowMs, myAllocations, statusFilter, searchQuery]);
 
   const activeLiveNow = myFilteredClasses.find((c) => c.status === 'LIVE_NOW');
   const nextStartableClass = activeLiveNow || myFilteredClasses.find((c) => c.status === 'TODAY' || c.status === 'UPCOMING') || myFilteredClasses[0];
@@ -464,6 +547,143 @@ export default function TutorLiveClassesPage() {
     });
   }, [recordingsList, recSearch]);
 
+  // Fetch session-wise curriculum materials when entering an active Live Class
+  useEffect(() => {
+    if (!activeWebinar) {
+      setMaterialsPanelOpen(false);
+      setActiveMaterialViewer(null);
+      return;
+    }
+
+    const rawActive = rawClasses.find((r) => r.id === activeWebinar.id);
+    const parsedFromTitle = (() => {
+      const m = activeWebinar.topic?.match(/session\s*(\d+)/i);
+      return m ? Number(m[1]) : null;
+    })();
+    const initialSessionNum =
+      typeof rawActive?.sessionNumber === 'number'
+        ? rawActive.sessionNumber
+        : parsedFromTitle;
+
+    let cancelled = false;
+    setMaterialsLoading(true);
+    fetch('/api/portals/curriculum-sessions', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data) return;
+        const list = Array.isArray(data.sessions) ? data.sessions : [];
+        setCurriculumSessions(list);
+        if (initialSessionNum !== null) {
+          setSelectedMaterialSessionNum(initialSessionNum);
+        } else if (list.length > 0) {
+          setSelectedMaterialSessionNum((prev) => prev ?? list[0].sessionNumber ?? 1);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setMaterialsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeWebinar, rawClasses]);
+
+  const activeSessionMaterials = useMemo(() => {
+    if (selectedMaterialSessionNum === null) return [];
+    const session = curriculumSessions.find(
+      (s) => Number(s.sessionNumber) === Number(selectedMaterialSessionNum)
+    );
+    if (!session) return [];
+
+    const items: {
+      id: string;
+      title: string;
+      source: string;
+      url: string;
+      kind: 'pdf' | 'pptx' | 'audio' | 'link';
+    }[] = [];
+    const seen = new Set<string>();
+
+    const inferKind = (url: string, mediaType?: string): 'pdf' | 'pptx' | 'audio' | 'link' => {
+      const lower = (url || '').toLowerCase();
+      const mt = (mediaType || '').toLowerCase();
+      if (mt.includes('audio') || /\.(mp3|wav|ogg|m4a)(\?|$)/.test(lower)) return 'audio';
+      if (mt.includes('ppt') || /\.(ppt|pptx)(\?|$)/.test(lower)) return 'pptx';
+      if (mt.includes('pdf') || /\.pdf(\?|$)/.test(lower)) return 'pdf';
+      return 'pdf';
+    };
+
+    const pushItem = (id: string, title: string, source: string, url?: string, mediaType?: string) => {
+      if (!url || typeof url !== 'string' || !url.trim()) return;
+      const cleanUrl = url.trim();
+      if (seen.has(cleanUrl)) return;
+      seen.add(cleanUrl);
+      items.push({
+        id,
+        title: title || 'Teaching Material',
+        source,
+        url: cleanUrl,
+        kind: inferKind(cleanUrl, mediaType),
+      });
+    };
+
+    pushItem(
+      `sess-media-${session.id}`,
+      session.downloadLabel || `${session.title || 'Session'} Material`,
+      'Session Media',
+      session.mediaUrl,
+      session.mediaType
+    );
+    pushItem(
+      `sess-dl-${session.id}`,
+      session.downloadLabel || `${session.title || 'Session'} Handout`,
+      'Session Download',
+      session.downloadUrl,
+      session.mediaType
+    );
+
+    if (Array.isArray(session.conceptBlocks)) {
+      session.conceptBlocks.forEach((b: any, idx: number) => {
+        pushItem(
+          `cb-${idx}`,
+          b.downloadLabel || b.title || `Concept Material ${idx + 1}`,
+          'Concept Block',
+          b.mediaUrl || b.url || b.downloadUrl,
+          b.mediaType
+        );
+      });
+    }
+
+    if (session.lsrw && typeof session.lsrw === 'object') {
+      (['listening', 'speaking', 'reading', 'writing'] as const).forEach((skill) => {
+        const arr = session.lsrw[skill];
+        if (!Array.isArray(arr)) return;
+        arr.forEach((entry: any, idx: number) => {
+          const label = `LSRW • ${skill.charAt(0).toUpperCase() + skill.slice(1)}`;
+          pushItem(
+            `lsrw-${skill}-m-${idx}`,
+            entry.downloadLabel || entry.title || `${skill} Material`,
+            label,
+            entry.mediaUrl || entry.downloadUrl || entry.assignmentLink,
+            entry.mediaType
+          );
+          if (entry.referenceAudioUrl) {
+            pushItem(
+              `lsrw-${skill}-a-${idx}`,
+              `${entry.title || skill} Reference Audio`,
+              label,
+              entry.referenceAudioUrl,
+              'audio'
+            );
+          }
+        });
+      });
+    }
+
+    return items;
+  }, [curriculumSessions, selectedMaterialSessionNum]);
+
   // Render Full-Screen Studio Modal if Tutor is Inside Class
   if (activeWebinar) {
     const matchingAlloc = myAllocations.find(
@@ -473,18 +693,171 @@ export default function TutorLiveClassesPage() {
     const isLeadHost = tutorRole === 'LEAD_TRAINER';
 
     return (
-      <LiveWebinarStudioModal
-        isOpen={true}
-        onClose={handleCloseWebinar}
-        classId={activeWebinar.id}
-        sessionTitle={activeWebinar.topic}
-        batchName={activeWebinar.batchName}
-        subjectCode={activeWebinar.batchCode}
-        tutorName={currentFaculty.name}
-        isHost={isLeadHost}
-        tutorRole={tutorRole}
-        onEndSession={handleCloseWebinar}
-      />
+      <>
+        <LiveWebinarStudioModal
+          isOpen={true}
+          onClose={handleCloseWebinar}
+          classId={activeWebinar.id}
+          sessionTitle={activeWebinar.topic}
+          batchName={activeWebinar.batchName}
+          subjectCode={activeWebinar.batchCode}
+          tutorName={currentFaculty.name}
+          isHost={isLeadHost}
+          tutorRole={tutorRole}
+          onEndSession={handleCloseWebinar}
+        />
+
+        {/* Floating Materials Toggle Button in Live Class Toolbar */}
+        {!materialsPanelOpen && (
+          <button
+            type="button"
+            onClick={() => setMaterialsPanelOpen(true)}
+            className="fixed top-3.5 right-4 z-[60] flex items-center gap-2 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-lg border border-indigo-400/40 transition"
+            title="Open Session Teaching Materials"
+          >
+            <FolderOpen className="w-4 h-4" />
+            <span>Materials</span>
+            {activeSessionMaterials.length > 0 && (
+              <span className="px-1.5 py-0.5 rounded-full bg-white/20 text-[10px] font-bold">
+                {activeSessionMaterials.length}
+              </span>
+            )}
+          </button>
+        )}
+
+        {/* Side-by-Side Session Materials Panel + Embedded Viewer */}
+        {materialsPanelOpen && (
+          <aside className="fixed top-0 right-0 bottom-0 z-[60] w-full sm:w-[440px] lg:w-[500px] bg-slate-900 border-l border-slate-700/80 shadow-2xl flex flex-col text-white">
+            {/* Panel Header */}
+            <div className="px-4 py-3 border-b border-slate-800 flex items-center justify-between gap-2 bg-slate-950/60">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <FolderOpen className="w-4 h-4 text-indigo-400 shrink-0" />
+                  <h2 className="text-sm font-bold truncate">Session Materials</h2>
+                </div>
+                <p className="text-[11px] text-slate-400 truncate">
+                  {activeWebinar.batchName} • {activeWebinar.topic}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMaterialsPanelOpen(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
+                aria-label="Close Materials Panel"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Session Switcher */}
+            {curriculumSessions.length > 0 && (
+              <div className="px-4 py-2.5 border-b border-slate-800 bg-slate-900/90 flex items-center gap-2">
+                <span className="text-[11px] font-semibold text-slate-400 shrink-0">Session:</span>
+                <select
+                  value={selectedMaterialSessionNum ?? ''}
+                  onChange={(e) => {
+                    setSelectedMaterialSessionNum(Number(e.target.value));
+                    setActiveMaterialViewer(null);
+                  }}
+                  className="flex-1 bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                >
+                  {curriculumSessions.map((s) => (
+                    <option key={s.id || s.sessionNumber} value={s.sessionNumber}>
+                      Session {s.sessionNumber}: {s.title || 'Untitled'}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {/* Panel Body: Embedded Viewer or Material List */}
+            {activeMaterialViewer ? (
+              <div className="flex-1 flex flex-col min-h-0 p-3 gap-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setActiveMaterialViewer(null)}
+                    className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 transition"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                    <span>Back</span>
+                  </button>
+                  <span className="text-xs font-semibold text-slate-200 truncate flex-1">
+                    {activeMaterialViewer.title}
+                  </span>
+                  <a
+                    href={activeMaterialViewer.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition"
+                    title="Open in new tab"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                </div>
+
+                {activeMaterialViewer.kind === 'audio' ? (
+                  <div className="p-4 rounded-xl bg-slate-800/80 border border-slate-700">
+                    <audio controls src={activeMaterialViewer.url} className="w-full" />
+                  </div>
+                ) : (
+                  <iframe
+                    src={activeMaterialViewer.url}
+                    title={activeMaterialViewer.title}
+                    className="w-full flex-1 rounded-xl bg-white border border-slate-700"
+                  />
+                )}
+              </div>
+            ) : (
+              <div className="flex-1 overflow-y-auto p-3 space-y-2">
+                {materialsLoading ? (
+                  <div className="flex items-center justify-center py-12 text-slate-400 gap-2 text-xs">
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Loading session materials...</span>
+                  </div>
+                ) : activeSessionMaterials.length === 0 ? (
+                  <div className="text-center py-12 px-4 text-slate-400 text-xs space-y-1">
+                    <FolderOpen className="w-8 h-8 mx-auto text-slate-600 mb-2" />
+                    <p className="font-semibold text-slate-300">No materials for this session</p>
+                    <p>Try switching sessions above or check Tutor Resources.</p>
+                  </div>
+                ) : (
+                  activeSessionMaterials.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() =>
+                        setActiveMaterialViewer({
+                          title: item.title,
+                          url: item.url,
+                          kind: item.kind,
+                        })
+                      }
+                      className="w-full text-left p-3 rounded-xl bg-slate-800/70 hover:bg-slate-800 border border-slate-700/70 hover:border-indigo-500/50 transition flex items-start gap-3 group"
+                    >
+                      <div className="p-2 rounded-lg bg-indigo-500/15 text-indigo-400 shrink-0 mt-0.5">
+                        {item.kind === 'audio' ? (
+                          <Volume2 className="w-4 h-4" />
+                        ) : item.kind === 'pptx' ? (
+                          <Presentation className="w-4 h-4" />
+                        ) : (
+                          <FileText className="w-4 h-4" />
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-semibold text-slate-100 group-hover:text-indigo-300 truncate">
+                          {item.title}
+                        </p>
+                        <p className="text-[11px] text-slate-400 mt-0.5">{item.source}</p>
+                      </div>
+                    </button>
+                  ))
+                )}
+              </div>
+            )}
+          </aside>
+        )}
+      </>
     );
   }
 

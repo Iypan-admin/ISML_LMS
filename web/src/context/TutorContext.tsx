@@ -14,7 +14,7 @@ import {
   TutorRoleType,
   DEFAULT_FACULTY_FALLBACK,
 } from '@/mock/facultyAssignments';
-import { fastFetch } from '@/lib/fastCache';
+import { fastCache, fastFetch } from '@/lib/fastCache';
 
 interface TutorContextType {
   activeFacultyId: string;
@@ -65,7 +65,12 @@ export function TutorProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   // 2. Fetch live faculty and allocations from API with 0ms fast cache
-  const fetchFacultyData = useCallback(async () => {
+  const fetchFacultyData = useCallback(async (bypassCache = false) => {
+    if (bypassCache) {
+      fastCache.clear('/api/portals/faculty');
+      fastCache.clear('/api/portals/batches');
+    }
+    const fetchOpts: RequestInit | undefined = bypassCache ? { cache: 'no-store' } : undefined;
     fastFetch('/api/portals/faculty', (json) => {
       if (json) {
         const facs: FacultyMember[] = json.data || [];
@@ -73,7 +78,11 @@ export function TutorProvider({ children }: { children: React.ReactNode }) {
         setFacultyList(facs);
         if (allocs.length > 0) {
           setAllAllocations(allocs);
-          try { localStorage.setItem('isml_tutor_allocations_cache', JSON.stringify(allocs)); } catch {}
+          try {
+            const serialized = JSON.stringify(allocs);
+            sessionStorage.setItem('isml_tutor_allocations_cache', serialized);
+            localStorage.setItem('isml_tutor_allocations_cache', serialized);
+          } catch {}
         } else {
           fastFetch('/api/portals/batches', (bJson) => {
             const batchesList = Array.isArray(bJson?.data) ? bJson.data : [];
@@ -93,9 +102,13 @@ export function TutorProvider({ children }: { children: React.ReactNode }) {
                 scheduleSlots: Array.isArray(b.scheduleSlots) ? b.scheduleSlots : [],
               }));
               setAllAllocations(mapped);
-              try { localStorage.setItem('isml_tutor_allocations_cache', JSON.stringify(mapped)); } catch {}
+              try {
+                const serialized = JSON.stringify(mapped);
+                sessionStorage.setItem('isml_tutor_allocations_cache', serialized);
+                localStorage.setItem('isml_tutor_allocations_cache', serialized);
+              } catch {}
             }
-          });
+          }, fetchOpts);
         }
 
         // If no active faculty is set, or current id not in list, auto-select matching user
@@ -113,7 +126,7 @@ export function TutorProvider({ children }: { children: React.ReactNode }) {
           return facs[0]?.id || prev;
         });
       }
-    });
+    }, fetchOpts);
   }, []);
 
   useEffect(() => {
@@ -125,11 +138,15 @@ export function TutorProvider({ children }: { children: React.ReactNode }) {
       if (
         type === 'FACULTY_ASSIGNED' ||
         type === 'COURSES_UPDATED' ||
+        type === 'BATCH_UPDATED' ||
         type === 'BATCHES_UPDATED' ||
+        type === 'LIVE_CLASS_UPDATED' ||
+        type === 'LIVE_CLASSES_UPDATED' ||
+        type === 'PORTAL_UPDATE' ||
         type === 'APPROVAL_REVIEWED'
       ) {
         console.log('⚡ [Tutor Context] Realtime Event Detected:', type);
-        fetchFacultyData();
+        fetchFacultyData(true);
       }
     };
 

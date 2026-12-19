@@ -36,6 +36,7 @@ import {
 import Breadcrumbs from '@/components/common/Breadcrumbs';
 import StatCard from '@/components/common/StatCard';
 import FacultyRoleSwitcherBar from '@/components/tutor/FacultyRoleSwitcherBar';
+import { fastCache } from '@/lib/fastCache';
 import { useTutor } from '@/context/TutorContext';
 import { mockLiveClasses } from '@/mock/liveClasses';
 
@@ -261,27 +262,60 @@ export default function MasterTutorDashboardPage() {
         if (!cancelled) setCurriculumLoading(false);
       });
 
-    fetch('/api/live-classes')
-      .then(r => r.json())
-      .then(d => {
-        if (cancelled) return;
-        const list = Array.isArray(d?.data) ? d.data : Array.isArray(d?.classes) ? d.classes : Array.isArray(d) ? d : [];
-        setLiveClassesList(list);
-        cacheState.liveClassesList = list;
-        persistCache();
-      })
-      .catch(() => {});
+    const fetchLiveAndCalendar = (bypassCache = false) => {
+      if (bypassCache) {
+        fastCache.clear('/api/live-classes');
+        fastCache.clear('/api/portals/calendar');
+      }
+      const fetchOpts: RequestInit | undefined = bypassCache ? { cache: 'no-store' } : undefined;
 
-    fetch('/api/portals/calendar')
-      .then(r => r.json())
-      .then(d => {
-        if (cancelled) return;
-        const list = Array.isArray(d?.data) ? d.data : Array.isArray(d?.events) ? d.events : Array.isArray(d) ? d : [];
-        setCalendarEvents(list);
-        cacheState.calendarEvents = list;
-        persistCache();
-      })
-      .catch(() => {});
+      fetch('/api/live-classes', fetchOpts)
+        .then(r => r.json())
+        .then(d => {
+          if (cancelled) return;
+          const list = Array.isArray(d?.data) ? d.data : Array.isArray(d?.classes) ? d.classes : Array.isArray(d) ? d : [];
+          setLiveClassesList(list);
+          setCurrentTime(new Date());
+          fastCache.set('/api/live-classes', d);
+          cacheState.liveClassesList = list;
+          persistCache();
+        })
+        .catch(() => {});
+
+      fetch('/api/portals/calendar', fetchOpts)
+        .then(r => r.json())
+        .then(d => {
+          if (cancelled) return;
+          const list = Array.isArray(d?.data) ? d.data : Array.isArray(d?.events) ? d.events : Array.isArray(d) ? d : [];
+          setCalendarEvents(list);
+          fastCache.set('/api/portals/calendar', d);
+          cacheState.calendarEvents = list;
+          persistCache();
+        })
+        .catch(() => {});
+    };
+
+    fetchLiveAndCalendar(false);
+
+    const handleRealtime = (e: any) => {
+      const type = e?.detail?.type;
+      if (
+        type === 'BATCH_UPDATED' ||
+        type === 'BATCHES_UPDATED' ||
+        type === 'LIVE_CLASS_UPDATED' ||
+        type === 'LIVE_CLASSES_UPDATED' ||
+        type === 'LIVE_CLASS_ENDED' ||
+        type === 'LIVE_CLASS_DELETED' ||
+        type === 'LIVE_CLASSES_CLEARED' ||
+        type === 'PORTAL_UPDATE' ||
+        type === 'APPROVAL_REVIEWED' ||
+        type === 'FACULTY_ASSIGNED'
+      ) {
+        fetchLiveAndCalendar(true);
+      }
+    };
+
+    window.addEventListener('isml-realtime-event', handleRealtime);
 
     fetch('/api/portals/attendance')
       .then(r => r.json())
@@ -296,6 +330,7 @@ export default function MasterTutorDashboardPage() {
 
     return () => {
       cancelled = true;
+      window.removeEventListener('isml-realtime-event', handleRealtime);
     };
   }, []);
 

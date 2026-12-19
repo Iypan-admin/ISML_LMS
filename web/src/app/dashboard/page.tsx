@@ -35,7 +35,7 @@ const currentStudent = {
   subLevel: '',
   batchName: '',
 };
-import { fastFetch } from '@/lib/fastCache';
+import { fastCache, fastFetch } from '@/lib/fastCache';
 import { DefaultAvatar } from '@/components/common/DefaultAvatar';
 import AttendancePage from '../attendance/page';
 
@@ -198,11 +198,11 @@ export default function DashboardPage() {
       const list = json?.data || [];
       const matched = list.find(
         (s: any) =>
-          s.studentId?.toLowerCase() === studentIdentifier.toLowerCase() ||
-          s.id?.toLowerCase() === studentIdentifier.toLowerCase() ||
-          s.rollNo?.toLowerCase() === studentIdentifier.toLowerCase() ||
-          s.name?.toLowerCase().trim() === studentName.toLowerCase().trim()
-      ) || list[0];
+          (studentIdentifier && s.studentId?.toLowerCase() === studentIdentifier.toLowerCase()) ||
+          (studentIdentifier && s.id?.toLowerCase() === studentIdentifier.toLowerCase()) ||
+          (studentIdentifier && s.rollNo?.toLowerCase() === studentIdentifier.toLowerCase()) ||
+          (studentName && s.name?.toLowerCase().trim() === studentName.toLowerCase().trim())
+      );
 
       if (matched) {
         const attendance = matched.attendancePercentage !== undefined ? Math.round(matched.attendancePercentage) : 100;
@@ -291,64 +291,153 @@ export default function DashboardPage() {
       (currentUser?.rollNo?.startsWith('AMER-COL') || currentUser?.campusName === 'The American College'
         ? '521323cd-00da-49a6-98ed-6b7918d181b4'
         : '521323cd-00da-49a6-98ed-6b7918d181b4');
-    fastFetch('/api/portals/batches', (json) => {
-      const batches = json?.data || [];
-      const campusBatches = studentCampusId
-        ? batches.filter((b: any) => b.institutionId === studentCampusId || b.id === currentUser?.batchId || b.name === currentUser?.batchName)
-        : batches;
-      setBatchesList(campusBatches);
-      if (campusBatches.length > 0) {
-        const studentBatch = campusBatches.find((b: any) =>
-          b.name === currentUser?.batchName ||
-          b.id === currentUser?.batchId
-        ) || campusBatches[0];
-        setActiveBatch(studentBatch);
-      } else {
-        setActiveBatch(null);
-      }
-    });
+
+    const enrolledBatchIds: string[] = Array.from(
+      new Set(
+        [
+          ...(Array.isArray(currentUser?.enrolledBatchIds) ? currentUser.enrolledBatchIds : []),
+          currentUser?.batchId,
+        ].filter(Boolean).map(String),
+      ),
+    );
+    const enrolledBatchName = currentUser?.batchName ? String(currentUser.batchName).trim() : '';
+    const isItemInEnrolledBatch = (item: any) => {
+      if (!item) return false;
+      if (enrolledBatchIds.length === 0) return true;
+      if (item.batchId) return enrolledBatchIds.includes(String(item.batchId));
+      if (enrolledBatchName && item.batchName) return String(item.batchName).trim() === enrolledBatchName;
+      return false;
+    };
 
     const liveUrl = studentCampusId
       ? `/api/live-classes?campusId=${encodeURIComponent(studentCampusId)}`
       : '/api/live-classes';
-    fastFetch(liveUrl, (json) => {
-      const list = Array.isArray(json?.data) ? json.data : [];
-      const nowMs = Date.now();
-      const active = list.find((item: any) => {
-        if (studentCampusId && item.institutionId && item.institutionId !== studentCampusId) return false;
-        const startMs = item.scheduledStartTime ? new Date(item.scheduledStartTime).getTime() : 0;
-        const endMs = item.scheduledEndTime ? new Date(item.scheduledEndTime).getTime() : (startMs + (item.durationMinutes || 60) * 60000);
-        const isEnded = item.status === 'ENDED' || item.status === 'COMPLETED' || (endMs > 0 && nowMs > endMs);
-        const inWindow = startMs > 0 && endMs > 0 && nowMs >= startMs && nowMs <= endMs;
-        return !isEnded && (item.status === 'LIVE' || item.isBroadcastingNow === true || inWindow);
-      });
-      if (active) {
-        const sD = new Date(active.scheduledStartTime);
-        const eD = new Date(active.scheduledEndTime);
-        const fmt = (d: Date) => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        setLiveSession({
-          ...active,
-          timeRange: active.timeSlot || `${fmt(sD)} - ${fmt(eD)}`,
-        });
-        setIsClassLive(true);
-      } else {
-        setLiveSession(null);
-        setIsClassLive(false);
+
+    const dashboardCache: Record<string, any> = {};
+    try {
+      const raw = sessionStorage.getItem('isml_student_dashboard_cache') || localStorage.getItem('isml_student_dashboard_cache');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          Object.assign(dashboardCache, parsed);
+          if (Array.isArray(parsed.batchesList)) setBatchesList(parsed.batchesList.filter((b: any) => enrolledBatchIds.length === 0 || enrolledBatchIds.includes(String(b.id)) || (enrolledBatchName && b.name === enrolledBatchName)));
+          if (parsed.activeBatch && (enrolledBatchIds.length === 0 || enrolledBatchIds.includes(String(parsed.activeBatch.id)) || (enrolledBatchName && parsed.activeBatch.name === enrolledBatchName))) setActiveBatch(parsed.activeBatch);
+          if (Array.isArray(parsed.liveClassesList)) setLiveClassesList(parsed.liveClassesList.filter(isItemInEnrolledBatch));
+          if (Array.isArray(parsed.calendarEvents)) setCalendarEvents(parsed.calendarEvents.filter(isItemInEnrolledBatch));
+        }
       }
-    });
+    } catch {}
+
+    const persistDashboardCache = () => {
+      try {
+        const serialized = JSON.stringify(dashboardCache);
+        sessionStorage.setItem('isml_student_dashboard_cache', serialized);
+        localStorage.setItem('isml_student_dashboard_cache', serialized);
+      } catch {}
+    };
+
+    const refreshBatchesAndLive = (bypassCache = false) => {
+      if (bypassCache) {
+        fastCache.clear('/api/portals/batches');
+        fastCache.clear('/api/live-classes');
+        fastCache.clear('/api/portals/calendar');
+      }
+      const fetchOpts: RequestInit | undefined = bypassCache ? { cache: 'no-store' } : undefined;
+
+      fastFetch('/api/portals/batches', (json) => {
+        const batches = json?.data || [];
+        const enrolledBatches = (enrolledBatchIds.length > 0 || enrolledBatchName)
+          ? batches.filter((b: any) => enrolledBatchIds.includes(String(b.id)) || (enrolledBatchName && b.name === enrolledBatchName))
+          : batches;
+        setBatchesList(enrolledBatches);
+        dashboardCache.batchesList = enrolledBatches;
+        if (enrolledBatches.length > 0) {
+          const studentBatch = enrolledBatches.find((b: any) =>
+            (enrolledBatchName && b.name === enrolledBatchName) ||
+            enrolledBatchIds.includes(String(b.id))
+          ) || enrolledBatches[0];
+          setActiveBatch(studentBatch);
+          dashboardCache.activeBatch = studentBatch;
+        } else {
+          setActiveBatch(null);
+          dashboardCache.activeBatch = null;
+        }
+        persistDashboardCache();
+      }, fetchOpts);
+
+      fastFetch(liveUrl, (json) => {
+        const rawList = Array.isArray(json?.data) ? json.data : [];
+        const list = rawList.filter(isItemInEnrolledBatch);
+        const nowMs = Date.now();
+        const active = list.find((item: any) => {
+          if (studentCampusId && item.institutionId && item.institutionId !== studentCampusId) return false;
+          const startMs = item.scheduledStartTime ? new Date(item.scheduledStartTime).getTime() : 0;
+          const endMs = item.scheduledEndTime ? new Date(item.scheduledEndTime).getTime() : (startMs + (item.durationMinutes || 60) * 60000);
+          const isBroadcasting = item.status === 'LIVE' || item.isBroadcastingNow === true;
+          const isEnded = item.status === 'ENDED' || item.status === 'COMPLETED' || (!isBroadcasting && endMs > 0 && nowMs > endMs);
+          const inWindow = startMs > 0 && endMs > 0 && nowMs >= startMs && nowMs <= endMs;
+          return !isEnded && (isBroadcasting || inWindow);
+        });
+        if (active) {
+          const sD = new Date(active.scheduledStartTime);
+          const eD = new Date(active.scheduledEndTime);
+          const fmt = (d: Date) => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          setLiveSession({
+            ...active,
+            timeRange: active.scheduledStartTime && active.scheduledEndTime
+              ? `${fmt(sD)} - ${fmt(eD)}`
+              : (active.timeSlot || `${fmt(sD)} - ${fmt(eD)}`),
+          });
+          setIsClassLive(true);
+        } else {
+          setLiveSession(null);
+          setIsClassLive(false);
+        }
+      }, fetchOpts);
+
+      fastFetch('/api/portals/calendar', (json) => {
+        const rawList = Array.isArray(json?.data) ? json.data : (Array.isArray(json) ? json : []);
+        const list = rawList.filter(isItemInEnrolledBatch);
+        setCalendarEvents(list);
+        dashboardCache.calendarEvents = list;
+        persistDashboardCache();
+      }, fetchOpts);
+
+      fastFetch('/api/live-classes', (json) => {
+        const rawList = Array.isArray(json?.data) ? json.data : (Array.isArray(json) ? json : []);
+        const list = rawList.filter(isItemInEnrolledBatch);
+        setLiveClassesList(list);
+        dashboardCache.liveClassesList = list;
+        persistDashboardCache();
+      }, fetchOpts);
+    };
+
+    refreshBatchesAndLive(false);
+
+    const handleRealtime = (e: any) => {
+      const type = e?.detail?.type;
+      if (
+        type === 'BATCH_UPDATED' ||
+        type === 'BATCHES_UPDATED' ||
+        type === 'LIVE_CLASS_UPDATED' ||
+        type === 'LIVE_CLASSES_UPDATED' ||
+        type === 'LIVE_CLASS_ENDED' ||
+        type === 'LIVE_CLASS_DELETED' ||
+        type === 'LIVE_CLASSES_CLEARED' ||
+        type === 'PORTAL_UPDATE' ||
+        type === 'APPROVAL_REVIEWED' ||
+        type === 'FACULTY_ASSIGNED'
+      ) {
+        refreshBatchesAndLive(true);
+      }
+    };
+
+    window.addEventListener('isml-realtime-event', handleRealtime);
 
     // 3. Fetch real class recordings & academic calendar events
     fastFetch('/api/portals/recordings', (json) => {
-      const list = Array.isArray(json?.data) ? json.data : (Array.isArray(json) ? json : []);
-      setRecordings(list);
-    });
-    fastFetch('/api/portals/calendar', (json) => {
-      const list = Array.isArray(json?.data) ? json.data : (Array.isArray(json) ? json : []);
-      setCalendarEvents(list);
-    });
-    fastFetch('/api/live-classes', (json) => {
-      const list = Array.isArray(json?.data) ? json.data : (Array.isArray(json) ? json : []);
-      setLiveClassesList(list);
+      const rawList = Array.isArray(json?.data) ? json.data : (Array.isArray(json) ? json : []);
+      setRecordings(rawList.filter(isItemInEnrolledBatch));
     });
     fastFetch('/api/portals/attendance', (json) => {
       const list = Array.isArray(json?.data) ? json.data : (Array.isArray(json) ? json : []);
@@ -363,6 +452,10 @@ export default function DashboardPage() {
       const list = Array.isArray(json?.data) ? json.data : (Array.isArray(json) ? json : []);
       setCertificatesCount(list.length);
     });
+
+    return () => {
+      window.removeEventListener('isml-realtime-event', handleRealtime);
+    };
   }, []);
 
   const displayName = (studentInfo.name && studentInfo.name.trim()) || 'Student';

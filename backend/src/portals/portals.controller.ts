@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, Query, Sse, MessageEvent, Res, BadRequestException, ForbiddenException, InternalServerErrorException, NotFoundException, ServiceUnavailableException, UseGuards, Req, Optional, Headers } from '@nestjs/common';
+import { Controller, Get, Post, Put, Patch, Delete, Body, Param, Query, Sse, MessageEvent, Res, BadRequestException, ForbiddenException, InternalServerErrorException, NotFoundException, ServiceUnavailableException, UseGuards, Req, Optional, Headers } from '@nestjs/common';
 import { randomUUID, randomBytes, createHmac, createHash, timingSafeEqual } from 'crypto';
 import * as bcrypt from 'bcrypt';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -4320,7 +4320,309 @@ export class PortalsDataController {
     return { status: 'success', message: 'Batch cancelled' };
   }
 
+  private parseBatchTimeString(raw: any): { hours: number; minutes: number; formatted24: string } | null {
+    const str = String(raw || '').trim();
+    if (!str) return null;
+
+    const m12 = str.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+    if (m12) {
+      let hours = parseInt(m12[1], 10);
+      const minutes = parseInt(m12[2], 10);
+      const meridiem = m12[3].toUpperCase();
+      if (hours < 1 || hours > 12 || minutes < 0 || minutes > 59) return null;
+      if (meridiem === 'PM' && hours < 12) hours += 12;
+      if (meridiem === 'AM' && hours === 12) hours = 0;
+      return {
+        hours,
+        minutes,
+        formatted24: `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`,
+      };
+    }
+
+    const m24 = str.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+    if (m24) {
+      const hours = parseInt(m24[1], 10);
+      const minutes = parseInt(m24[2], 10);
+      if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59) return null;
+      return {
+        hours,
+        minutes,
+        formatted24: `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`,
+      };
+    }
+
+    return null;
+  }
+
+  private parseBatchDayNumbers(scheduleDays: any[]): number[] {
+    const dayMap: Record<string, number> = {
+      sun: 0,
+      mon: 1,
+      tue: 2,
+      wed: 3,
+      thu: 4,
+      fri: 5,
+      sat: 6,
+    };
+    const result = new Set<number>();
+    for (const item of scheduleDays) {
+      if (typeof item === 'number' && Number.isInteger(item) && item >= 0 && item <= 6) {
+        result.add(item);
+        continue;
+      }
+      const key = String(item || '').trim().toLowerCase().slice(0, 3);
+      if (key in dayMap) {
+        result.add(dayMap[key]);
+      }
+    }
+    return Array.from(result).sort((a, b) => a - b);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('batches/:id')
+  @Put('batches/:id')
+  async updateBatch(@Req() req: any, @Param('id') id: string, @Body() payload: any) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to update batches.');
+    }
+    const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
+    const jwtTenantId = req.user?.campusId || req.user?.tenantId;
+    if (!isGlobalRole && !jwtTenantId) {
+      throw new ForbiddenException('Missing tenant context.');
+    }
+
+    const existingBatch = await this.prisma.batches.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        tenantId: true,
+        name: true,
+        status: true,
+        maxStudents: true,
+        startDate: true,
+        endDate: true,
+      },
+    });
+    if (!existingBatch) {
+      throw new NotFoundException('Batch not found.');
+    }
+    if (!isGlobalRole && (!existingBatch.tenantId || existingBatch.tenantId !== jwtTenantId)) {
+      throw new ForbiddenException('Cannot update batch for another tenant.');
+    }
+
+    // Resolve timing updates from startTime/endTime or timingSlot/batchTiming
+    let parsedStart = payload?.startTime !== undefined ? this.parseBatchTimeString(payload.startTime) : null;
+    let parsedEnd = payload?.endTime !== undefined ? this.parseBatchTimeString(payload.endTime) : null;
+    const rawSlot = payload?.timingSlot ?? payload?.batchTiming;
+    if ((!parsedStart || !parsedEnd) && rawSlot) {
+      const parts = String(rawSlot).split(/\s*[-–]\s*/);
+      if (parts.length === 2) {
+        parsedStart = parsedStart || this.parseBatchTimeString(parts[0]);
+        parsedEnd = parsedEnd || this.parseBatchTimeString(parts[1]);
+      }
+    }
+
+    const hasTimingFields =
+      payload?.startTime !== undefined ||
+      payload?.endTime !== undefined ||
+      payload?.timingSlot !== undefined ||
+      payload?.batchTiming !== undefined;
+    if (hasTimingFields && (!parsedStart || !parsedEnd)) {
+      throw new BadRequestException('Invalid batch timing format. Provide valid startTime and endTime.');
+    }
+
+    const hasScheduleDays = Array.isArray(payload?.scheduleDays);
+    const dayNumbers = hasScheduleDays ? this.parseBatchDayNumbers(payload.scheduleDays) : [];
+    if (hasScheduleDays && payload.scheduleDays.length > 0 && dayNumbers.length === 0) {
+      throw new BadRequestException('Invalid scheduleDays provided.');
+    }
+
+    const batchUpdateData: any = {};
+    if (payload?.name !== undefined && String(payload.name).trim()) {
+      batchUpdateData.name = String(payload.name).trim();
+    }
+    if (payload?.studentsCount !== undefined || payload?.maxStudents !== undefined) {
+      const maxStudents = Number(payload.maxStudents ?? payload.studentsCount);
+      if (!Number.isFinite(maxStudents) || maxStudents <= 0) {
+        throw new BadRequestException('maxStudents must be a positive number.');
+      }
+      batchUpdateData.maxStudents = maxStudents;
+    }
+    if (payload?.status !== undefined) {
+      const normalizedStatus = String(payload.status).trim().toUpperCase();
+      batchUpdateData.status = normalizedStatus === 'ACTIVE' ? 'ONGOING' : normalizedStatus;
+    }
+    if (payload?.startDate) {
+      batchUpdateData.startDate = new Date(payload.startDate);
+    }
+    if (payload?.endDate) {
+      batchUpdateData.endDate = new Date(payload.endDate);
+    }
+
+    let result: { batch: any; updatedLiveClassesCount: number; updatedSchedulesCount: number };
+    try {
+      result = await this.prisma.$transaction(async (tx: any) => {
+        const updatedBatch = Object.keys(batchUpdateData).length > 0
+          ? await tx.batches.update({ where: { id }, data: batchUpdateData })
+          : existingBatch;
+
+        let updatedSchedulesCount = 0;
+        let effectiveStart = parsedStart;
+        let effectiveEnd = parsedEnd;
+
+        if ((!effectiveStart || !effectiveEnd) && hasScheduleDays) {
+          const existingSchedule = await tx.batchSchedules.findFirst({
+            where: { batchId: id },
+            select: { startTime: true, endTime: true },
+          });
+          if (existingSchedule) {
+            effectiveStart = effectiveStart || this.parseBatchTimeString(existingSchedule.startTime);
+            effectiveEnd = effectiveEnd || this.parseBatchTimeString(existingSchedule.endTime);
+          }
+        }
+
+        if (hasScheduleDays && dayNumbers.length > 0) {
+          await tx.batchSchedules.deleteMany({ where: { batchId: id } });
+          const start24 = effectiveStart ? effectiveStart.formatted24 : '09:00';
+          const end24 = effectiveEnd ? effectiveEnd.formatted24 : '10:30';
+          await tx.batchSchedules.createMany({
+            data: dayNumbers.map((dayOfWeekNumber) => ({
+              batchId: id,
+              dayOfWeekNumber,
+              startTime: start24,
+              endTime: end24,
+            })),
+          });
+          updatedSchedulesCount = dayNumbers.length;
+        } else if (parsedStart && parsedEnd) {
+          const existingSchedules = await tx.batchSchedules.findMany({
+            where: { batchId: id },
+            select: { id: true },
+          });
+          if (existingSchedules.length > 0) {
+            const res = await tx.batchSchedules.updateMany({
+              where: { batchId: id },
+              data: {
+                startTime: parsedStart.formatted24,
+                endTime: parsedEnd.formatted24,
+              },
+            });
+            updatedSchedulesCount = res?.count ?? existingSchedules.length;
+          } else {
+            const defaultDays = [1, 2, 3, 4, 5, 6];
+            await tx.batchSchedules.createMany({
+              data: defaultDays.map((dayOfWeekNumber) => ({
+                batchId: id,
+                dayOfWeekNumber,
+                startTime: parsedStart!.formatted24,
+                endTime: parsedEnd!.formatted24,
+              })),
+            });
+            updatedSchedulesCount = defaultDays.length;
+          }
+        }
+
+        let updatedLiveClassesCount = 0;
+        if (parsedStart && parsedEnd) {
+          const durationMins = Math.max(
+            30,
+            (parsedEnd.hours * 60 + parsedEnd.minutes) - (parsedStart.hours * 60 + parsedStart.minutes),
+          );
+          const upcomingClasses = await tx.liveClasses.findMany({
+            where: {
+              batchId: id,
+              status: { notIn: ['ENDED', 'LIVE', 'CANCELLED'] },
+            },
+            select: { id: true, scheduledStartTime: true },
+          });
+
+          if (upcomingClasses.length > 0) {
+            await Promise.all(
+              upcomingClasses.map((lc: any) => {
+                const start = new Date(lc.scheduledStartTime);
+                start.setHours(parsedStart!.hours, parsedStart!.minutes, 0, 0);
+                const end = new Date(start.getTime() + durationMins * 60000);
+                return tx.liveClasses.update({
+                  where: { id: lc.id },
+                  data: {
+                    scheduledStartTime: start,
+                    scheduledEndTime: end,
+                  },
+                });
+              }),
+            );
+            updatedLiveClassesCount = upcomingClasses.length;
+          }
+        }
+
+        return {
+          batch: updatedBatch,
+          updatedLiveClassesCount,
+          updatedSchedulesCount,
+        };
+      });
+    } catch (error) {
+      if (
+        error instanceof ForbiddenException ||
+        error instanceof NotFoundException ||
+        error instanceof BadRequestException
+      ) {
+        throw error;
+      }
+      throw new ServiceUnavailableException('Unable to update batch.');
+    }
+
+    BackendCacheService.invalidate('batches_master');
+    BackendCacheService.invalidate('live_classes_list');
+    BackendCacheService.invalidate('students_master_list');
+
+    const eventPayload = {
+      batchId: id,
+      batch: result.batch,
+      startTime: parsedStart?.formatted24 || null,
+      endTime: parsedEnd?.formatted24 || null,
+      scheduleDays: hasScheduleDays ? dayNumbers : undefined,
+      updatedLiveClassesCount: result.updatedLiveClassesCount,
+      updatedSchedulesCount: result.updatedSchedulesCount,
+    };
+
+    PortalsDataController.broadcastEvent('BATCH_UPDATED', eventPayload);
+    PortalsDataController.broadcastEvent('BATCHES_UPDATED', eventPayload);
+    if (result.updatedLiveClassesCount > 0 || (parsedStart && parsedEnd)) {
+      PortalsDataController.broadcastEvent('LIVE_CLASS_UPDATED', eventPayload);
+      PortalsDataController.broadcastEvent('LIVE_CLASSES_UPDATED', eventPayload);
+    }
+
+    return {
+      status: 'success',
+      message: 'Batch updated successfully',
+      data: result.batch,
+      updatedLiveClassesCount: result.updatedLiveClassesCount,
+      updatedSchedulesCount: result.updatedSchedulesCount,
+    };
+  }
+
   // ==========================================================================
+  private isStudentUser(user: any): boolean {
+    if (!user) return false;
+    const role = String(user.role || '').toUpperCase();
+    const userType = String(user.userType || '').toUpperCase();
+    const roles = Array.isArray(user.roles) ? user.roles.map((r: any) => String(r).toUpperCase()) : [];
+    return role === 'STUDENT' || userType === 'STUDENT' || roles.includes('STUDENT');
+  }
+
+  private async getStudentEnrolledBatchIds(user: any): Promise<string[]> {
+    const userId = user?.sub || user?.id || user?.userId;
+    if (!userId) return [];
+    const enrollments = await this.prisma.studentBatchEnrollments.findMany({
+      where: { studentUserId: userId, status: 'ACTIVE' },
+      select: { batchId: true },
+    });
+    return Array.from(new Set(enrollments.map((e: any) => e.batchId).filter(Boolean))) as string[];
+  }
+
   // 13. Academic Manager: Timetable & Schedules (Supabase Timetables)
   // ==========================================================================
   @UseGuards(JwtAuthGuard)
@@ -4408,42 +4710,169 @@ export class PortalsDataController {
   }
 
   // ==========================================================================
+  @UseGuards(JwtAuthGuard)
+  @Get('calendar')
+  async getCalendarEvents(@Req() req: any) {
+    const isStudent = this.isStudentUser(req?.user);
+    const userRole = isStudent ? 'STUDENT' : (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN', 'TUTOR', 'STUDENT'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to view calendar.');
+    }
+    const userId = req.user?.sub || req.user?.id || req.user?.userId;
+    const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
+    const jwtTenantId = req.user?.campusId || req.user?.tenantId;
+
+    if (isStudent) {
+      const enrolledBatchIds = await this.getStudentEnrolledBatchIds(req.user);
+      if (enrolledBatchIds.length === 0) {
+        return { status: 'success', total: 0, data: [] };
+      }
+      try {
+        const [classes, personalEvents] = await Promise.all([
+          this.prisma.liveClasses.findMany({
+            where: { batchId: { in: enrolledBatchIds } },
+            include: { batch: true },
+            orderBy: { scheduledStartTime: 'asc' },
+          }).catch(() => []),
+          userId
+            ? this.prisma.calendarEvents.findMany({
+                where: { userId },
+                orderBy: { eventDate: 'asc' },
+              }).catch(() => [])
+            : Promise.resolve([]),
+        ]);
+        const classItems = (classes || []).map((lc: any) => ({
+          id: lc.id,
+          title: lc.title || 'Live Class',
+          type: 'CLASS',
+          category: 'LIVE_CLASS',
+          date: lc.scheduledStartTime,
+          startDate: lc.scheduledStartTime,
+          scheduledStartTime: lc.scheduledStartTime,
+          scheduledEndTime: lc.scheduledEndTime,
+          batchId: lc.batchId,
+          batchName: lc.batch?.name || null,
+          status: lc.status || 'SCHEDULED',
+        }));
+        const eventItems = (personalEvents || [])
+          .filter((ev: any) => !ev.referenceId || enrolledBatchIds.includes(ev.referenceId))
+          .map((ev: any) => ({
+            id: ev.id,
+            title: ev.eventTitle,
+            type: ev.eventType || 'ACADEMIC',
+            category: ev.eventType || 'ACADEMIC',
+            date: ev.eventDate,
+            startDate: ev.eventDate,
+            timeSlot: ev.startTime && ev.endTime ? `${ev.startTime} - ${ev.endTime}` : ev.startTime || '',
+            batchId: ev.referenceId || null,
+            status: 'SCHEDULED',
+          }));
+        const combined = [...classItems, ...eventItems];
+        return { status: 'success', total: combined.length, data: combined };
+      } catch {
+        throw new ServiceUnavailableException('Unable to load calendar.');
+      }
+    }
+
+    if (!isGlobalRole && userRole !== 'TUTOR' && !jwtTenantId) {
+      throw new ForbiddenException('Missing tenant context.');
+    }
+
+    try {
+      const liveWhere: any = isGlobalRole
+        ? undefined
+        : userRole === 'TUTOR'
+          ? {
+              OR: [
+                { mainTutorUserId: userId },
+                { substituteTutorUserId: userId },
+                { batch: { batchTutors: { some: { tutorUserId: userId } } } },
+              ],
+            }
+          : { tenantId: jwtTenantId };
+      const [classes, personalEvents] = await Promise.all([
+        this.prisma.liveClasses.findMany({
+          where: liveWhere,
+          include: { batch: true },
+          orderBy: { scheduledStartTime: 'asc' },
+        }).catch(() => []),
+        userId
+          ? this.prisma.calendarEvents.findMany({
+              where: { userId },
+              orderBy: { eventDate: 'asc' },
+            }).catch(() => [])
+          : Promise.resolve([]),
+      ]);
+      const classItems = (classes || []).map((lc: any) => ({
+        id: lc.id,
+        title: lc.title || 'Live Class',
+        type: 'CLASS',
+        category: 'LIVE_CLASS',
+        date: lc.scheduledStartTime,
+        startDate: lc.scheduledStartTime,
+        scheduledStartTime: lc.scheduledStartTime,
+        scheduledEndTime: lc.scheduledEndTime,
+        batchId: lc.batchId,
+        batchName: lc.batch?.name || null,
+        status: lc.status || 'SCHEDULED',
+      }));
+      const eventItems = (personalEvents || []).map((ev: any) => ({
+        id: ev.id,
+        title: ev.eventTitle,
+        type: ev.eventType || 'ACADEMIC',
+        category: ev.eventType || 'ACADEMIC',
+        date: ev.eventDate,
+        startDate: ev.eventDate,
+        timeSlot: ev.startTime && ev.endTime ? `${ev.startTime} - ${ev.endTime}` : ev.startTime || '',
+        batchId: ev.referenceId || null,
+        status: 'SCHEDULED',
+      }));
+      const combined = [...classItems, ...eventItems];
+      return { status: 'success', total: combined.length, data: combined };
+    } catch {
+      throw new ServiceUnavailableException('Unable to load calendar.');
+    }
+  }
+
   // 14. Academic Manager: Recorded Sessions (Supabase Recordings & Files)
   // ==========================================================================
   @UseGuards(JwtAuthGuard)
-  @UseGuards(JwtAuthGuard)
   @Get('recordings')
   async getRecordings(@Req() req: any) {
-    const userRole = (req.user?.role || '').toUpperCase();
+    const isStudent = this.isStudentUser(req?.user);
+    const userRole = isStudent ? 'STUDENT' : (req.user?.role || '').toUpperCase();
     const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN', 'TUTOR', 'STUDENT'];
     if (!allowedRoles.includes(userRole)) {
       throw new ForbiddenException('Insufficient permissions to view recordings.');
     }
     const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
     const jwtTenantId = req.user?.campusId || req.user?.tenantId;
-    if (!isGlobalRole && userRole !== 'TUTOR' && !jwtTenantId) {
+    if (!isGlobalRole && userRole !== 'TUTOR' && !isStudent && !jwtTenantId) {
       throw new ForbiddenException('Missing tenant context.');
     }
 
     try {
-      const recordingWhere: any = isGlobalRole
-        ? undefined
-        : userRole === 'STUDENT'
-          ? {
-            batch: {
-              tenantId: jwtTenantId,
-              enrollments: { some: { studentUserId: req.user.sub, status: 'ACTIVE' } },
-            },
-          }
-          : userRole === 'TUTOR'
-            ? {
-              OR: [
-                { batch: { batchTutors: { some: { tutorUserId: req.user.sub } } } },
-                { liveClass: { mainTutorUserId: req.user.sub } },
-                { liveClass: { substituteTutorUserId: req.user.sub } },
-              ],
-            }
-            : { batch: { tenantId: jwtTenantId } };
+      let recordingWhere: any;
+      if (isGlobalRole) {
+        recordingWhere = undefined;
+      } else if (isStudent) {
+        const enrolledBatchIds = await this.getStudentEnrolledBatchIds(req.user);
+        if (enrolledBatchIds.length === 0) {
+          return { status: 'success', total: 0, data: [] };
+        }
+        recordingWhere = { batchId: { in: enrolledBatchIds } };
+      } else if (userRole === 'TUTOR') {
+        recordingWhere = {
+          OR: [
+            { batch: { batchTutors: { some: { tutorUserId: req.user.sub } } } },
+            { liveClass: { mainTutorUserId: req.user.sub } },
+            { liveClass: { substituteTutorUserId: req.user.sub } },
+          ],
+        };
+      } else {
+        recordingWhere = { batch: { tenantId: jwtTenantId } };
+      }
       const recordings = await this.prisma.recordings.findMany({
         where: recordingWhere,
         include: {
@@ -4610,7 +5039,8 @@ export class PortalsDataController {
     @Query('skillType') skillType?: string,
     @Query('sessionNumber') sessionNumber?: string,
   ) {
-    const userRole = (req.user?.role || '').toUpperCase();
+    const isStudent = this.isStudentUser(req?.user);
+    const userRole = isStudent ? 'STUDENT' : (req.user?.role || '').toUpperCase();
     const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN', 'TUTOR', 'STUDENT'];
     if (!allowedRoles.includes(userRole)) {
       throw new ForbiddenException('Insufficient permissions to view curriculum sessions.');
@@ -4628,20 +5058,15 @@ export class PortalsDataController {
     }
     let unlockedSessionNumber = 999;
 
-    if (userRole === 'STUDENT') {
-      const enrollments = await this.prisma.studentBatchEnrollments.findMany({
-        where: { studentUserId: req.user?.sub },
-        select: { batchId: true },
+    if (isStudent) {
+      const enrolledBatchIds = await this.getStudentEnrolledBatchIds(req.user);
+      if (enrolledBatchIds.length === 0) {
+        return { status: 'success', unlockedSessionNumber: 0, data: [] };
+      }
+      const enrolledBatches = await this.prisma.batches.findMany({
+        where: { id: { in: enrolledBatchIds } },
+        select: { courseId: true },
       });
-      const enrolledBatchIds: string[] = Array.from(
-        new Set(enrollments.map((e) => e.batchId).filter(Boolean)),
-      );
-      const enrolledBatches = enrolledBatchIds.length > 0
-        ? await this.prisma.batches.findMany({
-          where: { id: { in: enrolledBatchIds } },
-          select: { courseId: true },
-        })
-        : [];
       const enrolledCourseIds = Array.from(
         new Set(enrolledBatches.map((b) => b.courseId).filter(Boolean)),
       );
@@ -5225,13 +5650,19 @@ export class PortalsDataController {
   @UseGuards(JwtAuthGuard)
   @Get('assignments')
   async getLsrwAssignments(@Req() req: any) {
-    const userRole = (req.user?.role || '').toUpperCase();
-    const userId = req.user?.sub;
+    const isStudent = this.isStudentUser(req?.user);
+    const userRole = isStudent ? 'STUDENT' : (req.user?.role || '').toUpperCase();
+    const userId = req.user?.sub || req.user?.id || req.user?.userId;
     const tenantId = req.user?.tenantId;
 
     const where: any = {};
-    if (userRole === 'STUDENT') {
+    if (isStudent) {
+      const enrolledBatchIds = await this.getStudentEnrolledBatchIds(req.user);
+      if (enrolledBatchIds.length === 0) {
+        return { status: 'success', total: 0, data: [] };
+      }
       where.studentUserId = userId;
+      where.assignment = { batchId: { in: enrolledBatchIds } };
     } else if (userRole === 'TUTOR') {
       const [tutorBatches, liveTutorClasses] = await Promise.all([
         this.prisma.batchTutors.findMany({ where: { tutorUserId: userId }, select: { batchId: true } }),
@@ -5279,6 +5710,7 @@ export class PortalsDataController {
       return {
         id: s.id,
         assignmentId: s.assignmentId,
+        batchId: s.assignment?.batchId || null,
         studentId: s.studentUserId,
         studentName: stu?.name || 'Student',
         studentEmail: stu?.email || '',
@@ -7513,7 +7945,10 @@ export class PortalsDataController {
         .findFirst({ where: { entityId: userId, entityType: 'RETAIL_STUDENT' } })
         .catch(() => null),
       this.prisma.studentBatchEnrollments
-        .findFirst({ where: { studentUserId: userId, enrollmentNumber: { startsWith: 'RET-' } } })
+        .findFirst({
+          where: { studentUserId: userId, enrollmentNumber: { startsWith: 'RET-' } },
+          include: { batch: { select: { id: true, name: true, code: true } } },
+        })
         .catch(() => null),
     ]);
 
@@ -7568,6 +8003,7 @@ export class PortalsDataController {
       data: {
         isRetail,
         enrolledCourse,
+        enrolledBatch: (retailEnrollment as any)?.batch || null,
         profileCompletionPct,
         completedFreeClass,
         feePaid,

@@ -1,6 +1,6 @@
 "use client";
 
-import { fastFetch } from '@/lib/fastCache';
+import { fastCache, fastFetch } from '@/lib/fastCache';
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Image from 'next/image';
@@ -104,8 +104,37 @@ export default function LiveClassesPage() {
     batchName: '',
   });
 
+  const getEnrolledBatchScope = () => {
+    try {
+      const stored = typeof window !== 'undefined' ? localStorage.getItem('isml_user') : null;
+      if (stored) {
+        const u = JSON.parse(stored);
+        const ids: string[] = Array.from(
+          new Set(
+            [
+              ...(Array.isArray(u?.enrolledBatchIds) ? u.enrolledBatchIds : []),
+              u?.batchId,
+            ].filter(Boolean).map(String),
+          ),
+        );
+        const batchName = u?.batchName ? String(u.batchName).trim() : '';
+        return { ids, batchName };
+      }
+    } catch {}
+    return { ids: [] as string[], batchName: '' };
+  };
+
+  const isItemInEnrolledBatch = (item: any, scope: { ids: string[]; batchName: string }) => {
+    if (!item) return false;
+    if (scope.ids.length === 0) return true;
+    if (item.batchId) return scope.ids.includes(String(item.batchId));
+    if (scope.batchName && item.batchName) return String(item.batchName).trim() === scope.batchName;
+    return false;
+  };
+
   useEffect(() => {
     let cancelled = false;
+    const scope = getEnrolledBatchScope();
     const loadRecordings = async () => {
       // Instant 0ms cache hydration
       let hasCachedRecs = false;
@@ -114,7 +143,7 @@ export default function LiveClassesPage() {
         if (cached) {
           const parsed = JSON.parse(cached);
           if (Array.isArray(parsed)) {
-            setRecordingsList(parsed);
+            setRecordingsList(parsed.filter((r) => isItemInEnrolledBatch(r, scope)));
             setRecordingsLoading(false);
             hasCachedRecs = true;
           }
@@ -133,13 +162,14 @@ export default function LiveClassesPage() {
         });
         if (res.ok) {
           const data = await res.json();
-          const list = Array.isArray(data)
+          const rawList = Array.isArray(data)
             ? data
             : Array.isArray(data?.recordings)
               ? data.recordings
               : Array.isArray(data?.data)
                 ? data.data
                 : [];
+          const list = rawList.filter((r: any) => isItemInEnrolledBatch(r, scope));
           if (!cancelled) {
             setRecordingsList(list);
             try { localStorage.setItem('isml_recordings_cache', JSON.stringify(list)); } catch {}
@@ -429,7 +459,74 @@ export default function LiveClassesPage() {
     setMobileDrawerOpen(true);
   };
 
+  const mapStudentLiveClasses = useCallback((items: any[]): LiveClass[] => {
+    const now = Date.now();
+    return items.map((item: any) => {
+      const startDate = item.scheduledStartTime ? new Date(item.scheduledStartTime) : new Date();
+      const endDate = item.scheduledEndTime
+        ? new Date(item.scheduledEndTime)
+        : new Date(startDate.getTime() + (item.durationMinutes || 60) * 60000);
+
+      const formatTime = (d: Date) => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const formatDate = (d: Date) => d.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
+
+      const formattedTimeSlot = item.scheduledStartTime
+        ? `${formatTime(startDate)} – ${formatTime(endDate)}`
+        : item.timeSlot || `${formatTime(startDate)} – ${formatTime(endDate)}`;
+      const formattedDate = formatDate(startDate);
+
+      const isBroadcasting = item.status === 'LIVE' || item.isBroadcastingNow === true;
+      const isEnded = item.status === 'ENDED' || item.status === 'COMPLETED' || (!isBroadcasting && endDate.getTime() < now);
+      const isWithinWindow = now >= startDate.getTime() && now <= endDate.getTime();
+      const isLive = !isEnded && (isBroadcasting || isWithinWindow);
+      const isToday = startDate.toDateString() === new Date(now).toDateString();
+
+      let computedStatus: LiveClass['status'] = 'UPCOMING';
+      if (isLive) computedStatus = 'LIVE_NOW';
+      else if (isEnded) computedStatus = 'COMPLETED';
+      else if (isToday) computedStatus = 'TODAY';
+      else computedStatus = 'UPCOMING';
+
+      return {
+        id: item.id,
+        topic: item.title || 'Live Interactive Class',
+        tutorName: item.tutorName || 'Joy JK',
+        tutorAvatar: '',
+        tutorTitle: 'Lead Certified Faculty',
+        status: computedStatus,
+        date: formattedDate,
+        timeSlot: formattedTimeSlot,
+        durationMins: item.durationMinutes || 90,
+        batchId: item.batchId || null,
+        batchCode: item.batchCode || 'BAT-01',
+        batchName: item.batchName || 'Evening Batch',
+        moduleName: item.courseName || 'Sample Course',
+        roomToken: item.roomName || item.id,
+        attendeesCount: item.enrolledStudentsCount || 10,
+        recordingAvailable: isEnded,
+      };
+    });
+  }, []);
+
   useEffect(() => {
+    const scope = getEnrolledBatchScope();
+    try {
+      const cached = sessionStorage.getItem('isml_student_live_classes_cache') || localStorage.getItem('isml_student_live_classes_cache');
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed)) {
+          const mapped = mapStudentLiveClasses(parsed.filter((c) => isItemInEnrolledBatch(c, scope)));
+          setClassesList(mapped);
+          if (mapped.length > 0 && mapped[0].batchName) {
+            setActiveStudent((prev) => ({
+              ...prev,
+              batchName: `${mapped[0].batchName} (${mapped[0].batchCode || 'BAT-01'})`,
+            }));
+          }
+        }
+      }
+    } catch {}
+
     let studentCampusId = '';
     try {
       const stored = localStorage.getItem('isml_user');
@@ -443,69 +540,70 @@ export default function LiveClassesPage() {
     const url = studentCampusId
       ? `/api/live-classes?campusId=${encodeURIComponent(studentCampusId)}`
       : '/api/live-classes';
-    fetch(url)
-      .then((r) => r.json())
-      .then((json) => {
-        if (json.data && Array.isArray(json.data) && json.data.length > 0) {
-          const mapped: LiveClass[] = json.data.map((item: any) => {
-            const startDate = item.scheduledStartTime ? new Date(item.scheduledStartTime) : new Date();
-            const endDate = item.scheduledEndTime ? new Date(item.scheduledEndTime) : new Date(startDate.getTime() + (item.durationMinutes || 60) * 60000);
 
-            const formatTime = (d: Date) => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-            const formatDate = (d: Date) => d.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
+    const refreshLiveAndCalendar = (bypassCache = false) => {
+      if (bypassCache) {
+        fastCache.clear('/api/live-classes');
+        fastCache.clear('/api/portals/calendar');
+      }
+      const fetchOpts: RequestInit | undefined = bypassCache ? { cache: 'no-store' } : undefined;
 
-            const formattedTimeSlot = `${formatTime(startDate)} – ${formatTime(endDate)}`;
-            const formattedDate = formatDate(startDate);
-
-            const nowMs = Date.now();
-            const isEnded = item.status === 'ENDED' || item.status === 'COMPLETED' || endDate.getTime() < nowMs;
-            const isWithinWindow = nowMs >= startDate.getTime() && nowMs <= endDate.getTime();
-            const isLive = !isEnded && (item.status === 'LIVE' || item.isBroadcastingNow === true || isWithinWindow);
-            const isToday = startDate.toDateString() === new Date().toDateString();
-
-            let computedStatus = 'UPCOMING';
-            if (isLive) computedStatus = 'LIVE_NOW';
-            else if (isEnded) computedStatus = 'COMPLETED';
-            else if (isToday) computedStatus = 'TODAY';
-            else computedStatus = 'UPCOMING';
-
-            return {
-              id: item.id,
-              topic: item.title || 'Live Interactive Class',
-              tutorName: item.tutorName || 'Joy JK',
-              tutorAvatar: '',
-              tutorTitle: 'Lead Certified Faculty',
-              status: computedStatus,
-              date: formattedDate,
-              timeSlot: item.timeSlot || formattedTimeSlot,
-              durationMins: item.durationMinutes || 90,
-              batchCode: item.batchCode || 'BAT-01',
-              batchName: item.batchName || 'Evening Batch',
-              moduleName: item.courseName || 'Sample Course',
-              roomToken: item.roomName || item.id,
-              attendeesCount: item.enrolledStudentsCount || 10,
-              recordingAvailable: isEnded,
-            };
-          });
-          if (mapped.length > 0 && mapped[0].batchName) {
-            setActiveStudent((prev) => ({
-              ...prev,
-              batchName: `${mapped[0].batchName} (${mapped[0].batchCode || 'BAT-01'})`,
-            }));
+      fetch(url, fetchOpts)
+        .then((r) => r.json())
+        .then((json) => {
+          if (json && Array.isArray(json.data)) {
+            const scoped = json.data.filter((c: any) => isItemInEnrolledBatch(c, scope));
+            fastCache.set(url, { ...json, data: scoped });
+            try {
+              const serialized = JSON.stringify(scoped);
+              sessionStorage.setItem('isml_student_live_classes_cache', serialized);
+              localStorage.setItem('isml_student_live_classes_cache', serialized);
+            } catch {}
+            const mapped = mapStudentLiveClasses(scoped);
+            if (mapped.length > 0 && mapped[0].batchName) {
+              setActiveStudent((prev) => ({
+                ...prev,
+                batchName: `${mapped[0].batchName} (${mapped[0].batchCode || 'BAT-01'})`,
+              }));
+            }
+            setClassesList(mapped);
+            setNowMs(Date.now());
           }
-          setClassesList(mapped);
-        }
-      })
-      .catch(() => { });
+        })
+        .catch(() => { });
 
-    fetch('/api/portals/calendar')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((json) => {
-        if (!json) return;
-        const list = json.events || json.data || json.items || (Array.isArray(json) ? json : []);
-        if (Array.isArray(list)) setCalendarEvents(list);
-      })
-      .catch(() => { });
+      fetch('/api/portals/calendar', fetchOpts)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((json) => {
+          if (!json) return;
+          fastCache.set('/api/portals/calendar', json);
+          const list = json.events || json.data || json.items || (Array.isArray(json) ? json : []);
+          if (Array.isArray(list)) setCalendarEvents(list.filter((ev: any) => isItemInEnrolledBatch(ev, scope)));
+        })
+        .catch(() => { });
+    };
+
+    refreshLiveAndCalendar(false);
+
+    const handleRealtime = (e: any) => {
+      const type = e?.detail?.type;
+      if (
+        type === 'BATCH_UPDATED' ||
+        type === 'BATCHES_UPDATED' ||
+        type === 'LIVE_CLASS_UPDATED' ||
+        type === 'LIVE_CLASSES_UPDATED' ||
+        type === 'LIVE_CLASS_ENDED' ||
+        type === 'LIVE_CLASS_DELETED' ||
+        type === 'LIVE_CLASSES_CLEARED' ||
+        type === 'PORTAL_UPDATE' ||
+        type === 'APPROVAL_REVIEWED' ||
+        type === 'FACULTY_ASSIGNED'
+      ) {
+        refreshLiveAndCalendar(true);
+      }
+    };
+
+    window.addEventListener('isml-realtime-event', handleRealtime);
 
     fetch('/api/portals/attendance')
       .then((r) => (r.ok ? r.json() : null))
@@ -515,7 +613,11 @@ export default function LiveClassesPage() {
         if (Array.isArray(list)) setAttendanceRecords(list);
       })
       .catch(() => { });
-  }, []);
+
+    return () => {
+      window.removeEventListener('isml-realtime-event', handleRealtime);
+    };
+  }, [mapStudentLiveClasses]);
 
   // Poll waiting room status if student is in WAITING state
   useEffect(() => {

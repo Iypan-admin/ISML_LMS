@@ -62,6 +62,15 @@ class ClientFastCache {
       if (k.includes(pattern)) toDelete.push(k);
     });
     toDelete.forEach((k) => this.cache.delete(k));
+    if (toDelete.length > 0 && typeof window !== 'undefined') {
+      try {
+        const obj: Record<string, any> = {};
+        this.cache.forEach((v, k) => {
+          obj[k] = v;
+        });
+        sessionStorage.setItem('isml_fast_cache', JSON.stringify(obj));
+      } catch {}
+    }
   }
 }
 

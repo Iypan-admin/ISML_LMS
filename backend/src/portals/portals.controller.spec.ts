@@ -921,6 +921,96 @@ describe('PortalsDataController - Batch A.1 RBAC & Tenant Isolation', () => {
       broadcastSpy.mockRestore();
     });
 
+    it('Batch D (PATCH/PUT /batches/:id): updates BatchSchedules, upcoming LiveClasses timestamps preserving date, and broadcasts SSE events', async () => {
+      await expect(
+        controller.updateBatch({ user: { role: 'STUDENT', campusId: 'inst-1' } }, 'b-1', {}),
+      ).rejects.toThrow(ForbiddenException);
+
+      mockPrisma.batches = { findUnique: vi.fn().mockResolvedValue(null) };
+      await expect(
+        controller.updateBatch({ user: { role: 'ACADEMIC_MANAGER' } }, 'b-missing', {}),
+      ).rejects.toThrow('Batch not found.');
+
+      const existingClassDate = new Date(2026, 11, 20, 9, 0, 0, 0);
+      const updatedBatchRow = { id: 'b-1', tenantId: 'inst-1', name: 'Batch A1', status: 'ONGOING' };
+      const txLiveClassesFindMany = vi.fn().mockResolvedValue([
+        { id: 'lc-1', scheduledStartTime: existingClassDate },
+      ]);
+      const txLiveClassesUpdate = vi.fn().mockResolvedValue({ id: 'lc-1' });
+      const txBatchSchedulesDeleteMany = vi.fn().mockResolvedValue({ count: 2 });
+      const txBatchSchedulesCreateMany = vi.fn().mockResolvedValue({ count: 3 });
+
+      mockPrisma.batches = {
+        findUnique: vi.fn().mockResolvedValue({
+          id: 'b-1',
+          tenantId: 'inst-1',
+          name: 'Batch A1',
+          status: 'ONGOING',
+          maxStudents: 50,
+          startDate: new Date(),
+          endDate: new Date(),
+        }),
+      };
+      mockPrisma.$transaction = vi.fn().mockImplementation(async (cb: any) =>
+        cb({
+          batches: { update: vi.fn().mockResolvedValue(updatedBatchRow) },
+          batchSchedules: {
+            deleteMany: txBatchSchedulesDeleteMany,
+            createMany: txBatchSchedulesCreateMany,
+            findFirst: vi.fn(),
+            findMany: vi.fn(),
+            updateMany: vi.fn(),
+          },
+          liveClasses: {
+            findMany: txLiveClassesFindMany,
+            update: txLiveClassesUpdate,
+          },
+        }),
+      );
+
+      const broadcastSpy = vi.spyOn(PortalsDataController, 'broadcastEvent');
+      const res: any = await controller.updateBatch(
+        { user: { role: 'ACADEMIC_MANAGER' } },
+        'b-1',
+        {
+          timingSlot: '02:00 PM - 03:30 PM',
+          scheduleDays: ['MON', 'WED', 'FRI'],
+        },
+      );
+
+      expect(res.status).toBe('success');
+      expect(res.updatedSchedulesCount).toBe(3);
+      expect(res.updatedLiveClassesCount).toBe(1);
+      expect(txBatchSchedulesDeleteMany).toHaveBeenCalledWith({ where: { batchId: 'b-1' } });
+      expect(txBatchSchedulesCreateMany).toHaveBeenCalledWith({
+        data: [
+          { batchId: 'b-1', dayOfWeekNumber: 1, startTime: '14:00', endTime: '15:30' },
+          { batchId: 'b-1', dayOfWeekNumber: 3, startTime: '14:00', endTime: '15:30' },
+          { batchId: 'b-1', dayOfWeekNumber: 5, startTime: '14:00', endTime: '15:30' },
+        ],
+      });
+      expect(txLiveClassesFindMany).toHaveBeenCalledWith({
+        where: { batchId: 'b-1', status: { notIn: ['ENDED', 'LIVE', 'CANCELLED'] } },
+        select: { id: true, scheduledStartTime: true },
+      });
+
+      const updateCall = txLiveClassesUpdate.mock.calls[0][0];
+      expect(updateCall.where).toEqual({ id: 'lc-1' });
+      expect(updateCall.data.scheduledStartTime.getFullYear()).toBe(2026);
+      expect(updateCall.data.scheduledStartTime.getMonth()).toBe(11);
+      expect(updateCall.data.scheduledStartTime.getDate()).toBe(20);
+      expect(updateCall.data.scheduledStartTime.getHours()).toBe(14);
+      expect(updateCall.data.scheduledStartTime.getMinutes()).toBe(0);
+      expect(updateCall.data.scheduledEndTime.getHours()).toBe(15);
+      expect(updateCall.data.scheduledEndTime.getMinutes()).toBe(30);
+
+      expect(broadcastSpy).toHaveBeenCalledWith('BATCH_UPDATED', expect.objectContaining({ batchId: 'b-1' }));
+      expect(broadcastSpy).toHaveBeenCalledWith('BATCHES_UPDATED', expect.objectContaining({ batchId: 'b-1' }));
+      expect(broadcastSpy).toHaveBeenCalledWith('LIVE_CLASS_UPDATED', expect.objectContaining({ batchId: 'b-1' }));
+      expect(broadcastSpy).toHaveBeenCalledWith('LIVE_CLASSES_UPDATED', expect.objectContaining({ batchId: 'b-1' }));
+      broadcastSpy.mockRestore();
+    });
+
     it('P0.2 Batch 1B (Institutions & Executive Metrics): enforces RBAC, tenant isolation, public onboarding validation, and soft-deactivation', async () => {
       await expect(controller.getExecutiveMetrics({ user: { role: 'STUDENT', campusId: 'inst-1' } })).rejects.toThrow(ForbiddenException);
       await expect(controller.getExecutiveMetrics({ user: { role: 'COLLEGE_ADMIN' } })).rejects.toThrow(ForbiddenException);

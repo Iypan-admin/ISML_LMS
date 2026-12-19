@@ -101,7 +101,9 @@ export default function ProfilePage() {
         parentRelation: ec.relationship || p.parentRelation || '',
         parentPhone: ec.phone || p.parentPhone || '',
         parentEmail: ec.email || p.parentEmail || '',
-        courseBatch: c?.enrolledCourse?.name || fallback.courseBatch,
+        courseBatch:
+          [c?.enrolledCourse?.name, c?.enrolledBatch?.name].filter(Boolean).join(' • ') ||
+          fallback.courseBatch,
         profileCompletionPct:
           typeof p.profileCompletionPct === 'number' ? p.profileCompletionPct : 0,
       };
@@ -156,6 +158,8 @@ export default function ProfilePage() {
             : prev.profileCompletionPct,
       }));
       setFullNameInput(name);
+      const phoneVal = cu.phone || u.phone || u.mobile || p.phone || '';
+      if (phoneVal) setPhoneInput(phoneVal);
     } catch {}
   }, []);
   const [phoneInput, setPhoneInput] = useState('');
@@ -207,6 +211,9 @@ export default function ProfilePage() {
             const u = data.user || {};
             const p = data.profile || {};
             const course = data.enrolledCourse;
+            const batch = data.enrolledBatch;
+            const courseBatchLabel =
+              [course?.name, batch?.name].filter(Boolean).join(' • ') || '';
             const apiName =
               [u.firstName || p.firstName, u.lastName || p.lastName].filter(Boolean).join(' ').trim() ||
               p.fullName ||
@@ -241,7 +248,7 @@ export default function ProfilePage() {
               parentRelation: ec.relationship || prev.parentRelation,
               parentPhone: ec.phone || prev.parentPhone,
               parentEmail: ec.email || prev.parentEmail,
-              courseBatch: course?.name || prev.courseBatch,
+              courseBatch: courseBatchLabel || prev.courseBatch,
               profileCompletionPct: apiCompletion ?? prev.profileCompletionPct,
             }));
             if (apiName) setFullNameInput(apiName);
@@ -519,9 +526,10 @@ export default function ProfilePage() {
                     id="fullName"
                     type="text"
                     value={fullNameInput}
-                    onChange={(e) => setFullNameInput(e.target.value)}
-                    placeholder="Enter your full name"
-                    className="w-full pl-10 pr-4 py-2.5 text-sm font-semibold text-[#0D1B3E] bg-[#FFFBEB] border-2 border-[#0D1B3E] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#F59E0B] transition-colors"
+                    disabled
+                    readOnly
+                    title="Use Edit Full Profile to update"
+                    className="w-full pl-10 pr-4 py-2.5 text-sm font-semibold text-[#0D1B3E]/70 bg-[#FEF9E7] border-2 border-[#0D1B3E]/40 rounded-xl cursor-not-allowed"
                   />
                 </div>
               </div>
@@ -540,9 +548,10 @@ export default function ProfilePage() {
                     id="phone"
                     type="tel"
                     value={phoneInput}
-                    onChange={(e) => setPhoneInput(e.target.value)}
-                    placeholder="Enter your mobile number"
-                    className="w-full pl-10 pr-4 py-2.5 text-sm font-semibold text-[#0D1B3E] bg-[#FFFBEB] border-2 border-[#0D1B3E] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#F59E0B] transition-colors"
+                    disabled
+                    readOnly
+                    title="Use Edit Full Profile to update"
+                    className="w-full pl-10 pr-4 py-2.5 text-sm font-semibold text-[#0D1B3E]/70 bg-[#FEF9E7] border-2 border-[#0D1B3E]/40 rounded-xl cursor-not-allowed"
                   />
                 </div>
               </div>
@@ -579,24 +588,45 @@ export default function ProfilePage() {
               </div>
             </div>
 
-            {/* Course / Batch (Read-Only) */}
-            <div className="space-y-1.5">
-              <label
-                htmlFor="courseBatch"
-                className="block text-xs font-bold text-[#0D1B3E]"
-              >
-                Course / Batch
-              </label>
-              <div className="relative">
-                <BookOpen className="w-4 h-4 text-[#0D1B3E]/60 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  id="courseBatch"
-                  type="text"
-                  value={profile.courseBatch}
-                  disabled
-                  readOnly
-                  className="w-full pl-10 pr-4 py-2.5 text-sm font-semibold text-[#0D1B3E]/70 bg-[#FEF9E7] border-2 border-[#0D1B3E]/40 rounded-xl cursor-not-allowed"
-                />
+            {/* Course & Batch (Separate Read-Only Fields) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="courseName"
+                  className="block text-xs font-bold text-[#0D1B3E]"
+                >
+                  Course
+                </label>
+                <div className="relative">
+                  <BookOpen className="w-4 h-4 text-[#0D1B3E]/60 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    id="courseName"
+                    type="text"
+                    value={profile.courseBatch.split(' • ')[0] || 'Not assigned'}
+                    disabled
+                    readOnly
+                    className="w-full pl-10 pr-4 py-2.5 text-sm font-semibold text-[#0D1B3E]/70 bg-[#FEF9E7] border-2 border-[#0D1B3E]/40 rounded-xl cursor-not-allowed"
+                  />
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="batchName"
+                  className="block text-xs font-bold text-[#0D1B3E]"
+                >
+                  Batch
+                </label>
+                <div className="relative">
+                  <BookOpen className="w-4 h-4 text-[#0D1B3E]/60 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    id="batchName"
+                    type="text"
+                    value={profile.courseBatch.split(' • ')[1] || 'Not assigned'}
+                    disabled
+                    readOnly
+                    className="w-full pl-10 pr-4 py-2.5 text-sm font-semibold text-[#0D1B3E]/70 bg-[#FEF9E7] border-2 border-[#0D1B3E]/40 rounded-xl cursor-not-allowed"
+                  />
+                </div>
               </div>
             </div>
 

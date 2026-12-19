@@ -4,7 +4,7 @@ import React, { createContext, useContext, useEffect, useRef } from 'react';
 import { getTabToken } from '@/lib/tabSession';
 import { soundNotification } from '@/lib/soundNotification';
 import { notificationStore } from '@/services/notificationStore';
-import { prefetchAllPortalData } from '@/lib/fastCache';
+import { fastCache, prefetchAllPortalData } from '@/lib/fastCache';
 
 type RealtimeCallback = (payload: any) => void;
 
@@ -45,6 +45,43 @@ export function RealtimeSyncProvider({ children }: { children: React.ReactNode }
     let reconnectTimeout: any = null;
     let broadcastChannel: BroadcastChannel | null = null;
 
+    const invalidateCachesForEvent = (type: string) => {
+      if (
+        type === 'BATCH_UPDATED' ||
+        type === 'BATCHES_UPDATED' ||
+        type === 'LIVE_CLASS_UPDATED' ||
+        type === 'LIVE_CLASSES_UPDATED' ||
+        type === 'LIVE_CLASS_ENDED' ||
+        type === 'LIVE_CLASS_DELETED' ||
+        type === 'LIVE_CLASSES_CLEARED' ||
+        type === 'PORTAL_UPDATE' ||
+        type === 'APPROVAL_REVIEWED' ||
+        type === 'FACULTY_ASSIGNED'
+      ) {
+        fastCache.clear('/api/live-classes');
+        fastCache.clear('/api/portals/batches');
+        fastCache.clear('/api/portals/calendar');
+        fastCache.clear('/api/portals/faculty');
+      }
+    };
+
+    const notifySubscribers = (type: string, payload: any) => {
+      const callbacks = listenersRef.current.get(type);
+      if (callbacks) {
+        callbacks.forEach((cb) => {
+          try {
+            cb(payload);
+          } catch (err) {
+            console.error(`Error executing realtime callback for ${type}:`, err);
+          }
+        });
+      }
+      const wildcardCallbacks = listenersRef.current.get('*');
+      if (wildcardCallbacks) {
+        wildcardCallbacks.forEach((cb) => cb({ type, payload }));
+      }
+    };
+
     try {
       if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
         broadcastChannel = new BroadcastChannel('isml-realtime-channel');
@@ -52,7 +89,9 @@ export function RealtimeSyncProvider({ children }: { children: React.ReactNode }
           const { type, payload } = bcEvent.data || {};
           if (type) {
             console.log(`⚡ [BroadcastChannel] Local Instant Sync: ${type}`);
+            invalidateCachesForEvent(type);
             window.dispatchEvent(new CustomEvent('isml-realtime-event', { detail: { type, payload } }));
+            notifySubscribers(type, payload);
           }
         };
       }
@@ -149,6 +188,9 @@ export function RealtimeSyncProvider({ children }: { children: React.ReactNode }
                 }
               }
 
+              // Invalidate stale fastCache entries before dispatching event
+              invalidateCachesForEvent(type);
+
               // Dispatch DOM window event for any standard listener
               if (typeof window !== 'undefined') {
                 window.dispatchEvent(new CustomEvent('isml-realtime-event', {
@@ -161,23 +203,8 @@ export function RealtimeSyncProvider({ children }: { children: React.ReactNode }
                 }
               }
 
-              // Notify subscribers for this specific event type
-              const callbacks = listenersRef.current.get(type);
-              if (callbacks) {
-                callbacks.forEach((cb) => {
-                  try {
-                    cb(payload);
-                  } catch (err) {
-                    console.error(`Error executing realtime callback for ${type}:`, err);
-                  }
-                });
-              }
-
-              // Also trigger wildcards if registered
-              const wildcardCallbacks = listenersRef.current.get('*');
-              if (wildcardCallbacks) {
-                wildcardCallbacks.forEach((cb) => cb({ type, payload }));
-              }
+              // Notify subscribers for this specific event type and wildcard
+              notifySubscribers(type, payload);
             }
           } catch (e) {
             console.error('Failed to parse SSE payload:', e);

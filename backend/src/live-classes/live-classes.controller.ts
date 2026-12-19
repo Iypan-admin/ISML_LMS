@@ -1,4 +1,5 @@
-import { Controller, Get, Post, Body, Param, Query, NotFoundException } from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, Query, NotFoundException, UseGuards, Req } from '@nestjs/common';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PrismaService } from '../prisma/prisma.service';
 import { AccessToken, RoomServiceClient } from 'livekit-server-sdk';
 import { BackendCacheService } from '../cache/backend-cache.service';
@@ -146,8 +147,33 @@ export class LiveClassesController {
     }
   }
 
+  private isStudentUser(user: any): boolean {
+    if (!user) return false;
+    const role = String(user.role || '').toUpperCase();
+    const userType = String(user.userType || '').toUpperCase();
+    const roles = Array.isArray(user.roles) ? user.roles.map((r: any) => String(r).toUpperCase()) : [];
+    return role === 'STUDENT' || userType === 'STUDENT' || roles.includes('STUDENT');
+  }
+
+  private async getStudentEnrolledBatchIds(user: any): Promise<string[]> {
+    const userId = user?.sub || user?.id || user?.userId;
+    if (!userId) return [];
+    const enrollments = await this.prisma.studentBatchEnrollments.findMany({
+      where: { studentUserId: userId, status: 'ACTIVE' },
+      select: { batchId: true },
+    });
+    return Array.from(new Set(enrollments.map((e: any) => e.batchId).filter(Boolean))) as string[];
+  }
+
+  @UseGuards(JwtAuthGuard)
   @Get()
-  async getLiveClasses(@Query('campusId') campusId?: string, @Query('role') role?: string) {
+  async getLiveClasses(@Req() req: any, @Query('campusId') campusId?: string, @Query('role') role?: string) {
+    const isStudent = this.isStudentUser(req?.user);
+    const enrolledBatchIds = isStudent ? await this.getStudentEnrolledBatchIds(req.user) : null;
+    if (isStudent && (!enrolledBatchIds || enrolledBatchIds.length === 0)) {
+      return { status: 'success', total: 0, data: [] };
+    }
+
     const key = `live_classes_list_${campusId || 'ALL'}_${role || 'ALL'}`;
     const fallback = LiveClassesController.liveClassRoster;
 
@@ -197,6 +223,7 @@ export class LiveClassesController {
                   language: lc.language || 'Language',
                   level: lc.level || 'A1',
                   courseName: resolvedCourseName,
+                  batchId: lc.batchId || lc.batch?.id || null,
                   batchName: lc.batch?.name || 'Class Cohort',
                   batchCode: lc.batch?.code || 'BAT-01',
                   tutorName: resolvedTutorName,
@@ -225,6 +252,12 @@ export class LiveClassesController {
     );
 
     let combinedClasses: any[] = [...(classes || fallback)];
+
+    if (enrolledBatchIds !== null) {
+      combinedClasses = combinedClasses.filter(
+        (c) => Boolean(c.batchId) && enrolledBatchIds.includes(c.batchId),
+      );
+    }
 
     if (campusId && campusId !== 'inst-global') {
       combinedClasses = combinedClasses.filter((c) => c.institutionId === campusId);
@@ -1073,11 +1106,19 @@ export class LiveClassesController {
     'e706429e-5d2e-468c-9ba1-a25f1e3c6714',
   ]);
 
+  @UseGuards(JwtAuthGuard)
   @Get('recordings/all')
-  async getAllRecordings() {
+  async getAllRecordings(@Req() req: any) {
+    const isStudent = this.isStudentUser(req?.user);
+    const enrolledBatchIds = isStudent ? await this.getStudentEnrolledBatchIds(req.user) : null;
+    if (isStudent && (!enrolledBatchIds || enrolledBatchIds.length === 0)) {
+      return { status: 'success', data: [] };
+    }
+
     try {
       // 1. Fetch persistent recordings from Database
       const dbRecs = await this.prisma.recordings.findMany({
+        where: enrolledBatchIds ? { batchId: { in: enrolledBatchIds } } : undefined,
         include: {
           recordingFiles: true,
           liveClass: true,
@@ -1088,6 +1129,7 @@ export class LiveClassesController {
 
       const formattedDbRecs = (dbRecs || []).map((r: any) => ({
         id: r.id,
+        batchId: r.batchId || r.batch?.id || null,
         sessionTopic: r.title,
         courseName: r.liveClass?.title || 'Foreign Language Certification Program',
         batchName: r.batch?.name || 'Class Cohort',
@@ -1135,7 +1177,7 @@ export class LiveClassesController {
                 id: r.id,
                 courseId: r.live_classes?.course_id || 'crs-live',
                 courseName: courseTitle,
-                batchId: r.batch_id || 'batch-live',
+                batchId: r.batch_id || r.live_classes?.batch_id || null,
                 batchName: batchTitle,
                 languageFamily,
                 sessionTopic: r.live_classes?.title ? `Masterclass Lecture: ${r.live_classes.title}` : 'Live Classroom Recording',
@@ -1169,7 +1211,10 @@ export class LiveClassesController {
         ...LiveClassesController.classroomRecordingsList,
         ...supabaseRecs,
         ...formattedDbRecs
-      ];
+      ].filter((rec) => {
+        if (enrolledBatchIds === null) return true;
+        return Boolean(rec.batchId) && enrolledBatchIds.includes(rec.batchId);
+      });
 
       const seenIds = new Set<string>();
       const seenUrls = new Set<string>();
@@ -1195,9 +1240,13 @@ export class LiveClassesController {
     } catch {
       return {
         status: 'success',
-        data: LiveClassesController.classroomRecordingsList.filter(
-          (rec) => !LiveClassesController.deletedRecordingIds.has(rec.id)
-        ),
+        data: LiveClassesController.classroomRecordingsList.filter((rec) => {
+          if (LiveClassesController.deletedRecordingIds.has(rec.id)) return false;
+          if (enrolledBatchIds !== null) {
+            return Boolean(rec.batchId) && enrolledBatchIds.includes(rec.batchId);
+          }
+          return true;
+        }),
       };
     }
   }
