@@ -10,6 +10,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
+import { performSecureLogout } from '@/lib/tabSession';
 import {
   LayoutDashboard,
   BookOpen,
@@ -255,15 +256,7 @@ export function ParentSidebar({ onCloseMobile }: { onCloseMobile?: () => void })
           <p className="text-xs font-bold text-white tracking-wide">+91 44 2235 7000</p>
         </div>
         <button
-          onClick={() => {
-            try {
-              localStorage.removeItem('isml_user');
-              localStorage.removeItem('isml_admin_user');
-              localStorage.removeItem('isml_student_profile');
-              sessionStorage.clear();
-            } catch {}
-            window.location.href = '/login';
-          }}
+          onClick={performSecureLogout}
           className="p-1.5 text-slate-400 hover:text-rose-400 transition-colors cursor-pointer"
           title="Sign Out"
         >

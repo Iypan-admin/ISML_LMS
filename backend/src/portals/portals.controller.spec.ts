@@ -523,6 +523,119 @@ describe('PortalsDataController - Batch A.1 RBAC & Tenant Isolation', () => {
       ).rejects.toThrow('Unable to load students.');
     });
 
+    it('getStudents: returns and tags Retail (RET- enrollment, RETAIL_STUDENT approval, AiYpan tenant) vs Institution students', async () => {
+      mockPrisma.users.findMany = vi.fn().mockResolvedValue([
+        {
+          id: 'stu-ret-enroll',
+          firstName: 'Asha',
+          lastName: 'Retail',
+          email: 'asha@retail.test',
+          phone: '+919000000001',
+          tenantId: 'inst-loyola',
+          status: 'ACTIVE',
+          createdAt: new Date('2026-02-01T00:00:00.000Z'),
+          tenant: { name: 'Loyola College', code: 'LOY' },
+          studentProfile: null,
+        },
+        {
+          id: 'stu-ret-appr',
+          firstName: 'Vikram',
+          lastName: 'Pending',
+          email: 'vikram@retail.test',
+          phone: '+919000000002',
+          tenantId: 'inst-loyola',
+          status: 'PENDING',
+          createdAt: new Date('2026-02-02T00:00:00.000Z'),
+          tenant: { name: 'Loyola College', code: 'LOY' },
+          studentProfile: null,
+        },
+        {
+          id: 'stu-ret-tenant',
+          firstName: 'Meera',
+          lastName: 'AiYpan',
+          email: 'meera@aiypan.test',
+          phone: '+919000000003',
+          tenantId: 'inst-aiypan',
+          status: 'ACTIVE',
+          createdAt: new Date('2026-02-03T00:00:00.000Z'),
+          tenant: { name: 'AiYpan Retail Hub', code: 'AIYPAN' },
+          studentProfile: { studentCode: 'RET-MEERA01' },
+        },
+        {
+          id: 'stu-inst',
+          firstName: 'Kiran',
+          lastName: 'Campus',
+          email: 'kiran@loyola.edu',
+          phone: '+919000000004',
+          tenantId: 'inst-loyola',
+          status: 'ACTIVE',
+          createdAt: new Date('2026-02-04T00:00:00.000Z'),
+          tenant: { name: 'Loyola College', code: 'LOY' },
+          studentProfile: { studentCode: 'LOY-2026-01' },
+        },
+      ]);
+      mockPrisma.users.count = vi.fn().mockResolvedValue(4);
+      mockPrisma.studentBatchEnrollments = {
+        findMany: vi.fn().mockResolvedValue([
+          { studentUserId: 'stu-ret-enroll', batchId: 'b-ret', tenantId: 'inst-loyola', enrollmentNumber: 'RET-123456-AB' },
+          { studentUserId: 'stu-inst', batchId: 'b-inst', tenantId: 'inst-loyola', enrollmentNumber: 'LOY-001' },
+        ]),
+      };
+      mockPrisma.batches = {
+        findMany: vi.fn().mockResolvedValue([
+          { id: 'b-ret', name: 'Retail German A1', courseId: 'c-1', tenantId: 'inst-loyola' },
+          { id: 'b-inst', name: 'Campus French A1', courseId: 'c-2', tenantId: 'inst-loyola' },
+        ]),
+      };
+      mockPrisma.courses = {
+        findMany: vi.fn().mockResolvedValue([
+          { id: 'c-1', name: 'German A1', code: 'DE-A1' },
+          { id: 'c-2', name: 'French A1', code: 'FR-A1' },
+        ]),
+      };
+      mockPrisma.approvalRequests = {
+        ...mockPrisma.approvalRequests,
+        findMany: vi.fn().mockResolvedValue([
+          { entityId: 'stu-ret-appr', submittedPayload: { courseName: 'Japanese N5' } },
+        ]),
+      };
+
+      const res: any = await controller.getStudents({ user: { role: 'ACADEMIC_MANAGER' } });
+      expect(res.data).toHaveLength(4);
+      expect(res.data[0]).toEqual(
+        expect.objectContaining({
+          id: 'stu-ret-enroll',
+          isRetail: true,
+          studentType: 'RETAIL',
+          studentId: 'RET-123456-AB',
+        }),
+      );
+      expect(res.data[1]).toEqual(
+        expect.objectContaining({
+          id: 'stu-ret-appr',
+          isRetail: true,
+          studentType: 'RETAIL',
+          programName: 'Japanese N5',
+        }),
+      );
+      expect(res.data[2]).toEqual(
+        expect.objectContaining({
+          id: 'stu-ret-tenant',
+          isRetail: true,
+          studentType: 'RETAIL',
+          studentId: 'RET-MEERA01',
+        }),
+      );
+      expect(res.data[3]).toEqual(
+        expect.objectContaining({
+          id: 'stu-inst',
+          isRetail: false,
+          studentType: 'INSTITUTION',
+          studentId: 'LOY-2026-01',
+        }),
+      );
+    });
+
     it('getStudentProfile (P0.1): returns 404 when user not found and 503 on DB error', async () => {
       mockPrisma.users.findFirst = vi.fn().mockResolvedValue(null);
       await expect(
@@ -777,6 +890,70 @@ describe('PortalsDataController - Batch A.1 RBAC & Tenant Isolation', () => {
       await expect(
         controller.getBatches({ user: { role: 'SUPER_ADMIN' } }),
       ).rejects.toThrow('Unable to load batches.');
+    });
+
+    it('Batch A.2 (GET /batches): counts ACTIVE studentBatchEnrollments including Retail (RET-) enrollments', async () => {
+      mockPrisma.batches = {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            id: 'b-retail',
+            name: 'French Retail Cohort',
+            code: 'FR-RET-1',
+            tenantId: 'inst-1',
+            courseId: 'c-1',
+            maxStudents: 6,
+            status: 'ONGOING',
+            batchInstitutions: [],
+            liveClasses: [],
+          },
+          {
+            id: 'b-empty',
+            name: 'Empty Cohort',
+            code: 'FR-EMP-1',
+            tenantId: 'inst-1',
+            courseId: 'c-1',
+            maxStudents: 10,
+            status: 'ONGOING',
+            batchInstitutions: [],
+            liveClasses: [],
+          },
+        ]),
+        count: vi.fn().mockResolvedValue(2),
+      };
+      mockPrisma.institutions = { findMany: vi.fn().mockResolvedValue([{ id: 'inst-1', name: 'Campus One' }]) };
+      mockPrisma.courses = { findMany: vi.fn().mockResolvedValue([{ id: 'c-1', name: 'French', displayName: 'French A1' }]) };
+      mockPrisma.studentBatchEnrollments = {
+        findMany: vi.fn().mockResolvedValue([
+          { batchId: 'b-retail', studentUserId: 'stu-ret-1', enrollmentNumber: 'RET-100001-AB' },
+          { batchId: 'b-retail', studentUserId: 'stu-inst-1', enrollmentNumber: 'ENR-100001-1' },
+        ]),
+      };
+
+      const res: any = await controller.getBatches({ user: { role: 'ACADEMIC_MANAGER' } });
+      expect(mockPrisma.studentBatchEnrollments.findMany).toHaveBeenCalledWith({
+        where: { batchId: { in: ['b-retail', 'b-empty'] }, status: 'ACTIVE' },
+        select: { batchId: true, studentUserId: true, enrollmentNumber: true },
+      });
+      expect(res.data[0]).toEqual(
+        expect.objectContaining({
+          id: 'b-retail',
+          studentsCount: 6,
+          maxStudents: 6,
+          enrolledCount: 2,
+          retailEnrolledCount: 1,
+          _count: { enrollments: 2 },
+        }),
+      );
+      expect(res.data[1]).toEqual(
+        expect.objectContaining({
+          id: 'b-empty',
+          studentsCount: 10,
+          maxStudents: 10,
+          enrolledCount: 0,
+          retailEnrolledCount: 0,
+          _count: { enrollments: 0 },
+        }),
+      );
     });
 
     it('Batch B (POST /batches): validates course/faculty tenant ownership, uses $transaction, and broadcasts only after commit', async () => {

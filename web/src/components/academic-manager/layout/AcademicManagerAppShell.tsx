@@ -9,6 +9,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
+import { performSecureLogout } from '@/lib/tabSession';
 import {
   LayoutDashboard,
   CalendarDays,
@@ -236,13 +237,14 @@ export function AcademicManagerSidebar() {
             <p className="text-[10px] text-slate-400 truncate">academics@AiYpan.edu</p>
           </div>
         </div>
-        <Link
-          href="/login"
-          className="p-1.5 text-slate-400 hover:text-rose-400 transition-colors"
+        <button
+          type="button"
+          onClick={performSecureLogout}
+          className="p-1.5 text-slate-400 hover:text-rose-400 transition-colors cursor-pointer"
           title="Sign Out"
         >
           <LogOut className="w-4 h-4" />
-        </Link>
+        </button>
       </div>
     </aside>
   );
@@ -481,13 +483,7 @@ export function AcademicManagerMobileNav() {
               type="button"
               onClick={() => {
                 setDrawerOpen(false);
-                try {
-                  localStorage.removeItem('isml_user');
-                  localStorage.removeItem('isml_admin_user');
-                  localStorage.removeItem('isml_token');
-                  sessionStorage.clear();
-                } catch {}
-                window.location.href = '/login';
+                performSecureLogout();
               }}
               className="w-full py-2.5 bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 text-xs font-bold rounded-xl flex items-center justify-center gap-2 transition-colors cursor-pointer border border-rose-500/30"
             >

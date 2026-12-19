@@ -7,6 +7,7 @@
 
 import React, { createContext, useContext, useState, useMemo, useCallback } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
+import { performSecureLogout } from '@/lib/tabSession';
 import {
   MenuId,
   PermissionId,
@@ -179,15 +180,7 @@ export function AuthRbacProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const logout = useCallback(() => {
-    try {
-      localStorage.removeItem('isml_user');
-      localStorage.removeItem('isml_admin_user');
-      localStorage.removeItem('isml_student_profile');
-      localStorage.removeItem('isml_token');
-      localStorage.removeItem('isml_role');
-      sessionStorage.clear();
-    } catch {}
-    window.location.href = '/login';
+    performSecureLogout();
   }, []);
 
   const value = useMemo(

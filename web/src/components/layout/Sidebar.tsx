@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import Image from 'next/image';
-import { getTabToken } from '@/lib/tabSession';
+import { getTabToken, performSecureLogout } from '@/lib/tabSession';
 import {
   LayoutDashboard,
   BookOpen,
@@ -348,15 +348,7 @@ export default function Sidebar() {
                 <button
                   onClick={() => {
                     setShowSignOutModal(false);
-                    try {
-                      sessionStorage.removeItem('isml_user');
-                      sessionStorage.removeItem('isml_token');
-                      localStorage.removeItem('isml_user');
-                      localStorage.removeItem('isml_student_profile');
-                      localStorage.removeItem('isml_token');
-                      sessionStorage.clear();
-                    } catch {}
-                    window.location.href = '/login';
+                    performSecureLogout();
                   }}
                   className="flex-1 py-1.5 bg-rose-600 hover:bg-rose-700 text-white text-[10px] font-bold rounded-lg shadow-sm transition-colors cursor-pointer flex items-center justify-center gap-1"
                 >

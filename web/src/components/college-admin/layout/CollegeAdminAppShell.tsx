@@ -9,6 +9,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
+import { performSecureLogout } from '@/lib/tabSession';
 import {
   LayoutDashboard,
   GraduationCap,
@@ -377,12 +378,7 @@ export default function CollegeAdminAppShell({ children }: { children: React.Rea
               <button
                 onClick={() => {
                   setIsMobileMenuOpen(false);
-                  try {
-                    localStorage.removeItem('isml_user');
-                    localStorage.removeItem('isml_admin_user');
-                    sessionStorage.clear();
-                  } catch {}
-                  window.location.href = '/login';
+                  performSecureLogout();
                 }}
                 className="w-full py-2 bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition"
               >
@@ -422,7 +418,7 @@ export default function CollegeAdminAppShell({ children }: { children: React.Rea
                 type="button"
                 onClick={() => {
                   setShowSignOutModal(false);
-                  router.push('/login');
+                  performSecureLogout();
                 }}
                 className="flex-1 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl transition shadow-xs"
               >

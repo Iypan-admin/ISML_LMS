@@ -8,6 +8,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { performSecureLogout } from '@/lib/tabSession';
 import {
   LayoutDashboard,
   Users,
@@ -281,13 +282,7 @@ export default function SuperAdminMobileNav() {
                   type="button"
                   onClick={() => {
                     setDrawerOpen(false);
-                    try {
-                      localStorage.removeItem('isml_user');
-                      localStorage.removeItem('isml_admin_user');
-                      localStorage.removeItem('isml_token');
-                      sessionStorage.clear();
-                    } catch {}
-                    window.location.href = '/login';
+                    performSecureLogout();
                   }}
                   className="w-full py-2.5 bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 text-xs font-bold rounded-xl flex items-center justify-center gap-2 transition-colors cursor-pointer border border-rose-500/30"
                 >

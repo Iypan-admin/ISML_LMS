@@ -9,6 +9,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { performSecureLogout } from '@/lib/tabSession';
 import {
   LayoutDashboard,
   GraduationCap,
@@ -297,7 +298,7 @@ export default function SchoolAdminAppShell({ children }: { children: React.Reac
                 type="button"
                 onClick={() => {
                   setShowSignOutModal(false);
-                  router.push('/login');
+                  performSecureLogout();
                 }}
                 className="flex-1 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl transition shadow-xs cursor-pointer"
               >

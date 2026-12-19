@@ -155,6 +155,16 @@ export default function DashboardPage() {
           completedFreeClass: Boolean(data.completedFreeClass),
           feePaid: Boolean(data.feePaid),
         });
+        if (data.enrolledBatch?.id) {
+          const enrolled = {
+            id: data.enrolledBatch.id,
+            name: data.enrolledBatch.name,
+            code: data.enrolledBatch.code,
+            status: 'ACTIVE',
+          };
+          setBatchesList([enrolled]);
+          setActiveBatch(enrolled);
+        }
         setProfileForm((prev) => ({
           ...prev,
           fullName: data.name || studentName || prev.fullName,
@@ -320,7 +330,7 @@ export default function DashboardPage() {
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed === 'object') {
           Object.assign(dashboardCache, parsed);
-          if (Array.isArray(parsed.batchesList)) setBatchesList(parsed.batchesList.filter((b: any) => enrolledBatchIds.length === 0 || enrolledBatchIds.includes(String(b.id)) || (enrolledBatchName && b.name === enrolledBatchName)));
+          if (Array.isArray(parsed.batchesList)) setBatchesList(parsed.batchesList.filter((b: any) => enrolledBatchIds.includes(String(b.id)) || (enrolledBatchName && b.name === enrolledBatchName)));
           if (parsed.activeBatch && (enrolledBatchIds.length === 0 || enrolledBatchIds.includes(String(parsed.activeBatch.id)) || (enrolledBatchName && parsed.activeBatch.name === enrolledBatchName))) setActiveBatch(parsed.activeBatch);
           if (Array.isArray(parsed.liveClassesList)) setLiveClassesList(parsed.liveClassesList.filter(isItemInEnrolledBatch));
           if (Array.isArray(parsed.calendarEvents)) setCalendarEvents(parsed.calendarEvents.filter(isItemInEnrolledBatch));
@@ -348,7 +358,7 @@ export default function DashboardPage() {
         const batches = json?.data || [];
         const enrolledBatches = (enrolledBatchIds.length > 0 || enrolledBatchName)
           ? batches.filter((b: any) => enrolledBatchIds.includes(String(b.id)) || (enrolledBatchName && b.name === enrolledBatchName))
-          : batches;
+          : [];
         setBatchesList(enrolledBatches);
         dashboardCache.batchesList = enrolledBatches;
         if (enrolledBatches.length > 0) {

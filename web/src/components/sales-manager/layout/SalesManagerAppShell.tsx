@@ -9,6 +9,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
+import { performSecureLogout } from '@/lib/tabSession';
 import {
   LayoutDashboard,
   Users,
@@ -155,14 +156,7 @@ export function SalesManagerSidebar({ onClose, isMobile = false }: { onClose?: (
         <button
           onClick={() => {
             if (onClose) onClose();
-            try {
-              localStorage.removeItem('isml_user');
-              localStorage.removeItem('isml_admin_user');
-              localStorage.removeItem('isml_token');
-              localStorage.clear();
-              sessionStorage.clear();
-            } catch { }
-            window.location.href = '/login';
+            performSecureLogout();
           }}
           title="Sign Out"
           className="p-1.5 rounded-lg text-slate-400 hover:text-rose-300 hover:bg-rose-500/10 transition-colors shrink-0 cursor-pointer"

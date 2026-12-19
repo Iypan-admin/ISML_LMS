@@ -1,14 +1,25 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
+import { performSecureLogout } from "@/lib/tabSession";
 
 // Public unauthenticated routes
 const PUBLIC_ROUTES = ["/login", "/register", "/auth/login"];
 
+function hasValidStoredUser(): boolean {
+  try {
+    const stored = sessionStorage.getItem("isml_user") || localStorage.getItem("isml_user");
+    if (!stored) return false;
+    const user = JSON.parse(stored);
+    return Boolean(user && (user.email || user.role || user.id));
+  } catch {
+    return false;
+  }
+}
+
 export default function AuthGuard({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const router = useRouter();
   const [authorized, setAuthorized] = useState<boolean>(false);
 
   useEffect(() => {
@@ -20,28 +31,35 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    try {
-      const stored = localStorage.getItem("isml_user");
-      if (!stored) {
-        setAuthorized(false);
-        const redirectUrl = `/login?redirect=${encodeURIComponent(pathname)}`;
-        window.location.href = redirectUrl;
-        return;
-      }
-
-      const user = JSON.parse(stored);
-      if (!user || (!user.email && !user.role && !user.id)) {
-        setAuthorized(false);
-        window.location.href = `/login?redirect=${encodeURIComponent(pathname)}`;
-        return;
-      }
-
-      setAuthorized(true);
-    } catch (e) {
+    if (!hasValidStoredUser()) {
       setAuthorized(false);
-      window.location.href = `/login?redirect=${encodeURIComponent(pathname)}`;
+      performSecureLogout();
+      return;
     }
-  }, [pathname, router]);
+
+    setAuthorized(true);
+
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted && !hasValidStoredUser()) {
+        setAuthorized(false);
+        performSecureLogout();
+      }
+    };
+
+    const handleStorage = (event: StorageEvent) => {
+      if ((event.key === "isml_user" || event.key === null) && !event.newValue && !hasValidStoredUser()) {
+        setAuthorized(false);
+        performSecureLogout();
+      }
+    };
+
+    window.addEventListener("pageshow", handlePageShow);
+    window.addEventListener("storage", handleStorage);
+    return () => {
+      window.removeEventListener("pageshow", handlePageShow);
+      window.removeEventListener("storage", handleStorage);
+    };
+  }, [pathname]);
 
   const isPublic = PUBLIC_ROUTES.some((route) => pathname === route || pathname.startsWith(route + "/"));
   if (!isPublic && !authorized) {

@@ -39,6 +39,8 @@ import { useToast } from '@/context/ToastContext';
 import { useCollege } from '@/context/CollegeContext';
 import BatchScheduleCalendar from './BatchScheduleCalendar';
 import { notificationStore } from '@/services/notificationStore';
+import { getTabToken } from '@/lib/tabSession';
+import { fastCache } from '@/lib/fastCache';
 
 interface CreateBatchDrawerProps {
   isOpen: boolean;
@@ -87,6 +89,33 @@ const PRESET_STAFFS = [
   'Ms. Ananya Sharma (TA)',
   'Mr. Karthik Sundaram (TA)',
 ];
+
+function to24HourTime(raw: string): string | null {
+  const match = raw.trim().match(/^(\d{1,2}):(\d{2})(?:\s*(AM|PM))?$/i);
+  if (!match) return null;
+  let hours = parseInt(match[1], 10);
+  const minutes = parseInt(match[2], 10);
+  const meridiem = match[3]?.toUpperCase();
+  if (minutes < 0 || minutes > 59) return null;
+  if (meridiem) {
+    if (hours < 1 || hours > 12) return null;
+    if (meridiem === 'PM' && hours < 12) hours += 12;
+    if (meridiem === 'AM' && hours === 12) hours = 0;
+  } else if (hours < 0 || hours > 23) {
+    return null;
+  }
+  return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
+}
+
+function parseSlotTimes24(slot: string): { startTime: string; endTime: string } | null {
+  if (!slot) return null;
+  const matches = Array.from(String(slot).matchAll(/(\d{1,2}:\d{2}(?:\s*(?:AM|PM))?)/gi));
+  if (matches.length < 2) return null;
+  const startTime = to24HourTime(matches[0][1]);
+  const endTime = to24HourTime(matches[1][1]);
+  if (!startTime || !endTime) return null;
+  return { startTime, endTime };
+}
 
 export default function CreateBatchDrawer({
   isOpen,
@@ -405,16 +434,32 @@ export default function CreateBatchDrawer({
         setSelectedCourseId(editBatch.courseIds?.[0] || editBatch.programId || '');
         setStatus(editBatch.status as any);
 
-        const existingTiming = editBatch.batchTiming || PRESET_TIMINGS[1];
-        if (PRESET_TIMINGS.includes(existingTiming)) {
-          setBatchTiming(existingTiming);
+        const existingTiming = editBatch.batchTiming || activePresetTimings[1] || PRESET_TIMINGS[1];
+        const parsedExisting = parseSlotTimes24(existingTiming);
+        if (parsedExisting) {
+          setStartTime(parsedExisting.startTime);
+          setEndTime(parsedExisting.endTime);
+        }
+        const matchedPreset = activePresetTimings.find((p) => {
+          if (p === existingTiming) return true;
+          if (!parsedExisting) return false;
+          const pp = parseSlotTimes24(p);
+          return pp?.startTime === parsedExisting.startTime && pp?.endTime === parsedExisting.endTime;
+        });
+        if (matchedPreset) {
+          setBatchTiming(matchedPreset);
           setIsCustomTiming(false);
         } else {
           setIsCustomTiming(true);
           setBatchTiming(existingTiming);
         }
 
-        setSelectedDays(editBatch.scheduleDays || ['MON', 'WED', 'FRI']);
+        const normalizedDays = Array.isArray(editBatch.scheduleDays)
+          ? editBatch.scheduleDays
+              .map((d) => String(d).trim().toUpperCase().slice(0, 3))
+              .filter((d) => WEEK_DAYS.some((wd) => wd.id === d))
+          : [];
+        setSelectedDays(normalizedDays.length > 0 ? normalizedDays : ['MON', 'WED', 'FRI']);
         setAssignedFaculty(editBatch.assignedFacultyName || PRESET_STAFFS[0]);
         setAssignedStaffTutor(editBatch.assignedStaffNames?.[0] || PRESET_STAFFS[5]);
       } else {
@@ -499,33 +544,136 @@ export default function CreateBatchDrawer({
     const assignedCount = selectedStudentIds.length > 0 ? selectedStudentIds.length : Number(studentsCount);
 
     if (isEditMode && editBatch) {
-      const updatedBatch: Batch = {
-        ...editBatch,
-        institutionId: assignedInst.id,
-        institutionName: assignedInst.name,
-        programId: selectedCourseId,
-        programName: courseName,
-        departmentName: matchedCourse?.department || 'Foreign Languages & Linguistics',
+      const resolvedTimes = isCustomTiming
+        ? { startTime, endTime }
+        : parseSlotTimes24(batchTiming) || { startTime, endTime };
+      const cleanTimingSlot = `${formatTimeSlot(resolvedTimes.startTime)} – ${formatTimeSlot(resolvedTimes.endTime)}`;
+      const maxStudentsVal = Number(studentsCount) > 0 ? Number(studentsCount) : (assignedCount > 0 ? assignedCount : 1);
+
+      const patchPayload = {
         name: name.trim(),
+        maxStudents: maxStudentsVal,
+        studentsCount: maxStudentsVal,
+        startTime: resolvedTimes.startTime,
+        endTime: resolvedTimes.endTime,
+        timingSlot: cleanTimingSlot,
+        batchTiming: effectiveTiming,
+        scheduleDays: selectedDays,
+        startDate: scheduleStartDate || undefined,
+        endDate: scheduleEndDate || undefined,
         academicYear: academicYear.trim(),
         admissionYear: Number(admissionYear),
         graduationYear: Number(graduationYear),
-        currentSemesterNumber: 1,
         sectionsCount: Number(sectionsCount),
-        studentsCount: assignedCount,
-        courseIds: [selectedCourseId],
-        courseNames: [courseName],
-        batchTiming: effectiveTiming,
-        scheduleDays: selectedDays,
+        courseId: selectedCourseId || undefined,
+        courseIds: selectedCourseId ? [selectedCourseId] : undefined,
         assignedFacultyName: leadFac,
         assignedStaffNames: [doubtFac, subFac],
-        status: editBatch.status,
       };
-      if (onBatchUpdated) {
-        onBatchUpdated(updatedBatch);
+
+      setIsSubmitting(true);
+      try {
+        const token = getTabToken() || (typeof window !== 'undefined' ? (localStorage.getItem('token') || '') : '');
+        const patchRes = await fetch(`/api/portals/batches/${encodeURIComponent(editBatch.id)}`, {
+          method: 'PATCH',
+          credentials: 'include',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify(patchPayload),
+        });
+
+        if (!patchRes.ok) {
+          let errorMessage = `Failed to update batch cohort (HTTP ${patchRes.status}).`;
+          try {
+            const errData = await patchRes.json();
+            if (errData?.error || errData?.message) {
+              errorMessage = errData.error || errData.message;
+            }
+          } catch {
+            // ignore JSON parse failure
+          }
+          showError(errorMessage);
+          return;
+        }
+
+        const savedJson = await patchRes.json().catch(() => null);
+        const savedBatchData = savedJson?.data;
+
+        fastCache.clear('/api/portals/batches');
+        fastCache.clear('/api/live-classes');
+        fastCache.clear('/api/portals/calendar');
+
+        const updatedBatch: Batch = {
+          ...editBatch,
+          institutionId: assignedInst?.id || editBatch.institutionId,
+          institutionName: assignedInst?.name || editBatch.institutionName,
+          programId: selectedCourseId || editBatch.programId,
+          programName: courseName || editBatch.programName,
+          departmentName: matchedCourse?.department || editBatch.departmentName || 'Foreign Languages & Linguistics',
+          name: savedBatchData?.name || name.trim(),
+          academicYear: academicYear.trim(),
+          admissionYear: Number(admissionYear),
+          graduationYear: Number(graduationYear),
+          currentSemesterNumber: editBatch.currentSemesterNumber || 1,
+          sectionsCount: Number(sectionsCount),
+          studentsCount: savedBatchData?.maxStudents ?? maxStudentsVal,
+          courseIds: selectedCourseId ? [selectedCourseId] : editBatch.courseIds,
+          courseNames: courseName ? [courseName] : editBatch.courseNames,
+          batchTiming: cleanTimingSlot,
+          scheduleDays: selectedDays,
+          assignedFacultyName: leadFac,
+          assignedStaffNames: [doubtFac, subFac],
+          status: editBatch.status,
+        };
+
+        const syncPayload = {
+          batchId: editBatch.id,
+          batch: updatedBatch,
+          startTime: resolvedTimes.startTime,
+          endTime: resolvedTimes.endTime,
+          timingSlot: cleanTimingSlot,
+          scheduleDays: selectedDays,
+          startDate: scheduleStartDate || undefined,
+          endDate: scheduleEndDate || undefined,
+        };
+
+        if (typeof window !== 'undefined') {
+          const eventsToEmit = ['BATCH_UPDATED', 'BATCHES_UPDATED', 'LIVE_CLASS_UPDATED'] as const;
+          for (const eventType of eventsToEmit) {
+            window.dispatchEvent(
+              new CustomEvent('isml-realtime-event', {
+                detail: { type: eventType, payload: syncPayload },
+              })
+            );
+          }
+          window.dispatchEvent(new CustomEvent('isml_sync'));
+          if ('BroadcastChannel' in window) {
+            for (const channelName of ['isml-realtime-channel', 'isml_realtime_sync']) {
+              try {
+                const bc = new BroadcastChannel(channelName);
+                bc.postMessage({ type: 'BATCH_UPDATED', payload: syncPayload });
+                bc.postMessage({ type: 'BATCHES_UPDATED', payload: syncPayload });
+                bc.postMessage({ type: 'LIVE_CLASS_UPDATED', payload: syncPayload });
+                bc.close();
+              } catch {
+                // ignore BroadcastChannel failures
+              }
+            }
+          }
+        }
+
+        if (onBatchUpdated) {
+          await Promise.resolve(onBatchUpdated(updatedBatch));
+        }
+        showSuccess(`Batch cohort "${updatedBatch.name}" updated successfully.`);
+        onClose();
+      } catch (err) {
+        showError(err instanceof Error ? err.message : 'Network error while updating batch cohort.');
+      } finally {
+        setIsSubmitting(false);
       }
-      showSuccess(`Batch cohort "${updatedBatch.name}" updated successfully with ${assignedCount} students.`);
-      onClose();
       return;
     }
 

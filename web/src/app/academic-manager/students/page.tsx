@@ -31,7 +31,9 @@ import {
   Globe2,
   HeartHandshake,
   Download,
-  X
+  X,
+  Building2,
+  UserCheck
 } from 'lucide-react';
 import Breadcrumbs from '@/components/common/Breadcrumbs';
 import { useCollege } from '@/context/CollegeContext';
@@ -43,11 +45,11 @@ import { fastFetch } from '@/lib/fastCache';
 
 export default function AcademicManagerStudentsPage() {
   const { showSuccess, showInfo } = useToast();
-  const { selectedCollegeId, isOverall, institutionCategory } = useCollege();
+  const { institutions } = useCollege();
   const [students, setStudents] = useState<StudentUser[]>([]);
 
   React.useEffect(() => {
-    fastFetch('/api/portals/students', (json) => {
+    fastFetch('/api/portals/students?limit=1000', (json) => {
       if (Array.isArray(json?.data)) {
         setStudents(json.data);
       }
@@ -55,6 +57,8 @@ export default function AcademicManagerStudentsPage() {
   }, []);
 
   // Filters
+  const [studentTypeFilter, setStudentTypeFilter] = useState<'ALL' | 'RETAIL' | 'INSTITUTION'>('ALL');
+  const [selectedInstitutionId, setSelectedInstitutionId] = useState<string>('ALL');
   const [selectedBatch, setSelectedBatch] = useState<string>('ALL');
   const [selectedProgram, setSelectedProgram] = useState<string>('ALL');
   const [selectedStatus, setSelectedStatus] = useState<string>('ALL');
@@ -62,6 +66,55 @@ export default function AcademicManagerStudentsPage() {
 
   // Selected Student for Quick Slide-Over Inspection
   const [inspectStudent, setInspectStudent] = useState<StudentUser | null>(null);
+
+  const isRetailStudentRecord = (s: StudentUser & Record<string, any>): boolean => {
+    if (typeof s.isRetail === 'boolean') return s.isRetail;
+    if (String(s.studentType || '').toUpperCase() === 'RETAIL') return true;
+    if (String(s.studentType || '').toUpperCase() === 'INSTITUTION') return false;
+    const code = String(s.studentId || s.enrollmentNumber || '').toUpperCase();
+    if (code.startsWith('RET-')) return true;
+    const collegeName = String(s.collegeName || '').toLowerCase();
+    return (
+      !s.collegeId ||
+      s.collegeId === '' ||
+      s.enrollmentType === 'INDIVIDUAL' ||
+      collegeName.includes('aiypan') ||
+      collegeName.includes('retail') ||
+      collegeName.includes('individual')
+    );
+  };
+
+  const { retailCount, institutionCount, institutionOptions } = useMemo(() => {
+    let retail = 0;
+    let institution = 0;
+    const instMap = new Map<string, { id: string; name: string; code?: string }>();
+
+    institutions.forEach((inst) => {
+      const lowerName = String(inst.name || '').toLowerCase();
+      const lowerCode = String(inst.code || '').toLowerCase();
+      if (lowerName.includes('aiypan') || lowerName.includes('retail') || lowerCode === 'aiypan' || lowerCode === 'retail') {
+        return;
+      }
+      instMap.set(inst.id, { id: inst.id, name: inst.name, code: inst.code });
+    });
+
+    students.forEach((s) => {
+      if (isRetailStudentRecord(s)) {
+        retail += 1;
+      } else {
+        institution += 1;
+        if (s.collegeId && s.collegeName && !instMap.has(s.collegeId)) {
+          instMap.set(s.collegeId, { id: s.collegeId, name: s.collegeName });
+        }
+      }
+    });
+
+    return {
+      retailCount: retail,
+      institutionCount: institution,
+      institutionOptions: Array.from(instMap.values()).sort((a, b) => a.name.localeCompare(b.name)),
+    };
+  }, [students, institutions]);
 
   const handleToggleStudentStatus = (studentId: string, currentStatus: UserStatus) => {
     const nextStatus: UserStatus = currentStatus === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE';
@@ -75,59 +128,50 @@ export default function AcademicManagerStudentsPage() {
     }
   };
 
-  // Filtered dataset adhering to College / School scope
+  // Filtered dataset adhering to All / Retail / Institution & optional Institution scope
   const filteredStudents = useMemo(() => {
     return students.filter((s) => {
-      // 1. College vs School Mode Filter
-      const isStudentSchool =
-        s.studentId?.startsWith('SLS') ||
-        s.collegeName?.toLowerCase().includes('school') ||
-        s.departmentName?.toLowerCase().includes('school') ||
-        s.collegeId === 'c37b62d5-6ca4-47cb-bed7-899ad75a3144';
+      const retail = isRetailStudentRecord(s);
 
-      if (String(institutionCategory) === 'RETAIL') {
-        const isRetailStudent =
-          !s.collegeId ||
-          s.collegeId === '' ||
-          (s as any).enrollmentType === 'INDIVIDUAL' ||
-          s.collegeName?.toLowerCase().includes('retail') ||
-          s.collegeName?.toLowerCase().includes('individual');
-        if (!isRetailStudent) return false;
-      } else {
-        if (institutionCategory === 'SCHOOL' && !isStudentSchool) return false;
-        if (institutionCategory === 'COLLEGE' && isStudentSchool) return false;
+      // 1. All / Retail / Institution Segment Filter
+      if (studentTypeFilter === 'RETAIL' && !retail) return false;
+      if (studentTypeFilter === 'INSTITUTION' && retail) return false;
 
-        // 2. Specific Institution Filter (if not Overall)
-        if (!isOverall && s.collegeId !== selectedCollegeId && (s as any).tenantId !== selectedCollegeId) {
+      // 2. Specific Institution Dropdown Filter (applicable when Institution or All is selected)
+      if (studentTypeFilter !== 'RETAIL' && selectedInstitutionId !== 'ALL') {
+        if (retail) return false;
+        if (s.collegeId !== selectedInstitutionId && (s as any).tenantId !== selectedInstitutionId) {
           return false;
         }
       }
 
       // 3. User Dropdown Filters
-      if (selectedBatch !== 'ALL' && s.batchId !== selectedBatch) return false;
+      if (selectedBatch !== 'ALL' && s.batchId !== selectedBatch && s.batchName !== selectedBatch) return false;
       if (selectedProgram !== 'ALL' && s.programId !== selectedProgram) return false;
       if (selectedStatus !== 'ALL' && s.status !== selectedStatus) return false;
 
       if (searchQuery.trim() !== '') {
         const q = searchQuery.toLowerCase();
         return (
-          s.name.toLowerCase().includes(q) ||
-          s.studentId.toLowerCase().includes(q) ||
-          s.email.toLowerCase().includes(q) ||
-          s.batchName.toLowerCase().includes(q) ||
-          s.mobile.includes(q) ||
+          (s.name || '').toLowerCase().includes(q) ||
+          (s.studentId || '').toLowerCase().includes(q) ||
+          (s.enrollmentNumber || '').toLowerCase().includes(q) ||
+          (s.email || '').toLowerCase().includes(q) ||
+          (s.batchName || '').toLowerCase().includes(q) ||
+          (s.collegeName || '').toLowerCase().includes(q) ||
+          (s.mobile || '').includes(q) ||
           (s.parentName && s.parentName.toLowerCase().includes(q))
         );
       }
       return true;
     });
-  }, [students, institutionCategory, isOverall, selectedCollegeId, selectedBatch, selectedProgram, selectedStatus, searchQuery]);
+  }, [students, studentTypeFilter, selectedInstitutionId, selectedBatch, selectedProgram, selectedStatus, searchQuery]);
 
   // Summary Metrics based on filtered scope
   const totalEnrolled = filteredStudents.length;
   const activeCount = filteredStudents.filter(s => s.status === 'ACTIVE').length;
   const avgAttendance = filteredStudents.length > 0
-    ? (filteredStudents.reduce((acc, s) => acc + s.attendancePercentage, 0) / filteredStudents.length).toFixed(1)
+    ? (filteredStudents.reduce((acc, s) => acc + Number(s.attendancePercentage ?? 0), 0) / filteredStudents.length).toFixed(1)
     : '0.0';
   const totalParentsLinked = filteredStudents.filter(s => s.parentName).length;
   const [admissionOpen, setAdmissionOpen] = useState(false);
@@ -204,6 +248,93 @@ export default function AcademicManagerStudentsPage() {
         </div>
       </div>
 
+      {/* All Students / Retail / Institution Filter Pill Bar + Institution Dropdown */}
+      <div className="p-3 bg-white rounded-2xl border border-slate-200 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200 w-fit flex-wrap">
+          <button
+            type="button"
+            onClick={() => setStudentTypeFilter('ALL')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition-all flex items-center gap-1.5 cursor-pointer ${
+              studentTypeFilter === 'ALL'
+                ? 'bg-[#0B2447] text-white shadow-xs'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
+            }`}
+          >
+            <Users className="w-3.5 h-3.5" />
+            <span>All Students</span>
+            <span
+              className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
+                studentTypeFilter === 'ALL' ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'
+              }`}
+            >
+              {students.length}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setStudentTypeFilter('RETAIL');
+              setSelectedInstitutionId('ALL');
+            }}
+            className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition-all flex items-center gap-1.5 cursor-pointer ${
+              studentTypeFilter === 'RETAIL'
+                ? 'bg-amber-600 text-white shadow-xs'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
+            }`}
+          >
+            <UserCheck className="w-3.5 h-3.5" />
+            <span>Retail</span>
+            <span
+              className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
+                studentTypeFilter === 'RETAIL' ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-800'
+              }`}
+            >
+              {retailCount}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setStudentTypeFilter('INSTITUTION')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition-all flex items-center gap-1.5 cursor-pointer ${
+              studentTypeFilter === 'INSTITUTION'
+                ? 'bg-[#0052CC] text-white shadow-xs'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
+            }`}
+          >
+            <Building2 className="w-3.5 h-3.5" />
+            <span>Institution</span>
+            <span
+              className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
+                studentTypeFilter === 'INSTITUTION' ? 'bg-white/20 text-white' : 'bg-blue-100 text-blue-800'
+              }`}
+            >
+              {institutionCount}
+            </span>
+          </button>
+        </div>
+
+        {(studentTypeFilter === 'ALL' || studentTypeFilter === 'INSTITUTION') && (
+          <div className="flex items-center gap-2">
+            <Building2 className="w-4 h-4 text-slate-400 shrink-0 hidden sm:block" />
+            <select
+              aria-label="Filter by institution"
+              value={selectedInstitutionId}
+              onChange={(e) => setSelectedInstitutionId(e.target.value)}
+              className="bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold rounded-xl px-3 py-2 outline-none cursor-pointer min-w-[220px]"
+            >
+              <option value="ALL">All Institutions</option>
+              {institutionOptions.map((inst) => (
+                <option key={inst.id} value={inst.id}>
+                  {inst.code ? `[${inst.code}] ` : ''}{inst.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+      </div>
+
       {/* Filter and Search Bar */}
       <div className="p-4 bg-white rounded-2xl border border-slate-200 shadow-2xs flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
         <div className="relative flex-1">
@@ -261,21 +392,54 @@ export default function AcademicManagerStudentsPage() {
             </thead>
             <tbody className="divide-y divide-slate-100 text-xs">
               {filteredStudents.length > 0 ? (
-                filteredStudents.map((s) => (
+                filteredStudents.map((s) => {
+                  const retail = isRetailStudentRecord(s);
+                  const initials =
+                    (s.name || s.email || 'S')
+                      .split(' ')
+                      .filter(Boolean)
+                      .map((n) => n[0])
+                      .slice(0, 2)
+                      .join('')
+                      .toUpperCase() || 'S';
+
+                  return (
                   <tr key={s.id} className="hover:bg-slate-50/70 transition-colors">
                     {/* Student Info */}
                     <td className="py-3.5 px-4">
                       <div className="flex items-center gap-3">
                         <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#0052CC] to-blue-500 text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-2xs">
-                          {s.name.split(' ').map((n) => n[0]).slice(0, 2).join('')}
+                          {initials}
                         </div>
                         <div>
-                          <p className="font-bold text-slate-900 text-xs leading-snug">{s.name}</p>
-                          <p className="text-[11px] font-mono text-slate-500">{s.studentId}</p>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <p className="font-bold text-slate-900 text-xs leading-snug">{s.name}</p>
+                            {retail ? (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                                Retail
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-[#0052CC] border border-blue-200">
+                                Institution
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2 mt-0.5 text-[11px]">
+                            <span className="font-mono text-slate-500">{s.studentId || s.enrollmentNumber || 'Pending ID'}</span>
+                            {!retail && s.collegeName && (
+                              <span className="text-[10px] text-slate-500 truncate max-w-[180px]">
+                                • {s.collegeName}
+                              </span>
+                            )}
+                          </div>
                           <div className="flex items-center gap-2 mt-0.5 text-[10px] text-slate-400">
                             <span>{s.email}</span>
-                            <span>•</span>
-                            <span>{s.mobile}</span>
+                            {s.mobile && (
+                              <>
+                                <span>•</span>
+                                <span>{s.mobile}</span>
+                              </>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -285,13 +449,15 @@ export default function AcademicManagerStudentsPage() {
                     <td className="py-3.5 px-4">
                       <div>
                         <p className="font-semibold text-slate-800 text-xs leading-snug">
-                          {s.enrolledCourseName || s.programName}
+                          {s.enrolledCourseName || s.programName || 'Unassigned Course'}
                         </p>
                         <p className="text-[11px] text-indigo-700 font-semibold flex items-center gap-1 mt-0.5">
                           <Layers className="w-3 h-3 text-indigo-500 shrink-0" />
-                          <span>{s.batchName}</span>
+                          <span>{s.batchName || 'Pending Batch'}</span>
                         </p>
-                        <span className="text-[10px] text-slate-400">Semester {s.semesterNumber}</span>
+                        <span className="text-[10px] text-slate-400">
+                          {s.semesterNumber ? `Semester ${s.semesterNumber}` : retail ? 'Direct Retail Learner' : 'Institutional Cohort'}
+                        </span>
                       </div>
                     </td>
 
@@ -340,7 +506,8 @@ export default function AcademicManagerStudentsPage() {
                       </button>
                     </td>
                   </tr>
-                ))
+                  );
+                })
               ) : (
                 <tr>
                   <td colSpan={5} className="py-12 text-center text-slate-400 text-xs italic">
@@ -365,8 +532,21 @@ export default function AcademicManagerStudentsPage() {
                     {inspectStudent.name.split(' ').map((n) => n[0]).slice(0, 2).join('')}
                   </div>
                   <div>
-                    <h3 className="text-base font-bold text-white leading-tight">{inspectStudent.name}</h3>
-                    <p className="text-xs text-blue-200 font-mono mt-0.5">{inspectStudent.studentId}</p>
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-base font-bold text-white leading-tight">{inspectStudent.name}</h3>
+                      {isRetailStudentRecord(inspectStudent) ? (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-400/20 text-amber-200 border border-amber-300/30">
+                          Retail
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-400/20 text-blue-100 border border-blue-300/30">
+                          Institution
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-blue-200 font-mono mt-0.5">
+                      {inspectStudent.studentId || inspectStudent.enrollmentNumber || 'Pending ID'}
+                    </p>
                   </div>
                 </div>
 
@@ -387,24 +567,32 @@ export default function AcademicManagerStudentsPage() {
                   </h4>
                   <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
                     <div className="flex justify-between">
+                      <span className="text-slate-500">Learner Type:</span>
+                      <strong className="text-slate-900">
+                        {isRetailStudentRecord(inspectStudent) ? 'Retail Student' : 'Institution Student'}
+                      </strong>
+                    </div>
+                    <div className="flex justify-between">
                       <span className="text-slate-500">Program / Degree:</span>
-                      <strong className="text-slate-900 text-right">{inspectStudent.programName}</strong>
+                      <strong className="text-slate-900 text-right">{inspectStudent.programName || '—'}</strong>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-slate-500">Batch Cohort:</span>
-                      <strong className="text-[#0052CC]">{inspectStudent.batchName}</strong>
+                      <strong className="text-[#0052CC]">{inspectStudent.batchName || '—'}</strong>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-slate-500">Semester:</span>
-                      <strong className="text-slate-900">Semester {inspectStudent.semesterNumber}</strong>
+                      <strong className="text-slate-900">
+                        {inspectStudent.semesterNumber ? `Semester ${inspectStudent.semesterNumber}` : '—'}
+                      </strong>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-slate-500">Academic Year:</span>
-                      <strong className="text-slate-900">{inspectStudent.academicYear}</strong>
+                      <strong className="text-slate-900">{inspectStudent.academicYear || '—'}</strong>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-slate-500">Institution:</span>
-                      <strong className="text-slate-900 truncate max-w-[200px]">{inspectStudent.collegeName}</strong>
+                      <strong className="text-slate-900 truncate max-w-[200px]">{inspectStudent.collegeName || 'AiYpan Retail'}</strong>
                     </div>
                   </div>
                 </div>
@@ -417,7 +605,7 @@ export default function AcademicManagerStudentsPage() {
                   <div className="grid grid-cols-3 gap-2">
                     <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-center">
                       <span className="text-[10px] text-blue-700 font-bold block">Live Attendance</span>
-                      <p className="text-lg font-extrabold text-[#0052CC] mt-0.5">{inspectStudent.attendancePercentage}%</p>
+                      <p className="text-lg font-extrabold text-[#0052CC] mt-0.5">{inspectStudent.attendancePercentage ?? 0}%</p>
                     </div>
                     <div className="p-3 rounded-xl bg-purple-50 border border-purple-200 text-center">
                       <span className="text-[10px] text-purple-700 font-bold block">Enrolled Courses</span>

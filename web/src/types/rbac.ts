@@ -360,6 +360,9 @@ export interface StudentUser {
   enrolledCourseId?: string;
   enrolledCourseName?: string;
   enrolledCourseCode?: string;
+  enrollmentNumber?: string | null;
+  isRetail?: boolean;
+  studentType?: 'RETAIL' | 'INSTITUTION';
 }
 
 export interface ParentUser {
@@ -581,6 +584,9 @@ export interface Batch {
   currentSemesterNumber: number;
   sectionsCount: number;
   studentsCount: number;
+  maxStudents?: number | null;
+  enrolledCount?: number;
+  retailEnrolledCount?: number;
   status: 'ACTIVE' | 'GRADUATED' | 'INACTIVE' | 'DRAFT';
   createdAt: string;
   institutionId?: string;

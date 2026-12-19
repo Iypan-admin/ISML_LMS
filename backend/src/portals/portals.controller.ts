@@ -3957,6 +3957,9 @@ export class PortalsDataController {
         };
       }
 
+      const batchIds = Array.from(
+        new Set(dbBatches.map((b: any) => b.id).filter(Boolean)),
+      ) as string[];
       const tutorIds = Array.from(
         new Set(dbBatches.map((b: any) => b.liveClasses?.[0]?.mainTutorUserId).filter(Boolean)),
       ) as string[];
@@ -3967,7 +3970,7 @@ export class PortalsDataController {
         new Set(dbBatches.map((b: any) => b.courseId).filter(Boolean)),
       ) as string[];
 
-      const [tutors, instRows, courseRows] = await Promise.all([
+      const [tutors, instRows, courseRows, enrollmentRows] = await Promise.all([
         tutorIds.length > 0
           ? this.prisma.users.findMany({
             where: { id: { in: tutorIds } },
@@ -3986,6 +3989,21 @@ export class PortalsDataController {
             select: { id: true, name: true, displayName: true },
           })
           : Promise.resolve([]),
+        batchIds.length > 0 && typeof this.prisma.studentBatchEnrollments?.findMany === 'function'
+          ? this.prisma.studentBatchEnrollments
+              .findMany({
+                where: {
+                  batchId: { in: batchIds },
+                  status: 'ACTIVE',
+                },
+                select: {
+                  batchId: true,
+                  studentUserId: true,
+                  enrollmentNumber: true,
+                },
+              })
+              .catch(() => [])
+          : Promise.resolve([]),
       ]);
 
       const tutorMap = new Map<string, string>(
@@ -3997,11 +4015,36 @@ export class PortalsDataController {
       const courseMap = new Map<string, string>(
         courseRows.filter((c: any) => c?.id).map((c: any) => [c.id, c.displayName || c.name]),
       );
+      const enrolledStudentsByBatch = new Map<string, Set<string>>();
+      const retailStudentsByBatch = new Map<string, Set<string>>();
+      (Array.isArray(enrollmentRows) ? enrollmentRows : []).forEach((e: any) => {
+        if (!e?.batchId) return;
+        const stuKey = e.studentUserId || e.id || `${e.batchId}-${e.enrollmentNumber || ''}`;
+        if (!enrolledStudentsByBatch.has(e.batchId)) {
+          enrolledStudentsByBatch.set(e.batchId, new Set());
+        }
+        enrolledStudentsByBatch.get(e.batchId)!.add(stuKey);
+        if (String(e.enrollmentNumber || '').toUpperCase().startsWith('RET-')) {
+          if (!retailStudentsByBatch.has(e.batchId)) {
+            retailStudentsByBatch.set(e.batchId, new Set());
+          }
+          retailStudentsByBatch.get(e.batchId)!.add(stuKey);
+        }
+      });
 
       const mapped = dbBatches.map((db: any) => {
         const resolvedInstId = db.batchInstitutions?.[0]?.institutionId || db.tenantId || null;
         const courseName = db.courseId ? courseMap.get(db.courseId) || null : null;
         const tutorId = db.liveClasses?.[0]?.mainTutorUserId;
+        const activeEnrolledSet = enrolledStudentsByBatch.get(db.id);
+        const enrolledCount = activeEnrolledSet
+          ? activeEnrolledSet.size
+          : typeof db._count?.enrollments === 'number'
+            ? db._count.enrollments
+            : Array.isArray(db.enrollments)
+              ? db.enrollments.filter((e: any) => !e?.status || e.status === 'ACTIVE').length
+              : 0;
+        const retailEnrolledCount = retailStudentsByBatch.get(db.id)?.size ?? 0;
 
         return {
           id: db.id,
@@ -4018,6 +4061,12 @@ export class PortalsDataController {
           currentSemesterNumber: null,
           sectionsCount: null,
           studentsCount: db.maxStudents ?? null,
+          maxStudents: db.maxStudents ?? null,
+          enrolledCount,
+          retailEnrolledCount,
+          _count: {
+            enrollments: enrolledCount,
+          },
           courseIds: db.courseId ? [db.courseId] : [],
           courseNames: courseName ? [courseName] : [],
           batchTiming: db.liveClasses?.[0]?.scheduledStartTime && db.liveClasses?.[0]?.scheduledEndTime
@@ -6523,6 +6572,7 @@ export class PortalsDataController {
     @Query('page') page?: string,
     @Query('limit') limit?: string,
     @Query('cursor') cursor?: string,
+    @Query('studentType') studentType?: string,
   ) {
     const userRole = (req.user?.role || '').toUpperCase();
     const allowedStudentsRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'FINANCE', 'SALES', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN', 'TUTOR'];
@@ -6544,9 +6594,16 @@ export class PortalsDataController {
       };
 
       const conditions: any[] = [];
+      const normalizedTypeQuery = (studentType || '').trim().toUpperCase();
+      const effectiveStudentType =
+        normalizedTypeQuery === 'RETAIL' || normalizedTypeQuery === 'INSTITUTION'
+          ? normalizedTypeQuery
+          : isGlobalRole && (collegeId || '').trim().toUpperCase() === 'RETAIL'
+            ? 'RETAIL'
+            : null;
 
       // Valid tenant ID / Code / Name filter
-      if (collegeId && collegeId !== 'ALL') {
+      if (collegeId && collegeId !== 'ALL' && collegeId.toUpperCase() !== 'RETAIL') {
         const matched = await this.prisma.institutions.findFirst({
           where: {
             OR: [
@@ -6577,6 +6634,57 @@ export class PortalsDataController {
         if (conditions.length > 0) {
           where.OR = conditions;
         }
+      }
+
+      if (effectiveStudentType) {
+        const [retailApprovalRows, retEnrollmentRows] = await Promise.all([
+          typeof this.prisma.approvalRequests?.findMany === 'function'
+            ? this.prisma.approvalRequests
+                .findMany({
+                  where: { entityType: 'RETAIL_STUDENT', entityId: { not: null } },
+                  select: { entityId: true },
+                })
+                .catch(() => [])
+            : Promise.resolve([]),
+          typeof this.prisma.studentBatchEnrollments?.findMany === 'function'
+            ? this.prisma.studentBatchEnrollments
+                .findMany({
+                  where: { enrollmentNumber: { startsWith: 'RET-' } },
+                  select: { studentUserId: true },
+                })
+                .catch(() => [])
+            : Promise.resolve([]),
+        ]);
+
+        const retailKnownIds = Array.from(
+          new Set([
+            ...retailApprovalRows.map((r: any) => r.entityId).filter(Boolean),
+            ...retEnrollmentRows.map((e: any) => e.studentUserId).filter(Boolean),
+          ]),
+        );
+
+        const retailFilterCondition = {
+          OR: [
+            ...(retailKnownIds.length > 0 ? [{ id: { in: retailKnownIds } }] : []),
+            { studentProfile: { is: { studentCode: { startsWith: 'RET-' } } } },
+            {
+              tenant: {
+                OR: [
+                  { name: { contains: 'AiYpan', mode: 'insensitive' } },
+                  { name: { contains: 'Retail', mode: 'insensitive' } },
+                  { name: { contains: 'Individual', mode: 'insensitive' } },
+                  { code: { contains: 'AIYPAN', mode: 'insensitive' } },
+                  { code: { contains: 'RETAIL', mode: 'insensitive' } },
+                ],
+              },
+            },
+          ],
+        };
+
+        where.AND = [
+          ...(where.AND || []),
+          effectiveStudentType === 'RETAIL' ? retailFilterCondition : { NOT: retailFilterCondition },
+        ];
       }
 
       if (batchId || courseId || courseCode) {
@@ -6691,13 +6799,33 @@ export class PortalsDataController {
       }
 
       const userIds = users.map((u: any) => u.id);
-      const enrollments = await this.prisma.studentBatchEnrollments.findMany({
-        where: {
-          studentUserId: { in: userIds },
-          status: 'ACTIVE',
-          ...(where.tenantId ? { tenantId: where.tenantId } : {}),
-        },
-        select: { studentUserId: true, batchId: true, tenantId: true },
+      const [enrollments, retailApprovals] = await Promise.all([
+        this.prisma.studentBatchEnrollments.findMany({
+          where: {
+            studentUserId: { in: userIds },
+            status: 'ACTIVE',
+            ...(where.tenantId ? { tenantId: where.tenantId } : {}),
+          },
+          select: { studentUserId: true, batchId: true, tenantId: true, enrollmentNumber: true },
+        }),
+        typeof this.prisma.approvalRequests?.findMany === 'function'
+          ? this.prisma.approvalRequests
+              .findMany({
+                where: {
+                  entityId: { in: userIds },
+                  entityType: 'RETAIL_STUDENT',
+                },
+                select: { entityId: true, submittedPayload: true },
+              })
+              .catch(() => [])
+          : Promise.resolve([]),
+      ]);
+
+      const retailApprovalMap = new Map<string, any>();
+      retailApprovals.forEach((a: any) => {
+        if (a?.entityId) {
+          retailApprovalMap.set(a.entityId, a.submittedPayload || {});
+        }
       });
 
       const batchIds = Array.from(new Set(enrollments.map((e: any) => e.batchId)));
@@ -6735,9 +6863,35 @@ export class PortalsDataController {
         const matchedBatch = primaryEnrollment ? batchMap.get(primaryEnrollment.batchId) || null : null;
         const matchedCourse = matchedBatch?.courseId ? courseMap.get(matchedBatch.courseId) || null : null;
 
+        const hasRetEnrollment = activeEnrollments.some((e: any) =>
+          String(e?.enrollmentNumber || '').toUpperCase().startsWith('RET-'),
+        );
+        const hasRetStudentCode = String(u.studentProfile?.studentCode || '')
+          .toUpperCase()
+          .startsWith('RET-');
+        const retailApprovalPayload = retailApprovalMap.get(u.id) || null;
+        const hasRetailApproval = Boolean(retailApprovalPayload);
+        const tenantNameLower = String(u.tenant?.name || '').toLowerCase();
+        const tenantCodeLower = String(u.tenant?.code || '').toLowerCase();
+        const isRetailTenant =
+          !u.tenantId ||
+          tenantNameLower.includes('aiypan') ||
+          tenantNameLower.includes('retail') ||
+          tenantNameLower.includes('individual') ||
+          tenantCodeLower.includes('aiypan') ||
+          tenantCodeLower.includes('retail') ||
+          tenantCodeLower === 'ind' ||
+          tenantCodeLower === 'individual';
+
+        const isRetail = hasRetEnrollment || hasRetStudentCode || hasRetailApproval || isRetailTenant;
+        const resolvedStudentType: 'RETAIL' | 'INSTITUTION' = isRetail ? 'RETAIL' : 'INSTITUTION';
+
         return {
           id: u.id,
-          studentId: u.studentProfile?.studentCode || null,
+          studentId: u.studentProfile?.studentCode || primaryEnrollment?.enrollmentNumber || null,
+          enrollmentNumber: primaryEnrollment?.enrollmentNumber || null,
+          isRetail,
+          studentType: resolvedStudentType,
           name: `${u.firstName || ''} ${u.lastName || ''}`.trim() || u.email,
           firstName: u.firstName || '',
           lastName: u.lastName || '',
@@ -6748,10 +6902,10 @@ export class PortalsDataController {
           collegeName: u.tenant?.name || null,
           departmentId: null,
           departmentName: null,
-          programId: matchedCourse?.id || null,
-          programName: matchedCourse?.name || null,
-          batchId: matchedBatch?.id || null,
-          batchName: matchedBatch?.name || null,
+          programId: matchedCourse?.id || retailApprovalPayload?.courseId || null,
+          programName: matchedCourse?.name || retailApprovalPayload?.courseName || retailApprovalPayload?.language || null,
+          batchId: matchedBatch?.id || retailApprovalPayload?.batchId || null,
+          batchName: matchedBatch?.name || retailApprovalPayload?.batchName || null,
           semesterNumber: null,
           gender: null,
           admissionYear: null,

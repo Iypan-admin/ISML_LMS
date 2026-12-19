@@ -53,28 +53,24 @@ export default function BatchDetailDrawer({
     const batchNameParam = encodeURIComponent(batch.name || '');
     const batchIdParam = batch.id || '';
 
-    fastFetch(`/api/portals/students?collegeId=${collegeParam}&batchName=${batchNameParam}&batchId=${batchIdParam}`, (json) => {
-      let list = json?.data || [];
-      if (!Array.isArray(list) || list.length === 0) {
-        // Fallback 1: try without collegeId filter
-        fastFetch(`/api/portals/students?batchName=${batchNameParam}`, (bJson) => {
-          let bList = bJson?.data || [];
-          if (!Array.isArray(bList) || bList.length === 0) {
-            // Fallback 2: fetch all college students
-            fastFetch(`/api/portals/students?collegeId=${collegeParam}`, (instJson) => {
-              setStudents(instJson?.data || []);
-              setIsLoadingStudents(false);
-            });
-          } else {
-            setStudents(bList);
-            setIsLoadingStudents(false);
-          }
+    if (batchIdParam) {
+      fastFetch(`/api/portals/students?batchId=${encodeURIComponent(batchIdParam)}&limit=500`, (json) => {
+        if (json?.status === 'success' && Array.isArray(json.data)) {
+          setStudents(json.data);
+          setIsLoadingStudents(false);
+          return;
+        }
+        fastFetch(`/api/portals/students?collegeId=${encodeURIComponent(collegeParam)}&batchName=${batchNameParam}&batchId=${encodeURIComponent(batchIdParam)}`, (fallbackJson) => {
+          setStudents(Array.isArray(fallbackJson?.data) ? fallbackJson.data : []);
+          setIsLoadingStudents(false);
         });
-      } else {
-        setStudents(list);
+      });
+    } else {
+      fastFetch(`/api/portals/students?collegeId=${encodeURIComponent(collegeParam)}&batchName=${batchNameParam}`, (json) => {
+        setStudents(Array.isArray(json?.data) ? json.data : []);
         setIsLoadingStudents(false);
-      }
-    });
+      });
+    }
   }, [isOpen, batch]);
 
   if (!isOpen || !batch) return null;
@@ -265,11 +261,13 @@ export default function BatchDetailDrawer({
                   <div className="p-3 bg-white rounded-xl border border-slate-200 shadow-2xs">
                     <div className="flex items-center gap-2 text-slate-500 text-xs font-semibold">
                       <Users className="w-4 h-4 text-teal-600" />
-                      <span>Student Capacity</span>
+                      <span>Enrolled / Capacity</span>
                     </div>
                     <p className="text-lg font-black text-slate-900 mt-1">
-                      {batch.studentsCount || 35}{' '}
-                      <span className="text-xs font-medium text-slate-500">Seats</span>
+                      {batch.enrolledCount ?? students.length}{' '}
+                      <span className="text-xs font-medium text-slate-500">
+                        / {batch.maxStudents ?? batch.studentsCount ?? 35} Seats
+                      </span>
                     </p>
                     <p className="text-[11px] text-slate-400 font-medium mt-0.5">
                       {batch.sectionsCount || 1} Section division

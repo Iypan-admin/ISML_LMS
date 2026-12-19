@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect, useLayoutEffect } from 'react';
 import { DefaultAvatar } from '@/components/common/DefaultAvatar';
-import { useRouter } from 'next/navigation';
 import {
   User,
   Mail,
@@ -16,7 +15,7 @@ import {
   AlertTriangle,
   Sparkles,
 } from 'lucide-react';
-import { getTabToken } from '@/lib/tabSession';
+import { getTabToken, performSecureLogout } from '@/lib/tabSession';
 
 interface ProfileState {
   fullName: string;
@@ -43,7 +42,6 @@ interface ProfileState {
 }
 
 export default function ProfilePage() {
-  const router = useRouter();
   const [profile, setProfile] = useState<ProfileState>(() => {
     const fallback: ProfileState = {
       fullName: 'Student',
@@ -487,7 +485,10 @@ export default function ProfilePage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => router.push('/login')}
+                    onClick={() => {
+                      setShowSignOutModal(false);
+                      performSecureLogout();
+                    }}
                     className="flex-1 py-2 bg-rose-500 hover:bg-rose-600 text-white text-[11px] font-bold rounded-xl border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] transition-colors cursor-pointer flex items-center justify-center gap-1"
                   >
                     <LogOut className="w-3.5 h-3.5" />

@@ -504,7 +504,9 @@ export default function LiveClassesPage() {
         roomToken: item.roomName || item.id,
         attendeesCount: item.enrolledStudentsCount || 10,
         recordingAvailable: isEnded,
-      };
+        scheduledStartTime: item.scheduledStartTime || startDate.toISOString(),
+        scheduledEndTime: item.scheduledEndTime || endDate.toISOString(),
+      } as LiveClass;
     });
   }, []);
 
@@ -952,12 +954,27 @@ export default function LiveClassesPage() {
 
   const toYmd = (val: string | Date | undefined | null): string => {
     if (!val) return '';
-    if (typeof val === 'string' && /^\d{4}-\d{2}-\d{2}/.test(val)) {
-      return val.slice(0, 10);
+    if (typeof val === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(val.trim())) {
+      return val.trim();
     }
     const d = val instanceof Date ? val : new Date(val);
     if (isNaN(d.getTime())) return '';
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+
+  const todayYmd = toYmd(new Date());
+
+  const getClassWindowMs = (cls: LiveClass) => {
+    const raw = cls as any;
+    const startRaw = raw.scheduledStartTime || raw.scheduledAt || raw.startTime;
+    const endRaw = raw.scheduledEndTime || raw.endTime;
+    const startMs = startRaw ? new Date(startRaw).getTime() : NaN;
+    const endMs = endRaw
+      ? new Date(endRaw).getTime()
+      : !Number.isNaN(startMs)
+      ? startMs + 60 * 60 * 1000
+      : NaN;
+    return { startMs, endMs };
   };
 
   type UnifiedCalendarEvent = {
@@ -978,9 +995,18 @@ export default function LiveClassesPage() {
     eventsByDate[ymd].push(ev);
   };
 
+  const classIds = new Set<string>();
   classesList.forEach((cls) => {
+    if (cls.id) classIds.add(String(cls.id));
     const ymd = toYmd((cls as any).scheduledStartTime || (cls as any).scheduledAt || (cls as any).startTime || cls.date || (cls as any).createdAt);
-    const isCompleted = cls.status === 'COMPLETED';
+    const rawStatus = String(cls.status || '').toUpperCase();
+    const { endMs } = getClassWindowMs(cls);
+    const isPastDate = Boolean(ymd && ymd < todayYmd);
+    const isLiveStatus = rawStatus === 'LIVE_NOW' || rawStatus === 'LIVE';
+    const isCompleted =
+      rawStatus === 'COMPLETED' ||
+      rawStatus === 'ENDED' ||
+      (!isLiveStatus && ((!Number.isNaN(endMs) && nowMs > endMs) || isPastDate));
     pushEvent(ymd, {
       id: `cls-${cls.id}`,
       title: cls.topic || 'Live Class',
@@ -994,16 +1020,44 @@ export default function LiveClassesPage() {
   });
 
   calendarEvents.forEach((ev, idx) => {
-    const ymd = toYmd(ev.scheduledStartTime || ev.scheduledAt || ev.startTime || ev.date || ev.createdAt);
+    const ymd = toYmd(ev.scheduledStartTime || ev.scheduledAt || ev.startTime || ev.date || ev.startDate || ev.createdAt);
     const rawType = String(ev.type || ev.category || ev.eventType || '').toUpperCase();
-    const isExam = rawType.includes('EXAM') || rawType.includes('TEST') || rawType.includes('QUIZ');
+    const isClassItem = rawType === 'CLASS' || rawType === 'LIVE_CLASS' || rawType.includes('LIVE_CLASS');
+    if (ev.id && classIds.has(String(ev.id)) && isClassItem) return;
+
+    const isExam =
+      rawType.includes('EXAM') ||
+      rawType.includes('TEST') ||
+      rawType.includes('QUIZ') ||
+      rawType.includes('VIVA') ||
+      rawType.includes('ASSESSMENT');
+    const rawStatus = String(ev.status || '').toUpperCase();
+    const endRaw = ev.scheduledEndTime || ev.endTime;
+    const endMs = endRaw ? new Date(endRaw).getTime() : NaN;
+    const isPastDate = Boolean(ymd && ymd < todayYmd);
+    const isFutureOrToday = Boolean(ymd && ymd >= todayYmd);
+    const isLiveStatus = rawStatus === 'LIVE' || rawStatus === 'LIVE_NOW';
+    const isEndedStatus = rawStatus === 'ENDED' || rawStatus === 'COMPLETED' || rawStatus === 'CANCELLED';
+    const isUpcomingStatus =
+      rawStatus === 'SCHEDULED' || rawStatus === 'UPCOMING' || rawStatus === 'TODAY' || rawStatus === 'ACTIVE';
+    const isCompleted =
+      isEndedStatus || (!isLiveStatus && ((!Number.isNaN(endMs) && nowMs > endMs) || isPastDate));
+
+    const category: UnifiedCalendarEvent['category'] = isExam
+      ? 'EXAM'
+      : isCompleted
+      ? 'COMPLETED'
+      : isClassItem || isLiveStatus || isUpcomingStatus || isFutureOrToday
+      ? 'LIVE_UPCOMING'
+      : 'ACADEMIC';
+
     pushEvent(ymd, {
       id: `cal-${ev.id || idx}`,
       title: ev.title || ev.name || ev.topic || 'Academic Event',
-      subtitle: ev.description || ev.courseName || ev.type || 'Academic Event',
+      subtitle: ev.description || ev.courseName || ev.batchName || ev.type || 'Academic Event',
       timeSlot: ev.timeSlot || ev.time || '',
       dateYmd: ymd,
-      category: isExam ? 'EXAM' : 'ACADEMIC',
+      category,
       status: ev.status,
     });
   });
@@ -1021,19 +1075,6 @@ export default function LiveClassesPage() {
       status: attStatus,
     });
   });
-
-  const getClassWindowMs = (cls: LiveClass) => {
-    const raw = cls as any;
-    const startRaw = raw.scheduledStartTime || raw.scheduledAt || raw.startTime;
-    const endRaw = raw.scheduledEndTime || raw.endTime;
-    const startMs = startRaw ? new Date(startRaw).getTime() : NaN;
-    const endMs = endRaw
-      ? new Date(endRaw).getTime()
-      : !Number.isNaN(startMs)
-      ? startMs + 60 * 60 * 1000
-      : NaN;
-    return { startMs, endMs };
-  };
 
   const isClassJoinableNow = (cls: LiveClass): boolean => {
     const { startMs, endMs } = getClassWindowMs(cls);
@@ -1064,7 +1105,6 @@ export default function LiveClassesPage() {
   const firstDayIndex = new Date(calYear, calMonth, 1).getDay();
   const daysInCurrentMonth = new Date(calYear, calMonth + 1, 0).getDate();
   const daysInPrevMonth = new Date(calYear, calMonth, 0).getDate();
-  const todayYmd = toYmd(new Date());
 
   const calendarMonthDays: Array<{
     date: Date;
@@ -1084,7 +1124,7 @@ export default function LiveClassesPage() {
       dateStr,
       dayNumber: dayNum,
       isCurrentMonth: false,
-      isToday: false,
+      isToday: dateStr === todayYmd,
       events: eventsByDate[dateStr] || [],
     });
   }
@@ -1112,7 +1152,7 @@ export default function LiveClassesPage() {
         dateStr,
         dayNumber: dayNum,
         isCurrentMonth: false,
-        isToday: false,
+        isToday: dateStr === todayYmd,
         events: eventsByDate[dateStr] || [],
       });
     }
@@ -1600,22 +1640,22 @@ export default function LiveClassesPage() {
             </div>
           </div>
 
-          {/* Mild Color Legend */}
+          {/* Status Color Legend */}
           <div className="flex flex-wrap items-center gap-3 text-[11px] font-bold text-[#0D1B3E]/80">
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 border border-[#0D1B3E]" /> Live / Upcoming
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 border border-[#0D1B3E]" /> Live
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-rose-400 border border-[#0D1B3E]" /> Completed
+              <span className="w-2.5 h-2.5 rounded-full bg-sky-500 border border-[#0D1B3E]" /> Upcoming
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#F59E0B] border border-[#0D1B3E]" /> Exam
+              <span className="w-2.5 h-2.5 rounded-full bg-rose-500 border border-[#0D1B3E]" /> Completed
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-sky-400 border border-[#0D1B3E]" /> Academic / Webinar
+              <span className="w-2.5 h-2.5 rounded-full bg-amber-500 border border-[#0D1B3E]" /> Exam
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-violet-400 border border-[#0D1B3E]" /> Today / Selected
+              <span className="w-2.5 h-2.5 rounded-full bg-[#0D1B3E] border border-[#0D1B3E]" /> Today
             </span>
           </div>
 
@@ -1636,37 +1676,56 @@ export default function LiveClassesPage() {
                 cell.events.find((e) => e.category === "COMPLETED") ||
                 cell.events[0];
 
-              const eventBoxClass = primaryEv
-                ? primaryEv.category === "LIVE_UPCOMING"
-                  ? "bg-[#D1FAE5] border-[#0D1B3E]/40 text-[#0D1B3E] hover:bg-[#A7F3D0]"
-                  : primaryEv.category === "COMPLETED"
-                  ? "bg-[#FCE7F3] border-[#0D1B3E]/40 text-[#0D1B3E] hover:bg-[#FBCFE8]"
-                  : primaryEv.category === "EXAM"
-                  ? "bg-[#FEF3C7] border-[#0D1B3E]/40 text-[#0D1B3E] hover:bg-[#FDE68A]"
-                  : "bg-[#E0F2FE] border-[#0D1B3E]/40 text-[#0D1B3E] hover:bg-[#BAE6FD]"
+              const resolvedCategory = primaryEv
+                ? primaryEv.category === "LIVE_UPCOMING" ||
+                  primaryEv.category === "EXAM" ||
+                  primaryEv.category === "COMPLETED"
+                  ? primaryEv.category
+                  : cell.dateStr < todayYmd
+                  ? "COMPLETED"
+                  : "LIVE_UPCOMING"
+                : null;
+
+              const isLiveNow = cell.events.some(
+                (e: any) => String(e?.status || '').toUpperCase() === 'LIVE'
+              );
+              const eventBoxClass = resolvedCategory
+                ? isLiveNow
+                  ? "bg-[#D1FAE5] border-emerald-400 text-emerald-800 hover:bg-emerald-200/70"
+                  : resolvedCategory === "LIVE_UPCOMING"
+                  ? "bg-[#E0F2FE] border-sky-400 text-sky-800 hover:bg-sky-200/70"
+                  : resolvedCategory === "COMPLETED"
+                  ? "bg-[#FCE7F3] border-rose-400 text-rose-800 hover:bg-rose-200/70"
+                  : "bg-[#FEF3C7] border-amber-400 text-amber-800 hover:bg-amber-200/70"
                 : cell.isToday
-                ? "bg-[#EDE9FE] border-[#0D1B3E]"
+                ? "bg-[#FFFDF5] border-2 border-[#0D1B3E] text-[#0D1B3E]"
                 : cell.isCurrentMonth
-                ? "bg-[#FFFBEB] border-[#0D1B3E]/25 hover:border-[#0D1B3E]"
+                ? "bg-[#FFFBEB] border-[#0D1B3E]/25 text-[#0D1B3E] hover:border-[#0D1B3E]"
                 : "bg-[#FEF9E7]/50 border-[#0D1B3E]/15 text-[#0D1B3E]/40";
+
+              const dayTextClass = cell.isToday
+                ? "inline-flex items-center justify-center w-6 h-6 rounded-lg bg-[#0D1B3E] text-white text-xs font-extrabold leading-none"
+                : resolvedCategory === "LIVE_UPCOMING"
+                ? "text-xs font-extrabold leading-none text-emerald-800"
+                : resolvedCategory === "COMPLETED"
+                ? "text-xs font-extrabold leading-none text-rose-800"
+                : resolvedCategory === "EXAM"
+                ? "text-xs font-extrabold leading-none text-amber-800"
+                : cell.isCurrentMonth
+                ? "text-xs font-extrabold leading-none text-[#0D1B3E]"
+                : "text-xs font-extrabold leading-none text-[#0D1B3E]/40";
 
               return (
                 <button
                   key={cell.dateStr}
                   onClick={() => setSelectedCalendarDate(cell.dateStr)}
                   className={`min-h-[48px] sm:min-h-[72px] min-w-0 p-1 sm:p-1.5 rounded-xl border text-left flex flex-col justify-between transition-all cursor-pointer ${eventBoxClass} ${
-                    isSelected ? "ring-2 ring-[#0D1B3E] border-[#0D1B3E]" : ""
+                    cell.isToday ? "border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]" : ""
+                  } ${
+                    isSelected ? "ring-2 ring-[#0D1B3E] ring-offset-1 border-[#0D1B3E]" : ""
                   }`}
                 >
-                  <span
-                    className={`text-xs font-extrabold leading-none ${
-                      isSelected || cell.isToday
-                        ? "text-[#0D1B3E]"
-                        : cell.isCurrentMonth
-                        ? "text-[#0D1B3E]"
-                        : "text-[#0D1B3E]/40"
-                    }`}
-                  >
+                  <span className={dayTextClass}>
                     {cell.dayNumber}
                   </span>
 
@@ -1677,10 +1736,12 @@ export default function LiveClassesPage() {
                           ev.category === "LIVE_UPCOMING"
                             ? "bg-emerald-500"
                             : ev.category === "COMPLETED"
-                            ? "bg-rose-400"
+                            ? "bg-rose-500"
                             : ev.category === "EXAM"
-                            ? "bg-amber-400"
-                            : "bg-sky-400";
+                            ? "bg-amber-500"
+                            : cell.dateStr < todayYmd
+                            ? "bg-rose-500"
+                            : "bg-emerald-500";
                         return (
                           <span
                             key={ev.id}
@@ -1690,7 +1751,7 @@ export default function LiveClassesPage() {
                         );
                       })}
                       {cell.events.length > 3 && (
-                        <span className="text-[9px] font-bold text-slate-500 leading-none">
+                        <span className="text-[9px] font-bold leading-none opacity-75">
                           +{cell.events.length - 3}
                         </span>
                       )}
@@ -1758,12 +1819,14 @@ export default function LiveClassesPage() {
               return filteredEvents.map((ev) => {
                 const badgeStyle =
                   ev.category === "LIVE_UPCOMING"
-                    ? "bg-[#D1FAE5] text-[#0D1B3E] border-[#0D1B3E]"
+                    ? "bg-[#D1FAE5] text-emerald-800 border-emerald-400"
                     : ev.category === "COMPLETED"
-                    ? "bg-[#FCE7F3] text-[#0D1B3E] border-[#0D1B3E]"
+                    ? "bg-[#FCE7F3] text-rose-800 border-rose-400"
                     : ev.category === "EXAM"
-                    ? "bg-[#FEF3C7] text-[#0D1B3E] border-[#0D1B3E]"
-                    : "bg-[#E0F2FE] text-[#0D1B3E] border-[#0D1B3E]";
+                    ? "bg-[#FEF3C7] text-amber-800 border-amber-400"
+                    : ev.dateYmd < todayYmd
+                    ? "bg-[#FCE7F3] text-rose-800 border-rose-400"
+                    : "bg-[#D1FAE5] text-emerald-800 border-emerald-400";
 
                 const badgeLabel =
                   ev.category === "LIVE_UPCOMING"

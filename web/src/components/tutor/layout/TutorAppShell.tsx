@@ -9,6 +9,7 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
+import { performSecureLogout } from '@/lib/tabSession';
 import {
   LayoutDashboard,
   Video,
@@ -160,14 +161,7 @@ export function TutorSidebar({ activeFacultyId }: { activeFacultyId?: string }) 
           </div>
         </div>
         <button
-          onClick={() => {
-            try {
-              localStorage.removeItem('isml_user');
-              localStorage.removeItem('isml_admin_user');
-              sessionStorage.clear();
-            } catch {}
-            window.location.href = '/login';
-          }}
+          onClick={performSecureLogout}
           className="p-1.5 text-slate-400 hover:text-rose-400 transition-colors cursor-pointer"
           title="Sign Out"
         >
@@ -241,12 +235,7 @@ export function TutorHeader({ activeFacultyId }: { activeFacultyId?: string }) {
                   <button
                     onClick={() => {
                       setShowProfileMenu(false);
-                      try {
-                        localStorage.removeItem('isml_user');
-                        localStorage.removeItem('isml_admin_user');
-                        sessionStorage.clear();
-                      } catch {}
-                      window.location.href = '/login';
+                      performSecureLogout();
                     }}
                     className="w-full text-left block px-3 py-2 rounded-xl text-rose-600 hover:bg-rose-50 font-bold cursor-pointer"
                   >

@@ -16,7 +16,7 @@ import BatchDetailDrawer from '@/components/academic-manager/BatchDetailDrawer';
 import CollegeFilterBar from '@/components/common/CollegeFilterBar';
 import { useCollege } from '@/context/CollegeContext';
 import { useToast } from '@/context/ToastContext';
-import { fastFetch } from '@/lib/fastCache';
+import { fastFetch, fastCache } from '@/lib/fastCache';
 
 export default function AcademicManagerBatchesPage() {
   const { showSuccess } = useToast();
@@ -32,31 +32,40 @@ export default function AcademicManagerBatchesPage() {
   const fetchLiveBatches = useCallback(() => {
     fastFetch('/api/portals/batches', (json) => {
       if (json && json.status === 'success' && Array.isArray(json.data)) {
-        const liveBatches: Batch[] = json.data.map((b: any) => ({
-          id: b.id,
-          name: b.name,
-          code: b.code || `BAT-${b.id?.slice(-4)}`,
-          institutionId: b.institutionId || '',
-          institutionName: b.institutionName || 'Unassigned',
-          programId: b.programId || b.courseId || 'course-track',
-          programName: b.programName || b.courseNames?.[0] || 'Language Certification',
-          departmentName: b.departmentName || 'Foreign Languages & Linguistics',
-          academicYear: b.academicYear || '2026–2027',
-          admissionYear: Number(b.admissionYear) || 2026,
-          graduationYear: Number(b.graduationYear) || 2027,
-          currentSemesterNumber: b.currentSemesterNumber || 1,
-          sectionsCount: b.sectionsCount || 1,
-          studentsCount: b.studentsCount ?? 0,
-          courseIds: b.courseIds || (b.courseId ? [b.courseId] : []),
-          courseNames: b.courseNames || [],
-          batchTiming: b.batchTiming || '10:00 AM – 11:30 AM',
-          scheduleDays: b.scheduleDays || ['mon', 'wed', 'fri'],
-          assignedFacultyName: b.assignedFacultyName || 'Unassigned',
-          assignedStaffNames: b.assignedStaffNames || [],
-          status: b.status === 'ACTIVE' || b.status === 'ONGOING' ? 'ACTIVE' : (b.status || 'DRAFT'),
-          createdAt: b.createdAt || new Date().toISOString(),
-        }));
-        setBatches(liveBatches);
+        setBatches((prev) => {
+          const prevMap = new Map(prev.map((p) => [p.id, p]));
+          return json.data.map((b: any) => {
+            const existing = prevMap.get(b.id);
+            const hasDays = Array.isArray(b.scheduleDays) && b.scheduleDays.length > 0;
+            return {
+              id: b.id,
+              name: b.name,
+              code: b.code || `BAT-${b.id?.slice(-4)}`,
+              institutionId: b.institutionId || '',
+              institutionName: b.institutionName || 'Unassigned',
+              programId: b.programId || b.courseId || 'course-track',
+              programName: b.programName || b.courseNames?.[0] || 'Language Certification',
+              departmentName: b.departmentName || 'Foreign Languages & Linguistics',
+              academicYear: b.academicYear || '2026–2027',
+              admissionYear: Number(b.admissionYear) || 2026,
+              graduationYear: Number(b.graduationYear) || 2027,
+              currentSemesterNumber: b.currentSemesterNumber || 1,
+              sectionsCount: b.sectionsCount || 1,
+              studentsCount: b.studentsCount ?? b.maxStudents ?? 0,
+              maxStudents: b.maxStudents ?? b.studentsCount ?? null,
+              enrolledCount: Number(b.enrolledCount ?? b._count?.enrollments ?? 0),
+              retailEnrolledCount: Number(b.retailEnrolledCount ?? 0),
+              courseIds: b.courseIds || (b.courseId ? [b.courseId] : []),
+              courseNames: b.courseNames || [],
+              batchTiming: b.batchTiming || existing?.batchTiming || '10:00 AM – 11:30 AM',
+              scheduleDays: hasDays ? b.scheduleDays : (existing?.scheduleDays?.length ? existing.scheduleDays : ['mon', 'wed', 'fri']),
+              assignedFacultyName: b.assignedFacultyName || 'Unassigned',
+              assignedStaffNames: b.assignedStaffNames || [],
+              status: b.status === 'ACTIVE' || b.status === 'ONGOING' ? 'ACTIVE' : (b.status || 'DRAFT'),
+              createdAt: b.createdAt || new Date().toISOString(),
+            };
+          });
+        });
       }
     });
   }, []);
@@ -72,8 +81,9 @@ export default function AcademicManagerBatchesPage() {
 
     const handleRealtime = (e: any) => {
       const type = e?.detail?.type;
-      if (type === 'BATCHES_UPDATED' || type === 'APPROVAL_REVIEWED' || type === 'APPROVAL_SUBMITTED') {
+      if (type === 'BATCH_UPDATED' || type === 'BATCHES_UPDATED' || type === 'APPROVAL_REVIEWED' || type === 'APPROVAL_SUBMITTED') {
         console.log('⚡ [Academic Batches] Realtime Event Detected:', type);
+        fastCache.clear('/api/portals/batches');
         fetchLiveBatches();
       }
     };
@@ -126,11 +136,14 @@ export default function AcademicManagerBatchesPage() {
 
   const handleBatchCreated = (newBatch: Batch) => {
     setBatches((prev) => [newBatch, ...prev]);
+    fastCache.clear('/api/portals/batches');
     fetchLiveBatches();
   };
 
   const handleBatchUpdated = (updatedBatch: Batch) => {
     setBatches((prev) => prev.map((b) => (b.id === updatedBatch.id ? updatedBatch : b)));
+    fastCache.clear('/api/portals/batches');
+    fetchLiveBatches();
   };
 
   const columns: Column<Batch>[] = [
@@ -179,16 +192,28 @@ export default function AcademicManagerBatchesPage() {
       ),
     },
     {
-      key: 'studentsCount',
-      header: 'Seat Capacity',
+      key: 'enrolledCount',
+      header: 'Enrolled / Seats',
       sortable: true,
-      className: 'w-[15%] min-w-[110px]',
-      render: (row) => (
-        <span className="inline-flex items-center gap-1 font-bold text-teal-800 bg-teal-50 px-2 py-0.5 rounded-full border border-teal-200 text-[11px]">
-          <Users className="w-3.5 h-3.5" />
-          {row.studentsCount} Seats
-        </span>
-      ),
+      className: 'w-[15%] min-w-[130px]',
+      render: (row) => {
+        const enrolled = Number(row.enrolledCount ?? 0);
+        const capacity = Number(row.maxStudents ?? row.studentsCount ?? 0);
+        const retailCount = Number(row.retailEnrolledCount ?? 0);
+        return (
+          <div className="space-y-0.5">
+            <span className="inline-flex items-center gap-1 font-bold text-teal-800 bg-teal-50 px-2 py-0.5 rounded-full border border-teal-200 text-[11px]">
+              <Users className="w-3.5 h-3.5" />
+              {capacity > 0 ? `${enrolled} / ${capacity} Enrolled` : `${enrolled} Enrolled`}
+            </span>
+            {retailCount > 0 && (
+              <p className="text-[10px] font-semibold text-amber-700 pl-1">
+                incl. {retailCount} Retail
+              </p>
+            )}
+          </div>
+        );
+      },
     },
     {
       key: 'status',
