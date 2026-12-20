@@ -276,6 +276,42 @@ export default function ExamsPage() {
   const currentQuestions = activeTestWorkspace?.questions || [];
   const currentQ = currentQuestions[currentQuestionIndex];
 
+  if (loading && assessments.length === 0) {
+    return (
+      <div className="min-h-screen bg-[#FFFBEB] p-4 sm:p-6 space-y-5 animate-pulse">
+        <div className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#FEF3C7] border border-[#0D1B3E]/20" />
+            <div className="space-y-2">
+              <div className="h-5 w-52 rounded-lg bg-[#0D1B3E]/10" />
+              <div className="h-3 w-72 rounded-md bg-[#FEF3C7]" />
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <div className="h-9 w-28 rounded-xl bg-[#E0F2FE]" />
+            <div className="h-9 w-28 rounded-xl bg-[#FEF3C7]" />
+          </div>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {[1, 2, 3, 4].map((i) => (
+            <div
+              key={i}
+              className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] space-y-3"
+            >
+              <div className="flex items-center justify-between">
+                <div className="h-5 w-20 rounded-full bg-[#E0F2FE]" />
+                <div className="h-5 w-14 rounded-full bg-[#FEF3C7] blur-[1px]" />
+              </div>
+              <div className="h-5 w-3/4 rounded-lg bg-[#0D1B3E]/10" />
+              <div className="h-3.5 w-full rounded-md bg-[#FEF9E7]" />
+              <div className="h-10 w-full rounded-xl bg-[#FEF3C7]" />
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="w-full min-h-screen bg-[#FFFBEB] flex flex-col text-[#0D1B3E] font-sans overflow-x-hidden">
       {/* TOP HEADER */}

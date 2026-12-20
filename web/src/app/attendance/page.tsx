@@ -487,7 +487,7 @@ export default function AttendancePage() {
                   {/* Centered Donut Value */}
                   <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
                     <span className="text-xl sm:text-2xl font-black text-[#0D1B3E] leading-none">
-                      {hoveredSlice !== null ? `${donutSlices[hoveredSlice].pct}%` : `${overallAggregateScore}%`}
+                      {hoveredSlice !== null ? donutSlices[hoveredSlice].score : `${overallAggregateScore}%`}
                     </span>
                     <span className="text-[9px] sm:text-[10px] font-black text-[#0D1B3E]/70 mt-1 uppercase tracking-wide">
                       {hoveredSlice !== null ? donutSlices[hoveredSlice].name.split(' ')[0] : 'Aggregate'}

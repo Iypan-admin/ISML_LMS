@@ -581,7 +581,23 @@ export default function StudentDoubtsMessengerPage() {
 
           <div className="flex-1 overflow-y-auto divide-y divide-[#0D1B3E]/10">
             {loading ? (
-              <div className="p-6 text-center text-xs text-[#0D1B3E]/50">Loading chats...</div>
+              <div className="p-3 space-y-3 animate-pulse">
+                {[1, 2, 3, 4].map((i) => (
+                  <div
+                    key={i}
+                    className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-3 shadow-[3px_3px_0px_#0D1B3E] flex items-center gap-3"
+                  >
+                    <div className="w-10 h-10 rounded-xl bg-[#FEF3C7] shrink-0" />
+                    <div className="flex-1 space-y-2 min-w-0">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="h-3.5 w-28 rounded bg-[#0D1B3E]/10" />
+                        <div className="h-3 w-10 rounded bg-[#E0F2FE] blur-[1px]" />
+                      </div>
+                      <div className="h-3 w-4/5 rounded bg-[#FEF9E7]" />
+                    </div>
+                  </div>
+                ))}
+              </div>
             ) : (
               filteredContacts.map((c) => {
                 const isActive = activeContact?.id === c.id;

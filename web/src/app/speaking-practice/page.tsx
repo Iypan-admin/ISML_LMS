@@ -410,7 +410,17 @@ export default function SpeakingPracticePage() {
             </div>
 
             {loadingHistory ? (
-              <div className="p-12 text-center text-[#0D1B3E]/70 text-sm font-medium">Loading speaking records...</div>
+              <div className="min-h-screen bg-[#FFFBEB] p-4 sm:p-6 space-y-5 animate-pulse rounded-2xl">
+                {[1, 2, 3].map((idx) => (
+                  <div key={idx} className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] flex items-center justify-between gap-4">
+                    <div className="space-y-2.5 flex-1">
+                      <div className="h-4 w-48 rounded bg-[#0D1B3E]/10" />
+                      <div className="h-3 w-32 rounded bg-[#FEF3C7]" />
+                    </div>
+                    <div className="h-8 w-16 rounded-xl bg-[#E0F2FE] blur-[1px]" />
+                  </div>
+                ))}
+              </div>
             ) : historyList.length === 0 ? (
               <div className="p-8 sm:p-12 text-center bg-[#FFFDF5] border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] rounded-2xl text-[#0D1B3E] text-sm space-y-2">
                 <History className="w-8 h-8 text-[#0D1B3E]/50 mx-auto" />

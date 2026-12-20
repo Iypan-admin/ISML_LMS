@@ -35,6 +35,7 @@ export interface PaymentShieldModalProps {
   hasPendingVerification?: boolean;
   onRetryPayment?: () => void;
   onRetryVerification?: () => void;
+  onBackAttempt?: () => void;
   onClose?: () => void;
 }
 
@@ -56,14 +57,16 @@ export function PaymentShieldModal({
   hasPendingVerification = false,
   onRetryPayment,
   onRetryVerification,
+  onBackAttempt,
   onClose,
 }: PaymentShieldModalProps) {
   const [showBackWarning, setShowBackWarning] = useState(false);
+  const [backToastKey, setBackToastKey] = useState(0);
   const hasPushedGuardStateRef = useRef(false);
 
   const isActive = isOpen && ACTIVE_STATUSES.has(status);
 
-  // Prevent browser Back navigation and accidental reload/close while payment is active
+  // Prevent browser Back navigation, Escape, and accidental reload/close while payment is active
   useEffect(() => {
     if (typeof window === 'undefined' || !isActive) {
       hasPushedGuardStateRef.current = false;
@@ -80,30 +83,46 @@ export function PaymentShieldModal({
       }
     }
 
+    const triggerBackWarning = () => {
+      setShowBackWarning(true);
+      setBackToastKey((k) => k + 1);
+      onBackAttempt?.();
+    };
+
     const handlePopState = () => {
       try {
         window.history.pushState({ paymentShieldLock: true }, '', window.location.href);
       } catch {
         // Ignore
       }
-      setShowBackWarning(true);
+      triggerBackWarning();
     };
 
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
       e.preventDefault();
       e.returnValue =
-        "Don't go back or exit! Your payment is in progress — staying on this page keeps your transaction safe.";
+        "Don't go back or exit during payment! Your payment is in progress — staying on this page keeps your transaction safe.";
       return e.returnValue;
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        triggerBackWarning();
+      }
     };
 
     window.addEventListener('popstate', handlePopState);
     window.addEventListener('beforeunload', handleBeforeUnload);
+    window.addEventListener('keydown', handleKeyDown, true);
 
     return () => {
       window.removeEventListener('popstate', handlePopState);
       window.removeEventListener('beforeunload', handleBeforeUnload);
+      window.removeEventListener('keydown', handleKeyDown, true);
     };
-  }, [isActive]);
+  }, [isActive, onBackAttempt]);
 
   // Lock background page scroll while modal is visible
   useEffect(() => {
@@ -226,15 +245,30 @@ export function PaymentShieldModal({
     >
       {/* Backdrop - non-dismissible while active */}
       <div
-        className="fixed inset-0 bg-[#0D1B3E]/70 backdrop-blur-xs transition-opacity"
+        className="fixed inset-0 bg-[#0D1B3E]/70 backdrop-blur-[2px] transition-opacity"
         onClick={() => {
           if (!isActive && onClose) onClose();
         }}
       />
 
+      {/* Floating Neo-Brutalist Exit-Guard Toast */}
+      {showBackWarning && isActive && (
+        <div
+          key={backToastKey}
+          role="status"
+          aria-live="assertive"
+          className="fixed top-4 left-1/2 -translate-x-1/2 z-[60] max-w-sm w-[calc(100%-1.5rem)] px-4 py-3 rounded-2xl bg-[#F59E0B] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] flex items-center gap-2.5 animate-in fade-in slide-in-from-top-2 duration-150"
+        >
+          <ShieldAlert className="w-4 h-4 shrink-0 text-[#0D1B3E]" />
+          <span className="text-xs font-black leading-snug">
+            Don&apos;t go back or exit during payment!
+          </span>
+        </div>
+      )}
+
       {/* Main Neo-Brutalist Pastel Shield Card */}
       <div
-        className={`relative z-10 w-full max-w-md ${current.cardBg} text-[#0D1B3E] rounded-t-3xl sm:rounded-3xl border-2 border-[#0D1B3E] shadow-[6px_6px_0px_#0D1B3E] overflow-hidden animate-in zoom-in-95 duration-150`}
+        className={`relative z-10 w-full max-w-md max-h-[92vh] overflow-y-auto ${current.cardBg} text-[#0D1B3E] rounded-t-3xl sm:rounded-3xl border-2 border-[#0D1B3E] shadow-[6px_6px_0px_#0D1B3E] animate-in zoom-in-95 duration-150`}
       >
         {/* Top Accent Strip */}
         <div className="bg-[#FEF3C7] border-b-2 border-[#0D1B3E] px-4 py-3 flex items-center justify-between gap-2">
@@ -281,8 +315,8 @@ export function PaymentShieldModal({
                   <ShieldAlert className="w-4 h-4 text-[#0D1B3E]" />
                 </div>
                 <p className="text-xs font-extrabold text-[#0D1B3E] leading-relaxed">
-                  Don&apos;t go back or exit! Your payment is in progress — staying on this page
-                  keeps your transaction safe.
+                  Don&apos;t go back or exit during payment! Staying on this page keeps your
+                  transaction safe and prevents duplicate charges.
                 </p>
               </div>
               <button
@@ -408,14 +442,14 @@ export function PaymentShieldModal({
 
           {isFailure && (
             <div className="space-y-2.5 pt-1">
-              {(hasPendingVerification || onRetryVerification) && onRetryVerification && (
+              {onRetryVerification && (
                 <button
                   type="button"
                   onClick={onRetryVerification}
                   className="w-full py-3 px-4 rounded-2xl bg-[#FEF3C7] hover:bg-[#FDE68A] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none text-xs sm:text-sm font-black flex items-center justify-center gap-2 transition cursor-pointer"
                 >
                   <RefreshCw className="w-4 h-4" />
-                  <span>Retry Verification</span>
+                  <span>Re-verify Payment Status</span>
                 </button>
               )}
 

@@ -572,9 +572,23 @@ export default function StudentAssignmentsStudioPage() {
         )}
 
         {loading && (
-          <div className="flex items-center justify-center gap-2 rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-16 text-sm font-bold text-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E]">
-            <Loader2 className="h-5 w-5 animate-spin text-[#0D1B3E]" />
-            <span>Loading LSRW Practice Studio...</span>
+          <div className="min-h-screen bg-[#FFFBEB] p-4 sm:p-6 space-y-5 animate-pulse rounded-2xl">
+            <div className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] space-y-3">
+              <div className="h-5 w-52 rounded bg-[#0D1B3E]/10" />
+              <div className="h-3.5 w-72 rounded bg-[#FEF3C7]" />
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {[1, 2, 3, 4].map((idx) => (
+                <div key={idx} className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="h-4 w-36 rounded bg-[#0D1B3E]/10" />
+                    <div className="h-5 w-16 rounded-full bg-[#E0F2FE] blur-[1px]" />
+                  </div>
+                  <div className="h-3 w-full rounded bg-[#FEF9E7]" />
+                  <div className="h-9 w-28 rounded-xl bg-[#FEF3C7]" />
+                </div>
+              ))}
+            </div>
           </div>
         )}
 

@@ -1,5 +1,9 @@
-import { NextResponse } from 'next/server';
+import { proxyToBackend } from '@/lib/backendProxy';
 
-export async function GET() {
-  return NextResponse.json({ status: 'success', data: [] });
+export async function GET(request: Request) {
+  return proxyToBackend(request, '/api/portals/student-fees');
+}
+
+export async function POST(request: Request) {
+  return proxyToBackend(request, '/api/portals/student-fees');
 }

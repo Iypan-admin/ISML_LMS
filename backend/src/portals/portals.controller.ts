@@ -1709,6 +1709,203 @@ export class PortalsDataController {
     );
   }
 
+  private async recordPaymentAuditLog(
+    txOrPrisma: any,
+    params: {
+      tenantId?: string | null;
+      userId?: string | null;
+      action: string;
+      entityName: string;
+      entityId: string;
+      oldData?: any;
+      newData?: any;
+      ipAddress?: string;
+    },
+  ) {
+    try {
+      if (typeof txOrPrisma?.auditLogs?.create === 'function') {
+        await txOrPrisma.auditLogs.create({
+          data: {
+            tenantId: params.tenantId || null,
+            userId: params.userId || null,
+            action: params.action,
+            entityName: params.entityName,
+            entityId: params.entityId,
+            oldData: params.oldData ?? undefined,
+            newData: params.newData ?? undefined,
+            ipAddress: params.ipAddress || '0.0.0.0',
+          },
+        });
+      }
+    } catch {
+      // Never block primary payment flow on audit log write failures
+    }
+  }
+
+  private async recordOrderAttempt(
+    txOrPrisma: any,
+    params: {
+      orderId?: string | null;
+      status: string;
+      ipAddress?: string;
+    },
+  ) {
+    if (!params.orderId) return null;
+    try {
+      if (
+        typeof txOrPrisma?.paymentAttempts?.count === 'function' &&
+        typeof txOrPrisma?.paymentAttempts?.create === 'function'
+      ) {
+        const attemptCount = await txOrPrisma.paymentAttempts.count({
+          where: { orderId: params.orderId },
+        });
+        return await txOrPrisma.paymentAttempts.create({
+          data: {
+            orderId: params.orderId,
+            attemptNumber: attemptCount + 1,
+            ipAddress: params.ipAddress || '0.0.0.0',
+            status: params.status,
+          },
+        });
+      }
+    } catch {
+      // Best-effort attempt telemetry
+    }
+    return null;
+  }
+
+  private async ensureStudentLedgerUnlocked(
+    tx: any,
+    params: {
+      studentId?: string | null;
+      studentFeeLedgerId?: string | null;
+      tenantId?: string | null;
+      verifiedAmount: number;
+      currency?: string;
+      razorpayPaymentId?: string | null;
+      transactionNumber?: string | null;
+      receiptNumber?: string | null;
+      receiptUrl?: string | null;
+      paymentFor?: string | null;
+      paymentMethod?: string | null;
+    },
+  ) {
+    const resolvedStudentId =
+      params.studentId && params.studentId !== 'UNKNOWN' ? params.studentId : null;
+
+    let targetLedger =
+      params.studentFeeLedgerId && typeof tx?.studentFeeLedgers?.findUnique === 'function'
+        ? await tx.studentFeeLedgers.findUnique({ where: { id: params.studentFeeLedgerId } })
+        : null;
+
+    if (!targetLedger && resolvedStudentId && typeof tx?.studentFeeLedgers?.findFirst === 'function') {
+      targetLedger = await tx.studentFeeLedgers.findFirst({
+        where: { studentUserId: resolvedStudentId, status: { not: 'PAID' } },
+        orderBy: { createdAt: 'desc' },
+      });
+      if (!targetLedger) {
+        targetLedger = await tx.studentFeeLedgers.findFirst({
+          where: { studentUserId: resolvedStudentId },
+          orderBy: { updatedAt: 'desc' },
+        });
+      }
+    }
+
+    let createdNewPaidLedger = false;
+    if (!targetLedger && resolvedStudentId && typeof tx?.studentFeeLedgers?.create === 'function') {
+      let resolvedTenantId = params.tenantId || null;
+      if (!resolvedTenantId && typeof tx?.users?.findUnique === 'function') {
+        const stuUser = await tx.users
+          .findUnique({ where: { id: resolvedStudentId }, select: { tenantId: true } })
+          .catch(() => null);
+        resolvedTenantId = stuUser?.tenantId || null;
+      }
+      const settledAmount = Number.isFinite(Number(params.verifiedAmount)) && Number(params.verifiedAmount) > 0
+        ? Number(params.verifiedAmount)
+        : 0;
+      targetLedger = await tx.studentFeeLedgers.create({
+        data: {
+          tenantId: resolvedTenantId,
+          institutionId: resolvedTenantId,
+          studentUserId: resolvedStudentId,
+          totalFeeDue: settledAmount,
+          scholarshipAmount: 0,
+          netPayable: settledAmount,
+          totalPaid: settledAmount,
+          balanceDue: 0,
+          status: 'PAID',
+        },
+      });
+      createdNewPaidLedger = true;
+    }
+
+    if (!targetLedger) {
+      return null;
+    }
+
+    const gatewayTxnId = params.razorpayPaymentId?.trim() || null;
+    const existingFeeTxn =
+      gatewayTxnId && typeof tx?.feePaymentTransactions?.findFirst === 'function'
+        ? await tx.feePaymentTransactions.findFirst({
+            where: { paymentGatewayTxnId: gatewayTxnId },
+          })
+        : null;
+
+    if (!existingFeeTxn && gatewayTxnId && typeof tx?.feePaymentTransactions?.create === 'function') {
+      await tx.feePaymentTransactions.create({
+        data: {
+          tenantId: targetLedger.tenantId || params.tenantId || null,
+          studentFeeLedgerId: targetLedger.id,
+          studentUserId: targetLedger.studentUserId,
+          institutionId: targetLedger.institutionId || null,
+          transactionReference:
+            params.transactionNumber ||
+            `RZP-TXN-${Date.now()}-${randomBytes(2).toString('hex').toUpperCase()}`,
+          paymentGatewayTxnId: gatewayTxnId,
+          amount: params.verifiedAmount,
+          currency: params.currency || 'INR',
+          paymentMethod: params.paymentMethod || 'RAZORPAY_GATEWAY',
+          paymentStatus: 'SUCCESS',
+          receiptNumber: params.receiptNumber || null,
+          receiptUrl: params.receiptUrl || null,
+          notes: params.paymentFor || 'Online Fee Clearance via Razorpay',
+        },
+      });
+
+      if (!createdNewPaidLedger && targetLedger.status !== 'PAID' && typeof tx?.studentFeeLedgers?.update === 'function') {
+        const newTotalPaid = Number(targetLedger.totalPaid || 0) + params.verifiedAmount;
+        const netPayable = Number(targetLedger.netPayable || targetLedger.totalFeeDue || params.verifiedAmount || 0);
+        const settledPaid = Math.max(netPayable, newTotalPaid);
+
+        targetLedger = await tx.studentFeeLedgers.update({
+          where: { id: targetLedger.id },
+          data: {
+            totalPaid: settledPaid,
+            balanceDue: 0,
+            status: 'PAID',
+          },
+        });
+      }
+    } else if (
+      !createdNewPaidLedger &&
+      targetLedger.status !== 'PAID' &&
+      !gatewayTxnId &&
+      typeof tx?.studentFeeLedgers?.update === 'function'
+    ) {
+      const due = Number(targetLedger.netPayable || targetLedger.totalFeeDue || params.verifiedAmount || 0);
+      targetLedger = await tx.studentFeeLedgers.update({
+        where: { id: targetLedger.id },
+        data: {
+          totalPaid: due > 0 ? due : Number(params.verifiedAmount || 0),
+          balanceDue: 0,
+          status: 'PAID',
+        },
+      });
+    }
+
+    return targetLedger;
+  }
+
   private async settleRazorpayPayment(
     tx: any,
     params: {
@@ -1724,7 +1921,8 @@ export class PortalsDataController {
       tenantId?: string | null;
       paymentFor?: string;
       keyId?: string;
-      source: 'verify-payment' | 'reconcile' | 'webhook';
+      ipAddress?: string;
+      source: 'verify-payment' | 'reconcile' | 'webhook' | 'auto-reconcile';
     },
   ) {
     const existingTxn = await tx.paymentTransactions.findUnique({
@@ -1750,11 +1948,27 @@ export class PortalsDataController {
           data: { status: 'SUCCESS' },
         });
       }
+      const orderMeta = (existingTxn.order?.metadata as Record<string, any>) || {};
+      const unlockedLedger = await this.ensureStudentLedgerUnlocked(tx, {
+        studentId: params.studentId !== 'UNKNOWN' ? params.studentId : orderMeta.studentId || 'UNKNOWN',
+        studentFeeLedgerId: params.studentFeeLedgerId || orderMeta.studentFeeLedgerId || undefined,
+        tenantId: params.tenantId || existingTxn.order?.tenantId || null,
+        verifiedAmount: Number(existingTxn.amount || params.verifiedAmount || 0),
+        currency: existingTxn.order?.currency || params.currency || 'INR',
+        razorpayPaymentId: existingTxn.razorpayPaymentId,
+        transactionNumber: existingTxn.transactionNumber,
+        receiptNumber: receipt.receiptNumber,
+        receiptUrl: receipt.pdfUrl,
+        paymentFor: params.paymentFor || orderMeta.paymentFor || 'Online Fee Clearance via Razorpay',
+        paymentMethod: existingTxn.paymentMethod || params.paymentMethod || 'RAZORPAY_GATEWAY',
+      });
+
       return {
         alreadySettled: true,
         order: existingTxn.order,
         transaction: existingTxn,
         receipt,
+        ledger: unlockedLedger,
       };
     }
 
@@ -1833,64 +2047,54 @@ export class PortalsDataController {
       },
     });
 
+    const resolvedStudentId =
+      params.studentId !== 'UNKNOWN' ? params.studentId : (dbOrder.metadata as any)?.studentId || 'UNKNOWN';
     const resolvedLedgerId = params.studentFeeLedgerId || (dbOrder.metadata as any)?.studentFeeLedgerId;
-    let targetLedger = resolvedLedgerId
-      ? await tx.studentFeeLedgers.findUnique({ where: { id: resolvedLedgerId } })
-      : null;
 
-    if (!targetLedger && params.studentId && params.studentId !== 'UNKNOWN') {
-      targetLedger = await tx.studentFeeLedgers.findFirst({
-        where: { studentUserId: params.studentId, status: { not: 'PAID' } },
-        orderBy: { createdAt: 'desc' },
-      });
-    }
+    const targetLedger = await this.ensureStudentLedgerUnlocked(tx, {
+      studentId: resolvedStudentId,
+      studentFeeLedgerId: resolvedLedgerId,
+      tenantId: params.tenantId || dbOrder.tenantId || null,
+      verifiedAmount: params.verifiedAmount,
+      currency: params.currency,
+      razorpayPaymentId: params.razorpayPaymentId,
+      transactionNumber: dbTxn.transactionNumber,
+      receiptNumber: dbReceipt.receiptNumber,
+      receiptUrl: dbReceipt.pdfUrl,
+      paymentFor: params.paymentFor || (dbOrder.metadata as any)?.paymentFor || 'Online Fee Clearance via Razorpay',
+      paymentMethod: params.paymentMethod || 'RAZORPAY_GATEWAY',
+    });
 
-    if (targetLedger) {
-      const existingFeeTxn = await tx.feePaymentTransactions.findFirst({
-        where: { paymentGatewayTxnId: params.razorpayPaymentId },
-      });
+    await this.recordOrderAttempt(tx, {
+      orderId: dbOrder.id,
+      status: 'SUCCESS',
+      ipAddress: params.ipAddress,
+    });
 
-      if (!existingFeeTxn) {
-        await tx.feePaymentTransactions.create({
-          data: {
-            tenantId: targetLedger.tenantId || params.tenantId || null,
-            studentFeeLedgerId: targetLedger.id,
-            studentUserId: targetLedger.studentUserId,
-            institutionId: targetLedger.institutionId || null,
-            transactionReference: dbTxn.transactionNumber,
-            paymentGatewayTxnId: params.razorpayPaymentId,
-            amount: params.verifiedAmount,
-            currency: params.currency,
-            paymentMethod: 'RAZORPAY_GATEWAY',
-            paymentStatus: 'SUCCESS',
-            receiptNumber: dbReceipt.receiptNumber,
-            receiptUrl: dbReceipt.pdfUrl,
-            notes: params.paymentFor || 'Online Fee Clearance via Razorpay',
-          },
-        });
-
-        if (targetLedger.status !== 'PAID') {
-          const newTotalPaid = Number(targetLedger.totalPaid || 0) + params.verifiedAmount;
-          const newBalance = Math.max(0, Number(targetLedger.netPayable || 0) - newTotalPaid);
-          const newStatus = newBalance === 0 ? 'PAID' : 'PARTIALLY_PAID';
-
-          await tx.studentFeeLedgers.update({
-            where: { id: targetLedger.id },
-            data: {
-              totalPaid: newTotalPaid,
-              balanceDue: newBalance,
-              status: newStatus,
-            },
-          });
-        }
-      }
-    }
+    await this.recordPaymentAuditLog(tx, {
+      tenantId: params.tenantId || dbOrder.tenantId || null,
+      userId: resolvedStudentId !== 'UNKNOWN' ? resolvedStudentId : null,
+      action: 'PAYMENT_SETTLED_UNLOCKED',
+      entityName: 'PaymentTransactions',
+      entityId: dbTxn.id,
+      newData: {
+        razorpayOrderId: params.razorpayOrderId,
+        razorpayPaymentId: params.razorpayPaymentId,
+        amount: params.verifiedAmount,
+        currency: params.currency,
+        ledgerId: targetLedger?.id || null,
+        ledgerStatus: targetLedger?.status || null,
+        source: params.source,
+      },
+      ipAddress: params.ipAddress,
+    });
 
     return {
       alreadySettled: false,
       order: dbOrder,
       transaction: dbTxn,
       receipt: dbReceipt,
+      ledger: targetLedger,
     };
   }
 
@@ -2006,6 +2210,22 @@ export class PortalsDataController {
       }
     }
 
+    await this.recordPaymentAuditLog(tx, {
+      tenantId: params.tenantId || dbOrder.tenantId || null,
+      userId: params.studentId || (dbOrder.metadata as any)?.studentId || null,
+      action: params.attemptStatus === 'DISMISSED' ? 'PAYMENT_DISMISSED' : 'PAYMENT_FAILED',
+      entityName: 'PaymentOrders',
+      entityId: dbOrder.id,
+      newData: {
+        razorpayOrderId: effectiveOrderKey,
+        razorpayPaymentId: failedTxn?.razorpayPaymentId || params.razorpayPaymentId || null,
+        attemptId: attempt.id,
+        attemptStatus: params.attemptStatus,
+        failureReason: params.failureReason,
+      },
+      ipAddress: params.ipAddress,
+    });
+
     return { dbOrder, attempt, failedTxn };
   }
 
@@ -2104,6 +2324,22 @@ export class PortalsDataController {
           },
         });
 
+        await this.recordPaymentAuditLog(tx, {
+          tenantId: dbOrder.tenantId,
+          userId: effectiveStudentId,
+          action: 'PAYMENT_INITIATED',
+          entityName: 'PaymentOrders',
+          entityId: dbOrder.id,
+          newData: {
+            razorpayOrderId: order.id,
+            orderNumber: dbOrder.orderNumber,
+            amount: amountNum,
+            currency,
+            studentFeeLedgerId: body?.studentFeeLedgerId || body?.notes?.studentFeeLedgerId || null,
+          },
+          ipAddress: clientIp,
+        });
+
         return dbOrder;
       });
 
@@ -2178,6 +2414,30 @@ export class PortalsDataController {
       const isSignatureValid = sigBuf.length === genBuf.length && timingSafeEqual(sigBuf, genBuf);
 
       if (!isSignatureValid) {
+        const clientIp = this.extractClientIp(req);
+        const badSigOrder =
+          typeof this.prisma.paymentOrders?.findUnique === 'function'
+            ? await this.prisma.paymentOrders
+                .findUnique({ where: { razorpayOrderId: body.razorpay_order_id } })
+                .catch(() => null)
+            : null;
+        await this.recordOrderAttempt(this.prisma, {
+          orderId: badSigOrder?.id,
+          status: 'INVALID_SIGNATURE',
+          ipAddress: clientIp,
+        });
+        await this.recordPaymentAuditLog(this.prisma, {
+          tenantId: jwtTenantId || badSigOrder?.tenantId || null,
+          userId: req.user?.sub || null,
+          action: 'PAYMENT_INVALID_SIGNATURE',
+          entityName: 'PaymentOrders',
+          entityId: badSigOrder?.id || body.razorpay_order_id,
+          newData: {
+            razorpayOrderId: body.razorpay_order_id,
+            razorpayPaymentId: body.razorpay_payment_id,
+          },
+          ipAddress: clientIp,
+        });
         return {
           status: 'error',
           code: 'INVALID_SIGNATURE',
@@ -2186,7 +2446,7 @@ export class PortalsDataController {
       }
     }
 
-    // Idempotency check: if already verified with SUCCESS, return existing receipt cleanly
+    // Idempotency check: if already verified with SUCCESS, ensure ledger is unlocked and return existing receipt cleanly
     if (this.prisma.paymentTransactions?.findUnique) {
       const existingTxn = await this.prisma.paymentTransactions.findUnique({
         where: { razorpayPaymentId: body.razorpay_payment_id },
@@ -2200,6 +2460,28 @@ export class PortalsDataController {
         if (isCampusRole && existingTxn.order?.tenantId && existingTxn.order.tenantId !== jwtTenantId) {
           throw new ForbiddenException('Cannot verify payment for another tenant.');
         }
+        const resolvedStuId = userRole === 'STUDENT' ? req.user.sub : (body.studentId || orderMeta.studentId || null);
+        const resolvedLedId = body.studentFeeLedgerId || orderMeta.studentFeeLedgerId || null;
+        let ensuredLedger: any = null;
+        if (resolvedStuId && typeof this.prisma.$transaction === 'function' && this.prisma.studentFeeLedgers) {
+          ensuredLedger = await this.prisma
+            .$transaction((tx: any) =>
+              this.ensureStudentLedgerUnlocked(tx, {
+                studentId: resolvedStuId,
+                studentFeeLedgerId: resolvedLedId,
+                tenantId: jwtTenantId || existingTxn.order?.tenantId || null,
+                verifiedAmount: Number(existingTxn.amount || 0),
+                currency: existingTxn.order?.currency || 'INR',
+                razorpayPaymentId: existingTxn.razorpayPaymentId,
+                transactionNumber: existingTxn.transactionNumber,
+                receiptNumber: existingTxn.receipt?.receiptNumber || null,
+                receiptUrl: existingTxn.receipt?.pdfUrl || null,
+                paymentFor: body.paymentFor || orderMeta.paymentFor || 'Online Fee Clearance via Razorpay',
+                paymentMethod: existingTxn.paymentMethod || 'RAZORPAY_GATEWAY',
+              }),
+            )
+            .catch(() => null);
+        }
         return {
           status: 'success',
           verified: true,
@@ -2211,6 +2493,9 @@ export class PortalsDataController {
             orderId: existingTxn.order?.razorpayOrderId || body.razorpay_order_id,
             amountPaid: Number(existingTxn.amount),
             status: 'SUCCESS',
+            retailFeePaid: true,
+            feePaid: true,
+            ledgerId: ensuredLedger?.id || resolvedLedId || null,
             pdfUrl: existingTxn.receipt?.pdfUrl || null,
             clearedAt: existingTxn.paidAt.toISOString(),
           },
@@ -2221,6 +2506,7 @@ export class PortalsDataController {
     const existingDbOrder = this.prisma.paymentOrders?.findUnique
       ? await this.prisma.paymentOrders.findUnique({ where: { razorpayOrderId: body.razorpay_order_id } })
       : null;
+    const clientIp = this.extractClientIp(req);
 
     const isTestOrder = this.isSimulatedTestOrder(
       body.razorpay_order_id,
@@ -2253,13 +2539,41 @@ export class PortalsDataController {
           instance.payments.fetch(body.razorpay_payment_id),
         ]);
       } catch {
+        await this.recordOrderAttempt(this.prisma, {
+          orderId: existingDbOrder?.id,
+          status: 'VERIFY_RETRY_FAILED',
+          ipAddress: clientIp,
+        });
+        await this.recordPaymentAuditLog(this.prisma, {
+          tenantId: jwtTenantId || existingDbOrder?.tenantId || null,
+          userId: req.user?.sub || null,
+          action: 'PAYMENT_VERIFY_NETWORK_DROP',
+          entityName: 'PaymentOrders',
+          entityId: existingDbOrder?.id || body.razorpay_order_id,
+          newData: {
+            razorpayOrderId: body.razorpay_order_id,
+            razorpayPaymentId: body.razorpay_payment_id,
+            reason: 'RAZORPAY_GATEWAY_UNREACHABLE',
+          },
+          ipAddress: clientIp,
+        });
         throw new ServiceUnavailableException('Unable to verify payment with Razorpay.');
       }
 
       if (!rzpOrder || !rzpPayment || rzpPayment.order_id !== body.razorpay_order_id) {
+        await this.recordOrderAttempt(this.prisma, {
+          orderId: existingDbOrder?.id,
+          status: 'VERIFY_REJECTED',
+          ipAddress: clientIp,
+        });
         throw new BadRequestException('Payment does not belong to the specified order.');
       }
       if (!['captured', 'authorized'].includes(String(rzpPayment.status || '').toLowerCase())) {
+        await this.recordOrderAttempt(this.prisma, {
+          orderId: existingDbOrder?.id,
+          status: 'VERIFY_REJECTED',
+          ipAddress: clientIp,
+        });
         throw new BadRequestException('Payment is not in a settleable state.');
       }
       verifiedCurrency = String(rzpPayment.currency || rzpOrder.currency || '').toUpperCase();
@@ -2350,10 +2664,16 @@ export class PortalsDataController {
           tenantId: jwtTenantId || existingDbOrder?.tenantId || null,
           paymentFor: body.paymentFor,
           keyId: key_id,
+          ipAddress: clientIp,
           source: 'verify-payment',
         }),
       );
     } catch {
+      await this.recordOrderAttempt(this.prisma, {
+        orderId: existingDbOrder?.id,
+        status: 'SETTLE_ERROR',
+        ipAddress: clientIp,
+      });
       throw new ServiceUnavailableException('Unable to settle payment ledger.');
     }
 
@@ -2363,6 +2683,7 @@ export class PortalsDataController {
         paymentId: body.razorpay_payment_id,
         receiptNo: settled.receipt.receiptNumber,
         amount: Number(settled.transaction.amount),
+        retailFeePaid: true,
         timestamp: new Date().toISOString(),
       });
     }
@@ -2378,6 +2699,9 @@ export class PortalsDataController {
         orderId: body.razorpay_order_id,
         amountPaid: Number(settled.transaction.amount),
         status: 'SUCCESS',
+        retailFeePaid: true,
+        feePaid: true,
+        ledgerId: settled.ledger?.id || requestedLedgerId || null,
         pdfUrl: settled.receipt.pdfUrl,
         clearedAt: settled.transaction.paidAt.toISOString(),
       },
@@ -2521,12 +2845,37 @@ export class PortalsDataController {
     let recovered = false;
     let latestTxn = dbOrder.transactions?.find((t: any) => t.status === 'SUCCESS') || dbOrder.transactions?.[0] || null;
     let receipt = latestTxn?.receipt || null;
+    let unlockedLedgerId: string | null = orderMeta.studentFeeLedgerId || null;
 
     const key_id = process.env.RAZORPAY_KEY_ID;
     const key_secret = process.env.RAZORPAY_KEY_SECRET;
     const alreadySettledInDb = dbOrder.status === 'SUCCESS' || latestTxn?.status === 'SUCCESS';
+    const clientIp = this.extractClientIp(req);
 
-    if (!alreadySettledInDb && key_id && key_secret && !this.isSimulatedTestOrder(dbOrder.razorpayOrderId, key_id, false, orderMeta)) {
+    if (alreadySettledInDb) {
+      // Ensure retail/student fee ledger is unlocked even if prior settlement had no ledger
+      const resolvedStuId = orderMeta.studentId || (userRole === 'STUDENT' ? req.user?.sub : null);
+      if (resolvedStuId && typeof this.prisma.$transaction === 'function' && this.prisma.studentFeeLedgers) {
+        const ensured = await this.prisma
+          .$transaction((tx: any) =>
+            this.ensureStudentLedgerUnlocked(tx, {
+              studentId: String(resolvedStuId),
+              studentFeeLedgerId: orderMeta.studentFeeLedgerId || undefined,
+              tenantId: dbOrder!.tenantId || jwtTenantId || null,
+              verifiedAmount: Number(latestTxn?.amount || dbOrder!.amount || 0),
+              currency: dbOrder!.currency || 'INR',
+              razorpayPaymentId: latestTxn?.razorpayPaymentId || null,
+              transactionNumber: latestTxn?.transactionNumber || null,
+              receiptNumber: receipt?.receiptNumber || null,
+              receiptUrl: receipt?.pdfUrl || null,
+              paymentFor: orderMeta.paymentFor || 'Online Fee Clearance via Razorpay',
+              paymentMethod: latestTxn?.paymentMethod || 'RAZORPAY_GATEWAY',
+            }),
+          )
+          .catch(() => null);
+        if (ensured?.id) unlockedLedgerId = ensured.id;
+      }
+    } else if (key_id && key_secret && !this.isSimulatedTestOrder(dbOrder.razorpayOrderId, key_id, false, orderMeta)) {
       try {
         const Razorpay = require('razorpay');
         const instance = new Razorpay({ key_id, key_secret });
@@ -2555,12 +2904,14 @@ export class PortalsDataController {
               tenantId: dbOrder!.tenantId || jwtTenantId || null,
               paymentFor: orderMeta.paymentFor || undefined,
               keyId: key_id,
+              ipAddress: clientIp,
               source: 'reconcile',
             }),
           );
           dbOrder = { ...dbOrder, status: 'SUCCESS' };
           latestTxn = settled.transaction;
           receipt = settled.receipt;
+          unlockedLedgerId = settled.ledger?.id || unlockedLedgerId;
           recovered = !settled.alreadySettled;
 
           if (recovered) {
@@ -2569,6 +2920,7 @@ export class PortalsDataController {
               paymentId: paidPayment.id,
               receiptNo: receipt.receiptNumber,
               amount: Number(latestTxn.amount),
+              retailFeePaid: true,
               timestamp: new Date().toISOString(),
             });
           }
@@ -2577,6 +2929,8 @@ export class PortalsDataController {
         // Gateway unreachable: fall back gracefully to current DB status
       }
     }
+
+    const isSettled = dbOrder.status === 'SUCCESS' || latestTxn?.status === 'SUCCESS';
 
     return {
       status: 'success',
@@ -2587,7 +2941,10 @@ export class PortalsDataController {
         orderStatus: dbOrder.status,
         amount: Number(dbOrder.amount),
         currency: dbOrder.currency,
-        settled: dbOrder.status === 'SUCCESS' || latestTxn?.status === 'SUCCESS',
+        settled: isSettled,
+        retailFeePaid: isSettled,
+        feePaid: isSettled,
+        ledgerId: unlockedLedgerId,
         recovered,
         latestTransaction: latestTxn
           ? {
@@ -2718,6 +3075,7 @@ export class PortalsDataController {
               tenantId: existingDbOrder?.tenantId || notes?.tenantId || null,
               paymentFor: notes?.paymentFor || orderMeta?.paymentFor || undefined,
               keyId: process.env.RAZORPAY_KEY_ID,
+              ipAddress: this.extractClientIp(req),
               source: 'webhook',
             });
 
@@ -8368,7 +8726,215 @@ export class PortalsDataController {
     return { status: 'success', userId: user.id };
   }
 
-  @UseGuards(JwtAuthGuard)
+  private async autoReconcileStudentPayments(params: {
+    userId: string;
+    tenantId?: string | null;
+    feeLedgers: any[];
+    paidFeeTxn?: any;
+    studentOrders?: any[];
+    ipAddress?: string;
+  }): Promise<{ feePaid: boolean; autoReconciled: boolean; ledgers: any[] }> {
+    const existingLedgers = Array.isArray(params.feeLedgers) ? params.feeLedgers : [];
+    const alreadyPaidLedger = existingLedgers.find((l: any) => String(l?.status || '').toUpperCase() === 'PAID');
+    if (alreadyPaidLedger) {
+      return { feePaid: true, autoReconciled: false, ledgers: existingLedgers };
+    }
+
+    const orders = Array.isArray(params.studentOrders) ? params.studentOrders : [];
+
+    // 1. Check DB-settled PaymentOrders / PaymentTransactions that haven't unlocked StudentFeeLedgers yet
+    const settledOrder = orders.find(
+      (o: any) =>
+        String(o?.status || '').toUpperCase() === 'SUCCESS' ||
+        (Array.isArray(o?.transactions) && o.transactions.some((t: any) => String(t?.status || '').toUpperCase() === 'SUCCESS')),
+    );
+
+    if (settledOrder && typeof this.prisma.$transaction === 'function') {
+      const successTxn = (settledOrder.transactions || []).find(
+        (t: any) => String(t?.status || '').toUpperCase() === 'SUCCESS',
+      );
+      const orderMeta = (settledOrder.metadata as Record<string, any>) || {};
+      const verifiedAmount = Number(successTxn?.amount || settledOrder.amount || 0);
+      const paymentId =
+        successTxn?.razorpayPaymentId ||
+        orderMeta?.lastPaymentId ||
+        `recon_${settledOrder.razorpayOrderId}`;
+
+      try {
+        const reconciled = await this.prisma.$transaction(async (tx: any) => {
+          if (successTxn) {
+            return this.settleRazorpayPayment(tx, {
+              razorpayOrderId: settledOrder.razorpayOrderId,
+              razorpayPaymentId: paymentId,
+              verifiedAmount,
+              currency: String(settledOrder.currency || 'INR').toUpperCase(),
+              paymentMethod: String(successTxn.paymentMethod || 'RAZORPAY_GATEWAY').toUpperCase(),
+              studentId: params.userId,
+              studentFeeLedgerId: orderMeta.studentFeeLedgerId || undefined,
+              tenantId: params.tenantId || settledOrder.tenantId || null,
+              paymentFor: orderMeta.paymentFor || 'Online Fee Clearance via Razorpay',
+              keyId: process.env.RAZORPAY_KEY_ID,
+              ipAddress: params.ipAddress,
+              source: 'auto-reconcile',
+            });
+          }
+          const ledger = await this.ensureStudentLedgerUnlocked(tx, {
+            studentId: params.userId,
+            studentFeeLedgerId: orderMeta.studentFeeLedgerId || undefined,
+            tenantId: params.tenantId || settledOrder.tenantId || null,
+            verifiedAmount,
+            currency: String(settledOrder.currency || 'INR').toUpperCase(),
+            razorpayPaymentId: paymentId,
+            paymentFor: orderMeta.paymentFor || 'Auto-reconciled Order Unlock',
+          });
+          await this.recordPaymentAuditLog(tx, {
+            tenantId: params.tenantId || settledOrder.tenantId || null,
+            userId: params.userId,
+            action: 'AUTO_RECONCILED_UNLOCK',
+            entityName: 'StudentFeeLedgers',
+            entityId: ledger?.id || params.userId,
+            newData: { razorpayOrderId: settledOrder.razorpayOrderId, paymentId, status: 'PAID' },
+            ipAddress: params.ipAddress,
+          });
+          return { ledger };
+        });
+
+        const updatedLedgers = reconciled?.ledger
+          ? [reconciled.ledger, ...existingLedgers.filter((l: any) => l.id !== reconciled.ledger.id)]
+          : existingLedgers;
+        return { feePaid: true, autoReconciled: true, ledgers: updatedLedgers };
+      } catch {
+        // Fall through safely
+      }
+    }
+
+    // 2. Check FeePaymentTransactions with SUCCESS status missing a PAID ledger update
+    if (params.paidFeeTxn && typeof this.prisma.$transaction === 'function') {
+      try {
+        const ledger = await this.prisma.$transaction(async (tx: any) => {
+          const unlocked = await this.ensureStudentLedgerUnlocked(tx, {
+            studentId: params.userId,
+            studentFeeLedgerId: params.paidFeeTxn.studentFeeLedgerId || undefined,
+            tenantId: params.tenantId || params.paidFeeTxn.tenantId || null,
+            verifiedAmount: Number(params.paidFeeTxn.amount || 0),
+            currency: params.paidFeeTxn.currency || 'INR',
+            razorpayPaymentId: params.paidFeeTxn.paymentGatewayTxnId || null,
+            transactionNumber: params.paidFeeTxn.transactionReference || null,
+            receiptNumber: params.paidFeeTxn.receiptNumber || null,
+            receiptUrl: params.paidFeeTxn.receiptUrl || null,
+            paymentFor: params.paidFeeTxn.notes || 'Auto-reconciled Fee Transaction Unlock',
+            paymentMethod: params.paidFeeTxn.paymentMethod || 'RAZORPAY_GATEWAY',
+          });
+          await this.recordPaymentAuditLog(tx, {
+            tenantId: params.tenantId || params.paidFeeTxn.tenantId || null,
+            userId: params.userId,
+            action: 'AUTO_RECONCILED_FROM_FEE_TXN',
+            entityName: 'StudentFeeLedgers',
+            entityId: unlocked?.id || params.userId,
+            newData: { feePaymentTxnId: params.paidFeeTxn.id, status: 'PAID' },
+            ipAddress: params.ipAddress,
+          });
+          return unlocked;
+        });
+        const updatedLedgers = ledger
+          ? [ledger, ...existingLedgers.filter((l: any) => l.id !== ledger.id)]
+          : existingLedgers;
+        return { feePaid: true, autoReconciled: true, ledgers: updatedLedgers };
+      } catch {
+        // Fall through safely
+      }
+    }
+
+    // 3. Check Razorpay API for recent unsettled real orders (e.g. network drop before /verify-payment)
+    const key_id = process.env.RAZORPAY_KEY_ID;
+    const key_secret = process.env.RAZORPAY_KEY_SECRET;
+    if (key_id && key_secret && orders.length > 0 && typeof this.prisma.$transaction === 'function') {
+      const cutoffMs = Date.now() - 7 * 24 * 60 * 60 * 1000;
+      const candidateOrders = orders
+        .filter((o: any) => {
+          const st = String(o?.status || '').toUpperCase();
+          const createdTs = o?.createdAt ? new Date(o.createdAt).getTime() : Date.now();
+          const meta = (o?.metadata as Record<string, any>) || {};
+          return (
+            ['CREATED', 'ATTEMPTED', 'FAILED'].includes(st) &&
+            createdTs >= cutoffMs &&
+            o?.razorpayOrderId &&
+            !this.isSimulatedTestOrder(o.razorpayOrderId, key_id, false, meta)
+          );
+        })
+        .slice(0, 2);
+
+      if (candidateOrders.length > 0) {
+        try {
+          const Razorpay = require('razorpay');
+          const instance = new Razorpay({ key_id, key_secret });
+          const gatewayChecks = await Promise.all(
+            candidateOrders.map(async (ord: any) => {
+              try {
+                const rzpPayments = await Promise.race([
+                  instance.orders.fetchPayments(ord.razorpayOrderId),
+                  new Promise((_, reject) => setTimeout(() => reject(new Error('RZP_TIMEOUT')), 2500)),
+                ]);
+                const items = Array.isArray((rzpPayments as any)?.items) ? (rzpPayments as any).items : [];
+                const paidPayment = items.find((p: any) =>
+                  ['captured', 'authorized'].includes(String(p.status || '').toLowerCase()),
+                );
+                return paidPayment ? { ord, paidPayment } : null;
+              } catch {
+                return null;
+              }
+            }),
+          );
+
+          const matched = gatewayChecks.find(Boolean);
+          if (matched) {
+            const { ord, paidPayment } = matched;
+            const orderMeta = (ord.metadata as Record<string, any>) || {};
+            const verifiedAmount = Number(paidPayment.amount) / 100;
+            const settled = await this.prisma.$transaction((tx: any) =>
+              this.settleRazorpayPayment(tx, {
+                razorpayOrderId: ord.razorpayOrderId,
+                razorpayPaymentId: paidPayment.id,
+                verifiedAmount: Number.isFinite(verifiedAmount) && verifiedAmount > 0 ? verifiedAmount : Number(ord.amount),
+                currency: String(paidPayment.currency || ord.currency || 'INR').toUpperCase(),
+                paymentMethod: String(paidPayment.method || 'RAZORPAY_GATEWAY').toUpperCase(),
+                fee: paidPayment.fee ? Number(paidPayment.fee) / 100 : 0,
+                tax: paidPayment.tax ? Number(paidPayment.tax) / 100 : 0,
+                studentId: params.userId,
+                studentFeeLedgerId: orderMeta.studentFeeLedgerId || undefined,
+                tenantId: params.tenantId || ord.tenantId || null,
+                paymentFor: orderMeta.paymentFor || undefined,
+                keyId: key_id,
+                ipAddress: params.ipAddress,
+                source: 'auto-reconcile',
+              }),
+            );
+
+            if (!settled.alreadySettled) {
+              PortalsDataController.broadcastEvent('STUDENT_FEE_PAYMENT_SUCCESS', {
+                studentId: params.userId,
+                paymentId: paidPayment.id,
+                receiptNo: settled.receipt?.receiptNumber,
+                amount: Number(settled.transaction?.amount || verifiedAmount),
+                retailFeePaid: true,
+                timestamp: new Date().toISOString(),
+              });
+            }
+
+            const updatedLedgers = settled.ledger
+              ? [settled.ledger, ...existingLedgers.filter((l: any) => l.id !== settled.ledger.id)]
+              : existingLedgers;
+            return { feePaid: true, autoReconciled: true, ledgers: updatedLedgers };
+          }
+        } catch {
+          // Gateway unreachable: fall back gracefully
+        }
+      }
+    }
+
+    return { feePaid: false, autoReconciled: false, ledgers: existingLedgers };
+  }
+
   @UseGuards(JwtAuthGuard)
   @Get('retail-status')
   async getRetailStatus(@Req() req: any) {
@@ -8377,62 +8943,113 @@ export class PortalsDataController {
       throw new ForbiddenException('Authentication required.');
     }
 
-    const [user, profile, emergencyContact, feeLedger, retailApproval, retailEnrollment] = await Promise.all([
+    const clientIp = this.extractClientIp(req);
+
+    const [
+      user,
+      profile,
+      emergencyContact,
+      feeLedgers,
+      retailApproval,
+      retailEnrollment,
+      paidFeeTxn,
+      studentOrders,
+    ] = await Promise.all([
       this.prisma.users
         .findUnique({
           where: { id: userId },
-          select: { firstName: true, lastName: true, phone: true, email: true },
+          select: { firstName: true, lastName: true, phone: true, email: true, tenantId: true },
         })
         .catch(() => null),
       this.prisma.studentProfiles.findUnique({ where: { userId } }).catch(() => null),
       this.prisma.emergencyContacts.findFirst({ where: { userId } }).catch(() => null),
-      this.prisma.studentFeeLedgers
-        .findFirst({ where: { studentUserId: userId, status: 'PAID' as any } })
-        .catch(() => null),
+      typeof this.prisma.studentFeeLedgers?.findMany === 'function'
+        ? this.prisma.studentFeeLedgers
+            .findMany({ where: { studentUserId: userId }, orderBy: { updatedAt: 'desc' }, take: 5 })
+            .catch(() => [])
+        : typeof this.prisma.studentFeeLedgers?.findFirst === 'function'
+          ? this.prisma.studentFeeLedgers
+              .findFirst({ where: { studentUserId: userId, status: 'PAID' as any } })
+              .then((r: any) => (r ? [r] : []))
+              .catch(() => [])
+          : Promise.resolve([]),
       this.prisma.approvalRequests
         .findFirst({ where: { entityId: userId, entityType: 'RETAIL_STUDENT' } })
         .catch(() => null),
       this.prisma.studentBatchEnrollments
         .findFirst({
           where: { studentUserId: userId, enrollmentNumber: { startsWith: 'RET-' } },
-          include: { batch: { select: { id: true, name: true, code: true } } },
+          include: { batch: { select: { id: true, name: true, code: true, courseId: true } } },
         })
         .catch(() => null),
+      typeof this.prisma.feePaymentTransactions?.findFirst === 'function'
+        ? this.prisma.feePaymentTransactions
+            .findFirst({ where: { studentUserId: userId, paymentStatus: 'SUCCESS' }, orderBy: { paidAt: 'desc' } })
+            .catch(() => null)
+        : Promise.resolve(null),
+      typeof this.prisma.paymentOrders?.findMany === 'function'
+        ? this.prisma.paymentOrders
+            .findMany({
+              where: { metadata: { path: ['studentId'], equals: userId } },
+              orderBy: { createdAt: 'desc' },
+              take: 5,
+              include: {
+                transactions: { orderBy: { paidAt: 'desc' }, take: 3, include: { receipt: true } },
+              },
+            })
+            .catch(() => [])
+        : Promise.resolve([]),
     ]);
 
     const isRetail = Boolean(retailApproval || retailEnrollment);
+    const approvalPayload: any = retailApproval?.submittedPayload || {};
+    let targetCourseId = approvalPayload.courseId || (retailEnrollment as any)?.batch?.courseId || null;
+
+    if (isRetail && !targetCourseId && retailEnrollment?.batchId && typeof this.prisma.batches?.findUnique === 'function') {
+      const batch = await this.prisma.batches
+        .findUnique({ where: { id: retailEnrollment.batchId }, select: { courseId: true } })
+        .catch(() => null);
+      targetCourseId = batch?.courseId || null;
+    }
+
+    const [courseMeta, reconResult] = await Promise.all([
+      isRetail && targetCourseId
+        ? Promise.all([
+            this.prisma.courses
+              .findUnique({ where: { id: targetCourseId }, select: { id: true, name: true } })
+              .catch(() => null),
+            this.prisma
+              .$queryRawUnsafe<any[]>('SELECT "courseFee" FROM "Courses" WHERE id = $1 LIMIT 1', targetCourseId)
+              .catch(() => [] as any[]),
+          ])
+        : Promise.resolve([null, [] as any[]] as const),
+      this.autoReconcileStudentPayments({
+        userId,
+        tenantId: user?.tenantId || req.user?.tenantId || req.user?.campusId || null,
+        feeLedgers,
+        paidFeeTxn,
+        studentOrders,
+        ipAddress: clientIp,
+      }),
+    ]);
+
     let enrolledCourse: { id: string; name: string; courseFee: number } | null = null;
     if (isRetail) {
-      const approvalPayload: any = retailApproval?.submittedPayload || {};
-      let targetCourseId = approvalPayload.courseId || null;
-      if (!targetCourseId && retailEnrollment?.batchId) {
-        const batch = await this.prisma.batches
-          .findUnique({ where: { id: retailEnrollment.batchId }, select: { courseId: true } })
-          .catch(() => null);
-        targetCourseId = batch?.courseId || null;
-      }
-      if (targetCourseId) {
-        const course = await this.prisma.courses
-          .findUnique({ where: { id: targetCourseId }, select: { id: true, name: true } })
-          .catch(() => null);
-        if (course) {
-          const feeRows = await this.prisma
-            .$queryRawUnsafe<any[]>('SELECT "courseFee" FROM "Courses" WHERE id = $1 LIMIT 1', course.id)
-            .catch(() => [] as any[]);
-          const dbFee = Number(feeRows?.[0]?.courseFee || 0);
-          const fee = dbFee || Number(approvalPayload.courseFee || 0);
-          enrolledCourse = {
-            id: course.id,
-            name: course.name,
-            courseFee: fee,
-          };
-        } else if (approvalPayload.courseName || approvalPayload.courseFee) {
-          enrolledCourse = {
-            id: targetCourseId,
-            name: approvalPayload.courseName || 'Enrolled Course',
-            courseFee: Number(approvalPayload.courseFee || 0),
-          };
-        }
+      const [course, feeRows] = courseMeta;
+      if (course) {
+        const dbFee = Number(feeRows?.[0]?.courseFee || 0);
+        const fee = dbFee || Number(approvalPayload.courseFee || 0);
+        enrolledCourse = {
+          id: course.id,
+          name: course.name,
+          courseFee: fee,
+        };
+      } else if (targetCourseId && (approvalPayload.courseName || approvalPayload.courseFee)) {
+        enrolledCourse = {
+          id: targetCourseId,
+          name: approvalPayload.courseName || 'Enrolled Course',
+          courseFee: Number(approvalPayload.courseFee || 0),
+        };
       } else if (approvalPayload.courseName || approvalPayload.courseFee) {
         enrolledCourse = {
           id: 'retail-course',
@@ -8444,7 +9061,7 @@ export class PortalsDataController {
 
     const profileCompletionPct = profile ? Number(profile.profileCompletionPct || 0) : 0;
     const completedFreeClass = Boolean((profile as any)?.academicStatus === 'ACTIVE' && profileCompletionPct >= 50);
-    const feePaid = Boolean(feeLedger);
+    const feePaid = reconResult.feePaid;
 
     return {
       status: 'success',
@@ -8455,6 +9072,9 @@ export class PortalsDataController {
         profileCompletionPct,
         completedFreeClass,
         feePaid,
+        retailFeePaid: feePaid,
+        paymentStatus: feePaid ? 'PAID' : 'UNPAID',
+        autoReconciled: reconResult.autoReconciled,
         profile: profile
           ? {
               ...profile,
@@ -8509,9 +9129,6 @@ export class PortalsDataController {
         .findUnique({ where: { id: userId }, select: { tenantId: true } })
         .catch(() => null);
       tenantId = dbUser?.tenantId;
-    }
-    if (!tenantId) {
-      throw new ForbiddenException('Authentication required.');
     }
 
     const userUpdateData: { phone?: string; firstName?: string; lastName?: string } = {};
@@ -8626,6 +9243,501 @@ export class PortalsDataController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @Get('student-fees')
+  async getStudentFees(
+    @Req() req: any,
+    @Query('collegeId') collegeId?: string,
+    @Query('studentId') queryStudentId?: string,
+  ) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = [
+      'STUDENT',
+      'PARENT',
+      'SUPER_ADMIN',
+      'ADMIN_HEAD',
+      'ACADEMIC_MANAGER',
+      'FINANCE',
+      'COLLEGE_ADMIN',
+      'SCHOOL_ADMIN',
+      'SALES',
+    ];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to access student fees.');
+    }
+
+    const clientIp = this.extractClientIp(req);
+    const jwtTenantId = req.user?.campusId || req.user?.tenantId || null;
+
+    if (userRole === 'STUDENT') {
+      const studentId = req.user?.userId || req.user?.id || req.user?.sub;
+      if (!studentId) {
+        throw new ForbiddenException('Missing student identity.');
+      }
+
+      const [user, feeLedgers, enrollments, retailApproval, paidFeeTxn, studentOrders] = await Promise.all([
+        this.prisma.users
+          .findUnique({
+            where: { id: studentId },
+            select: {
+              id: true,
+              firstName: true,
+              lastName: true,
+              email: true,
+              tenantId: true,
+              tenant: { select: { id: true, name: true, code: true } },
+              studentProfile: { select: { studentCode: true } },
+            },
+          })
+          .catch(() => null),
+        this.prisma.studentFeeLedgers
+          .findMany({
+            where: { studentUserId: studentId },
+            include: {
+              feeStructure: { select: { id: true, name: true, courseId: true } },
+              ...(typeof this.prisma.feePaymentTransactions?.findMany === 'function'
+                ? { payments: { orderBy: { paidAt: 'desc' }, take: 5 } }
+                : {}),
+            },
+            orderBy: { updatedAt: 'desc' },
+          })
+          .catch(() => []),
+        typeof this.prisma.studentBatchEnrollments?.findMany === 'function'
+          ? this.prisma.studentBatchEnrollments
+              .findMany({
+                where: { studentUserId: studentId, status: 'ACTIVE' },
+                include: { batch: { select: { id: true, name: true, courseId: true } } },
+                take: 10,
+              })
+              .catch(() => [])
+          : Promise.resolve([]),
+        typeof this.prisma.approvalRequests?.findFirst === 'function'
+          ? this.prisma.approvalRequests
+              .findFirst({ where: { entityId: studentId, entityType: 'RETAIL_STUDENT' } })
+              .catch(() => null)
+          : Promise.resolve(null),
+        typeof this.prisma.feePaymentTransactions?.findFirst === 'function'
+          ? this.prisma.feePaymentTransactions
+              .findFirst({ where: { studentUserId: studentId, paymentStatus: 'SUCCESS' }, orderBy: { paidAt: 'desc' } })
+              .catch(() => null)
+          : Promise.resolve(null),
+        typeof this.prisma.paymentOrders?.findMany === 'function'
+          ? this.prisma.paymentOrders
+              .findMany({
+                where: { metadata: { path: ['studentId'], equals: studentId } },
+                orderBy: { createdAt: 'desc' },
+                take: 5,
+                include: { transactions: { orderBy: { paidAt: 'desc' }, take: 3, include: { receipt: true } } },
+              })
+              .catch(() => [])
+          : Promise.resolve([]),
+      ]);
+
+      const approvalPayload: any = retailApproval?.submittedPayload || {};
+      const courseIds = Array.from(
+        new Set(
+          [
+            approvalPayload?.courseId,
+            ...(enrollments || []).map((e: any) => e?.batch?.courseId),
+            ...(feeLedgers || []).map((l: any) => l?.feeStructure?.courseId),
+          ].filter(Boolean),
+        ),
+      ) as string[];
+
+      const [reconResult, coursesMeta] = await Promise.all([
+        this.autoReconcileStudentPayments({
+          userId: studentId,
+          tenantId: user?.tenantId || jwtTenantId,
+          feeLedgers,
+          paidFeeTxn,
+          studentOrders,
+          ipAddress: clientIp,
+        }),
+        courseIds.length > 0
+          ? Promise.all([
+              typeof this.prisma.courses?.findMany === 'function'
+                ? this.prisma.courses
+                    .findMany({ where: { id: { in: courseIds } }, select: { id: true, name: true } })
+                    .catch(() => [])
+                : Promise.resolve([]),
+              typeof this.prisma.$queryRawUnsafe === 'function'
+                ? this.prisma
+                    .$queryRawUnsafe<any[]>('SELECT id, "courseFee" FROM "Courses" WHERE id = ANY($1)', courseIds)
+                    .catch(() => [])
+                : Promise.resolve([]),
+            ])
+          : Promise.resolve([[], []] as const),
+      ]);
+
+      const [coursesList, feeRows] = coursesMeta;
+      const courseMap = new Map<string, { name: string; courseFee: number }>();
+      for (const c of coursesList || []) {
+        courseMap.set(String(c.id), { name: c.name, courseFee: 0 });
+      }
+      for (const r of feeRows || []) {
+        const prev = courseMap.get(String(r.id)) || { name: 'Enrolled Course', courseFee: 0 };
+        courseMap.set(String(r.id), { ...prev, courseFee: Number(r.courseFee || 0) });
+      }
+
+      const studentName = `${user?.firstName || ''} ${user?.lastName || ''}`.trim() || user?.email || 'Student';
+      const rollNo = user?.studentProfile?.studentCode || '';
+      const primaryEnrollment: any = (enrollments || [])[0] || null;
+      const primaryCourseId =
+        primaryEnrollment?.batch?.courseId || approvalPayload?.courseId || courseIds[0] || null;
+      const primaryCourse = primaryCourseId ? courseMap.get(String(primaryCourseId)) : null;
+
+      const records = (reconResult.ledgers || []).map((l: any) => {
+        const cId = l?.feeStructure?.courseId || primaryCourseId;
+        const cInfo = cId ? courseMap.get(String(cId)) : null;
+        const totalFees = Number(l.netPayable || l.totalFeeDue || cInfo?.courseFee || approvalPayload?.courseFee || 0);
+        const paidAmount = Number(l.totalPaid || 0);
+        const outstandingBalance = Math.max(0, Number(l.balanceDue ?? totalFees - paidAmount));
+        const isPaid = String(l.status || '').toUpperCase() === 'PAID' || (totalFees > 0 && outstandingBalance === 0);
+        return {
+          id: l.id,
+          studentId,
+          rollNo,
+          name: studentName,
+          email: user?.email || '',
+          collegeId: l.tenantId || l.institutionId || user?.tenantId || null,
+          institutionId: l.institutionId || l.tenantId || user?.tenantId || null,
+          collegeName: user?.tenant?.name || (retailApproval ? 'AiYpan Retail' : ''),
+          program: l?.feeStructure?.name || cInfo?.name || approvalPayload?.courseName || 'Enrolled Course',
+          courseId: cId,
+          batch: primaryEnrollment?.batch?.name || '',
+          totalFees,
+          netPayable: totalFees,
+          paidAmount,
+          outstandingBalance,
+          paymentStatus: isPaid || paidAmount > 0 ? 'PAID' : 'PENDING',
+          retailFeePaid: reconResult.feePaid || isPaid,
+          feePaid: reconResult.feePaid || isPaid,
+          payments: l.payments || [],
+        };
+      });
+
+      if (records.length === 0 && (primaryCourse || approvalPayload?.courseName || approvalPayload?.courseFee)) {
+        const fee = Number(primaryCourse?.courseFee || approvalPayload?.courseFee || 0);
+        records.push({
+          id: `virtual-${studentId}`,
+          studentId,
+          rollNo,
+          name: studentName,
+          email: user?.email || '',
+          collegeId: user?.tenantId || null,
+          institutionId: user?.tenantId || null,
+          collegeName: user?.tenant?.name || (retailApproval ? 'AiYpan Retail' : ''),
+          program: primaryCourse?.name || approvalPayload?.courseName || 'Enrolled Course',
+          courseId: primaryCourseId,
+          batch: primaryEnrollment?.batch?.name || '',
+          totalFees: fee,
+          netPayable: fee,
+          paidAmount: reconResult.feePaid ? fee : 0,
+          outstandingBalance: reconResult.feePaid ? 0 : fee,
+          paymentStatus: reconResult.feePaid ? 'PAID' : 'PENDING',
+          retailFeePaid: reconResult.feePaid,
+          feePaid: reconResult.feePaid,
+          payments: [],
+        });
+      }
+
+      return {
+        status: 'success',
+        autoReconciled: reconResult.autoReconciled,
+        feePaid: reconResult.feePaid,
+        retailFeePaid: reconResult.feePaid,
+        data: records,
+      };
+    }
+
+    // Parent, Campus Admin, Global Admin, Finance, Sales
+    const isCampusRole = ['COLLEGE_ADMIN', 'SCHOOL_ADMIN'].includes(userRole);
+    if (isCampusRole && !jwtTenantId) {
+      throw new ForbiddenException('Missing tenant context.');
+    }
+
+    let filterStudentIds: string[] | undefined;
+    if (userRole === 'PARENT') {
+      const links = await this.prisma.parentStudentLinks
+        .findMany({
+          where: { parentUserId: req.user?.sub },
+          select: { studentUserId: true },
+        })
+        .catch(() => []);
+      filterStudentIds = links.map((l: any) => l.studentUserId).filter(Boolean);
+      if (queryStudentId) {
+        if (!filterStudentIds.includes(queryStudentId)) {
+          throw new ForbiddenException('Parent is not linked to this student.');
+        }
+        filterStudentIds = [queryStudentId];
+      }
+      if (filterStudentIds.length === 0) {
+        return { status: 'success', data: [] };
+      }
+    } else if (queryStudentId) {
+      filterStudentIds = [queryStudentId];
+    }
+
+    const institutions = typeof this.prisma.institutions?.findMany === 'function'
+      ? await this.prisma.institutions.findMany({ select: { id: true, name: true, code: true } }).catch(() => [])
+      : [];
+
+    let resolvedTenantFilter: string | undefined = isCampusRole ? jwtTenantId : undefined;
+    if (!isCampusRole && collegeId) {
+      const matchedInst = institutions.find(
+        (i: any) => i.id === collegeId || i.code === collegeId || i.name?.toLowerCase() === collegeId.toLowerCase(),
+      );
+      resolvedTenantFilter = matchedInst ? matchedInst.id : collegeId;
+    }
+
+    const ledgerWhere: any = {
+      ...(resolvedTenantFilter ? { OR: [{ tenantId: resolvedTenantFilter }, { institutionId: resolvedTenantFilter }] } : {}),
+      ...(filterStudentIds ? { studentUserId: { in: filterStudentIds } } : {}),
+    };
+
+    const ledgers = await this.prisma.studentFeeLedgers
+      .findMany({
+        where: ledgerWhere,
+        include: {
+          feeStructure: { select: { id: true, name: true, courseId: true } },
+        },
+        orderBy: { updatedAt: 'desc' },
+        take: 500,
+      })
+      .catch(() => []);
+
+    const studentIds = Array.from(new Set(ledgers.map((l: any) => l.studentUserId).filter(Boolean)));
+    const [usersList, enrollmentsList] = await Promise.all([
+      studentIds.length > 0 && typeof this.prisma.users?.findMany === 'function'
+        ? this.prisma.users
+            .findMany({
+              where: { id: { in: studentIds } },
+              select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+                email: true,
+                tenantId: true,
+                studentProfile: { select: { studentCode: true } },
+              },
+            })
+            .catch(() => [])
+        : Promise.resolve([]),
+      studentIds.length > 0 && typeof this.prisma.studentBatchEnrollments?.findMany === 'function'
+        ? this.prisma.studentBatchEnrollments
+            .findMany({
+              where: { studentUserId: { in: studentIds }, status: 'ACTIVE' },
+              include: { batch: { select: { id: true, name: true, courseId: true } } },
+            })
+            .catch(() => [])
+        : Promise.resolve([]),
+    ]);
+
+    const userMap = new Map<string, any>(usersList.map((u: any) => [u.id, u]));
+    const instMap = new Map<string, any>(institutions.map((i: any) => [i.id, i]));
+    const enrollMap = new Map<string, any>();
+    for (const e of enrollmentsList) {
+      if (!enrollMap.has(e.studentUserId)) enrollMap.set(e.studentUserId, e);
+    }
+
+    const data = ledgers.map((l: any) => {
+      const stu = userMap.get(l.studentUserId);
+      const inst = instMap.get(l.tenantId || l.institutionId || stu?.tenantId);
+      const enroll = enrollMap.get(l.studentUserId);
+      const totalFees = Number(l.netPayable || l.totalFeeDue || 0);
+      const paidAmount = Number(l.totalPaid || 0);
+      const outstandingBalance = Math.max(0, Number(l.balanceDue ?? totalFees - paidAmount));
+      const isPaid = String(l.status || '').toUpperCase() === 'PAID' || (totalFees > 0 && outstandingBalance === 0);
+      return {
+        id: l.id,
+        studentId: l.studentUserId,
+        rollNo: stu?.studentProfile?.studentCode || '',
+        name: stu ? `${stu.firstName || ''} ${stu.lastName || ''}`.trim() || stu.email : 'Student',
+        email: stu?.email || '',
+        collegeId: l.tenantId || l.institutionId || stu?.tenantId || null,
+        institutionId: l.institutionId || l.tenantId || stu?.tenantId || null,
+        collegeName: inst?.name || '',
+        program: l?.feeStructure?.name || 'Course Tuition',
+        courseId: l?.feeStructure?.courseId || enroll?.batch?.courseId || null,
+        batch: enroll?.batch?.name || '',
+        totalFees,
+        netPayable: totalFees,
+        paidAmount,
+        outstandingBalance,
+        paymentStatus: isPaid || paidAmount > 0 ? 'PAID' : 'PENDING',
+        retailFeePaid: isPaid,
+        feePaid: isPaid,
+      };
+    });
+
+    return { status: 'success', total: data.length, data };
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('student-fees')
+  async upsertStudentFee(@Req() req: any, @Body() body: any) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = [
+      'STUDENT',
+      'PARENT',
+      'SUPER_ADMIN',
+      'ADMIN_HEAD',
+      'FINANCE',
+      'COLLEGE_ADMIN',
+      'SCHOOL_ADMIN',
+      'SALES',
+    ];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to update student fees.');
+    }
+
+    const clientIp = this.extractClientIp(req);
+    const jwtTenantId = req.user?.campusId || req.user?.tenantId || null;
+    const isCampusRole = ['COLLEGE_ADMIN', 'SCHOOL_ADMIN'].includes(userRole);
+    if (isCampusRole && !jwtTenantId) {
+      throw new ForbiddenException('Missing tenant context.');
+    }
+
+    const action = String(body?.action || '').toUpperCase();
+    if (action === 'PAY_FEE') {
+      const targetStudentId =
+        userRole === 'STUDENT'
+          ? req.user?.userId || req.user?.id || req.user?.sub
+          : body?.studentId || req.user?.sub;
+      if (!targetStudentId) {
+        throw new BadRequestException('Student identifier is required.');
+      }
+      if (userRole === 'PARENT') {
+        const link = await this.prisma.parentStudentLinks
+          .findFirst({ where: { parentUserId: req.user?.sub, studentUserId: targetStudentId } })
+          .catch(() => null);
+        if (!link) {
+          throw new ForbiddenException('Parent is not linked to this student.');
+        }
+      }
+
+      const amountPaid = Number(body?.amountPaid ?? body?.amount ?? 0);
+      const paymentRefId = String(body?.razorpayPaymentId || body?.paymentRefId || '').trim() || null;
+
+      const settled = await this.prisma.$transaction(async (tx: any) => {
+        const ledger = await this.ensureStudentLedgerUnlocked(tx, {
+          studentId: targetStudentId,
+          studentFeeLedgerId: body?.studentFeeLedgerId || undefined,
+          tenantId: jwtTenantId,
+          verifiedAmount: Number.isFinite(amountPaid) && amountPaid > 0 ? amountPaid : 0,
+          currency: 'INR',
+          razorpayPaymentId: paymentRefId,
+          transactionNumber: paymentRefId ? `TXN-${paymentRefId.slice(-8)}` : undefined,
+          receiptNumber: body?.receiptNo || null,
+          paymentFor: body?.program || 'Student Fee Payment',
+        });
+
+        await this.recordPaymentAuditLog(tx, {
+          tenantId: ledger?.tenantId || jwtTenantId,
+          userId: targetStudentId,
+          action: 'STUDENT_FEE_PAID_UNLOCKED',
+          entityName: 'StudentFeeLedgers',
+          entityId: ledger?.id || targetStudentId,
+          newData: {
+            amountPaid,
+            paymentRefId,
+            receiptNo: body?.receiptNo || null,
+            status: ledger?.status || 'PAID',
+          },
+          ipAddress: clientIp,
+        });
+
+        return ledger;
+      });
+
+      const isPaid = String(settled?.status || '').toUpperCase() === 'PAID';
+      return {
+        status: 'success',
+        data: {
+          feePaid: isPaid,
+          retailFeePaid: isPaid,
+          ledgerId: settled?.id || null,
+          ledger: settled,
+        },
+      };
+    }
+
+    // Create/register unpaid/initial student fee ledger (Admin / Finance / Sales only)
+    if (['STUDENT', 'PARENT'].includes(userRole)) {
+      throw new ForbiddenException('Students and parents cannot create custom fee ledgers.');
+    }
+
+    let resolvedStudentId = body?.studentId || body?.studentUserId || null;
+    if (!resolvedStudentId && body?.email && typeof this.prisma.users?.findFirst === 'function') {
+      const u = await this.prisma.users
+        .findFirst({ where: { email: String(body.email).toLowerCase().trim() }, select: { id: true, tenantId: true } })
+        .catch(() => null);
+      resolvedStudentId = u?.id || null;
+    }
+    if (!resolvedStudentId) {
+      throw new BadRequestException('Target studentId or valid email is required.');
+    }
+
+    const totalDue = Number(body?.courseFee ?? body?.totalFeeDue ?? body?.netPayable ?? 0);
+    const amountPaid = Number(body?.amountPaid ?? 0);
+    const balanceDue = amountPaid > 0 ? 0 : Math.max(0, totalDue);
+    const status = amountPaid > 0 ? 'PAID' : 'PENDING';
+    const tenantId = isCampusRole ? jwtTenantId : body?.collegeId || jwtTenantId || null;
+
+    const ledger = await this.prisma.$transaction(async (tx: any) => {
+      const existing = await tx.studentFeeLedgers.findFirst({
+        where: { studentUserId: resolvedStudentId },
+        orderBy: { createdAt: 'desc' },
+      });
+      const rec = existing
+        ? await tx.studentFeeLedgers.update({
+            where: { id: existing.id },
+            data: {
+              totalFeeDue: totalDue > 0 ? totalDue : existing.totalFeeDue,
+              netPayable: totalDue > 0 ? totalDue : existing.netPayable,
+              totalPaid: amountPaid > 0 ? amountPaid : existing.totalPaid,
+              balanceDue: totalDue > 0 ? balanceDue : existing.balanceDue,
+              status: existing.status === 'PAID' ? 'PAID' : status,
+            },
+          })
+        : await tx.studentFeeLedgers.create({
+            data: {
+              tenantId,
+              institutionId: tenantId,
+              studentUserId: resolvedStudentId,
+              totalFeeDue: totalDue,
+              scholarshipAmount: 0,
+              netPayable: totalDue,
+              totalPaid: amountPaid,
+              balanceDue,
+              status,
+            },
+          });
+
+      await this.recordPaymentAuditLog(tx, {
+        tenantId,
+        userId: req.user?.sub || resolvedStudentId,
+        action: 'STUDENT_FEE_LEDGER_UPSERT',
+        entityName: 'StudentFeeLedgers',
+        entityId: rec.id,
+        newData: { studentUserId: resolvedStudentId, totalDue, amountPaid, status: rec.status },
+        ipAddress: clientIp,
+      });
+
+      return rec;
+    });
+
+    return {
+      status: 'success',
+      data: {
+        ledgerId: ledger.id,
+        feePaid: ledger.status === 'PAID',
+        retailFeePaid: ledger.status === 'PAID',
+        ledger,
+      },
+    };
+  }
+
+  @UseGuards(JwtAuthGuard)
   @Post('retail-fee-paid')
   async markRetailFeePaid(
     @Req() req: any,
@@ -8636,41 +9748,128 @@ export class PortalsDataController {
       throw new ForbiddenException('Authentication required.');
     }
 
-    const amount = Number(body?.amountPaid ?? body?.amount ?? 0);
-    const existing = await this.prisma.studentFeeLedgers
-      .findFirst({ where: { studentUserId: userId } })
-      .catch(() => null);
+    const clientIp = this.extractClientIp(req);
+    const jwtTenantId = req.user?.campusId || req.user?.tenantId || null;
+    let amount = Number(body?.amountPaid ?? body?.amount ?? 0);
 
-    let ledger;
-    if (existing) {
-      const due = Number(existing.netPayable || existing.totalFeeDue || amount);
-      ledger = await this.prisma.studentFeeLedgers.update({
-        where: { id: existing.id },
-        data: {
-          totalPaid: due,
-          balanceDue: 0,
+    // Parallel lookup for courseFee fallback and user tenant if needed
+    const [feeRows, userRow] = await Promise.all([
+      amount <= 0 && body?.courseId && typeof this.prisma.$queryRawUnsafe === 'function'
+        ? this.prisma
+            .$queryRawUnsafe<any[]>('SELECT "courseFee" FROM "Courses" WHERE id = $1 LIMIT 1', body.courseId)
+            .catch(() => [] as any[])
+        : Promise.resolve([] as any[]),
+      !jwtTenantId && typeof this.prisma.users?.findUnique === 'function'
+        ? this.prisma.users.findUnique({ where: { id: userId }, select: { tenantId: true } }).catch(() => null)
+        : Promise.resolve(null),
+    ]);
+
+    if (amount <= 0 && feeRows?.[0]?.courseFee) {
+      amount = Number(feeRows[0].courseFee || 0);
+    }
+    const resolvedTenantId = jwtTenantId || userRow?.tenantId || null;
+    const gatewayTxnId = (body?.razorpayPaymentId || body?.paymentRefId || '').trim() || null;
+
+    const settled = await this.prisma.$transaction(async (tx: any) => {
+      const existing = await tx.studentFeeLedgers
+        .findFirst({ where: { studentUserId: userId }, orderBy: { updatedAt: 'desc' } })
+        .catch(() => null);
+
+      const wasAlreadyPaid = existing?.status === 'PAID' && Number(existing?.balanceDue ?? 0) === 0;
+      let ledger = existing;
+
+      if (existing) {
+        if (!wasAlreadyPaid) {
+          const due = Number(existing.netPayable || existing.totalFeeDue || amount);
+          const settledPaid = Math.max(due, Number(existing.totalPaid || 0), amount);
+          ledger = await tx.studentFeeLedgers.update({
+            where: { id: existing.id },
+            data: {
+              totalPaid: settledPaid,
+              balanceDue: 0,
+              status: 'PAID',
+            },
+          });
+        }
+      } else {
+        ledger = await tx.studentFeeLedgers.create({
+          data: {
+            tenantId: resolvedTenantId,
+            institutionId: resolvedTenantId,
+            studentUserId: userId,
+            totalFeeDue: amount,
+            scholarshipAmount: 0,
+            netPayable: amount,
+            totalPaid: amount,
+            balanceDue: 0,
+            status: 'PAID',
+          },
+        });
+      }
+
+      if (gatewayTxnId && typeof tx.feePaymentTransactions?.findFirst === 'function') {
+        const existingFeeTxn = await tx.feePaymentTransactions
+          .findFirst({ where: { paymentGatewayTxnId: gatewayTxnId } })
+          .catch(() => null);
+        if (!existingFeeTxn && typeof tx.feePaymentTransactions?.create === 'function') {
+          await tx.feePaymentTransactions.create({
+            data: {
+              tenantId: ledger.tenantId || resolvedTenantId,
+              studentFeeLedgerId: ledger.id,
+              studentUserId: userId,
+              institutionId: ledger.institutionId || resolvedTenantId,
+              transactionReference:
+                body?.paymentRefId ||
+                `RET-TXN-${Date.now()}-${randomBytes(2).toString('hex').toUpperCase()}`,
+              paymentGatewayTxnId: gatewayTxnId,
+              amount: Number(ledger.totalPaid || amount),
+              currency: 'INR',
+              paymentMethod: 'RAZORPAY_GATEWAY',
+              paymentStatus: 'SUCCESS',
+              receiptNumber: body?.receiptNo || null,
+              notes: 'Retail Course Fee Unlock',
+            },
+          });
+        }
+      }
+
+      await this.recordPaymentAuditLog(tx, {
+        tenantId: ledger.tenantId || resolvedTenantId,
+        userId,
+        action: wasAlreadyPaid ? 'RETAIL_FEE_PAID_IDEMPOTENT' : 'RETAIL_FEE_PAID_UNLOCK',
+        entityName: 'StudentFeeLedgers',
+        entityId: ledger.id,
+        newData: {
+          razorpayPaymentId: gatewayTxnId,
+          receiptNo: body?.receiptNo || null,
+          courseId: body?.courseId || null,
+          amount: Number(ledger.totalPaid || amount),
           status: 'PAID',
         },
+        ipAddress: clientIp,
       });
-    } else {
-      ledger = await this.prisma.studentFeeLedgers.create({
-        data: {
-          studentUserId: userId,
-          totalFeeDue: amount,
-          scholarshipAmount: 0,
-          netPayable: amount,
-          totalPaid: amount,
-          balanceDue: 0,
-          status: 'PAID',
-        },
+
+      return { ledger, wasAlreadyPaid };
+    });
+
+    if (!settled.wasAlreadyPaid) {
+      PortalsDataController.broadcastEvent('STUDENT_FEE_PAYMENT_SUCCESS', {
+        studentId: userId,
+        paymentId: gatewayTxnId,
+        receiptNo: body?.receiptNo || null,
+        amount: Number(settled.ledger.totalPaid || amount),
+        retailFeePaid: true,
+        timestamp: new Date().toISOString(),
       });
     }
 
     return {
       status: 'success',
+      ...(settled.wasAlreadyPaid ? { idempotent: true } : {}),
       data: {
         feePaid: true,
-        ledgerId: ledger.id,
+        retailFeePaid: true,
+        ledgerId: settled.ledger.id,
       },
     };
   }

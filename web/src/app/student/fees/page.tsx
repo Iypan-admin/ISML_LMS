@@ -5,29 +5,15 @@
 
 "use client";
 
-import React, { useState, useEffect, useLayoutEffect } from 'react';
-import Link from 'next/link';
+import React, { useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react';
 import {
   CreditCard,
-  Receipt,
-  Download,
   CheckCircle2,
-  AlertCircle,
-  Lock,
-  ArrowRight,
-  ShieldCheck,
-  Sparkles,
-  Clock,
-  Building2,
-  Calendar,
-  Layers,
-  HelpCircle,
   BookOpen,
-  ChevronRight,
   GraduationCap,
-  BadgeCheck,
   Wallet,
-  ArrowUpRight
+  RefreshCw,
+  ShieldAlert,
 } from 'lucide-react';
 import Breadcrumbs from '@/components/common/Breadcrumbs';
 import { useToast } from '@/context/ToastContext';
@@ -35,121 +21,315 @@ import {
   initiateRazorpayPayment,
   reconcilePendingPayments,
   getPendingPaymentCount,
+  preloadRazorpayScript,
+  loadRazorpayScript,
+  syncPaymentUnlockCaches,
   type RazorpayReceipt,
 } from '@/lib/razorpayClient';
 import { getTabToken } from '@/lib/tabSession';
+import { fastCache } from '@/lib/fastCache';
 import StatusBadge from '@/components/common/StatusBadge';
 import PaymentShieldModal, { type PaymentShieldStatus } from '@/components/payments/PaymentShieldModal';
 
-function readInitialFeesState() {
-  const defaultStudent = {
-    id: '',
-    rollNo: '',
-    name: 'Student',
-    email: '',
-    collegeName: '',
-    courseName: '',
-    batchName: '',
-  };
+interface StudentInfoState {
+  id: string;
+  rollNo: string;
+  name: string;
+  email: string;
+  collegeName: string;
+  courseName: string;
+  courseId?: string;
+  batchName: string;
+}
 
-  if (typeof window === 'undefined') {
+interface InitialFeesState {
+  student: StudentInfoState;
+  isRetail: boolean;
+  retailFeePaid: boolean;
+  allCourses: any[];
+  feeRecords: any[];
+  selectedCourseId: string;
+  activeLedger: any;
+  receiptOverride: string | null;
+  hasCache: boolean;
+}
+
+const DEFAULT_STUDENT: StudentInfoState = {
+  id: '',
+  rollNo: '',
+  name: 'Student',
+  email: '',
+  collegeName: '',
+  courseName: '',
+  courseId: '',
+  batchName: '',
+};
+
+function getEmptyInitialState(): InitialFeesState {
+  return {
+    student: { ...DEFAULT_STUDENT },
+    isRetail: false,
+    retailFeePaid: false,
+    allCourses: [],
+    feeRecords: [],
+    selectedCourseId: '',
+    activeLedger: null,
+    receiptOverride: null,
+    hasCache: false,
+  };
+}
+
+function readJsonFromStorages(key: string): any {
+  if (typeof window === 'undefined') return null;
+  for (const store of [sessionStorage, localStorage]) {
+    try {
+      const raw = store.getItem(key);
+      if (!raw) continue;
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') return parsed;
+    } catch {}
+  }
+  return null;
+}
+
+function writeJsonToBothStorages(key: string, payload: unknown): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const serialized = JSON.stringify(payload);
+    try {
+      sessionStorage.setItem(key, serialized);
+    } catch {}
+    try {
+      localStorage.setItem(key, serialized);
+    } catch {}
+  } catch {}
+}
+
+function resolveClientAuthToken(): string {
+  const tabTok = getTabToken();
+  if (tabTok) return tabTok;
+  if (typeof window === 'undefined') return '';
+  try {
+    return (
+      sessionStorage.getItem('isml_token') ||
+      localStorage.getItem('isml_token') ||
+      sessionStorage.getItem('token') ||
+      localStorage.getItem('token') ||
+      ''
+    );
+  } catch {
+    return '';
+  }
+}
+
+function matchStudentFeeRecord(feesList: any[], student: StudentInfoState): any | null {
+  if (!Array.isArray(feesList) || feesList.length === 0) return null;
+  const roll = student.rollNo?.toLowerCase().trim();
+  const sId = student.id?.toLowerCase().trim();
+  const sName = student.name?.toLowerCase().trim();
+
+  return (
+    feesList.find((f: any) => {
+      if (roll && f.rollNo?.toLowerCase().trim() === roll) return true;
+      if (sId && (f.studentId?.toLowerCase().trim() === sId || f.studentUserId?.toLowerCase().trim() === sId)) {
+        return true;
+      }
+      if (sName && sName !== 'student' && f.name?.toLowerCase().trim() === sName) return true;
+      return false;
+    }) || null
+  );
+}
+
+function buildLedgerFromCourse(
+  course: any,
+  student: StudentInfoState,
+  isRetail: boolean,
+  isPaid: boolean,
+  matchedFeeRecord?: any,
+) {
+  if (matchedFeeRecord && (Number(matchedFeeRecord.totalFees) > 0 || matchedFeeRecord.paymentStatus === 'PAID')) {
+    const total = Number(matchedFeeRecord.totalFees || course?.courseFee || 0);
+    const paid = isPaid
+      ? total || Number(matchedFeeRecord.paidAmount || 0)
+      : Number(matchedFeeRecord.paidAmount || 0);
+    const outstanding = isPaid ? 0 : Math.max(0, total - paid);
     return {
-      student: defaultStudent,
-      isRetail: false,
-      retailFeePaid: false,
-      allCourses: [] as any[],
-      selectedCourseId: '',
-      activeLedger: null as any,
-      hasCache: false,
+      ...matchedFeeRecord,
+      courseId: matchedFeeRecord.courseId || course?.id,
+      rollNo: matchedFeeRecord.rollNo || student.rollNo || '',
+      name: matchedFeeRecord.name || student.name || 'Student',
+      collegeName: isRetail ? 'AiYpan Retail' : matchedFeeRecord.collegeName || student.collegeName || '',
+      program: matchedFeeRecord.program || course?.displayName || course?.name || student.courseName || 'Enrolled Course',
+      totalFees: total,
+      paidAmount: paid,
+      outstandingBalance: outstanding,
+      paymentStatus: isPaid || (total > 0 && outstanding === 0) ? 'PAID' : matchedFeeRecord.paymentStatus || 'UNPAID',
     };
   }
 
-  let student = { ...defaultStudent };
-  try {
-    const stored = localStorage.getItem('isml_user') || localStorage.getItem('isml_student_profile');
-    if (stored) {
-      const u = JSON.parse(stored);
-      student = {
-        id: u.id || u.studentId || '',
-        rollNo: u.rollNo || u.studentId || '',
-        name: u.name || 'Student',
-        email: u.email || '',
-        collegeName: u.campusName || u.tenantName || u.collegeName || '',
-        courseName: u.enrolledCourseName || u.courseName || '',
-        batchName: u.batchName || '',
-      };
-    }
-  } catch {}
-
-  try {
-    const cached =
-      sessionStorage.getItem('isml_retail_fees_cache') ||
-      localStorage.getItem('isml_retail_fees_cache');
-    if (cached) {
-      const p = JSON.parse(cached);
-      if (p && (p.activeLedger || p.allCourses?.length)) {
-        return {
-          student,
-          isRetail: typeof p.isRetail === 'boolean' ? p.isRetail : false,
-          retailFeePaid: typeof p.retailFeePaid === 'boolean' ? p.retailFeePaid : false,
-          allCourses: Array.isArray(p.allCourses) ? p.allCourses : [],
-          selectedCourseId: p.selectedCourseId || '',
-          activeLedger: p.activeLedger || null,
-          hasCache: true,
-        };
-      }
-    }
-  } catch {}
-
+  const fee = Number(course?.courseFee || 0);
   return {
-    student,
-    isRetail: false,
-    retailFeePaid: false,
-    allCourses: [] as any[],
-    selectedCourseId: '',
-    activeLedger: student.courseName
+    rollNo: student.rollNo || '',
+    name: student.name || 'Student',
+    collegeName: isRetail ? 'AiYpan Retail' : student.collegeName || '',
+    courseId: course?.id,
+    program: course?.displayName || course?.name || student.courseName || 'Enrolled Course',
+    totalFees: fee,
+    paidAmount: isPaid ? fee : 0,
+    outstandingBalance: isPaid ? 0 : fee,
+    paymentStatus: isPaid ? 'PAID' : 'UNPAID',
+    installments: [
+      {
+        number: 1,
+        title: 'Full Program Tuition & Lifetime Lab Access Fee',
+        amount: fee,
+        dueDate: new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0],
+        status: isPaid ? 'PAID' : 'UNPAID',
+      },
+    ],
+  };
+}
+
+function readInitialFeesState(): InitialFeesState {
+  if (typeof window === 'undefined') {
+    return getEmptyInitialState();
+  }
+
+  let student: StudentInfoState = { ...DEFAULT_STUDENT };
+  let userMarkedPaid = false;
+
+  const u = readJsonFromStorages('isml_user') || readJsonFromStorages('isml_student_profile');
+  if (u) {
+    student = {
+      id: u.id || u.studentId || '',
+      rollNo: u.rollNo || u.studentId || '',
+      name: u.name || 'Student',
+      email: u.email || '',
+      collegeName: u.campusName || u.tenantName || u.collegeName || '',
+      courseName: u.enrolledCourseName || u.courseName || '',
+      courseId: u.courseId || '',
+      batchName: u.batchName || '',
+    };
+    userMarkedPaid = Boolean(
+      u.retailFeePaid === true ||
+        u.feePaid === true ||
+        String(u.paymentStatus || '').toUpperCase() === 'PAID',
+    );
+  }
+
+  const feesCache =
+    readJsonFromStorages('isml_student_fees_cache') ||
+    readJsonFromStorages('isml_retail_fees_cache');
+  const retailProfileCache = readJsonFromStorages('isml_retail_profile_cache');
+  const retailStatusBadge = readJsonFromStorages('aiypan_retail_status');
+  const fastRetail = fastCache.get<any>('/api/portals/retail-status');
+  const fastFees = fastCache.get<any>('/api/portals/student-fees');
+
+  const cachedRetailObj =
+    (feesCache && typeof feesCache.isRetail === 'boolean' ? feesCache : null) ||
+    retailProfileCache ||
+    fastRetail?.data ||
+    fastRetail ||
+    retailStatusBadge ||
+    null;
+
+  const cachedFeeRecords: any[] = Array.isArray(feesCache?.feeRecords)
+    ? feesCache.feeRecords
+    : Array.isArray(fastFees?.data)
+    ? fastFees.data
+    : [];
+
+  const paidFromCaches = Boolean(
+    userMarkedPaid ||
+      feesCache?.retailFeePaid === true ||
+      feesCache?.feePaid === true ||
+      String(feesCache?.paymentStatus || '').toUpperCase() === 'PAID' ||
+      feesCache?.activeLedger?.paymentStatus === 'PAID' ||
+      retailProfileCache?.feePaid === true ||
+      retailProfileCache?.retailFeePaid === true ||
+      String(retailProfileCache?.paymentStatus || '').toUpperCase() === 'PAID' ||
+      retailStatusBadge?.feePaid === true ||
+      fastRetail?.data?.feePaid === true ||
+      fastRetail?.feePaid === true,
+  );
+
+  // 1. Prefer full structured fees cache when it contains valid fee or paid state
+  if (feesCache?.activeLedger && (Number(feesCache.activeLedger.totalFees) > 0 || paidFromCaches)) {
+    const isRetail = Boolean(feesCache.isRetail ?? cachedRetailObj?.isRetail);
+    const ledger = paidFromCaches
       ? {
-          rollNo: student.rollNo || '',
-          name: student.name || 'Student',
-          collegeName: student.collegeName || '',
-          program: student.courseName,
-          totalFees: 0,
-          paidAmount: 0,
+          ...feesCache.activeLedger,
+          paidAmount: Number(feesCache.activeLedger.totalFees || feesCache.activeLedger.paidAmount || 0),
           outstandingBalance: 0,
-          paymentStatus: 'UNPAID',
-          installments: [],
+          paymentStatus: 'PAID',
         }
-      : null,
-    hasCache: Boolean(student.courseName),
+      : feesCache.activeLedger;
+
+    return {
+      student: isRetail ? { ...student, collegeName: 'AiYpan Retail' } : student,
+      isRetail,
+      retailFeePaid: paidFromCaches,
+      allCourses: Array.isArray(feesCache.allCourses) ? feesCache.allCourses : [],
+      feeRecords: cachedFeeRecords,
+      selectedCourseId: feesCache.selectedCourseId || ledger.courseId || '',
+      activeLedger: ledger,
+      receiptOverride: feesCache.receiptNo || null,
+      hasCache: true,
+    };
+  }
+
+  // 2. Fallback to retail profile / retail-status cache when enrolledCourse or paid status is known
+  const enrolledCourse = cachedRetailObj?.enrolledCourse || retailProfileCache?.enrolledCourse;
+  const matchedFee = matchStudentFeeRecord(cachedFeeRecords, student);
+  const hasRealFeeAmount =
+    Number(enrolledCourse?.courseFee || 0) > 0 || Number(matchedFee?.totalFees || 0) > 0;
+
+  if (hasRealFeeAmount || (paidFromCaches && (enrolledCourse || matchedFee))) {
+    const isRetail = Boolean(cachedRetailObj?.isRetail ?? retailProfileCache?.isRetail);
+    const coursesList = enrolledCourse
+      ? [{ ...enrolledCourse, displayName: enrolledCourse.displayName || enrolledCourse.name }]
+      : [];
+    const targetCourse = coursesList[0] || {
+      id: matchedFee?.courseId || student.courseId || 'crs-default',
+      name: matchedFee?.program || student.courseName || 'Enrolled Course',
+      displayName: matchedFee?.program || student.courseName || 'Enrolled Course',
+      courseFee: Number(matchedFee?.totalFees || 0),
+    };
+    const nextLedger = buildLedgerFromCourse(targetCourse, student, isRetail, paidFromCaches, matchedFee);
+
+    return {
+      student: isRetail ? { ...student, collegeName: 'AiYpan Retail' } : student,
+      isRetail,
+      retailFeePaid: paidFromCaches,
+      allCourses: coursesList,
+      feeRecords: cachedFeeRecords,
+      selectedCourseId: targetCourse.id,
+      activeLedger: nextLedger,
+      receiptOverride: feesCache?.receiptNo || retailProfileCache?.receiptNo || null,
+      hasCache: true,
+    };
+  }
+
+  // Never flash 0 or UNPAID when no real fee/course cache exists: show Neo-Brutalist skeleton
+  return {
+    ...getEmptyInitialState(),
+    student,
+    retailFeePaid: paidFromCaches,
   };
 }
 
 export default function StudentFeesPage() {
-  const { showSuccess, showError, showInfo } = useToast();
-  const [initial] = useState(readInitialFeesState);
-  const [student, setStudent] = useState<any>(initial.student);
+  const { showSuccess, showError, showInfo, showWarning } = useToast();
 
-  const [isRetail, setIsRetail] = useState(initial.isRetail);
-  const [retailFeePaid, setRetailFeePaid] = useState(initial.retailFeePaid);
-
-  const [allCourses, setAllCourses] = useState<any[]>(initial.allCourses);
-
-  useLayoutEffect(() => {
-    const fresh = readInitialFeesState();
-    if (fresh.hasCache && fresh.allCourses.length > 0) {
-      setStudent(fresh.student);
-      setIsRetail(fresh.isRetail);
-      setRetailFeePaid(fresh.retailFeePaid);
-      setAllCourses(fresh.allCourses);
-      setSelectedCourseId(fresh.selectedCourseId);
-      setActiveLedger(fresh.activeLedger);
-      setLoading(false);
-    }
-  }, []);
-  const [selectedCourseId, setSelectedCourseId] = useState<string>(initial.selectedCourseId);
+  // Deterministic SSR-safe initial state; synchronous 0ms hydration runs in useLayoutEffect before paint
+  const [student, setStudent] = useState<StudentInfoState>(() => ({ ...DEFAULT_STUDENT }));
+  const [isRetail, setIsRetail] = useState(false);
+  const [retailFeePaid, setRetailFeePaid] = useState(false);
+  const [allCourses, setAllCourses] = useState<any[]>([]);
+  const [selectedCourseId, setSelectedCourseId] = useState<string>('');
   const [feeRecords, setFeeRecords] = useState<any[]>([]);
-  const [activeLedger, setActiveLedger] = useState<any>(initial.activeLedger);
-  const [loading, setLoading] = useState(!initial.hasCache);
+  const [activeLedger, setActiveLedger] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
   const [isProcessing, setIsProcessing] = useState(false);
   const [receiptOverride, setReceiptOverride] = useState<string | null>(null);
   const [shieldOpen, setShieldOpen] = useState(false);
@@ -157,250 +337,463 @@ export default function StudentFeesPage() {
   const [shieldDetail, setShieldDetail] = useState<string | undefined>(undefined);
   const [shieldError, setShieldError] = useState<string | null>(null);
   const [hasPendingVerify, setHasPendingVerify] = useState(false);
+  const [isReverifying, setIsReverifying] = useState(false);
+
+  const selectedCourseIdRef = useRef(selectedCourseId);
+  selectedCourseIdRef.current = selectedCourseId;
+  const studentRef = useRef(student);
+  studentRef.current = student;
+  const activeLedgerRef = useRef(activeLedger);
+  activeLedgerRef.current = activeLedger;
+
+  // Synchronous 0ms cache hydration before browser paint
+  useLayoutEffect(() => {
+    const fresh = readInitialFeesState();
+    setStudent(fresh.student);
+    studentRef.current = fresh.student;
+    setIsRetail(fresh.isRetail);
+    setRetailFeePaid(fresh.retailFeePaid);
+    if (fresh.receiptOverride) setReceiptOverride(fresh.receiptOverride);
+    if (fresh.feeRecords.length > 0) setFeeRecords(fresh.feeRecords);
+
+    const targetKey = fresh.student.rollNo || fresh.student.id || undefined;
+    if (getPendingPaymentCount(targetKey) > 0) {
+      setHasPendingVerify(true);
+    }
+
+    if (fresh.hasCache && fresh.activeLedger) {
+      setAllCourses(fresh.allCourses);
+      setSelectedCourseId(fresh.selectedCourseId);
+      setActiveLedger(fresh.activeLedger);
+      setLoading(false);
+    }
+  }, []);
 
   const studentKey = student.rollNo || student.id || 'std-current';
 
-  // 1. Background refresh from API
-  useEffect(() => {
-    const roll = student.rollNo || '';
-    const sName = student.name || 'Student';
-    const sCourse = student.courseName || '';
-    const sCollege = student.collegeName || '';
+  const persistFeesSnapshot = useCallback(
+    (payload: {
+      allCourses: any[];
+      selectedCourseId: string;
+      activeLedger: any;
+      feeRecords?: any[];
+      isRetail: boolean;
+      retailFeePaid: boolean;
+      receiptNo?: string | null;
+    }) => {
+      const snapshot = {
+        allCourses: payload.allCourses,
+        selectedCourseId: payload.selectedCourseId,
+        activeLedger: payload.activeLedger,
+        feeRecords: payload.feeRecords || [],
+        isRetail: payload.isRetail,
+        retailFeePaid: payload.retailFeePaid,
+        feePaid: payload.retailFeePaid,
+        paymentStatus: payload.retailFeePaid ? 'PAID' : payload.activeLedger?.paymentStatus || 'UNPAID',
+        ...(payload.receiptNo ? { receiptNo: payload.receiptNo } : {}),
+      };
+      writeJsonToBothStorages('isml_student_fees_cache', snapshot);
+      writeJsonToBothStorages('isml_retail_fees_cache', snapshot);
+    },
+    [],
+  );
 
-    // 2. Fetch retail status and retail catalog
-    const token = getTabToken();
+  // Eagerly prefetch retail-status, student-fees, retail-catalog, and preload Razorpay SDK
+  useEffect(() => {
+    let active = true;
+    preloadRazorpayScript();
+
+    const currentStudent = readInitialFeesState().student;
+    const token = resolveClientAuthToken();
     const authHeaders: HeadersInit = token ? { Authorization: `Bearer ${token}` } : {};
 
-    Promise.all([
-      fetch('/api/portals/retail-status', { cache: 'no-store', headers: authHeaders }).then((r) => (r.ok ? r.json() : ({} as any))).catch(() => ({} as any)),
-      fetch('/api/portals/public/retail-catalog', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : { courses: [] })).catch(() => ({ courses: [] })),
-    ]).then(([retailRes, catalogRes]) => {
-      setLoading(false);
-      const retailData = retailRes?.data || retailRes || {};
+    const retailReq = fetch('/api/portals/retail-status', {
+      cache: 'no-store',
+      headers: authHeaders,
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null);
+
+    const studentFeesReq = fetch('/api/portals/student-fees', {
+      cache: 'no-store',
+      headers: authHeaders,
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null);
+
+    const catalogReq = fetch('/api/portals/public/retail-catalog', {
+      cache: 'no-store',
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null);
+
+    let resolvedRetail: any = null;
+    let resolvedFeesList: any[] = [];
+    let resolvedCatalog: any[] = [];
+
+    const applyMergedState = (hasCatalog: boolean) => {
+      if (!active) return;
+
+      const retailData = resolvedRetail?.data || resolvedRetail || {};
       const retailFlag = Boolean(retailData?.isRetail);
-      const rFeePaid = Boolean(retailData?.feePaid);
+      const matchedFee = matchStudentFeeRecord(resolvedFeesList, currentStudent);
+      const feeRecordPaid = Boolean(
+        matchedFee &&
+          (matchedFee.paymentStatus === 'PAID' ||
+            (Number(matchedFee.outstandingBalance) === 0 && Number(matchedFee.paidAmount) > 0)),
+      );
+      const rFeePaid = Boolean(retailData?.feePaid || feeRecordPaid);
+
       setIsRetail(retailFlag);
       setRetailFeePaid(rFeePaid);
+      setFeeRecords(resolvedFeesList);
 
       if (retailFlag) {
-        setStudent((prev: any) => ({ ...prev, collegeName: 'AiYpan Retail' }));
+        setStudent((prev) => ({ ...prev, collegeName: 'AiYpan Retail' }));
       }
 
-      const catalogCourses = Array.isArray(catalogRes?.data?.courses)
+      const enrolledCourse = retailData?.enrolledCourse;
+      const coursesList =
+        resolvedCatalog.length > 0
+          ? enrolledCourse
+            ? resolvedCatalog.some((c: any) => c.id === enrolledCourse.id)
+              ? resolvedCatalog.map((c: any) =>
+                  c.id === enrolledCourse.id
+                    ? { ...c, courseFee: Number(c.courseFee || enrolledCourse.courseFee || 0) }
+                    : c,
+                )
+              : [{ ...enrolledCourse, displayName: enrolledCourse.name }, ...resolvedCatalog]
+            : resolvedCatalog
+          : enrolledCourse
+          ? [{ ...enrolledCourse, displayName: enrolledCourse.name }]
+          : [];
+
+      const sCourse = currentStudent.courseName || '';
+      const existingSelected = selectedCourseIdRef.current;
+      const initialCourse =
+        coursesList.find((c: any) => c.id === existingSelected) ||
+        coursesList.find(
+          (c: any) =>
+            sCourse &&
+            (c.name?.toLowerCase().trim() === sCourse.toLowerCase().trim() ||
+              c.displayName?.toLowerCase().trim() === sCourse.toLowerCase().trim()),
+        ) ||
+        coursesList[0] ||
+        (matchedFee
+          ? {
+              id: matchedFee.courseId || currentStudent.courseId || 'crs-default',
+              name: matchedFee.program || sCourse || 'Enrolled Course',
+              displayName: matchedFee.program || sCourse || 'Enrolled Course',
+              courseFee: Number(matchedFee.totalFees || 0),
+              duration: '80 Hours',
+            }
+          : hasCatalog
+          ? {
+              id: 'crs-default',
+              name: sCourse || 'Enrolled Course',
+              displayName: sCourse || 'Enrolled Course',
+              courseFee: 0,
+              duration: '80 Hours',
+            }
+          : null);
+
+      if (!initialCourse) return;
+
+      const nextLedger = buildLedgerFromCourse(
+        initialCourse,
+        currentStudent,
+        retailFlag,
+        rFeePaid,
+        matchedFee,
+      );
+
+      if (coursesList.length > 0 || hasCatalog) {
+        setAllCourses(coursesList);
+      }
+      setSelectedCourseId(initialCourse.id);
+      setActiveLedger(nextLedger);
+      setLoading(false);
+
+      persistFeesSnapshot({
+        allCourses: coursesList,
+        selectedCourseId: initialCourse.id,
+        activeLedger: nextLedger,
+        feeRecords: resolvedFeesList,
+        isRetail: retailFlag,
+        retailFeePaid: rFeePaid,
+      });
+
+      if (rFeePaid) {
+        syncPaymentUnlockCaches({
+          studentId: currentStudent.id,
+          rollNo: currentStudent.rollNo,
+          courseId: initialCourse.id,
+          courseName: nextLedger.program,
+          totalFee: nextLedger.totalFees,
+          amountPaid: nextLedger.paidAmount,
+          isRetail: retailFlag,
+        });
+      }
+    };
+
+    // Fast path: render as soon as retail-status + student-fees return without blocking on slow catalog
+    Promise.all([retailReq, studentFeesReq]).then(([retailRes, feesRes]) => {
+      if (!active) return;
+      resolvedRetail = retailRes || {};
+      if (retailRes) {
+        fastCache.set('/api/portals/retail-status', retailRes);
+        const rData = retailRes?.data || retailRes;
+        if (rData && typeof rData === 'object') {
+          writeJsonToBothStorages('isml_retail_profile_cache', {
+            ...rData,
+            ...(rData.feePaid ? { retailFeePaid: true, paymentStatus: 'PAID' } : {}),
+          });
+        }
+      }
+      if (feesRes) {
+        fastCache.set('/api/portals/student-fees', feesRes);
+        resolvedFeesList = Array.isArray(feesRes?.data)
+          ? feesRes.data
+          : Array.isArray(feesRes)
+          ? feesRes
+          : [];
+      }
+
+      if (resolvedRetail?.data?.enrolledCourse || resolvedFeesList.length > 0 || resolvedRetail?.data?.feePaid) {
+        applyMergedState(false);
+      }
+    });
+
+    Promise.all([retailReq, studentFeesReq, catalogReq]).then(([retailRes, feesRes, catalogRes]) => {
+      if (!active) return;
+      resolvedRetail = retailRes || resolvedRetail || {};
+      if (feesRes && resolvedFeesList.length === 0) {
+        resolvedFeesList = Array.isArray(feesRes?.data)
+          ? feesRes.data
+          : Array.isArray(feesRes)
+          ? feesRes
+          : [];
+      }
+      resolvedCatalog = Array.isArray(catalogRes?.data?.courses)
         ? catalogRes.data.courses
         : Array.isArray(catalogRes?.courses)
         ? catalogRes.courses
         : [];
-      const rawCourses = catalogCourses;
-      const enrolledCourse = retailData?.enrolledCourse;
-      const coursesList =
-        rawCourses.length > 0
-          ? enrolledCourse
-            ? rawCourses.some((c: any) => c.id === enrolledCourse.id)
-              ? rawCourses.map((c: any) =>
-                  c.id === enrolledCourse.id
-                    ? { ...c, courseFee: Number(c.courseFee || enrolledCourse.courseFee || 0) }
-                    : c
-                )
-              : [{ ...enrolledCourse, displayName: enrolledCourse.name }, ...rawCourses]
-            : rawCourses
-          : enrolledCourse
-          ? [{ ...enrolledCourse, displayName: enrolledCourse.name }]
-          : [];
-      const feesList: any[] = [];
-
-      setAllCourses(coursesList);
-      setFeeRecords(feesList);
-
-      // Default selected course
-      const initialCourse = coursesList.find((c: any) => 
-        sCourse && (
-          c.name?.toLowerCase().trim() === sCourse.toLowerCase().trim() ||
-          c.displayName?.toLowerCase().trim() === sCourse.toLowerCase().trim()
-        )
-      ) || coursesList[0] || {
-        id: 'crs-default',
-        name: sCourse || 'Enrolled Course',
-        displayName: sCourse || 'Enrolled Course',
-        courseFee: 0,
-        duration: '80 Hours'
-      };
-
-      setSelectedCourseId(initialCourse.id);
-
-      const fee = Number(initialCourse.courseFee || 0);
-      const nextLedger = {
-        rollNo: roll || '',
-        name: sName || 'Student',
-        collegeName: retailFlag ? 'AiYpan Retail' : sCollege,
-        program: initialCourse.displayName || initialCourse.name,
-        totalFees: fee,
-        paidAmount: rFeePaid ? fee : 0,
-        outstandingBalance: rFeePaid ? 0 : fee,
-        paymentStatus: rFeePaid ? 'PAID' : 'UNPAID',
-        installments: [
-          {
-            number: 1,
-            title: 'Full Program Tuition & Lifetime Lab Access Fee',
-            amount: fee,
-            dueDate: new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0],
-            status: rFeePaid ? 'PAID' : 'UNPAID',
-          },
-        ],
-      };
-      setActiveLedger(nextLedger);
-
-      try {
-        localStorage.setItem(
-          'isml_retail_fees_cache',
-          JSON.stringify({
-            allCourses: coursesList,
-            selectedCourseId: initialCourse.id,
-            activeLedger: nextLedger,
-            isRetail: retailFlag,
-            retailFeePaid: rFeePaid,
-          })
-        );
-      } catch {}
+      applyMergedState(true);
+      setLoading(false);
     });
+
+    return () => {
+      active = false;
+    };
+  }, [persistFeesSnapshot]);
+
+  // Listen to storage, custom unlock events, and BroadcastChannel for 0ms cross-view / cross-tab unlock
+  useEffect(() => {
+    const applyImmediateUnlock = (receiptNo?: string) => {
+      setRetailFeePaid(true);
+      if (receiptNo) setReceiptOverride(receiptNo);
+      setActiveLedger((prev: any) => {
+        if (!prev) return prev;
+        const nextTotal = prev.totalFees || prev.paidAmount || 0;
+        return {
+          ...prev,
+          paidAmount: nextTotal,
+          outstandingBalance: 0,
+          paymentStatus: 'PAID',
+          lastPaymentDate: new Date().toISOString().split('T')[0],
+          installments: Array.isArray(prev.installments)
+            ? prev.installments.map((inst: any) => ({ ...inst, status: 'PAID' }))
+            : prev.installments,
+        };
+      });
+    };
+
+    const handleRealtime = (e: Event) => {
+      const detail = (e as CustomEvent)?.detail;
+      if (detail?.type === 'STUDENT_FEE_PAID') {
+        applyImmediateUnlock(detail?.payload?.receiptNo);
+      }
+    };
+
+    const handleCustomUnlock = (e: Event) => {
+      const detail = (e as CustomEvent)?.detail;
+      applyImmediateUnlock(detail?.receiptNo);
+    };
+
+    const handleStorage = (e: StorageEvent) => {
+      if (
+        e.key === 'isml_student_fees_cache' ||
+        e.key === 'isml_retail_profile_cache' ||
+        e.key === 'isml_user'
+      ) {
+        const fresh = readInitialFeesState();
+        if (fresh.retailFeePaid) {
+          applyImmediateUnlock(fresh.receiptOverride || undefined);
+        }
+      }
+    };
+
+    window.addEventListener('isml-realtime-event', handleRealtime);
+    window.addEventListener('isml:payment-unlocked', handleCustomUnlock);
+    window.addEventListener('storage', handleStorage);
+
+    let bc: BroadcastChannel | null = null;
+    try {
+      bc = new BroadcastChannel('isml_student_status');
+      bc.onmessage = (e) => {
+        if (e.data?.type === 'ACCESS_UNLOCKED') {
+          applyImmediateUnlock(e.data?.receiptNo);
+        }
+      };
+    } catch {}
+
+    return () => {
+      window.removeEventListener('isml-realtime-event', handleRealtime);
+      window.removeEventListener('isml:payment-unlocked', handleCustomUnlock);
+      window.removeEventListener('storage', handleStorage);
+      bc?.close();
+    };
   }, []);
 
   // When selected course changes
   const handleSelectCourse = (course: any) => {
     setSelectedCourseId(course.id);
     const matchedLedger = feeRecords.find((f: any) => {
-      const matchStudent = (student.rollNo && f.rollNo?.toLowerCase() === student.rollNo.toLowerCase()) ||
-                           (student.id && f.studentId?.toLowerCase() === student.id.toLowerCase()) ||
-                           (student.name && f.name?.toLowerCase().trim() === student.name.toLowerCase().trim());
-      const matchCourse = f.program?.toLowerCase().includes(course.name.toLowerCase()) || 
-                          course.name?.toLowerCase().includes(f.program?.toLowerCase());
+      const matchStudent =
+        (student.rollNo && f.rollNo?.toLowerCase() === student.rollNo.toLowerCase()) ||
+        (student.id && f.studentId?.toLowerCase() === student.id.toLowerCase()) ||
+        (student.name && f.name?.toLowerCase().trim() === student.name.toLowerCase().trim());
+      const matchCourse =
+        f.program?.toLowerCase().includes(course.name.toLowerCase()) ||
+        course.name?.toLowerCase().includes(f.program?.toLowerCase());
       return matchStudent && matchCourse;
     });
 
-    if (matchedLedger) {
-      setActiveLedger(matchedLedger);
-    } else {
-      const fee = Number(course.courseFee || 0);
-      setActiveLedger({
-        rollNo: student.rollNo || '',
-        name: student.name || 'Student',
-        collegeName: isRetail ? 'AiYpan Retail' : (student.collegeName || ''),
-        program: course.displayName || course.name,
-        totalFees: fee,
-        paidAmount: retailFeePaid ? fee : 0,
-        outstandingBalance: retailFeePaid ? 0 : fee,
-        paymentStatus: retailFeePaid ? 'PAID' : 'UNPAID',
-        installments: [
-          {
-            number: 1,
-            title: 'Full Program Tuition & Lifetime Lab Access Fee',
-            amount: fee,
-            dueDate: new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0],
-            status: retailFeePaid ? 'PAID' : 'UNPAID',
-          },
-        ],
-      });
-    }
+    const nextLedger = buildLedgerFromCourse(
+      course,
+      student,
+      isRetail,
+      retailFeePaid,
+      matchedLedger,
+    );
+    setActiveLedger(nextLedger);
+    persistFeesSnapshot({
+      allCourses,
+      selectedCourseId: course.id,
+      activeLedger: nextLedger,
+      feeRecords,
+      isRetail,
+      retailFeePaid,
+      receiptNo: receiptOverride,
+    });
   };
 
   const totalFee = activeLedger?.totalFees || 0;
   const paidAmt = activeLedger?.paidAmount || 0;
   const pendingAmt = Math.max(0, totalFee - paidAmt);
-  const isPaid = retailFeePaid || (activeLedger?.paymentStatus === 'PAID' && totalFee > 0 && pendingAmt === 0);
-  const settledPercent = totalFee > 0 ? Math.round((paidAmt / totalFee) * 100) : 0;
+  const isPaid =
+    retailFeePaid ||
+    activeLedger?.paymentStatus === 'PAID' ||
+    (totalFee > 0 && pendingAmt === 0);
+  const settledPercent = totalFee > 0 ? Math.round((paidAmt / totalFee) * 100) : isPaid ? 100 : 0;
 
-  const handleShieldStateChange = (state: PaymentShieldStatus, detail?: string) => {
-    setShieldStatus(state);
-    setShieldDetail(detail);
-    if (state !== 'IDLE') {
-      setShieldOpen(true);
-    }
-    if (
-      state === 'CREATING_ORDER' ||
-      state === 'CHECKOUT_OPEN' ||
-      state === 'VERIFYING' ||
-      state === 'RETRYING'
-    ) {
-      setIsProcessing(true);
-      setShieldError(null);
-    } else if (state === 'SUCCESS' || state === 'FAILED' || state === 'DISMISSED') {
+  const handleShieldStateChange = useCallback(
+    (state: PaymentShieldStatus, detail?: string) => {
+      setShieldStatus(state);
+      setShieldDetail(detail);
+      if (state !== 'IDLE') {
+        setShieldOpen(true);
+      }
+      if (
+        state === 'CREATING_ORDER' ||
+        state === 'CHECKOUT_OPEN' ||
+        state === 'VERIFYING' ||
+        state === 'RETRYING'
+      ) {
+        setIsProcessing(true);
+        setShieldError(null);
+      } else if (state === 'SUCCESS' || state === 'FAILED' || state === 'DISMISSED') {
+        setIsProcessing(false);
+      }
+      const key = studentRef.current.rollNo || studentRef.current.id || 'std-current';
+      setHasPendingVerify(getPendingPaymentCount(key) > 0);
+    },
+    [],
+  );
+
+  const settleFeeSuccess = useCallback(
+    async (receipt: RazorpayReceipt) => {
+      const currentStudent = studentRef.current;
+      const currentLedger = activeLedgerRef.current;
+      const currentTotal = currentLedger?.totalFees || 0;
+      const currentPending = Math.max(0, currentTotal - (currentLedger?.paidAmount || 0));
+      const amountSettled = receipt.amountPaid || currentPending || currentTotal;
+      const nextTotal = currentTotal || amountSettled;
+
       setIsProcessing(false);
-    }
-    setHasPendingVerify(getPendingPaymentCount(studentKey) > 0);
-  };
+      setIsReverifying(false);
+      setReceiptOverride(receipt.receiptNo);
+      setRetailFeePaid(true);
+      setHasPendingVerify(getPendingPaymentCount(currentStudent.rollNo || currentStudent.id) > 0);
 
-  const settleFeeSuccess = async (receipt: RazorpayReceipt) => {
-    setIsProcessing(false);
-    setReceiptOverride(receipt.receiptNo);
-    setHasPendingVerify(getPendingPaymentCount(studentKey) > 0);
+      const updatedLedger = {
+        ...currentLedger,
+        totalFees: nextTotal,
+        paidAmount: nextTotal,
+        outstandingBalance: 0,
+        paymentStatus: 'PAID',
+        lastPaymentDate: new Date().toISOString().split('T')[0],
+        installments: Array.isArray(currentLedger?.installments)
+          ? currentLedger.installments.map((inst: any) => ({ ...inst, status: 'PAID' }))
+          : currentLedger?.installments,
+      };
+      setActiveLedger(updatedLedger);
 
-    const amountSettled = receipt.amountPaid || pendingAmt || totalFee;
-    const token = getTabToken();
-    const authHeaders: HeadersInit = {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    };
+      // 0ms immediate cache + storage + unlock event propagation across all portal views
+      syncPaymentUnlockCaches({
+        receipt,
+        studentId: currentStudent.id,
+        rollNo: currentStudent.rollNo,
+        courseId: currentLedger?.courseId || selectedCourseIdRef.current || currentStudent.courseId,
+        courseName: currentLedger?.program || currentStudent.courseName,
+        totalFee: nextTotal,
+        amountPaid: amountSettled,
+        isRetail: true,
+      });
 
-    await Promise.all([
-      fetch('/api/portals/student-fees', {
-        method: 'POST',
-        headers: authHeaders,
-        body: JSON.stringify({
-          action: 'PAY_FEE',
-          studentId: student.id,
-          rollNo: student.rollNo,
-          studentName: student.name,
-          studentEmail: student.email,
-          amountPaid: amountSettled,
-          receiptNo: receipt.receiptNo,
-          paymentRefId: receipt.transactionRef || receipt.paymentId,
-        }),
-      }).catch(() => {}),
-      fetch('/api/portals/retail-fee-paid', {
+      showSuccess(
+        `Payment Successful! Receipt #${receipt.receiptNo} generated. Access is fully unlocked!`,
+      );
+
+      // Ensure retail-fee-paid ledger is synced in backend in background
+      const token = resolveClientAuthToken();
+      const authHeaders: HeadersInit = {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      };
+      void fetch('/api/portals/retail-fee-paid', {
         method: 'POST',
         headers: authHeaders,
         body: JSON.stringify({
           razorpayPaymentId: receipt.paymentId || receipt.transactionRef,
           amount: amountSettled,
           amountPaid: amountSettled,
-          courseId: activeLedger?.courseId || selectedCourseId || student?.courseId,
+          courseId:
+            currentLedger?.courseId || selectedCourseIdRef.current || currentStudent.courseId,
           receiptNo: receipt.receiptNo,
           paymentRefId: receipt.transactionRef || receipt.paymentId,
         }),
-      }).catch(() => {}),
-    ]);
+      }).catch(() => {});
+    },
+    [showSuccess],
+  );
 
-    try {
-      localStorage.removeItem('isml_retail_fees_cache');
-      localStorage.removeItem('isml_retail_profile_cache');
-    } catch {}
-
-    setRetailFeePaid(true);
-
-    setActiveLedger((prev: any) => {
-      const nextTotal = prev?.totalFees || amountSettled;
-      return {
-        ...prev,
-        paidAmount: nextTotal,
-        outstandingBalance: 0,
-        paymentStatus: 'PAID',
-        lastPaymentDate: new Date().toISOString().split('T')[0],
-      };
-    });
-
-    window.dispatchEvent(new CustomEvent('isml-realtime-event', { detail: { type: 'STUDENT_FEE_PAID' } }));
-    try {
-      const bc = new BroadcastChannel('isml_student_status');
-      bc.postMessage({ type: 'ACCESS_UNLOCKED', rollNo: student.rollNo });
-      bc.close();
-    } catch {}
-
-    showSuccess(`Payment Successful! Receipt #${receipt.receiptNo} generated. Access is fully unlocked!`);
-  };
-
+  // Automatic pending payment reconciliation on mount
   useEffect(() => {
     let active = true;
-    const targetId = student.rollNo || student.id || undefined;
+    const initialStudent = readInitialFeesState().student;
+    const targetId = initialStudent.rollNo || initialStudent.id || undefined;
     if (getPendingPaymentCount(targetId) > 0) {
       setHasPendingVerify(true);
     }
@@ -426,29 +819,47 @@ export default function StudentFeesPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [handleShieldStateChange, settleFeeSuccess]);
 
   const handleRetryVerification = async () => {
+    setIsReverifying(true);
     setShieldError(null);
     setShieldOpen(true);
     setShieldStatus('VERIFYING');
-    setShieldDetail('Reconciling pending payment with server...');
+    setShieldDetail('Re-verifying payment status with Razorpay & server...');
 
-    const result = await reconcilePendingPayments({
-      studentId: student.rollNo || student.id || undefined,
-      onStateChange: handleShieldStateChange,
-      onVerified: (receipt) => void settleFeeSuccess(receipt),
-    });
+    try {
+      const targetId = student.rollNo || student.id || undefined;
+      const result = await reconcilePendingPayments({
+        studentId: targetId,
+        onStateChange: handleShieldStateChange,
+        onVerified: (receipt) => void settleFeeSuccess(receipt),
+      });
 
-    setHasPendingVerify(result.remainingPending > 0);
-    if (result.failed.length > 0 && result.reconciled.length === 0) {
-      setShieldStatus('FAILED');
-      setShieldError(result.failed[0].error);
-    } else if (result.reconciled.length === 0 && result.remainingPending === 0) {
-      setShieldStatus('DISMISSED');
-      setShieldDetail('No pending verification found. You can retry payment anytime.');
+      setHasPendingVerify(result.remainingPending > 0);
+      if (result.reconciled.length > 0) {
+        return;
+      }
+      if (result.failed.length > 0) {
+        setShieldStatus('FAILED');
+        setShieldError(result.failed[0].error);
+      } else {
+        setShieldStatus('DISMISSED');
+        setShieldDetail(
+          'No confirmed payment found yet. If money was debited, wait 10 seconds and tap Re-verify Payment Status or retry payment.',
+        );
+      }
+    } finally {
+      setIsReverifying(false);
     }
   };
+
+  const handleBackAttemptToast = useCallback(() => {
+    showWarning(
+      "Don't go back or exit during payment! Staying on this page keeps your transaction safe.",
+      'Payment Shield Active',
+    );
+  }, [showWarning]);
 
   const handlePayNow = () => {
     if (isPaid || pendingAmt <= 0) {
@@ -466,7 +877,8 @@ export default function StudentFeesPage() {
       amount: pendingAmt,
       studentId: studentKey,
       studentName: student.name,
-      studentEmail: student.email || `${student.name.toLowerCase().replace(/\s+/g, '.')}@AiYpan.edu`,
+      studentEmail:
+        student.email || `${student.name.toLowerCase().replace(/\s+/g, '.')}@AiYpan.edu`,
       studentPhone: '+91 98401 22334',
       studentFeeLedgerId: activeLedger?.id,
       courseId: activeLedger?.courseId || selectedCourseId || student?.courseId,
@@ -489,17 +901,85 @@ export default function StudentFeesPage() {
     });
   };
 
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[#FFFBEB] p-4 sm:p-6 space-y-5 animate-pulse">
+        <div className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-2.5">
+            <div className="h-6 w-48 rounded-lg bg-[#FEF3C7] border border-[#0D1B3E]/20" />
+            <div className="h-3.5 w-72 max-w-full rounded-lg bg-[#0D1B3E]/10" />
+          </div>
+          <div className="h-10 w-44 rounded-xl bg-[#FEF3C7] border border-[#0D1B3E]/20" />
+        </div>
+        <div className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-4 shadow-[3px_3px_0px_#0D1B3E] flex items-center gap-2 overflow-hidden">
+          <div className="h-8 w-36 rounded-xl bg-[#FEF3C7]" />
+          <div className="h-8 w-36 rounded-xl bg-[#FEF9E7]" />
+          <div className="h-8 w-32 rounded-xl bg-[#E0F2FE]" />
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          {[1, 2, 3].map((i) => (
+            <div
+              key={i}
+              className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] space-y-3"
+            >
+              <div className="h-3.5 w-28 rounded bg-[#E0F2FE]" />
+              <div className="h-7 w-32 rounded-lg bg-[#FEF3C7] blur-[1px]" />
+              <div className="h-3 w-40 rounded bg-[#0D1B3E]/10" />
+            </div>
+          ))}
+        </div>
+        <div className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] space-y-4">
+          <div className="h-5 w-56 rounded bg-[#0D1B3E]/10" />
+          <div className="space-y-2.5">
+            <div className="h-16 w-full rounded-xl bg-[#FEF9E7] border border-[#0D1B3E]/20" />
+            <div className="h-12 w-full rounded-xl bg-[#FEF3C7]/60 border border-[#0D1B3E]/15" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="font-sans w-full min-h-screen bg-[#FFFBEB] text-[#0D1B3E] space-y-4 sm:space-y-6 pb-12 px-3 sm:px-6 overflow-x-hidden">
       {/* ─── Breadcrumb ─── */}
       <Breadcrumbs items={[{ label: 'Dashboard', href: '/dashboard' }, { label: 'Tuition Fees' }]} />
 
+      {/* ─── Pending Verification Recovery Banner (Same-Page Self-Heal) ─── */}
+      {hasPendingVerify && !isPaid && (
+        <div className="bg-[#FEF3C7] p-4 rounded-2xl border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <div className="w-9 h-9 rounded-xl bg-[#F59E0B] border-2 border-[#0D1B3E] flex items-center justify-center shrink-0">
+              <ShieldAlert className="w-4 h-4 text-[#0D1B3E]" />
+            </div>
+            <div>
+              <p className="text-xs sm:text-sm font-black text-[#0D1B3E]">
+                Pending Payment Verification Detected
+              </p>
+              <p className="text-[11px] sm:text-xs font-semibold text-[#0D1B3E]/80">
+                If you completed payment during a network blip, tap below to confirm &amp; unlock your course immediately.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={handleRetryVerification}
+            disabled={isReverifying}
+            className="px-4 py-2.5 bg-[#FFFDF5] hover:bg-[#F59E0B] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] rounded-xl text-xs font-black flex items-center justify-center gap-2 transition cursor-pointer shrink-0 disabled:opacity-60"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isReverifying ? 'animate-spin' : ''}`} />
+            <span>{isReverifying ? 'Re-verifying...' : 'Re-verify Payment Status'}</span>
+          </button>
+        </div>
+      )}
+
       {/* ─── Top Clean Banner ─── */}
       <div className="bg-[#FFFDF5] p-4 sm:p-6 rounded-2xl border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div className="flex items-center gap-3 sm:gap-4">
-          <div className={`w-11 h-11 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center shrink-0 border-2 border-[#0D1B3E] ${
-            isPaid ? 'bg-[#D1FAE5] text-[#0D1B3E]' : 'bg-[#FEF3C7] text-[#0D1B3E]'
-          }`}>
+          <div
+            className={`w-11 h-11 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center shrink-0 border-2 border-[#0D1B3E] ${
+              isPaid ? 'bg-[#D1FAE5] text-[#0D1B3E]' : 'bg-[#FEF3C7] text-[#0D1B3E]'
+            }`}
+          >
             <Wallet className="w-5 h-5 sm:w-6 sm:h-6" />
           </div>
           <div>
@@ -524,11 +1004,17 @@ export default function StudentFeesPage() {
           ) : (
             <button
               onClick={handlePayNow}
+              onMouseEnter={() => void loadRazorpayScript()}
+              onFocus={() => void loadRazorpayScript()}
               disabled={isProcessing}
               className="w-full md:w-auto px-4 py-2.5 sm:px-6 sm:py-3 bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] rounded-xl text-xs sm:text-sm font-black transition-all active:translate-x-[1px] active:translate-y-[1px] active:shadow-none flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
             >
               <CreditCard className="w-4 h-4" />
-              <span>{isProcessing ? 'Processing...' : `Pay Course Fee (₹${pendingAmt.toLocaleString()})`}</span>
+              <span>
+                {isProcessing
+                  ? 'Processing...'
+                  : `Pay Course Fee (₹${pendingAmt.toLocaleString()})`}
+              </span>
             </button>
           )}
         </div>
@@ -560,9 +1046,13 @@ export default function StudentFeesPage() {
               >
                 <GraduationCap className="w-3.5 h-3.5 text-[#0D1B3E]" />
                 <span>{c.displayName || c.name}</span>
-                <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold ${
-                  isSelected ? 'bg-[#0D1B3E]/15 text-[#0D1B3E]' : 'bg-[#FEF3C7] text-[#0D1B3E]'
-                }`}>
+                <span
+                  className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold ${
+                    isSelected
+                      ? 'bg-[#0D1B3E]/15 text-[#0D1B3E]'
+                      : 'bg-[#FEF3C7] text-[#0D1B3E]'
+                  }`}
+                >
                   ₹{Number(c.courseFee || 0).toLocaleString()}
                 </span>
               </button>
@@ -589,7 +1079,9 @@ export default function StudentFeesPage() {
             </span>
           </div>
           <div className="pt-2 border-t border-[#0D1B3E]/15 flex items-center justify-between text-[11px] text-[#0D1B3E]/80">
-            <span className="font-bold text-[#0D1B3E] truncate">{activeLedger?.program || student.courseName}</span>
+            <span className="font-bold text-[#0D1B3E] truncate">
+              {activeLedger?.program || student.courseName}
+            </span>
             <span className="font-mono text-[#0D1B3E]/60 font-bold">Fixed</span>
           </div>
         </div>
@@ -619,9 +1111,11 @@ export default function StudentFeesPage() {
         </div>
 
         {/* Card 3: Pending Dues */}
-        <div className={`p-4 sm:p-5 rounded-2xl border-2 border-[#0D1B3E] space-y-1.5 flex flex-col justify-between ${
-          pendingAmt > 0 ? 'bg-[#FCE7F3]' : 'bg-[#EDE9FE]'
-        }`}>
+        <div
+          className={`p-4 sm:p-5 rounded-2xl border-2 border-[#0D1B3E] space-y-1.5 flex flex-col justify-between ${
+            pendingAmt > 0 ? 'bg-[#FCE7F3]' : 'bg-[#EDE9FE]'
+          }`}
+        >
           <div>
             <div className="flex items-center justify-between">
               <span className="text-[10px] sm:text-[11px] font-black text-[#0D1B3E]/70 uppercase tracking-wider block">
@@ -649,9 +1143,13 @@ export default function StudentFeesPage() {
         <div className="p-4 sm:p-5 bg-[#FEF9E7] border-b-2 border-[#0D1B3E] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <h3 className="text-xs sm:text-sm font-black text-[#0D1B3E]">
-              One-Time Course Tuition &amp; Program Clearance: {activeLedger?.program || student.courseName}
+              One-Time Course Tuition &amp; Program Clearance:{' '}
+              {activeLedger?.program || student.courseName}
             </h3>
-            <p className="text-[11px] text-[#0D1B3E]/70 font-semibold">Direct single payment • Official verified finance records • Instant lifetime certification access.</p>
+            <p className="text-[11px] text-[#0D1B3E]/70 font-semibold">
+              Direct single payment • Official verified finance records • Instant lifetime
+              certification access.
+            </p>
           </div>
           <span className="text-[11px] font-mono font-bold text-[#0D1B3E] bg-[#FEF3C7] border border-[#0D1B3E]/30 px-2.5 py-1 rounded-lg self-start sm:self-auto">
             Standard Tuition Policy
@@ -661,12 +1159,18 @@ export default function StudentFeesPage() {
         <div className="p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-[#FEF3C7]/40 transition">
           <div className="space-y-1">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-xs sm:text-sm font-bold text-[#0D1B3E]">Complete Program Tuition &amp; Certification Access</span>
+              <span className="text-xs sm:text-sm font-bold text-[#0D1B3E]">
+                Complete Program Tuition &amp; Certification Access
+              </span>
               <StatusBadge status={isPaid ? 'PAID' : 'UNPAID'} />
             </div>
             <p className="text-[11px] text-[#0D1B3E]/70 font-semibold">
               Due Date: <span className="font-mono text-[#0D1B3E]">Immediate Enrollment</span>
-              {receiptOverride && <span className="text-[#0D1B3E] ml-2 font-mono font-black">• Receipt: #{receiptOverride}</span>}
+              {receiptOverride && (
+                <span className="text-[#0D1B3E] ml-2 font-mono font-black">
+                  • Receipt: #{receiptOverride}
+                </span>
+              )}
             </p>
           </div>
 
@@ -685,11 +1189,13 @@ export default function StudentFeesPage() {
             {!isPaid ? (
               <button
                 onClick={handlePayNow}
+                onMouseEnter={() => void loadRazorpayScript()}
+                onFocus={() => void loadRazorpayScript()}
                 disabled={isProcessing}
-                className="px-4 py-2 sm:px-5 sm:py-2.5 bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] rounded-xl text-xs font-black transition cursor-pointer active:translate-x-[1px] active:translate-y-[1px] active:shadow-none flex items-center gap-2 shrink-0"
+                className="px-4 py-2 sm:px-5 sm:py-2.5 bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] rounded-xl text-xs font-black transition cursor-pointer active:translate-x-[1px] active:translate-y-[1px] active:shadow-none flex items-center gap-2 shrink-0 disabled:opacity-50"
               >
                 <CreditCard className="w-3.5 h-3.5" />
-                <span>Pay Full Fee</span>
+                <span>{isProcessing ? 'Processing...' : 'Pay Full Fee'}</span>
               </button>
             ) : (
               <span className="px-3 py-1.5 bg-[#D1FAE5] text-[#0D1B3E] border-2 border-[#0D1B3E] rounded-xl text-xs font-black flex items-center gap-1.5 shrink-0">
@@ -712,6 +1218,7 @@ export default function StudentFeesPage() {
         hasPendingVerification={hasPendingVerify}
         onRetryPayment={handlePayNow}
         onRetryVerification={hasPendingVerify ? handleRetryVerification : undefined}
+        onBackAttempt={handleBackAttemptToast}
         onClose={() => {
           setShieldOpen(false);
           setShieldStatus('IDLE');

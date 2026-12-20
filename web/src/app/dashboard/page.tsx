@@ -85,6 +85,7 @@ export default function DashboardPage() {
     completedFreeClass: false,
     feePaid: true,
   });
+  const [isLoading, setIsLoading] = useState<boolean>(true);
   const [showProfileModal, setShowProfileModal] = useState<boolean>(false);
   const [savingProfile, setSavingProfile] = useState<boolean>(false);
   const [profileForm, setProfileForm] = useState({
@@ -140,6 +141,7 @@ export default function DashboardPage() {
     } catch { }
 
     fastFetch('/api/portals/retail-status', (json) => {
+      setIsLoading(false);
       const data = json?.data || json;
       if (data && data.isRetail) {
         setRetailStatus({
@@ -479,6 +481,50 @@ export default function DashboardPage() {
       : 'Language Program';
   const activeBatchLabel = liveSession?.batchName || activeBatch?.name || studentInfo.batchName;
 
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-[#FFFBEB] p-4 sm:p-6 space-y-5 animate-pulse">
+        <div className="w-full max-w-7xl mx-auto space-y-5">
+          {/* Hero Banner Skeleton */}
+          <div className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-[#FEF3C7] border-2 border-[#0D1B3E]/20 shrink-0" />
+              <div className="space-y-2">
+                <div className="h-5 w-48 rounded-lg bg-[#0D1B3E]/10" />
+                <div className="h-3.5 w-64 sm:w-80 rounded bg-[#FEF3C7]" />
+              </div>
+            </div>
+            <div className="h-9 w-36 rounded-xl bg-[#E0F2FE]" />
+          </div>
+
+          {/* Stats Row Skeleton */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            {[1, 2, 3, 4].map((idx) => (
+              <div key={idx} className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] space-y-3">
+                <div className="h-3.5 w-24 rounded bg-[#FEF3C7]" />
+                <div className="h-7 w-16 rounded bg-[#0D1B3E]/10 blur-[1px]" />
+                <div className="h-3 w-28 rounded bg-[#FEF9E7]" />
+              </div>
+            ))}
+          </div>
+
+          {/* Main Content Grid Skeleton */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            <div className="lg:col-span-2 rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] space-y-4">
+              <div className="h-5 w-40 rounded bg-[#0D1B3E]/10" />
+              <div className="h-28 w-full rounded-xl bg-[#FEF9E7]" />
+              <div className="h-28 w-full rounded-xl bg-[#E0F2FE]" />
+            </div>
+            <div className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] space-y-4">
+              <div className="h-5 w-36 rounded bg-[#0D1B3E]/10" />
+              <div className="h-48 w-full rounded-xl bg-[#FEF3C7]" />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="-m-4 sm:-m-6 min-h-[calc(100dvh-4rem)] bg-[#FFFBEB] text-[#0D1B3E] px-3 sm:px-6 py-4 sm:py-5 pb-24 font-sans overflow-x-hidden">
       <div className="w-full max-w-7xl mx-auto space-y-5">
@@ -647,20 +693,20 @@ export default function DashboardPage() {
                   </span>
                 </Link>
 
-                <Link
-                  href="/doubts?tab=ai"
-                  className="p-4 flex items-center justify-between gap-3 bg-[#ECFDF5]/70 hover:bg-[#D1FAE5]/80 transition-colors min-h-[76px]"
-                >
+                <div className="p-4 flex items-center justify-between gap-3 bg-[#ECFDF5]/70 min-h-[76px]">
                   <div className="min-w-0">
                     <div className="text-xs font-extrabold text-[#0D1B3E]">24/7 AI Language Tutor</div>
                     <div className="text-[11px] text-[#0D1B3E]/70 font-medium mt-0.5">
                       Instant grammar, vocab &amp; exam-prep help
                     </div>
                   </div>
-                  <span className="shrink-0 px-3 py-1.5 rounded-xl bg-[#FFFDF5] border-2 border-[#0D1B3E] text-[#0D1B3E] text-[11px] font-extrabold shadow-[2px_2px_0px_#0D1B3E]">
+                  <Link
+                    href="/doubts?tab=ai"
+                    className="shrink-0 px-3 py-1.5 rounded-xl bg-[#FFFDF5] hover:bg-[#F59E0B] border-2 border-[#0D1B3E] text-[#0D1B3E] text-[11px] font-extrabold shadow-[2px_2px_0px_#0D1B3E] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[1px_1px_0px_#0D1B3E] transition-all cursor-pointer"
+                  >
                     Ask AI →
-                  </span>
-                </Link>
+                  </Link>
+                </div>
               </div>
             </div>
 

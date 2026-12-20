@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { getTabToken, performSecureLogout } from '@/lib/tabSession';
+import { useLiveClassCount } from '@/hooks/useLiveClassCount';
 import {
   LayoutDashboard,
   BookOpen,
@@ -76,6 +77,8 @@ const studentNavGroups = [
 export default function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
+  const liveClassCount = useLiveClassCount();
+  const hasLiveClass = liveClassCount > 0;
   const [showSignOutModal, setShowSignOutModal] = useState(false);
   const [retailStatus, setRetailStatus] = useState<{ isRetail: boolean; feePaid: boolean }>(() => {
     if (typeof window !== 'undefined') {
@@ -270,8 +273,8 @@ export default function Sidebar() {
                     <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-cyan-300' : 'text-slate-400'}`} />
                     <span className="truncate">{item.name}</span>
                   </div>
-                  {item.badge && (
-                    <span className="px-1.5 py-0.2 text-[8px] font-extrabold bg-rose-500 text-white rounded-full animate-live-pulse uppercase tracking-wider">
+                  {item.badge && (item.badge !== 'LIVE' || hasLiveClass) && (
+                    <span className={`px-1.5 py-0.2 text-[8px] font-extrabold bg-rose-500 text-white rounded-full uppercase tracking-wider ${item.badge === 'LIVE' ? 'animate-live-pulse' : ''}`}>
                       {item.badge}
                     </span>
                   )}

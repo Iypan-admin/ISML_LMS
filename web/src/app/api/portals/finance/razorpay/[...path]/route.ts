@@ -103,7 +103,10 @@ async function handleRazorpayProxy(
 
     return NextResponse.json(data, {
       status: res.status,
-      headers: { 'X-Request-Id': requestId },
+      headers: {
+        'X-Request-Id': requestId,
+        'Cache-Control': 'no-store, no-cache, must-revalidate',
+      },
     });
   } catch (error: unknown) {
     const err = error as { name?: string; message?: string };

@@ -388,12 +388,14 @@ export default function CreateCourseDrawer({
           campusTutors,
           startDate,
           endDate,
-          language,
-          proficiencyLevel,
-          totalSessions: Number(totalSessions) || 36,
           courseFee: Number(courseFee) || editCourse.courseFee,
           feeType,
           status,
+          ...({
+            language,
+            proficiencyLevel,
+            totalSessions: Number(totalSessions) || 36,
+          } as any),
         };
 
         const res = await fetch('/api/portals/courses', {

@@ -111,6 +111,17 @@ export default function ProfilePage() {
   });
 
   const [fullNameInput, setFullNameInput] = useState('Student');
+  const [loading, setLoading] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    try {
+      return !(
+        sessionStorage.getItem('isml_retail_profile_cache') ||
+        localStorage.getItem('isml_retail_profile_cache')
+      );
+    } catch {
+      return true;
+    }
+  });
 
   useLayoutEffect(() => {
     try {
@@ -279,7 +290,8 @@ export default function ProfilePage() {
           if (d.phone) setPhoneInput(d.phone);
         }
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setLoading(false));
   }, []);
 
   const handleSave = async (e: React.FormEvent) => {
@@ -327,6 +339,16 @@ export default function ProfilePage() {
           phone: trimmedPhone,
         };
         localStorage.setItem('isml_user', JSON.stringify(updatedUser));
+        const cachedRaw = sessionStorage.getItem('isml_retail_profile_cache') || localStorage.getItem('isml_retail_profile_cache');
+        const cachedObj = cachedRaw ? JSON.parse(cachedRaw) : {};
+        const updatedCache = JSON.stringify({
+          ...cachedObj,
+          name: trimmedName,
+          fullName: trimmedName,
+          phone: trimmedPhone,
+        });
+        sessionStorage.setItem('isml_retail_profile_cache', updatedCache);
+        localStorage.setItem('isml_retail_profile_cache', updatedCache);
         window.dispatchEvent(new Event('storage'));
       } catch {
         // Ignore storage write errors
@@ -349,6 +371,36 @@ export default function ProfilePage() {
   };
 
   const completionPct = Math.min(100, Math.max(0, profile.profileCompletionPct || 0));
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[#FFFBEB] p-4 sm:p-6 space-y-5 animate-pulse">
+        <div className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <div className="w-16 h-16 rounded-2xl bg-[#FEF3C7] border border-[#0D1B3E]/20" />
+            <div className="space-y-2">
+              <div className="h-5 w-44 rounded-lg bg-[#0D1B3E]/10" />
+              <div className="h-3.5 w-60 rounded-md bg-[#E0F2FE]" />
+            </div>
+          </div>
+          <div className="h-8 w-24 rounded-xl bg-[#FEF3C7] blur-[1px]" />
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {[1, 2].map((i) => (
+            <div
+              key={i}
+              className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] space-y-3"
+            >
+              <div className="h-5 w-40 rounded-lg bg-[#0D1B3E]/10" />
+              <div className="h-10 w-full rounded-xl bg-[#FEF9E7]" />
+              <div className="h-10 w-full rounded-xl bg-[#FEF3C7]" />
+              <div className="h-10 w-32 rounded-xl bg-[#E0F2FE]" />
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="w-full min-h-full bg-[#FFFBEB] text-[#0D1B3E] space-y-6 pb-10 pt-4 px-3 sm:px-6 overflow-x-hidden">

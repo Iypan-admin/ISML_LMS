@@ -1646,10 +1646,13 @@ export default function LiveClassesPage() {
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 border border-[#0D1B3E]" /> Live
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-sky-500 border border-[#0D1B3E]" /> Upcoming
+              <span className="w-2.5 h-2.5 rounded-full bg-violet-500 border border-[#0D1B3E]" /> Upcoming
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-rose-500 border border-[#0D1B3E]" /> Completed
+              <span className="w-2.5 h-2.5 rounded-full bg-sky-500 border border-[#0D1B3E]" /> Completed
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-rose-500 border border-[#0D1B3E]" /> Absent
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-full bg-amber-500 border border-[#0D1B3E]" /> Exam
@@ -1689,13 +1692,21 @@ export default function LiveClassesPage() {
               const isLiveNow = cell.events.some(
                 (e: any) => String(e?.status || '').toUpperCase() === 'LIVE'
               );
+              const isPresent = cell.events.some(
+                (e: any) => ['PRESENT', 'LATE'].includes(String(e?.status || '').toUpperCase())
+              );
+              const isAbsent =
+                cell.events.some((e: any) => String(e?.status || '').toUpperCase() === 'ABSENT') ||
+                (resolvedCategory === "COMPLETED" && !isPresent);
               const eventBoxClass = resolvedCategory
                 ? isLiveNow
-                  ? "bg-[#D1FAE5] border-emerald-400 text-emerald-800 hover:bg-emerald-200/70"
+                  ? "bg-[#D1FAE5] border-emerald-500 text-emerald-900 hover:bg-emerald-200/70"
                   : resolvedCategory === "LIVE_UPCOMING"
-                  ? "bg-[#E0F2FE] border-sky-400 text-sky-800 hover:bg-sky-200/70"
+                  ? "bg-[#EDE9FE] border-violet-400 text-violet-900 hover:bg-violet-200/70"
                   : resolvedCategory === "COMPLETED"
-                  ? "bg-[#FCE7F3] border-rose-400 text-rose-800 hover:bg-rose-200/70"
+                  ? isAbsent
+                    ? "bg-[#FEE2E2] border-rose-400 text-rose-800 hover:bg-rose-200/70"
+                    : "bg-[#E0F2FE] border-sky-400 text-sky-800 hover:bg-sky-200/70"
                   : "bg-[#FEF3C7] border-amber-400 text-amber-800 hover:bg-amber-200/70"
                 : cell.isToday
                 ? "bg-[#FFFDF5] border-2 border-[#0D1B3E] text-[#0D1B3E]"
@@ -1708,7 +1719,9 @@ export default function LiveClassesPage() {
                 : resolvedCategory === "LIVE_UPCOMING"
                 ? "text-xs font-extrabold leading-none text-emerald-800"
                 : resolvedCategory === "COMPLETED"
-                ? "text-xs font-extrabold leading-none text-rose-800"
+                ? isAbsent
+                  ? "text-xs font-extrabold leading-none text-rose-800"
+                  : "text-xs font-extrabold leading-none text-sky-800"
                 : resolvedCategory === "EXAM"
                 ? "text-xs font-extrabold leading-none text-amber-800"
                 : cell.isCurrentMonth
@@ -1951,7 +1964,20 @@ export default function LiveClassesPage() {
 
         {/* Recordings Grid */}
         {recordingsLoading ? (
-          <div className="py-8 text-center text-xs font-semibold text-[#0D1B3E]/70">Loading recordings...</div>
+          <div className="min-h-screen bg-[#FFFBEB] p-4 sm:p-6 space-y-5 animate-pulse rounded-2xl">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {[1, 2, 3].map((idx) => (
+                <div key={idx} className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] space-y-3">
+                  <div className="h-32 w-full rounded-xl bg-[#E0F2FE]" />
+                  <div className="h-4 w-3/4 rounded bg-[#0D1B3E]/10" />
+                  <div className="flex items-center justify-between">
+                    <div className="h-3 w-24 rounded bg-[#FEF3C7]" />
+                    <div className="h-4 w-14 rounded bg-[#FEF9E7] blur-[1px]" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
         ) : filteredRecordings.length === 0 ? (
           <div className="py-8 text-center bg-[#FEF9E7] rounded-xl border-2 border-dashed border-[#0D1B3E]/30 text-xs font-semibold text-[#0D1B3E]/70">
             No recordings found matching your filter.

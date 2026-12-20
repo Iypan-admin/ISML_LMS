@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { performSecureLogout } from '@/lib/tabSession';
+import { useLiveClassCount } from '@/hooks/useLiveClassCount';
 const currentStudent = {
   name: 'Student',
   rollNo: '',
@@ -64,6 +65,8 @@ export default function Header() {
   const [newPassword, setNewPassword] = useState('');
   const [passwordSaved, setPasswordSaved] = useState(false);
   const unreadCount = 0;
+  const liveClassCount = useLiveClassCount();
+  const hasLiveClass = liveClassCount > 0;
 
   if (pathname === '/login') return null;
 
@@ -106,11 +109,15 @@ export default function Header() {
             className="flex items-center gap-1.5 px-2.5 sm:px-3 h-9 sm:h-10 rounded-full bg-[#FCE7F3] border-2 border-[#0D1B3E] text-[#0D1B3E] text-xs font-bold hover:bg-[#FBCFE8] hover:shadow-[2px_2px_0px_#0D1B3E] transition-all"
           >
             <span className="relative flex h-2 w-2 shrink-0">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-rose-600"></span>
+              {hasLiveClass && (
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
+              )}
+              <span className={`relative inline-flex rounded-full h-2 w-2 ${hasLiveClass ? 'bg-rose-600' : 'bg-slate-400'}`}></span>
             </span>
             <Video className="w-3.5 h-3.5 shrink-0" />
-            <span className="hidden xs:inline whitespace-nowrap">1 Class Live</span>
+            <span className="hidden xs:inline whitespace-nowrap">
+              {hasLiveClass ? `${liveClassCount} ${liveClassCount === 1 ? 'Class' : 'Classes'} Live` : 'Live Classes'}
+            </span>
           </Link>
 
           {/* Notifications Bell */}
@@ -197,8 +204,8 @@ export default function Header() {
                       <Icon className={`w-4 h-4 ${isActive ? 'text-cyan-300' : 'text-cyan-400'}`} />
                       <span>{item.name}</span>
                     </div>
-                    {item.badge && (
-                      <span className="px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-rose-600 text-white animate-pulse">
+                    {item.badge && (item.badge !== 'LIVE' || hasLiveClass) && (
+                      <span className={`px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-rose-600 text-white ${item.badge === 'LIVE' ? 'animate-pulse' : ''}`}>
                         {item.badge}
                       </span>
                     )}

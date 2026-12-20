@@ -13,7 +13,25 @@ const currentStudent = {
 
 export default function CertificatePage() {
   const [showQrModal, setShowQrModal] = useState(false);
+  const [loading] = useState(false);
   const cert = mockCertificates[0] || null;
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[#FFFBEB] p-4 sm:p-6 space-y-5 animate-pulse">
+        <div className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] space-y-3">
+          <div className="h-6 w-44 rounded-lg bg-[#FEF3C7]" />
+          <div className="h-7 w-72 rounded-lg bg-[#0D1B3E]/10" />
+          <div className="h-4 w-96 max-w-full rounded-md bg-[#FEF9E7]" />
+        </div>
+        <div className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-6 sm:p-10 shadow-[3px_3px_0px_#0D1B3E] space-y-4">
+          <div className="h-12 w-12 rounded-xl bg-[#E0F2FE] mx-auto" />
+          <div className="h-5 w-56 rounded-lg bg-[#0D1B3E]/10 mx-auto" />
+          <div className="h-4 w-80 max-w-full rounded-md bg-[#FEF3C7] mx-auto blur-[1px]" />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="w-full min-h-screen bg-[#FFFBEB] text-[#0D1B3E] px-3 sm:px-6 py-4 sm:py-6 space-y-5 overflow-x-hidden font-sans">

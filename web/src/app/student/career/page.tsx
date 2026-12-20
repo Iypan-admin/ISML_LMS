@@ -303,9 +303,26 @@ export default function StudentCareerPortalPage() {
             </div>
 
             {loadingJobs ? (
-              <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-10 sm:p-12 flex flex-col items-center justify-center text-[#0D1B3E]">
-                <Loader2 className="w-6 h-6 animate-spin text-[#F59E0B] mb-2" />
-                <p className="text-sm font-bold">Fetching live job openings...</p>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 animate-pulse">
+                {[1, 2, 3, 4].map((i) => (
+                  <div
+                    key={i}
+                    className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] space-y-3"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="space-y-2 flex-1">
+                        <div className="h-5 w-3/4 rounded-lg bg-[#0D1B3E]/10" />
+                        <div className="h-3.5 w-1/2 rounded-md bg-[#FEF3C7]" />
+                      </div>
+                      <div className="h-5 w-16 rounded-full bg-[#E0F2FE] shrink-0" />
+                    </div>
+                    <div className="flex gap-3 pt-1">
+                      <div className="h-3.5 w-24 rounded bg-[#FEF9E7]" />
+                      <div className="h-3.5 w-20 rounded bg-[#FEF3C7] blur-[1px]" />
+                    </div>
+                    <div className="h-9 w-full rounded-xl bg-[#FEF3C7]" />
+                  </div>
+                ))}
               </div>
             ) : jobs.length === 0 ? (
               <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-10 sm:p-12 text-center text-[#0D1B3E]">

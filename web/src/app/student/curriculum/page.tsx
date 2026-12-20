@@ -561,9 +561,21 @@ export default function StudentCurriculumPage() {
 
       {/* Loading / Error States */}
       {loading && sessions.length === 0 && (
-        <div className="bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl shadow-[4px_4px_0px_#0D1B3E] p-10 flex flex-col items-center justify-center text-[#0D1B3E]/75">
-          <Loader2 className="w-7 h-7 animate-spin text-[#F59E0B] mb-3" />
-          <p className="text-sm font-semibold">Loading your curriculum...</p>
+        <div className="min-h-screen bg-[#FFFBEB] p-4 sm:p-6 space-y-5 animate-pulse rounded-2xl">
+          <div className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] space-y-3">
+            <div className="h-5 w-48 rounded bg-[#0D1B3E]/10" />
+            <div className="h-3.5 w-72 rounded bg-[#FEF3C7]" />
+          </div>
+          {[1, 2, 3].map((idx) => (
+            <div key={idx} className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <div className="h-4 w-44 rounded bg-[#0D1B3E]/10" />
+                <div className="h-6 w-20 rounded-full bg-[#E0F2FE] blur-[1px]" />
+              </div>
+              <div className="h-3 w-full rounded bg-[#FEF9E7]" />
+              <div className="h-3 w-3/4 rounded bg-[#FEF3C7]" />
+            </div>
+          ))}
         </div>
       )}
 

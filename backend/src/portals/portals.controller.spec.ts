@@ -1914,4 +1914,350 @@ describe('PortalsDataController - Batch A.1 RBAC & Tenant Isolation', () => {
       expect(ymds).toEqual(['2026-05-04', '2026-05-08', '2026-05-13', '2026-05-15', '2026-05-18']);
     });
   });
+
+  describe('Atomic Payment Unlock, Audit Logging & Auto-Reconciliation', () => {
+    it('atomically creates PAID StudentFeeLedgers for retail student on verify-payment, logs AuditLogs/PaymentAttempts, and never double-credits on retry', async () => {
+      const prevKey = process.env.RAZORPAY_KEY_ID;
+      const prevSec = process.env.RAZORPAY_KEY_SECRET;
+      process.env.RAZORPAY_KEY_ID = 'rzp_test_atomic';
+      process.env.RAZORPAY_KEY_SECRET = 'sec_test_atomic';
+
+      const nodeCrypto = require('crypto');
+      const ordersStore = new Map<string, any>();
+      const txnsStore = new Map<string, any>();
+      const receiptsStore = new Map<string, any>();
+      const ledgers: any[] = [];
+      const feeTxns: any[] = [];
+      const attemptsLog: any[] = [];
+      const auditLogEntries: any[] = [];
+
+      mockPrisma.users = {
+        findUnique: vi.fn().mockResolvedValue({ id: 'stu-ret-atomic', tenantId: 'inst-retail' }),
+      };
+      mockPrisma.paymentProviders = {
+        upsert: vi.fn().mockResolvedValue({ id: 'prov-rzp', code: 'RAZORPAY' }),
+      };
+      mockPrisma.paymentOrders = {
+        create: vi.fn(async ({ data }: any) => {
+          const rec = { id: `db-ord-${ordersStore.size + 1}`, ...data, createdAt: new Date(), updatedAt: new Date() };
+          ordersStore.set(rec.razorpayOrderId, rec);
+          return rec;
+        }),
+        update: vi.fn(async ({ where, data }: any) => {
+          const existing = [...ordersStore.values()].find((o) => o.id === where.id || o.razorpayOrderId === where.razorpayOrderId);
+          const updated = { ...existing, ...data, updatedAt: new Date() };
+          ordersStore.set(updated.razorpayOrderId, updated);
+          return updated;
+        }),
+        findUnique: vi.fn(async ({ where }: any) => ordersStore.get(where.razorpayOrderId) || null),
+      };
+      mockPrisma.paymentAttempts = {
+        count: vi.fn(async ({ where }: any) => attemptsLog.filter((a) => a.orderId === where.orderId).length),
+        create: vi.fn(async ({ data }: any) => {
+          const rec = { id: `att-${attemptsLog.length + 1}`, ...data, attemptedAt: new Date() };
+          attemptsLog.push(rec);
+          return rec;
+        }),
+      };
+      mockPrisma.auditLogs = {
+        create: vi.fn(async ({ data }: any) => {
+          const rec = { id: `aud-${auditLogEntries.length + 1}`, ...data, createdAt: new Date() };
+          auditLogEntries.push(rec);
+          return rec;
+        }),
+      };
+      mockPrisma.paymentTransactions = {
+        findUnique: vi.fn(async ({ where, include }: any) => {
+          const t = txnsStore.get(where.razorpayPaymentId) || null;
+          if (!t) return null;
+          const ord = [...ordersStore.values()].find((o) => o.id === t.orderId) || null;
+          return {
+            ...t,
+            ...(include?.receipt ? { receipt: receiptsStore.get(t.id) || null } : {}),
+            ...(include?.order ? { order: ord } : {}),
+          };
+        }),
+        upsert: vi.fn(async ({ where, update, create }: any) => {
+          const existing = txnsStore.get(where.razorpayPaymentId);
+          const rec = existing ? { ...existing, ...update } : { id: `ptxn-${txnsStore.size + 1}`, ...create };
+          txnsStore.set(rec.razorpayPaymentId, rec);
+          return rec;
+        }),
+      };
+      mockPrisma.paymentReceipts = {
+        upsert: vi.fn(async ({ where, create }: any) => {
+          const existing = receiptsStore.get(where.transactionId);
+          if (existing) return existing;
+          const rec = { id: `prcp-${receiptsStore.size + 1}`, ...create, issuedAt: new Date() };
+          receiptsStore.set(where.transactionId, rec);
+          return rec;
+        }),
+      };
+      mockPrisma.studentFeeLedgers = {
+        findUnique: vi.fn(async ({ where }: any) => ledgers.find((l) => l.id === where.id) || null),
+        findFirst: vi.fn(async ({ where }: any) => {
+          return ledgers.find((l) => l.studentUserId === where.studentUserId) || null;
+        }),
+        create: vi.fn(async ({ data }: any) => {
+          const rec = { id: `led-auto-${ledgers.length + 1}`, ...data };
+          ledgers.push(rec);
+          return rec;
+        }),
+        update: vi.fn(async ({ where, data }: any) => {
+          const idx = ledgers.findIndex((l) => l.id === where.id);
+          ledgers[idx] = { ...ledgers[idx], ...data };
+          return ledgers[idx];
+        }),
+      };
+      mockPrisma.feePaymentTransactions = {
+        findFirst: vi.fn(async ({ where }: any) => feeTxns.find((f) => f.paymentGatewayTxnId === where.paymentGatewayTxnId) || null),
+        create: vi.fn(async ({ data }: any) => {
+          const rec = { id: `ftxn-${feeTxns.length + 1}`, ...data, paidAt: new Date() };
+          feeTxns.push(rec);
+          return rec;
+        }),
+      };
+
+      const orderRes: any = await controller.createRazorpayOrder(
+        { user: { role: 'STUDENT', sub: 'stu-ret-atomic' } },
+        { amount: 18500, isTestOrder: true },
+      );
+
+      const payId = 'pay_atomic_001';
+      const badSigRes: any = await controller.verifyRazorpayPayment(
+        { user: { role: 'STUDENT', sub: 'stu-ret-atomic' } },
+        { razorpay_order_id: orderRes.data.orderId, razorpay_payment_id: payId, razorpay_signature: 'invalid_sig', amountPaid: 18500 },
+      );
+      expect(badSigRes.code).toBe('INVALID_SIGNATURE');
+      expect(attemptsLog.some((a) => a.status === 'INVALID_SIGNATURE')).toBe(true);
+      expect(auditLogEntries.some((a) => a.action === 'PAYMENT_INVALID_SIGNATURE')).toBe(true);
+
+      const validSig = nodeCrypto.createHmac('sha256', 'sec_test_atomic').update(`${orderRes.data.orderId}|${payId}`).digest('hex');
+      const v1: any = await controller.verifyRazorpayPayment(
+        { user: { role: 'STUDENT', sub: 'stu-ret-atomic' } },
+        { razorpay_order_id: orderRes.data.orderId, razorpay_payment_id: payId, razorpay_signature: validSig, amountPaid: 18500 },
+      );
+      expect(v1.verified).toBe(true);
+      expect(v1.data.retailFeePaid).toBe(true);
+      expect(v1.data.feePaid).toBe(true);
+      expect(ledgers).toHaveLength(1);
+      expect(ledgers[0].status).toBe('PAID');
+      expect(ledgers[0].totalPaid).toBe(18500);
+      expect(ledgers[0].balanceDue).toBe(0);
+      expect(feeTxns).toHaveLength(1);
+      expect(attemptsLog.some((a) => a.status === 'SUCCESS')).toBe(true);
+      expect(auditLogEntries.some((a) => a.action === 'PAYMENT_INITIATED')).toBe(true);
+      expect(auditLogEntries.some((a) => a.action === 'PAYMENT_SETTLED_UNLOCKED')).toBe(true);
+
+      // Duplicate verify retry stays idempotent and never double-credits
+      const v2: any = await controller.verifyRazorpayPayment(
+        { user: { role: 'STUDENT', sub: 'stu-ret-atomic' } },
+        { razorpay_order_id: orderRes.data.orderId, razorpay_payment_id: payId, razorpay_signature: validSig, amountPaid: 18500 },
+      );
+      expect(v2.idempotent).toBe(true);
+      expect(v2.data.retailFeePaid).toBe(true);
+      expect(ledgers).toHaveLength(1);
+      expect(ledgers[0].totalPaid).toBe(18500);
+      expect(feeTxns).toHaveLength(1);
+
+      if (prevKey !== undefined) process.env.RAZORPAY_KEY_ID = prevKey; else delete process.env.RAZORPAY_KEY_ID;
+      if (prevSec !== undefined) process.env.RAZORPAY_KEY_SECRET = prevSec; else delete process.env.RAZORPAY_KEY_SECRET;
+    });
+
+    it('retail-status runs parallel queries without sequential batch lookup and auto-reconciles captured DB payments', async () => {
+      const ledgers: any[] = [];
+      const feeTxns: any[] = [];
+      const auditLogEntries: any[] = [];
+
+      mockPrisma.users = {
+        findUnique: vi.fn().mockResolvedValue({
+          id: 'stu-recon-1',
+          firstName: 'Asha',
+          lastName: 'R',
+          phone: '+919999999999',
+          email: 'asha@test.com',
+          tenantId: 'inst-ret',
+        }),
+      };
+      mockPrisma.studentProfiles = {
+        findUnique: vi.fn().mockResolvedValue({ userId: 'stu-recon-1', profileCompletionPct: 100, academicStatus: 'ACTIVE' }),
+      };
+      mockPrisma.emergencyContacts = { findFirst: vi.fn().mockResolvedValue(null) };
+      mockPrisma.approvalRequests = {
+        findFirst: vi.fn().mockResolvedValue({
+          entityId: 'stu-recon-1',
+          entityType: 'RETAIL_STUDENT',
+          submittedPayload: { courseFee: 15000 },
+        }),
+      };
+      mockPrisma.studentBatchEnrollments = {
+        findFirst: vi.fn().mockResolvedValue({
+          batchId: 'bat-ret-1',
+          batch: { id: 'bat-ret-1', name: 'French A1', code: 'FR-A1', courseId: 'crs-fr-1' },
+        }),
+      };
+      mockPrisma.batches = { findUnique: vi.fn() };
+      mockPrisma.courses = { findUnique: vi.fn().mockResolvedValue({ id: 'crs-fr-1', name: 'French A1' }) };
+      mockPrisma.$queryRawUnsafe = vi.fn().mockResolvedValue([{ courseFee: 15000 }]);
+      mockPrisma.paymentProviders = { upsert: vi.fn().mockResolvedValue({ id: 'prov-rzp', code: 'RAZORPAY' }) };
+      mockPrisma.paymentOrders = {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            id: 'ord-db-1',
+            razorpayOrderId: 'order_recon_1',
+            tenantId: 'inst-ret',
+            amount: 15000,
+            currency: 'INR',
+            status: 'SUCCESS',
+            metadata: { studentId: 'stu-recon-1' },
+            transactions: [
+              {
+                id: 'ptxn-1',
+                razorpayPaymentId: 'pay_recon_1',
+                transactionNumber: 'RZP-TXN-RECON-1',
+                paymentMethod: 'UPI',
+                amount: 15000,
+                status: 'SUCCESS',
+                receipt: { id: 'rcp-1', receiptNumber: 'RCP-RECON-1', pdfUrl: '/receipts/RCP-RECON-1.pdf' },
+              },
+            ],
+          },
+        ]),
+        findUnique: vi.fn().mockResolvedValue(null),
+      };
+      mockPrisma.paymentTransactions = {
+        findUnique: vi.fn().mockResolvedValue({
+          id: 'ptxn-1',
+          razorpayPaymentId: 'pay_recon_1',
+          transactionNumber: 'RZP-TXN-RECON-1',
+          paymentMethod: 'UPI',
+          amount: 15000,
+          status: 'SUCCESS',
+          order: { id: 'ord-db-1', razorpayOrderId: 'order_recon_1', tenantId: 'inst-ret', currency: 'INR', status: 'SUCCESS', metadata: { studentId: 'stu-recon-1' } },
+          receipt: { id: 'rcp-1', receiptNumber: 'RCP-RECON-1', pdfUrl: '/receipts/RCP-RECON-1.pdf' },
+        }),
+      };
+      mockPrisma.studentFeeLedgers = {
+        findMany: vi.fn(async () => [...ledgers]),
+        findUnique: vi.fn(async ({ where }: any) => ledgers.find((l) => l.id === where.id) || null),
+        findFirst: vi.fn(async ({ where }: any) => ledgers.find((l) => l.studentUserId === where.studentUserId) || null),
+        create: vi.fn(async ({ data }: any) => {
+          const rec = { id: `led-recon-${ledgers.length + 1}`, ...data };
+          ledgers.push(rec);
+          return rec;
+        }),
+        update: vi.fn(async ({ where, data }: any) => {
+          const idx = ledgers.findIndex((l) => l.id === where.id);
+          ledgers[idx] = { ...ledgers[idx], ...data };
+          return ledgers[idx];
+        }),
+      };
+      mockPrisma.feePaymentTransactions = {
+        findFirst: vi.fn(async ({ where }: any) => feeTxns.find((f) => f.paymentGatewayTxnId === where.paymentGatewayTxnId) || null),
+        create: vi.fn(async ({ data }: any) => {
+          const rec = { id: `ftxn-${feeTxns.length + 1}`, ...data };
+          feeTxns.push(rec);
+          return rec;
+        }),
+      };
+      mockPrisma.auditLogs = {
+        create: vi.fn(async ({ data }: any) => {
+          auditLogEntries.push(data);
+          return data;
+        }),
+      };
+
+      const res: any = await controller.getRetailStatus({ user: { role: 'STUDENT', sub: 'stu-recon-1' } });
+      expect(res.status).toBe('success');
+      expect(res.data.feePaid).toBe(true);
+      expect(res.data.retailFeePaid).toBe(true);
+      expect(res.data.autoReconciled).toBe(true);
+      expect(res.data.enrolledCourse).toEqual({ id: 'crs-fr-1', name: 'French A1', courseFee: 15000 });
+      // No sequential batches.findUnique when courseId came from included batch
+      expect(mockPrisma.batches.findUnique).not.toHaveBeenCalled();
+      expect(ledgers).toHaveLength(1);
+      expect(ledgers[0].status).toBe('PAID');
+    });
+
+    it('student-fees enforces RBAC/isolation, auto-reconciles, and retail-fee-paid unlocks atomically', async () => {
+      await expect(controller.getStudentFees({ user: { role: 'TUTOR' } })).rejects.toThrow(ForbiddenException);
+      await expect(controller.getStudentFees({ user: { role: 'COLLEGE_ADMIN' } })).rejects.toThrow(ForbiddenException);
+
+      const ledgers: any[] = [];
+      const feeTxns: any[] = [];
+      const auditEntries: any[] = [];
+
+      mockPrisma.users = {
+        findUnique: vi.fn().mockResolvedValue({
+          id: 'stu-fee-1',
+          firstName: 'Kiran',
+          lastName: 'M',
+          email: 'kiran@test.com',
+          tenantId: 'inst-amer',
+          tenant: { id: 'inst-amer', name: 'The American College', code: 'AMER-COL' },
+          studentProfile: { studentCode: 'RET-1001' },
+        }),
+        findMany: vi.fn().mockResolvedValue([]),
+      };
+      mockPrisma.studentFeeLedgers = {
+        findMany: vi.fn(async () => [...ledgers]),
+        findUnique: vi.fn(async ({ where }: any) => ledgers.find((l) => l.id === where.id) || null),
+        findFirst: vi.fn(async ({ where }: any) => ledgers.find((l) => l.studentUserId === where.studentUserId) || null),
+        create: vi.fn(async ({ data }: any) => {
+          const rec = { id: `led-sf-${ledgers.length + 1}`, ...data };
+          ledgers.push(rec);
+          return rec;
+        }),
+        update: vi.fn(async ({ where, data }: any) => {
+          const idx = ledgers.findIndex((l) => l.id === where.id);
+          ledgers[idx] = { ...ledgers[idx], ...data };
+          return ledgers[idx];
+        }),
+      };
+      mockPrisma.feePaymentTransactions = {
+        findFirst: vi.fn(async ({ where }: any) => feeTxns.find((f) => f.paymentGatewayTxnId === where?.paymentGatewayTxnId) || null),
+        create: vi.fn(async ({ data }: any) => {
+          const rec = { id: `ftxn-${feeTxns.length + 1}`, ...data };
+          feeTxns.push(rec);
+          return rec;
+        }),
+      };
+      mockPrisma.studentBatchEnrollments = {
+        findMany: vi.fn().mockResolvedValue([{ batch: { id: 'b1', name: 'German A1', courseId: 'crs-de-1' } }]),
+      };
+      mockPrisma.approvalRequests = { findFirst: vi.fn().mockResolvedValue(null) };
+      mockPrisma.paymentOrders = { findMany: vi.fn().mockResolvedValue([]) };
+      mockPrisma.courses = { findMany: vi.fn().mockResolvedValue([{ id: 'crs-de-1', name: 'German A1' }]) };
+      mockPrisma.$queryRawUnsafe = vi.fn().mockResolvedValue([{ id: 'crs-de-1', courseFee: 12000 }]);
+      mockPrisma.auditLogs = {
+        create: vi.fn(async ({ data }: any) => {
+          auditEntries.push(data);
+          return data;
+        }),
+      };
+
+      const initialFees: any = await controller.getStudentFees({ user: { role: 'STUDENT', sub: 'stu-fee-1' } });
+      expect(initialFees.feePaid).toBe(false);
+      expect(initialFees.data).toHaveLength(1);
+      expect(initialFees.data[0].totalFees).toBe(12000);
+      expect(initialFees.data[0].paymentStatus).toBe('PENDING');
+
+      const unlockRes: any = await controller.markRetailFeePaid(
+        { user: { role: 'STUDENT', sub: 'stu-fee-1', tenantId: 'inst-amer' } },
+        { amountPaid: 12000, razorpayPaymentId: 'pay_direct_123', receiptNo: 'RCP-DIRECT-1' },
+      );
+      expect(unlockRes.data.feePaid).toBe(true);
+      expect(unlockRes.data.retailFeePaid).toBe(true);
+      expect(ledgers).toHaveLength(1);
+      expect(ledgers[0].status).toBe('PAID');
+      expect(feeTxns).toHaveLength(1);
+      expect(auditEntries.some((a) => a.action === 'RETAIL_FEE_PAID_UNLOCK')).toBe(true);
+
+      const postFees: any = await controller.getStudentFees({ user: { role: 'STUDENT', sub: 'stu-fee-1' } });
+      expect(postFees.feePaid).toBe(true);
+      expect(postFees.retailFeePaid).toBe(true);
+      expect(postFees.data[0].paymentStatus).toBe('PAID');
+      expect(postFees.data[0].outstandingBalance).toBe(0);
+    });
+  });
 });
