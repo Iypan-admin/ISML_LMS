@@ -438,7 +438,7 @@ export default function TutorLiveClassesPage() {
       const dateStr = toYmd(d);
       const typeStr = String(ev.type || ev.category || '').toUpperCase();
       const titleStr = String(ev.title || ev.name || 'Academic Event');
-      let category: CalendarCategory = 'LIVE_UPCOMING';
+      let category: CalendarCategory = dateStr < new Date().toISOString().slice(0, 10) ? 'COMPLETED' : 'LIVE_UPCOMING';
       if (typeStr.includes('EXAM') || titleStr.toLowerCase().includes('exam') || titleStr.toLowerCase().includes('test')) {
         category = 'EXAM';
       } else if (typeStr.includes('COMPLETED') || ev.completed) {
@@ -971,10 +971,14 @@ export default function TutorLiveClassesPage() {
             {calendarMonthDays.map((cell) => {
               const isSelected = selectedCalendarDate === cell.dateStr;
               const primaryEv =
-                cell.events.find((e) => e.category === 'LIVE_UPCOMING') ||
-                cell.events.find((e) => e.category === 'EXAM') ||
-                cell.events.find((e) => e.category === 'COMPLETED') ||
-                cell.events[0];
+                cell.dateStr < new Date().toISOString().slice(0, 10)
+                  ? cell.events.find((e) => e.category === 'COMPLETED') ||
+                    cell.events.find((e) => e.category === 'EXAM') ||
+                    cell.events[0]
+                  : cell.events.find((e) => e.category === 'LIVE_UPCOMING') ||
+                    cell.events.find((e) => e.category === 'EXAM') ||
+                    cell.events.find((e) => e.category === 'COMPLETED') ||
+                    cell.events[0];
 
               const eventBoxClass = primaryEv
                 ? primaryEv.category === 'LIVE_UPCOMING'
@@ -1008,17 +1012,17 @@ export default function TutorLiveClassesPage() {
                     {cell.dayNumber}
                   </span>
 
-                  {cell.events.length > 0 && (
+                  {primaryEv && (
                     <div className="flex flex-wrap gap-1 mt-1">
-                      {cell.events.slice(0, 3).map((ev) => {
-                        const dotColor =
-                          ev.category === 'LIVE_UPCOMING'
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          primaryEv.category === 'LIVE_UPCOMING'
                             ? 'bg-emerald-500'
-                            : ev.category === 'COMPLETED'
+                            : primaryEv.category === 'COMPLETED'
                             ? 'bg-rose-400'
-                            : 'bg-amber-400';
-                        return <span key={ev.id} className={`w-1.5 h-1.5 rounded-full ${dotColor}`} />;
-                      })}
+                            : 'bg-amber-400'
+                        }`}
+                      />
                     </div>
                   )}
                 </button>
