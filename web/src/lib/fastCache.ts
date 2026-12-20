@@ -289,7 +289,16 @@ export async function fastFetch<T = any>(
 
   // 2. Fast background revalidation
   try {
-    const res = await fetch(url, options);
+    const token = getTabToken();
+    const headers = new Headers(options?.headers);
+    if (token && !headers.has('Authorization')) {
+      headers.set('Authorization', `Bearer ${token}`);
+    }
+    const res = await fetch(url, {
+      ...options,
+      credentials: options?.credentials ?? 'include',
+      headers,
+    });
     if (res.ok) {
       const fresh = await res.json();
       fastCache.set<T>(url, fresh);

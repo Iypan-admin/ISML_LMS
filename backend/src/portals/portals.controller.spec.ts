@@ -1913,6 +1913,302 @@ describe('PortalsDataController - Batch A.1 RBAC & Tenant Isolation', () => {
       });
       expect(ymds).toEqual(['2026-05-04', '2026-05-08', '2026-05-13', '2026-05-15', '2026-05-18']);
     });
+
+    it('updateBatch with selectedClassDates replaces ALL non-LIVE classes (including ENDED), preserves LIVE classes, re-links recordings, clears old attendance, and creates LiveClasses with +05:30 IST timestamps', async () => {
+      mockPrisma.batches = {
+        findUnique: vi.fn().mockResolvedValue({
+          id: 'bat-6353',
+          tenantId: 'inst-retail',
+          name: '1st batchh',
+          status: 'ONGOING',
+          maxStudents: 60,
+          startDate: new Date('2026-12-01T00:00:00.000Z'),
+          endDate: new Date('2026-12-31T00:00:00.000Z'),
+        }),
+      };
+
+      const txLiveClassesDeleteMany = vi.fn().mockResolvedValue({ count: 2 });
+      const txLiveClassesCreateMany = vi.fn().mockResolvedValue({ count: 2 });
+      const txLiveClassesFindFirst = vi
+        .fn()
+        .mockResolvedValueOnce({
+          scheduledStartTime: new Date('2026-12-03T16:50:00.000Z'), // 22:20 IST
+          scheduledEndTime: new Date('2026-12-03T18:19:00.000Z'),   // 23:49 IST
+          mainTutorUserId: 'tut-existing',
+        })
+        .mockResolvedValueOnce({ id: 'lc-new-1' });
+      const txLiveClassesFindMany = vi.fn().mockResolvedValue([
+        { id: 'lc-old-ended', status: 'ENDED', scheduledStartTime: new Date('2026-12-02T13:10:00.000Z') },
+        { id: 'lc-old-sched', status: 'SCHEDULED', scheduledStartTime: new Date('2026-12-03T16:50:00.000Z') },
+        { id: 'lc-live-now', status: 'LIVE', scheduledStartTime: new Date('2026-12-20T16:50:00.000Z') },
+      ]);
+      const txRecordingsFindMany = vi.fn().mockResolvedValue([{ id: 'rec-1' }]);
+      const txRecordingsUpdateMany = vi.fn().mockResolvedValue({ count: 1 });
+      const txAttendanceDeleteMany = vi.fn().mockResolvedValue({ count: 3 });
+
+      mockPrisma.$transaction = vi.fn().mockImplementation(async (cb: any) =>
+        cb({
+          batches: { update: vi.fn() },
+          batchSchedules: { findFirst: vi.fn().mockResolvedValue(null) },
+          batchTutors: { findFirst: vi.fn().mockResolvedValue(null) },
+          recordings: {
+            findMany: txRecordingsFindMany,
+            updateMany: txRecordingsUpdateMany,
+          },
+          attendanceSessions: {
+            deleteMany: txAttendanceDeleteMany,
+          },
+          liveClasses: {
+            findFirst: txLiveClassesFindFirst,
+            deleteMany: txLiveClassesDeleteMany,
+            findMany: txLiveClassesFindMany,
+            createMany: txLiveClassesCreateMany,
+          },
+        }),
+      );
+
+      const res: any = await controller.updateBatch(
+        { user: { role: 'ACADEMIC_MANAGER', sub: 'am-1' } },
+        'bat-6353',
+        {
+          selectedClassDates: ['2026-12-20', '2026-12-24', '2026-12-22'],
+        },
+      );
+
+      expect(res.status).toBe('success');
+      expect(res.updatedLiveClassesCount).toBe(2);
+
+      // Creates new scheduled classes (skipping only currently LIVE 2026-12-20)
+      expect(txLiveClassesCreateMany).toHaveBeenCalledTimes(1);
+      const createdRows = txLiveClassesCreateMany.mock.calls[0][0].data;
+      expect(createdRows).toHaveLength(2);
+      expect(createdRows[0]).toEqual({
+        tenantId: 'inst-retail',
+        batchId: 'bat-6353',
+        mainTutorUserId: 'tut-existing',
+        title: '1st batchh — Session 2',
+        scheduledStartTime: new Date('2026-12-22T22:20:00+05:30'),
+        scheduledEndTime: new Date('2026-12-22T23:49:00+05:30'),
+        status: 'SCHEDULED',
+      });
+      expect(createdRows[1]).toEqual({
+        tenantId: 'inst-retail',
+        batchId: 'bat-6353',
+        mainTutorUserId: 'tut-existing',
+        title: '1st batchh — Session 3',
+        scheduledStartTime: new Date('2026-12-24T22:20:00+05:30'),
+        scheduledEndTime: new Date('2026-12-24T23:49:00+05:30'),
+        status: 'SCHEDULED',
+      });
+
+      // Re-points recordings to newly created class, clears old attendance, and deletes all old non-LIVE classes (including ENDED)
+      expect(txRecordingsFindMany).toHaveBeenCalledWith({
+        where: { liveClassId: { in: ['lc-old-ended', 'lc-old-sched'] } },
+        select: { id: true },
+      });
+      expect(txRecordingsUpdateMany).toHaveBeenCalledWith({
+        where: { liveClassId: { in: ['lc-old-ended', 'lc-old-sched'] } },
+        data: { liveClassId: 'lc-new-1' },
+      });
+      expect(txAttendanceDeleteMany).toHaveBeenCalledWith({
+        where: { liveClassId: { in: ['lc-old-ended', 'lc-old-sched'] } },
+      });
+      expect(txLiveClassesDeleteMany).toHaveBeenCalledWith({
+        where: { id: { in: ['lc-old-ended', 'lc-old-sched'] } },
+      });
+    });
+
+    it('updateBatch replaces old ENDED classes cleanly when no recordings exist and starts titles at Session 1', async () => {
+      mockPrisma.batches = {
+        findUnique: vi.fn().mockResolvedValue({
+          id: 'bat-replace',
+          tenantId: 'inst-retail',
+          name: 'Weekend Cohort',
+          status: 'ONGOING',
+          maxStudents: 40,
+          startDate: new Date('2026-12-01T00:00:00.000Z'),
+          endDate: new Date('2026-12-31T00:00:00.000Z'),
+        }),
+      };
+
+      const txLiveClassesDeleteMany = vi.fn().mockResolvedValue({ count: 1 });
+      const txLiveClassesCreateMany = vi.fn().mockResolvedValue({ count: 2 });
+      const txLiveClassesFindMany = vi.fn().mockResolvedValue([
+        { id: 'lc-ended-1', status: 'ENDED', scheduledStartTime: new Date('2026-12-01T10:00:00.000Z') },
+      ]);
+      const txRecordingsFindMany = vi.fn().mockResolvedValue([]);
+      const txRecordingsUpdateMany = vi.fn();
+      const txAttendanceDeleteMany = vi.fn().mockResolvedValue({ count: 0 });
+
+      mockPrisma.$transaction = vi.fn().mockImplementation(async (cb: any) =>
+        cb({
+          batches: { update: vi.fn() },
+          batchSchedules: { deleteMany: vi.fn(), createMany: vi.fn() },
+          batchTutors: { findFirst: vi.fn().mockResolvedValue({ tutorUserId: 'tut-1' }) },
+          recordings: { findMany: txRecordingsFindMany, updateMany: txRecordingsUpdateMany },
+          attendanceSessions: { deleteMany: txAttendanceDeleteMany },
+          liveClasses: {
+            findFirst: vi.fn().mockResolvedValue(null),
+            deleteMany: txLiveClassesDeleteMany,
+            findMany: txLiveClassesFindMany,
+            createMany: txLiveClassesCreateMany,
+          },
+        }),
+      );
+
+      const res: any = await controller.updateBatch(
+        { user: { role: 'ACADEMIC_MANAGER', sub: 'am-1' } },
+        'bat-replace',
+        {
+          scheduleDays: ['SAT', 'SUN'],
+          startTime: '22:40',
+          endTime: '23:40',
+          selectedClassDates: ['2026-12-20', '2026-12-26'],
+        },
+      );
+
+      expect(res.status).toBe('success');
+      expect(res.updatedLiveClassesCount).toBe(2);
+      const createdRows = txLiveClassesCreateMany.mock.calls[0][0].data;
+      expect(createdRows.map((r: any) => r.title)).toEqual([
+        'Weekend Cohort — Session 1',
+        'Weekend Cohort — Session 2',
+      ]);
+      expect(txRecordingsUpdateMany).not.toHaveBeenCalled();
+      expect(txLiveClassesDeleteMany).toHaveBeenCalledWith({
+        where: { id: { in: ['lc-ended-1'] } },
+      });
+    });
+
+    it('getCalendarEvents returns enrolled batch LiveClasses for students across tenants and mainTutorUserId/batchTutors classes for tutors', async () => {
+      mockPrisma.studentBatchEnrollments = {
+        findMany: vi.fn().mockResolvedValue([{ batchId: 'bat-6353' }]),
+      };
+      mockPrisma.liveClasses = {
+        findMany: vi.fn().mockResolvedValue([
+          {
+            id: 'lc-1',
+            title: 'Session 1',
+            scheduledStartTime: new Date('2026-12-20T17:10:00.000Z'),
+            scheduledEndTime: new Date('2026-12-20T18:10:00.000Z'),
+            batchId: 'bat-6353',
+            batch: { name: '1st batchh' },
+            status: 'SCHEDULED',
+          },
+        ]),
+      };
+      mockPrisma.calendarEvents = {
+        findMany: vi.fn().mockResolvedValue([]),
+      };
+
+      const stuRes: any = await controller.getCalendarEvents({
+        user: { role: 'STUDENT', sub: 'stu-1', campusId: 'tenant-student-different' },
+      });
+      expect(stuRes.total).toBe(1);
+      expect(mockPrisma.liveClasses.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { batchId: { in: ['bat-6353'] } },
+        }),
+      );
+
+      await controller.getCalendarEvents({
+        user: { role: 'TUTOR', sub: 'tut-1', campusId: 'tenant-tutor' },
+      });
+      expect(mockPrisma.liveClasses.findMany).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          where: {
+            OR: [
+              { mainTutorUserId: 'tut-1' },
+              { substituteTutorUserId: 'tut-1' },
+              { batch: { batchTutors: { some: { tutorUserId: 'tut-1' } } } },
+            ],
+          },
+        }),
+      );
+    });
+
+    it('updateBatch updates BatchTutors and StudentBatchEnrollments cleanly inside transaction when tutorId/leadFacultyId and studentIds are provided', async () => {
+      mockPrisma.batches = {
+        findUnique: vi.fn().mockResolvedValue({
+          id: 'bat-upd-rel',
+          tenantId: 'inst-amer',
+          name: 'Cohort Rel',
+          status: 'ONGOING',
+          maxStudents: 30,
+          startDate: new Date('2026-12-01T00:00:00.000Z'),
+          endDate: new Date('2026-12-31T00:00:00.000Z'),
+        }),
+      };
+      mockPrisma.users = {
+        findUnique: vi.fn().mockResolvedValue({ id: 'tut-new', userType: 'TUTOR', tenantId: 'inst-amer' }),
+        findMany: vi.fn().mockResolvedValue([
+          { id: 'stu-1', userType: 'STUDENT', tenantId: 'inst-amer' },
+          { id: 'stu-2', userType: 'STUDENT', tenantId: 'inst-amer' },
+        ]),
+      };
+
+      const txBatchTutorsDeleteMany = vi.fn().mockResolvedValue({ count: 1 });
+      const txBatchTutorsCreate = vi.fn().mockResolvedValue({ id: 'bt-new' });
+      const txEnrollmentsUpdateMany = vi.fn().mockResolvedValue({ count: 1 });
+      const txEnrollmentsUpsert = vi.fn().mockResolvedValue({ id: 'enr-1' });
+      const txLiveClassesUpdateMany = vi.fn().mockResolvedValue({ count: 3 });
+
+      mockPrisma.$transaction = vi.fn().mockImplementation(async (cb: any) =>
+        cb({
+          batches: { update: vi.fn() },
+          batchTutors: {
+            deleteMany: txBatchTutorsDeleteMany,
+            create: txBatchTutorsCreate,
+          },
+          studentBatchEnrollments: {
+            updateMany: txEnrollmentsUpdateMany,
+            upsert: txEnrollmentsUpsert,
+          },
+          liveClasses: {
+            updateMany: txLiveClassesUpdateMany,
+          },
+        }),
+      );
+
+      const res: any = await controller.updateBatch(
+        { user: { role: 'ACADEMIC_MANAGER', sub: 'am-1' } },
+        'bat-upd-rel',
+        {
+          tutorId: 'tut-new',
+          studentIds: ['stu-1', 'stu-2'],
+        },
+      );
+
+      expect(res.status).toBe('success');
+      expect(res.updatedLiveClassesCount).toBe(3);
+      expect(txBatchTutorsDeleteMany).toHaveBeenCalledWith({
+        where: { batchId: 'bat-upd-rel', tutorRole: 'MAIN_TUTOR' },
+      });
+      expect(txBatchTutorsCreate).toHaveBeenCalledWith({
+        data: {
+          batchId: 'bat-upd-rel',
+          tutorUserId: 'tut-new',
+          tutorRole: 'MAIN_TUTOR',
+          institutionId: 'inst-amer',
+        },
+      });
+      expect(txEnrollmentsUpdateMany).toHaveBeenCalledWith({
+        where: {
+          batchId: 'bat-upd-rel',
+          status: 'ACTIVE',
+          studentUserId: { notIn: ['stu-1', 'stu-2'] },
+        },
+        data: expect.objectContaining({ status: 'DROPPED' }),
+      });
+      expect(txEnrollmentsUpsert).toHaveBeenCalledTimes(2);
+      expect(txLiveClassesUpdateMany).toHaveBeenCalledWith({
+        where: {
+          batchId: 'bat-upd-rel',
+          status: { notIn: ['ENDED', 'LIVE', 'CANCELLED'] },
+        },
+        data: { mainTutorUserId: 'tut-new' },
+      });
+    });
   });
 
   describe('Atomic Payment Unlock, Audit Logging & Auto-Reconciliation', () => {

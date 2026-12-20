@@ -7,6 +7,10 @@ import { BackendCacheService } from '../cache/backend-cache.service';
 const LIVEKIT_URL = process.env.LIVEKIT_URL || 'wss://neet-n80sqwyo.livekit.cloud';
 const LIVEKIT_API_KEY = process.env.LIVEKIT_API_KEY || 'APIue9mKvNgPwnd';
 const LIVEKIT_API_SECRET = process.env.LIVEKIT_API_SECRET || 'ccvA1VrAeyhqmYove8uC1HhWlfcqYkKMys1c9ze9hodC';
+const getLiveKitMaxParticipants = (): number => {
+  const parsed = Number(process.env.LIVEKIT_MAX_PARTICIPANTS || 100000);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 100000;
+};
 
 import { PortalsDataController } from '../portals/portals.controller';
 
@@ -82,11 +86,23 @@ interface JoinRequestEntry {
 
 @Controller('api/live-classes')
 export class LiveClassesController {
+  private static readonly MAX_CHAT_MESSAGES_PER_CLASS = 200;
+  private static readonly MAX_WHITEBOARD_STROKES_PER_CLASS = 500;
+  private static readonly MAX_WAITING_ROOM_ENTRIES = 200;
+  private static readonly MAX_INTERACTIVE_ATTENDANCE_PREVIEW = 200;
+  private static readonly MAX_RECORDINGS_CACHE = 200;
+
   // In-memory roster for active live classes
   public static liveClassRoster: any[] = [];
 
   // Waiting Room Session Store: Map<classId, Map<studentId, JoinRequestEntry>>
   private static waitingRoomSessions: Map<string, Map<string, JoinRequestEntry>> = new Map();
+  private static provisionedRooms: Set<string> = new Set();
+  private static roomProvisioningInFlight: Map<string, Promise<void>> = new Map();
+  private static classLookupInFlight: Map<string, Promise<any>> = new Map();
+  private static activeStateLoadedSet: Set<string> = new Set();
+  private static activeStateLoadInFlight: Map<string, Promise<void>> = new Map();
+  private static lastAttendanceBroadcastAt: Map<string, number> = new Map();
 
   private roomService: RoomServiceClient;
 
@@ -132,7 +148,7 @@ export class LiveClassesController {
   private async loadWaitingRoomFromDb(classId: string): Promise<JoinRequestEntry[]> {
     try {
       const rows: any[] = await (this.prisma as any).$queryRawUnsafe(
-        `SELECT "studentId", "studentName", "rollNo", "status", "requestedAt" FROM "LiveClassWaitingRoom" WHERE "classId" = $1 ORDER BY "requestedAt" ASC`,
+        `SELECT "studentId", "studentName", "rollNo", "status", "requestedAt" FROM "LiveClassWaitingRoom" WHERE "classId" = $1 ORDER BY "requestedAt" ASC LIMIT ${LiveClassesController.MAX_WAITING_ROOM_ENTRIES}`,
         String(classId),
       );
       return rows.map((r) => ({
@@ -147,6 +163,140 @@ export class LiveClassesController {
     }
   }
 
+  private async loadSingleWaitingRoomEntryFromDb(classId: string, studentId: string): Promise<JoinRequestEntry | null> {
+    try {
+      const rows: any[] = await (this.prisma as any).$queryRawUnsafe(
+        `SELECT "studentId", "studentName", "rollNo", "status", "requestedAt" FROM "LiveClassWaitingRoom" WHERE "classId" = $1 AND "studentId" = $2 LIMIT 1`,
+        String(classId),
+        String(studentId),
+      );
+      const r = rows?.[0];
+      if (!r) return null;
+      return {
+        studentId: r.studentId,
+        studentName: r.studentName,
+        regNo: r.rollNo || r.studentId,
+        status: r.status === 'WAITING' ? 'PENDING' : r.status,
+        requestedAt: r.requestedAt ? new Date(r.requestedAt).toISOString() : new Date().toISOString(),
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  private async ensureLiveKitRoomCapacity(classId: string, roomName: string): Promise<void> {
+    if (LiveClassesController.provisionedRooms.has(roomName)) return;
+    const existingFlight = LiveClassesController.roomProvisioningInFlight.get(roomName);
+    if (existingFlight) return existingFlight;
+
+    const task = (async () => {
+      const maxParticipants = getLiveKitMaxParticipants();
+      let roomSid = roomName;
+      try {
+        if (this.roomService) {
+          const createdRoom = await this.roomService
+            .createRoom({
+              name: roomName,
+              emptyTimeout: 600,
+              departureTimeout: 300,
+              maxParticipants,
+            })
+            .catch(() => null);
+          if (createdRoom?.sid) {
+            roomSid = createdRoom.sid;
+          }
+        }
+      } catch {}
+
+      try {
+        const liveSessionsDelegate = (this.prisma as any)?.liveSessions;
+        const liveKitRoomsDelegate = (this.prisma as any)?.liveKitRooms;
+        if (liveSessionsDelegate && liveKitRoomsDelegate) {
+          const session = await liveSessionsDelegate
+            .upsert({
+              where: { livekitRoomName: roomName },
+              update: { livekitRoomSid: roomSid, hostJoinedAt: new Date() },
+              create: {
+                liveClassId: classId,
+                livekitRoomName: roomName,
+                livekitRoomSid: roomSid,
+                hostJoinedAt: new Date(),
+              },
+              select: { id: true },
+            })
+            .catch(() => null);
+
+          if (session?.id) {
+            await liveKitRoomsDelegate
+              .upsert({
+                where: { roomSid },
+                update: { maxParticipants },
+                create: {
+                  liveSessionId: session.id,
+                  roomSid,
+                  maxParticipants,
+                  chatMuted: false,
+                  videoMuted: false,
+                },
+              })
+              .catch(() => null);
+          }
+        }
+      } catch {}
+
+      LiveClassesController.provisionedRooms.add(roomName);
+    })().finally(() => {
+      LiveClassesController.roomProvisioningInFlight.delete(roomName);
+    });
+
+    LiveClassesController.roomProvisioningInFlight.set(roomName, task);
+    return task;
+  }
+
+  private async getLightweightClassMeta(
+    classId: string,
+  ): Promise<{ id: string; tenantId?: string | null; batchId?: string | null; scheduledStartTime?: any; scheduledEndTime?: any } | null> {
+    const inMem = LiveClassesController.liveClassRoster.find((c) => c.id === classId);
+    if (inMem?.batchId) {
+      return {
+        id: inMem.id,
+        tenantId: inMem.institutionId || null,
+        batchId: inMem.batchId,
+        scheduledStartTime: inMem.scheduledStartTime,
+        scheduledEndTime: inMem.scheduledEndTime,
+      };
+    }
+
+    return BackendCacheService.getOrFetch(
+      `live_class_meta_${classId}`,
+      async () => {
+        const dbLc: any = await (this.prisma as any).liveClasses
+          .findUnique({
+            where: { id: classId },
+            select: {
+              id: true,
+              tenantId: true,
+              batchId: true,
+              scheduledStartTime: true,
+              scheduledEndTime: true,
+              batch: { select: { tenantId: true } },
+            },
+          })
+          .catch(() => null);
+        if (!dbLc) return null;
+        return {
+          id: dbLc.id,
+          tenantId: dbLc.tenantId || dbLc.batch?.tenantId || null,
+          batchId: dbLc.batchId || null,
+          scheduledStartTime: dbLc.scheduledStartTime,
+          scheduledEndTime: dbLc.scheduledEndTime,
+        };
+      },
+      undefined,
+      300000,
+    );
+  }
+
   private isStudentUser(user: any): boolean {
     if (!user) return false;
     const role = String(user.role || '').toUpperCase();
@@ -158,11 +308,21 @@ export class LiveClassesController {
   private async getStudentEnrolledBatchIds(user: any): Promise<string[]> {
     const userId = user?.sub || user?.id || user?.userId;
     if (!userId) return [];
-    const enrollments = await this.prisma.studentBatchEnrollments.findMany({
-      where: { studentUserId: userId, status: 'ACTIVE' },
-      select: { batchId: true },
-    });
-    return Array.from(new Set(enrollments.map((e: any) => e.batchId).filter(Boolean))) as string[];
+    return BackendCacheService.getOrFetch(
+      `student_enrolled_batches_${userId}`,
+      async () => {
+        const enrollments = await this.prisma.studentBatchEnrollments
+          .findMany({
+            where: { studentUserId: userId, status: 'ACTIVE' },
+            select: { batchId: true },
+            take: 200,
+          })
+          .catch(() => []);
+        return Array.from(new Set(enrollments.map((e: any) => e.batchId).filter(Boolean))) as string[];
+      },
+      undefined,
+      15000,
+    );
   }
 
   @UseGuards(JwtAuthGuard)
@@ -174,7 +334,7 @@ export class LiveClassesController {
       return { status: 'success', total: 0, data: [] };
     }
 
-    const key = `live_classes_list_${campusId || 'ALL'}_${role || 'ALL'}`;
+    const key = 'live_classes_list_ALL';
     const fallback = LiveClassesController.liveClassRoster;
 
     const classes = await BackendCacheService.getOrFetch(
@@ -182,38 +342,95 @@ export class LiveClassesController {
       async () => {
         let combinedClasses: any[] = [...LiveClassesController.liveClassRoster];
         try {
-          const [dbClasses, dbCourses, dbTutors] = await Promise.all([
+          const [dbClasses, dbCourses] = await Promise.all([
             (this.prisma as any).liveClasses.findMany({
               include: {
-                batch: { include: { enrollments: true } },
-                sessions: true,
+                batch: {
+                  select: {
+                    id: true,
+                    name: true,
+                    code: true,
+                    courseId: true,
+                    tenantId: true,
+                    maxStudents: true,
+                    _count: { select: { enrollments: true } },
+                    batchTutors: { select: { tutorUserId: true, tutorRole: true } },
+                  },
+                },
+                sessions: {
+                  select: { livekitRoomName: true },
+                  take: 1,
+                  orderBy: { createdAt: 'desc' },
+                },
               },
               orderBy: { scheduledStartTime: 'asc' },
+              take: 500,
             }),
-            (this.prisma as any).courses.findMany({ select: { id: true, name: true, displayName: true } }).catch(() => []),
-            (this.prisma as any).users.findMany({
-              where: { userType: 'TUTOR' },
-              select: { id: true, firstName: true, lastName: true },
-            }).catch(() => []),
+            (this.prisma as any).courses
+              .findMany({
+                select: { id: true, name: true, displayName: true },
+                take: 500,
+              })
+              .catch(() => []),
           ]);
+
+          const tutorIds = Array.from(
+            new Set<string>(
+              (dbClasses || []).flatMap((lc: any) => {
+                const ids: string[] = [];
+                if (lc.mainTutorUserId && lc.mainTutorUserId !== 'UNASSIGNED') {
+                  ids.push(lc.mainTutorUserId);
+                }
+                if (Array.isArray(lc.batch?.batchTutors)) {
+                  for (const bt of lc.batch.batchTutors) {
+                    if (bt?.tutorUserId) ids.push(bt.tutorUserId);
+                  }
+                }
+                return ids;
+              }),
+            ),
+          );
+
+          const dbTutors =
+            tutorIds.length > 0
+              ? await (this.prisma as any).users
+                  .findMany({
+                    where: { id: { in: tutorIds } },
+                    select: { id: true, firstName: true, lastName: true },
+                  })
+                  .catch(() => [])
+              : [];
 
           const courseNameById = new Map<string, string>(
             (dbCourses || []).map((c: any) => [c.id, c.displayName || c.name])
           );
           const tutorNameById = new Map<string, string>(
-            (dbTutors || []).map((t: any) => [t.id, `${t.firstName || ''} ${t.lastName || ''}`.trim()])
+            (dbTutors || [])
+              .map((t: any): [string, string] => [t.id, `${t.firstName || ''} ${t.lastName || ''}`.trim()])
+              .filter((entry: [string, string]) => Boolean(entry[1]))
           );
 
           if (dbClasses && dbClasses.length > 0) {
+            const seenIds = new Set(combinedClasses.map((c) => c.id));
             dbClasses.forEach((lc: any) => {
-              if (!combinedClasses.find((c) => c.id === lc.id)) {
+              if (!seenIds.has(lc.id)) {
+                seenIds.add(lc.id);
                 const resolvedCourseName =
                   lc.courseName ||
                   (lc.batch?.courseId ? courseNameById.get(lc.batch.courseId) : null) ||
                   lc.title;
+                const fallbackBatchTutorId =
+                  lc.batch?.batchTutors?.find((bt: any) => bt.tutorRole === 'MAIN_TUTOR')?.tutorUserId ||
+                  lc.batch?.batchTutors?.[0]?.tutorUserId ||
+                  null;
+                const effectiveTutorId =
+                  (lc.mainTutorUserId && lc.mainTutorUserId !== 'UNASSIGNED' ? lc.mainTutorUserId : null) ||
+                  fallbackBatchTutorId ||
+                  lc.mainTutorUserId ||
+                  null;
                 const resolvedTutorName =
                   lc.tutorName ||
-                  (lc.mainTutorUserId ? tutorNameById.get(lc.mainTutorUserId) : null) ||
+                  (effectiveTutorId ? tutorNameById.get(effectiveTutorId) : null) ||
                   'Faculty Lead';
                 const startD = lc.scheduledStartTime ? new Date(lc.scheduledStartTime) : new Date();
                 const endD = lc.scheduledEndTime ? new Date(lc.scheduledEndTime) : new Date(startD.getTime() + 60 * 60000);
@@ -227,7 +444,7 @@ export class LiveClassesController {
                   batchName: lc.batch?.name || 'Class Cohort',
                   batchCode: lc.batch?.code || 'BAT-01',
                   tutorName: resolvedTutorName,
-                  tutorId: lc.mainTutorUserId,
+                  tutorId: effectiveTutorId,
                   scheduledStartTime: startD.toISOString(),
                   scheduledEndTime: endD.toISOString(),
                   durationMinutes: Math.max(15, Math.round((endD.getTime() - startD.getTime()) / 60000)),
@@ -236,7 +453,7 @@ export class LiveClassesController {
                   meetingUrl: lc.meetingUrl || `https://meet.isml.edu/live-${lc.id}`,
                   roomName: lc.sessions?.[0]?.livekitRoomName || `isml-room-${lc.id}`,
                   status: lc.status === 'LIVE' ? 'LIVE' : lc.status === 'ENDED' ? 'ENDED' : 'SCHEDULED',
-                  enrolledStudentsCount: lc.batch?.enrollments?.length ?? lc.batch?.maxStudents ?? 0,
+                  enrolledStudentsCount: lc.batch?._count?.enrollments ?? lc.batch?.maxStudents ?? 0,
                   attendedStudentsCount: 0,
                   institutionId: lc.tenantId || lc.batch?.tenantId || null,
                   campusName: lc.campusName || 'Academic Campus',
@@ -259,7 +476,7 @@ export class LiveClassesController {
       );
     }
 
-    if (campusId && campusId !== 'inst-global') {
+    if (enrolledBatchIds === null && campusId && campusId !== 'inst-global') {
       combinedClasses = combinedClasses.filter((c) => c.institutionId === campusId);
     }
 
@@ -310,8 +527,20 @@ export class LiveClassesController {
       const dbClass: any = await (this.prisma as any).liveClasses.findUnique({
         where: { id },
         include: {
-          batch: true,
-          sessions: true,
+          batch: {
+            select: {
+              id: true,
+              name: true,
+              code: true,
+              maxStudents: true,
+              _count: { select: { enrollments: true } },
+            },
+          },
+          sessions: {
+            select: { livekitRoomName: true },
+            take: 1,
+            orderBy: { createdAt: 'desc' },
+          },
         },
       });
       if (dbClass) {
@@ -335,7 +564,7 @@ export class LiveClassesController {
             roomName: dbClass.sessions?.[0]?.livekitRoomName || `isml-room-${dbClass.id}`,
             meetingUrl: dbClass.meetingUrl || `https://meet.isml.edu/live-${dbClass.id}`,
             status: dbClass.status === 'LIVE' ? 'LIVE' : dbClass.status === 'ENDED' ? 'ENDED' : 'SCHEDULED',
-            enrolledStudentsCount: dbClass.batch?.maxStudents || 0,
+            enrolledStudentsCount: dbClass.batch?._count?.enrollments ?? dbClass.batch?.maxStudents ?? 0,
             institutionId: dbClass.tenantId || null,
           },
         };
@@ -348,7 +577,19 @@ export class LiveClassesController {
   @Post('clear-all')
   async clearAllLiveClasses() {
     LiveClassesController.liveClassRoster = [];
+    LiveClassesController.waitingRoomSessions.clear();
+    LiveClassesController.classroomContentMap.clear();
+    LiveClassesController.classroomChatMap.clear();
+    LiveClassesController.classroomWhiteboardMap.clear();
+    LiveClassesController.classroomAttendanceMap.clear();
+    LiveClassesController.classroomAttendanceIndexMap.clear();
+    LiveClassesController.classroomPermissionsMap.clear();
+    LiveClassesController.classroomGrantedSpeakersMap.clear();
+    LiveClassesController.activeStateLoadedSet.clear();
+    LiveClassesController.provisionedRooms.clear();
+    LiveClassesController.lastAttendanceBroadcastAt.clear();
     BackendCacheService.invalidate('live_classes_list_');
+    BackendCacheService.invalidate('live_class_meta_');
     try {
       await (this.prisma as any).liveClasses.deleteMany({});
     } catch {}
@@ -358,8 +599,21 @@ export class LiveClassesController {
 
   @Post(':id/delete')
   async deleteLiveClass(@Param('id') id: string) {
+    const existing = LiveClassesController.liveClassRoster.find((c) => c.id === id);
     LiveClassesController.liveClassRoster = LiveClassesController.liveClassRoster.filter((c) => c.id !== id);
+    LiveClassesController.waitingRoomSessions.delete(String(id));
+    LiveClassesController.classroomContentMap.delete(id);
+    LiveClassesController.classroomChatMap.delete(id);
+    LiveClassesController.classroomWhiteboardMap.delete(id);
+    LiveClassesController.classroomAttendanceMap.delete(id);
+    LiveClassesController.classroomAttendanceIndexMap.delete(id);
+    LiveClassesController.classroomPermissionsMap.delete(id);
+    LiveClassesController.classroomGrantedSpeakersMap.delete(id);
+    LiveClassesController.activeStateLoadedSet.delete(String(id));
+    LiveClassesController.lastAttendanceBroadcastAt.delete(String(id));
+    if (existing?.roomName) LiveClassesController.provisionedRooms.delete(existing.roomName);
     BackendCacheService.invalidate('live_classes_list_');
+    BackendCacheService.invalidate(`live_class_meta_${id}`);
     try {
       await (this.prisma as any).liveClasses.deleteMany({ where: { id } });
     } catch {}
@@ -436,8 +690,12 @@ export class LiveClassesController {
 
     // Try saving in Prisma PostgreSQL if available
     try {
-      const dbBatch = await this.prisma.batches.findFirst();
-      const dbUser = await this.prisma.users.findFirst();
+      const dbBatch = newClass.batchId
+        ? await this.prisma.batches.findUnique({ where: { id: newClass.batchId }, select: { id: true } }).catch(() => null)
+        : await this.prisma.batches.findFirst({ select: { id: true } }).catch(() => null);
+      const dbUser = newClass.tutorId
+        ? await this.prisma.users.findUnique({ where: { id: newClass.tutorId }, select: { id: true } }).catch(() => null)
+        : await this.prisma.users.findFirst({ select: { id: true } }).catch(() => null);
       if (dbBatch && dbUser) {
         const created = await this.prisma.liveClasses.create({
           data: {
@@ -472,6 +730,7 @@ export class LiveClassesController {
     }
 
     // Instant SSE Realtime Broadcast to all portals
+    BackendCacheService.invalidate('live_classes_list');
     PortalsDataController.broadcastEvent('LIVE_CLASSES_UPDATED', newClass);
     PortalsDataController.broadcastEvent('APPROVAL_SUBMITTED', liveClassApprovalRequest);
 
@@ -498,6 +757,10 @@ export class LiveClassesController {
         data: { status: 'LIVE', actualStartTime: new Date() },
       });
     } catch { }
+    const roomName = item?.roomName || `isml-room-${id}`;
+    await this.ensureLiveKitRoomCapacity(id, roomName);
+    BackendCacheService.invalidate('live_classes_list');
+    BackendCacheService.invalidate(`live_class_meta_${id}`);
     PortalsDataController.broadcastEvent('LIVE_CLASSES_UPDATED', item);
     return { status: 'success', message: 'Class is now LIVE', data: item };
   }
@@ -524,21 +787,39 @@ export class LiveClassesController {
       }
     } catch { }
 
-    // Clear Waiting Room for this class so students must knock fresh next time
+    // Clear Waiting Room & active state for this class so students must knock fresh next time
+    const roomName = item?.roomName || `isml-room-${id}`;
     LiveClassesController.waitingRoomSessions.delete(String(id));
+    LiveClassesController.provisionedRooms.delete(roomName);
+    LiveClassesController.lastAttendanceBroadcastAt.delete(String(id));
+    BackendCacheService.invalidate(`live_class_meta_${id}`);
     this.prisma
       .$executeRawUnsafe('DELETE FROM "LiveClassWaitingRoom" WHERE "classId" = $1', String(id))
       .catch(() => {});
 
     // Save Live Class session with recorded material, whiteboards, and chats into Supabase & VOD Archive
+    let attendanceLogsForAutoTrack: any[] = [];
     try {
       await this.ensureActiveStateLoaded(id);
       const currentContent = LiveClassesController.classroomContentMap.get(id) || null;
-      const currentChats = LiveClassesController.classroomChatMap.get(id) || [];
-      const currentAttendance = LiveClassesController.classroomAttendanceMap.get(id) || [];
+      const currentChats = (LiveClassesController.classroomChatMap.get(id) || []).slice(
+        -LiveClassesController.MAX_CHAT_MESSAGES_PER_CLASS,
+      );
+      const studentAttMap = LiveClassesController.classroomAttendanceIndexMap.get(id);
+      attendanceLogsForAutoTrack = studentAttMap
+        ? Array.from(studentAttMap.values())
+        : (LiveClassesController.classroomAttendanceMap.get(id) || []);
+      const currentAttendancePreview = (LiveClassesController.classroomAttendanceMap.get(id) || []).slice(
+        -LiveClassesController.MAX_INTERACTIVE_ATTENDANCE_PREVIEW,
+      );
       LiveClassesController.classroomContentMap.delete(id);
       LiveClassesController.classroomChatMap.delete(id);
+      LiveClassesController.classroomWhiteboardMap.delete(id);
       LiveClassesController.classroomPermissionsMap.delete(id);
+      LiveClassesController.classroomGrantedSpeakersMap.delete(id);
+      LiveClassesController.classroomAttendanceMap.delete(id);
+      LiveClassesController.classroomAttendanceIndexMap.delete(id);
+      LiveClassesController.activeStateLoadedSet.delete(String(id));
       (this.prisma as any)
         .$executeRawUnsafe('DELETE FROM "LiveClassActiveStates" WHERE "classId" = $1', String(id))
         .catch(() => {});
@@ -581,14 +862,20 @@ export class LiveClassesController {
         thumbnailUrl: currentContent?.url || null,
         sharedContent: currentContent,
         chats: currentChats,
-        attendance: currentAttendance,
+        attendance: currentAttendancePreview,
+        attendanceCount: attendanceLogsForAutoTrack.length,
       };
 
       LiveClassesController.classroomRecordingsList.unshift(recordingItem);
+      if (LiveClassesController.classroomRecordingsList.length > LiveClassesController.MAX_RECORDINGS_CACHE) {
+        LiveClassesController.classroomRecordingsList.length = LiveClassesController.MAX_RECORDINGS_CACHE;
+      }
 
       // Attempt to persist to database if available
       try {
-        const batch = await this.prisma.batches.findFirst();
+        const batch = item?.batchId
+          ? { id: item.batchId }
+          : await this.prisma.batches.findFirst({ select: { id: true } });
         if (batch) {
           const rec = await this.prisma.recordings.create({
             data: {
@@ -619,30 +906,38 @@ export class LiveClassesController {
     try {
       const startMs = item?.actualStartTime ? new Date(item.actualStartTime).getTime() : Date.now() - 3600000;
       const classDurationMins = Math.max(1, Math.round((Date.now() - startMs) / 60000));
-      const attendanceLogs = LiveClassesController.classroomAttendanceMap.get(id) || [];
-      if (item?.batchId && attendanceLogs.length > 0) {
+      if (item?.batchId && attendanceLogsForAutoTrack.length > 0 && (this.prisma as any)?.attendance) {
         const attendanceDate = new Date();
         attendanceDate.setHours(0, 0, 0, 0);
-        for (const log of attendanceLogs) {
-          const studentUserId = log?.studentId || log?.userId;
-          if (!studentUserId) continue;
-          const joinedMs = log?.joinedAt ? new Date(log.joinedAt).getTime() : startMs;
-          const minsAttended = log?.durationMinutes ?? Math.max(0, Math.round((Date.now() - joinedMs) / 60000));
-          const status = minsAttended >= classDurationMins * 0.5 ? 'PRESENT' : 'ABSENT';
-          await (this.prisma as any).attendance.create({
-            data: {
+        const rowsToInsert = attendanceLogsForAutoTrack
+          .map((log: any) => {
+            const studentUserId = log?.studentId || log?.userId;
+            if (!studentUserId) return null;
+            const joinedMs = log?.joinedAt ? new Date(log.joinedAt).getTime() : startMs;
+            const minsAttended = log?.stayMinutes ?? log?.durationMinutes ?? Math.max(0, Math.round((Date.now() - joinedMs) / 60000));
+            const status = minsAttended >= classDurationMins * 0.5 ? 'PRESENT' : 'ABSENT';
+            return {
               batchId: item.batchId,
               studentUserId,
               date: attendanceDate,
               status,
               remarks: `Auto-tracked (${minsAttended}/${classDurationMins} mins)`,
-            },
-          }).catch(() => null);
+            };
+          })
+          .filter(Boolean);
+
+        if (typeof (this.prisma as any).attendance.createMany === 'function') {
+          for (let i = 0; i < rowsToInsert.length; i += 1000) {
+            await (this.prisma as any).attendance
+              .createMany({ data: rowsToInsert.slice(i, i + 1000), skipDuplicates: true })
+              .catch(() => null);
+          }
         }
       }
     } catch { }
 
     // Instant SSE Realtime Broadcast to immediately disconnect all students in this room!
+    BackendCacheService.invalidate('live_classes_list');
     PortalsDataController.broadcastEvent('LIVE_CLASS_ENDED', { classId: id });
     PortalsDataController.broadcastEvent('LIVE_CLASSES_UPDATED');
     PortalsDataController.broadcastEvent('RECORDINGS_UPDATED');
@@ -670,13 +965,51 @@ export class LiveClassesController {
       const exactPath = `recordings/${batchId}/${fileName}`;
       const contentType = body.contentType || 'video/webm';
 
-      const publicOrSignedUrl = await uploadToSupabaseRecordings(exactPath, buffer, contentType);
+      let publicOrSignedUrl = await uploadToSupabaseRecordings(exactPath, buffer, contentType);
+      if (!publicOrSignedUrl && buffer.length > 0) {
+        const fs = await import('fs');
+        const path = await import('path');
+        const dir = path.join(process.cwd(), 'uploads', 'recordings');
+        fs.mkdirSync(dir, { recursive: true });
+        const safeName = fileName.replace(/[^a-zA-Z0-9._-]/g, '_');
+        fs.writeFileSync(path.join(dir, safeName), buffer);
+        publicOrSignedUrl = `/api/live-classes/recordings/file/${encodeURIComponent(safeName)}`;
+      }
 
-      // Update any matching recording item with this real uploaded video URL
+      // Update any matching recording item with this real uploaded video URL (append as continuous segment)
       const rec = LiveClassesController.classroomRecordingsList.find((r) => r.id.startsWith(`rec_${id}`));
       if (rec && publicOrSignedUrl) {
-        rec.videoUrl = publicOrSignedUrl;
+        const existingSegs = Array.isArray(rec.segments)
+          ? rec.segments
+          : rec.videoUrl
+          ? [rec.videoUrl]
+          : [];
+        if (!existingSegs.includes(publicOrSignedUrl)) {
+          existingSegs.push(publicOrSignedUrl);
+        }
+        rec.segments = existingSegs;
+        rec.videoUrl = existingSegs[0];
         rec.storageObjectPath = exactPath;
+      }
+
+      if (publicOrSignedUrl) {
+        try {
+          const dbRec = await this.prisma.recordings.findFirst({
+            where: { liveClassId: id },
+            select: { id: true },
+          });
+          if (dbRec) {
+            await this.prisma.recordingFiles.create({
+              data: {
+                recordingId: dbRec.id,
+                r2StorageKey: exactPath,
+                cdnSignedUrl: publicOrSignedUrl,
+                fileSizeBytes: BigInt(buffer.length || 0),
+                format: contentType.includes('mp4') ? 'MP4' : 'WEBM',
+              },
+            });
+          }
+        } catch {}
       }
 
       return {
@@ -695,59 +1028,119 @@ export class LiveClassesController {
   @Post(':id/join')
   async joinLiveClass(
     @Param('id') id: string,
-    @Body() body: { identity?: string; name?: string; role?: 'student' | 'teacher' | 'academic' | 'admin' }
+    @Body() body: { identity?: string; name?: string; studentId?: string; role?: 'student' | 'teacher' | 'tutor' | 'moderator' | 'doubt_solver' | 'academic' | 'admin' }
   ) {
     let liveClass = LiveClassesController.liveClassRoster.find((c) => c.id === id);
 
     const userRole = body.role || 'student';
-    const isTeacher = userRole === 'teacher';
+    const isTeacher = userRole === 'teacher' || userRole === 'tutor';
+    const isModerator = userRole === 'moderator' || userRole === 'doubt_solver';
     const isAcademic = userRole === 'academic' || userRole === 'admin';
+    const isStudent = !isTeacher && !isModerator && !isAcademic;
 
-    // Look up real DB session if not yet in liveClassRoster
+    // Look up real DB session if not yet in liveClassRoster (coalesced to prevent cold-start thundering herd)
     if (!liveClass) {
-      const dbLc: any = await (this.prisma as any).liveClasses.findUnique({
-        where: { id },
-        include: { batch: true, sessions: true },
-      }).catch(() => null);
+      let lookupPromise = LiveClassesController.classLookupInFlight.get(id);
+      if (!lookupPromise) {
+        lookupPromise = (async () => {
+          const dbLc: any = await (this.prisma as any).liveClasses
+            .findUnique({
+              where: { id },
+              select: {
+                id: true,
+                title: true,
+                batchId: true,
+                tenantId: true,
+                mainTutorUserId: true,
+                scheduledStartTime: true,
+                scheduledEndTime: true,
+                actualStartTime: true,
+                status: true,
+                batch: {
+                  select: {
+                    id: true,
+                    name: true,
+                    code: true,
+                    courseId: true,
+                    tenantId: true,
+                    maxStudents: true,
+                    _count: { select: { enrollments: true } },
+                  },
+                },
+                sessions: {
+                  select: { livekitRoomName: true },
+                  take: 1,
+                  orderBy: { createdAt: 'desc' },
+                },
+              },
+            })
+            .catch(() => null);
 
-      if (dbLc) {
-        const dbCourse = dbLc.batch?.courseId
-          ? await (this.prisma as any).courses.findUnique({
-              where: { id: dbLc.batch.courseId },
-              select: { name: true, displayName: true },
-            }).catch(() => null)
-          : null;
-        const dbTutor = dbLc.mainTutorUserId
-          ? await (this.prisma as any).users.findUnique({
-              where: { id: dbLc.mainTutorUserId },
-              select: { firstName: true, lastName: true },
-            }).catch(() => null)
-          : null;
-        const resolvedTutorName = dbTutor
-          ? `${dbTutor.firstName || ''} ${dbTutor.lastName || ''}`.trim()
-          : (isTeacher && body.name ? body.name : 'Faculty Lead');
-        liveClass = {
-          id: dbLc.id,
-          title: dbLc.title,
-          language: 'Language',
-          level: 'A1',
-          courseName: dbCourse?.displayName || dbCourse?.name || dbLc.title,
-          batchName: dbLc.batch?.name || 'Class Cohort',
-          batchCode: dbLc.batch?.code || 'BAT-01',
-          tutorName: resolvedTutorName,
-          tutorId: dbLc.mainTutorUserId,
-          scheduledStartTime: dbLc.scheduledStartTime ? new Date(dbLc.scheduledStartTime).toISOString() : new Date().toISOString(),
-          scheduledEndTime: dbLc.scheduledEndTime ? new Date(dbLc.scheduledEndTime).toISOString() : new Date(Date.now() + 90 * 60000).toISOString(),
-          durationMinutes: 90,
-          roomName: dbLc.sessions?.[0]?.livekitRoomName || `isml-room-${id}`,
-          status: isTeacher ? 'LIVE' : dbLc.status,
-          tutorJoined: isTeacher || dbLc.status === 'LIVE',
-          actualStartTime: dbLc.actualStartTime ? new Date(dbLc.actualStartTime).toISOString() : (isTeacher ? new Date().toISOString() : undefined),
-          enrolledStudentsCount: dbLc.batch?.maxStudents || 0,
-          institutionId: dbLc.tenantId || dbLc.batch?.tenantId || null,
-          campusName: 'Academic Campus',
-        };
-        LiveClassesController.liveClassRoster.unshift(liveClass);
+          if (!dbLc) return null;
+
+          const [dbCourse, dbTutor] = await Promise.all([
+            dbLc.batch?.courseId
+              ? (this.prisma as any).courses
+                  .findUnique({
+                    where: { id: dbLc.batch.courseId },
+                    select: { name: true, displayName: true },
+                  })
+                  .catch(() => null)
+              : Promise.resolve(null),
+            dbLc.mainTutorUserId
+              ? (this.prisma as any).users
+                  .findUnique({
+                    where: { id: dbLc.mainTutorUserId },
+                    select: { firstName: true, lastName: true },
+                  })
+                  .catch(() => null)
+              : Promise.resolve(null),
+          ]);
+
+          const resolvedTutorName = dbTutor
+            ? `${dbTutor.firstName || ''} ${dbTutor.lastName || ''}`.trim()
+            : 'Faculty Lead';
+
+          return {
+            id: dbLc.id,
+            title: dbLc.title,
+            language: 'Language',
+            level: 'A1',
+            courseName: dbCourse?.displayName || dbCourse?.name || dbLc.title,
+            batchId: dbLc.batchId || dbLc.batch?.id || null,
+            batchName: dbLc.batch?.name || 'Class Cohort',
+            batchCode: dbLc.batch?.code || 'BAT-01',
+            tutorName: resolvedTutorName,
+            tutorId: dbLc.mainTutorUserId,
+            scheduledStartTime: dbLc.scheduledStartTime ? new Date(dbLc.scheduledStartTime).toISOString() : new Date().toISOString(),
+            scheduledEndTime: dbLc.scheduledEndTime ? new Date(dbLc.scheduledEndTime).toISOString() : new Date(Date.now() + 90 * 60000).toISOString(),
+            durationMinutes: 90,
+            roomName: dbLc.sessions?.[0]?.livekitRoomName || `isml-room-${id}`,
+            status: dbLc.status,
+            tutorJoined: dbLc.status === 'LIVE',
+            actualStartTime: dbLc.actualStartTime ? new Date(dbLc.actualStartTime).toISOString() : undefined,
+            enrolledStudentsCount: dbLc.batch?._count?.enrollments ?? dbLc.batch?.maxStudents ?? 0,
+            institutionId: dbLc.tenantId || dbLc.batch?.tenantId || null,
+            campusName: 'Academic Campus',
+          };
+        })().finally(() => {
+          LiveClassesController.classLookupInFlight.delete(id);
+        });
+        LiveClassesController.classLookupInFlight.set(id, lookupPromise);
+      }
+
+      const resolved = await lookupPromise;
+      if (resolved) {
+        liveClass = LiveClassesController.liveClassRoster.find((c) => c.id === id) || resolved;
+        if (!LiveClassesController.liveClassRoster.some((c) => c.id === id)) {
+          if (isTeacher) {
+            liveClass.status = 'LIVE';
+            liveClass.tutorJoined = true;
+            if (!liveClass.actualStartTime) liveClass.actualStartTime = new Date().toISOString();
+            if (body.name && liveClass.tutorName === 'Faculty Lead') liveClass.tutorName = body.name;
+          }
+          LiveClassesController.liveClassRoster.unshift(liveClass);
+        }
       }
     }
 
@@ -802,9 +1195,30 @@ export class LiveClassesController {
     }
 
     const roomName = liveClass?.roomName || `isml-room-${id}`;
+    if (isTeacher) {
+      await this.ensureLiveKitRoomCapacity(id, roomName);
+    } else if (!LiveClassesController.provisionedRooms.has(roomName)) {
+      void this.ensureLiveKitRoomCapacity(id, roomName);
+    }
 
+    await this.ensureActiveStateLoaded(id);
     const userIdentity = body.identity || `${userRole}_${Date.now()}`;
-    const userName = body.name || liveClass?.tutorName || (isTeacher ? 'Faculty Lead' : isAcademic ? 'Academic Inspector' : 'Student Learner');
+    const userName = body.name || liveClass?.tutorName || (isTeacher ? 'Faculty Lead' : isModerator ? 'Moderator' : isAcademic ? 'Academic Inspector' : 'Student Learner');
+
+    const perms = LiveClassesController.classroomPermissionsMap.get(id) || {
+      allowStudentMic: false,
+      allowStudentVideo: false,
+    };
+    const grantedSpeakers = LiveClassesController.classroomGrantedSpeakersMap.get(id);
+    const isGrantedSpeaker = Boolean(
+      grantedSpeakers?.has(userIdentity) ||
+        (body.studentId && grantedSpeakers?.has(String(body.studentId))) ||
+        perms.allowStudentMic ||
+        perms.allowStudentVideo,
+    );
+    // Keep student LiveKit tokens lightweight viewer-only by default so 100k students don't flood WebRTC tracks or data channels
+    const canPublish = isTeacher || isModerator || (isStudent && isGrantedSpeaker);
+    const canPublishData = isTeacher || isModerator || (isStudent && isGrantedSpeaker);
 
     // Create LiveKit JWT Token
     const at = new AccessToken(LIVEKIT_API_KEY, LIVEKIT_API_SECRET, {
@@ -813,8 +1227,9 @@ export class LiveClassesController {
       metadata: JSON.stringify({
         role: userRole,
         isTeacher,
+        isModerator,
         isAcademic,
-        roleLabel: isAcademic ? 'Academic Manager' : isTeacher ? 'Instructor (Host)' : 'Student',
+        roleLabel: isAcademic ? 'Academic Manager' : isTeacher ? 'Instructor (Host)' : isModerator ? 'Moderator' : 'Student',
       }),
       ttl: '4h',
     });
@@ -822,9 +1237,9 @@ export class LiveClassesController {
     at.addGrant({
       room: roomName,
       roomJoin: true,
-      canPublish: !isAcademic || true, // all authorized can speak/camera
+      canPublish,
       canSubscribe: true,
-      canPublishData: true,
+      canPublishData,
       roomAdmin: isTeacher,
     });
 
@@ -841,6 +1256,8 @@ export class LiveClassesController {
         role: userRole,
         isTeacher,
         isAcademic,
+        canPublish,
+        canPublishData,
         classTitle: liveClass?.title || 'ISML Live Classroom',
       },
     };
@@ -902,11 +1319,21 @@ export class LiveClassesController {
   @Get(':id/join-status')
   async getJoinStatus(@Param('id') id: string, @Query('studentId') studentId: string) {
     const classMap = this.getWaitingMap(id);
-    let entry = classMap.get(String(studentId));
+    const sId = String(studentId);
+    let entry = classMap.get(sId);
     if (!entry) {
-      const dbEntries = await this.loadWaitingRoomFromDb(id);
-      for (const e of dbEntries) classMap.set(e.studentId, e);
-      entry = classMap.get(String(studentId));
+      if (classMap.size === 0) {
+        const dbEntries = await this.loadWaitingRoomFromDb(id);
+        for (const e of dbEntries) classMap.set(e.studentId, e);
+        entry = classMap.get(sId);
+      }
+      if (!entry && sId) {
+        const single = await this.loadSingleWaitingRoomEntryFromDb(id, sId);
+        if (single) {
+          classMap.set(single.studentId, single);
+          entry = single;
+        }
+      }
     }
     return {
       status: 'success',
@@ -921,9 +1348,19 @@ export class LiveClassesController {
       const dbEntries = await this.loadWaitingRoomFromDb(id);
       for (const e of dbEntries) classMap.set(e.studentId, e);
     }
+    const allEntries = Array.from(classMap.values());
+    const pendingFirst = allEntries.filter((e) => e.status === 'PENDING');
+    const bounded = pendingFirst.length >= LiveClassesController.MAX_WAITING_ROOM_ENTRIES
+      ? pendingFirst.slice(0, LiveClassesController.MAX_WAITING_ROOM_ENTRIES)
+      : [
+          ...pendingFirst,
+          ...allEntries
+            .filter((e) => e.status !== 'PENDING')
+            .slice(-(LiveClassesController.MAX_WAITING_ROOM_ENTRIES - pendingFirst.length)),
+        ];
     return {
       status: 'success',
-      data: Array.from(classMap.values()),
+      data: bounded,
     };
   }
 
@@ -959,15 +1396,21 @@ export class LiveClassesController {
   @Post(':id/admit-all')
   async admitAll(@Param('id') id: string) {
     const classMap = this.getWaitingMap(id);
+    const nowIso = new Date().toISOString();
     let count = 0;
     for (const entry of classMap.values()) {
       if (entry.status === 'PENDING') {
         entry.status = 'APPROVED';
-        entry.admittedAt = new Date().toISOString();
-        await this.persistWaitingRoomEntry(id, entry);
+        entry.admittedAt = nowIso;
         count++;
       }
     }
+    try {
+      await (this.prisma as any).$executeRawUnsafe(
+        `UPDATE "LiveClassWaitingRoom" SET "status" = 'APPROVED', "updatedAt" = CURRENT_TIMESTAMP WHERE "classId" = $1 AND "status" = 'WAITING'`,
+        String(id),
+      );
+    } catch {}
     return { status: 'success', message: `Admitted ${count} students`, count };
   }
 
@@ -1044,45 +1487,69 @@ export class LiveClassesController {
   public static classroomRecordingsList: any[] = [];
   private static classroomContentMap: Map<string, any> = new Map();
   private static classroomChatMap: Map<string, any[]> = new Map();
+  private static classroomWhiteboardMap: Map<string, any[]> = new Map();
   public static classroomAttendanceMap: Map<string, any[]> = new Map();
+  private static classroomAttendanceIndexMap: Map<string, Map<string, any>> = new Map();
   // Room Permissions Map (Lead Tutor controls if students can turn on Mic & Video)
   public static classroomPermissionsMap: Map<string, { allowStudentMic: boolean; allowStudentVideo: boolean }> = new Map();
+  private static classroomGrantedSpeakersMap: Map<string, Set<string>> = new Map();
 
   private async ensureActiveStateLoaded(classId: string): Promise<void> {
     const cId = String(classId);
     if (
+      LiveClassesController.activeStateLoadedSet.has(cId) ||
       LiveClassesController.classroomContentMap.has(cId) ||
       LiveClassesController.classroomChatMap.has(cId) ||
       LiveClassesController.classroomPermissionsMap.has(cId)
     ) {
+      LiveClassesController.activeStateLoadedSet.add(cId);
       return;
     }
-    try {
-      const rows: any[] = await (this.prisma as any).$queryRawUnsafe(
-        `SELECT "sharedContent", "messages", "permissions" FROM "LiveClassActiveStates" WHERE "classId" = $1 LIMIT 1`,
-        cId,
-      );
-      if (rows[0]) {
-        if (rows[0].sharedContent) {
-          const sc = typeof rows[0].sharedContent === 'string' ? JSON.parse(rows[0].sharedContent) : rows[0].sharedContent;
-          if (sc) LiveClassesController.classroomContentMap.set(cId, sc);
+
+    const inFlight = LiveClassesController.activeStateLoadInFlight.get(cId);
+    if (inFlight) return inFlight;
+
+    const loadTask = (async () => {
+      try {
+        const rows: any[] = await (this.prisma as any).$queryRawUnsafe(
+          `SELECT "sharedContent", "messages", "permissions" FROM "LiveClassActiveStates" WHERE "classId" = $1 LIMIT 1`,
+          cId,
+        );
+        if (rows?.[0]) {
+          if (rows[0].sharedContent) {
+            const sc = typeof rows[0].sharedContent === 'string' ? JSON.parse(rows[0].sharedContent) : rows[0].sharedContent;
+            if (sc) LiveClassesController.classroomContentMap.set(cId, sc);
+          }
+          if (rows[0].messages) {
+            const msgs = typeof rows[0].messages === 'string' ? JSON.parse(rows[0].messages) : rows[0].messages;
+            if (Array.isArray(msgs)) {
+              LiveClassesController.classroomChatMap.set(
+                cId,
+                msgs.slice(-LiveClassesController.MAX_CHAT_MESSAGES_PER_CLASS),
+              );
+            }
+          }
+          if (rows[0].permissions) {
+            const perms = typeof rows[0].permissions === 'string' ? JSON.parse(rows[0].permissions) : rows[0].permissions;
+            if (perms) LiveClassesController.classroomPermissionsMap.set(cId, perms);
+          }
         }
-        if (rows[0].messages) {
-          const msgs = typeof rows[0].messages === 'string' ? JSON.parse(rows[0].messages) : rows[0].messages;
-          if (Array.isArray(msgs)) LiveClassesController.classroomChatMap.set(cId, msgs);
-        }
-        if (rows[0].permissions) {
-          const perms = typeof rows[0].permissions === 'string' ? JSON.parse(rows[0].permissions) : rows[0].permissions;
-          if (perms) LiveClassesController.classroomPermissionsMap.set(cId, perms);
-        }
-      }
-    } catch {}
+      } catch {}
+      LiveClassesController.activeStateLoadedSet.add(cId);
+    })().finally(() => {
+      LiveClassesController.activeStateLoadInFlight.delete(cId);
+    });
+
+    LiveClassesController.activeStateLoadInFlight.set(cId, loadTask);
+    return loadTask;
   }
 
   private async persistActiveState(classId: string): Promise<void> {
     const cId = String(classId);
     const sharedContent = LiveClassesController.classroomContentMap.get(cId) || null;
-    const messages = LiveClassesController.classroomChatMap.get(cId) || [];
+    const messages = (LiveClassesController.classroomChatMap.get(cId) || []).slice(
+      -LiveClassesController.MAX_CHAT_MESSAGES_PER_CLASS,
+    );
     const permissions = LiveClassesController.classroomPermissionsMap.get(cId) || { allowStudentMic: false, allowStudentVideo: false };
     try {
       await (this.prisma as any).$executeRawUnsafe(
@@ -1107,6 +1574,24 @@ export class LiveClassesController {
   ]);
 
   @UseGuards(JwtAuthGuard)
+  @Get('recordings/file/:fileName')
+  async serveLocalRecording(@Param('fileName') fileName: string, @Req() req: any) {
+    const fs = await import('fs');
+    const path = await import('path');
+    const safeName = fileName.replace(/[^a-zA-Z0-9._-]/g, '_');
+    const filePath = path.join(process.cwd(), 'uploads', 'recordings', safeName);
+    if (!fs.existsSync(filePath)) {
+      throw new NotFoundException('Recording file not found');
+    }
+    const res = req.res;
+    if (res) {
+      res.setHeader('Content-Type', safeName.endsWith('.mp4') ? 'video/mp4' : 'video/webm');
+      fs.createReadStream(filePath).pipe(res);
+      return;
+    }
+    return { status: 'error', message: 'Response stream unavailable' };
+  }
+
   @Get('recordings/all')
   async getAllRecordings(@Req() req: any) {
     const isStudent = this.isStudentUser(req?.user);
@@ -1116,16 +1601,36 @@ export class LiveClassesController {
     }
 
     try {
-      // 1. Fetch persistent recordings from Database
-      const dbRecs = await this.prisma.recordings.findMany({
-        where: enrolledBatchIds ? { batchId: { in: enrolledBatchIds } } : undefined,
-        include: {
-          recordingFiles: true,
-          liveClass: true,
-          batch: true,
-        },
-        orderBy: { createdAt: 'desc' },
-      }).catch(() => []);
+      // 1. Fetch persistent recordings from Database with targeted select & bounded limit
+      const dbRecs = await this.prisma.recordings
+        .findMany({
+          where: enrolledBatchIds ? { batchId: { in: enrolledBatchIds } } : undefined,
+          select: {
+            id: true,
+            batchId: true,
+            title: true,
+            recordingStatus: true,
+            durationSecs: true,
+            createdAt: true,
+            recordingFiles: {
+              select: {
+                resolution: true,
+                r2StorageKey: true,
+                signedUrl: true,
+              },
+              take: 1,
+            },
+            liveClass: {
+              select: { title: true },
+            },
+            batch: {
+              select: { id: true, name: true },
+            },
+          },
+          orderBy: { createdAt: 'desc' },
+          take: 100,
+        })
+        .catch(() => []);
 
       const formattedDbRecs = (dbRecs || []).map((r: any) => ({
         id: r.id,
@@ -1151,15 +1656,20 @@ export class LiveClassesController {
         attendance: [],
       }));
 
-      // 2. Fetch live recordings from Supabase REST API directly
+      // 2. Fetch live recordings from Supabase REST API directly (bounded to 100 rows)
       let supabaseRecs: any[] = [];
-      try {
-        const res = await fetch(`https://zxptctypljionckkkugb.supabase.co/rest/v1/live_class_recordings?select=*,live_classes(*,batches(batch_id,batch_name),courses(id,course_name,language))&order=created_at.desc`, {
-          headers: {
-            'apikey': getSupabaseServiceRoleKey(),
-            'Authorization': `Bearer ${getSupabaseServiceRoleKey()}`
-          }
-        });
+      const serviceKey = getSupabaseServiceRoleKey();
+      if (serviceKey) {
+        try {
+          const res = await fetch(
+            `https://zxptctypljionckkkugb.supabase.co/rest/v1/live_class_recordings?select=id,batch_id,raw_egress_url,storage_object_path,duration_seconds,resolution,status,created_at,live_classes(title,course_id,batch_id,batches(batch_id,batch_name),courses(id,course_name,language))&order=created_at.desc&limit=100`,
+            {
+              headers: {
+                'apikey': serviceKey,
+                'Authorization': `Bearer ${serviceKey}`,
+              },
+            },
+          );
         if (res.ok) {
           const rawSupabaseData = await res.json();
           if (Array.isArray(rawSupabaseData)) {
@@ -1202,8 +1712,9 @@ export class LiveClassesController {
             }));
           }
         }
-      } catch (err: any) {
-        console.warn('Supabase recordings fetch notice:', err.message);
+        } catch (err: any) {
+          console.warn('Supabase recordings fetch notice:', err.message);
+        }
       }
 
       // Merge dynamically: recent in-memory recordings + DB recordings + live Supabase recordings (deduplicated by id)
@@ -1297,15 +1808,23 @@ export class LiveClassesController {
   async getInteractiveState(@Param('id') id: string) {
     await this.ensureActiveStateLoaded(id);
     const sharedContent = LiveClassesController.classroomContentMap.get(id) || null;
-    const messages = LiveClassesController.classroomChatMap.get(id) || [];
-    let attendance = LiveClassesController.classroomAttendanceMap.get(id) || [];
+    const messages = (LiveClassesController.classroomChatMap.get(id) || []).slice(
+      -LiveClassesController.MAX_CHAT_MESSAGES_PER_CLASS,
+    );
+    const whiteboardStrokes = (LiveClassesController.classroomWhiteboardMap.get(id) || []).slice(
+      -LiveClassesController.MAX_WHITEBOARD_STROKES_PER_CLASS,
+    );
+    const studentAttMap = LiveClassesController.classroomAttendanceIndexMap.get(id);
+    let attendance = (LiveClassesController.classroomAttendanceMap.get(id) || []).slice(
+      -LiveClassesController.MAX_INTERACTIVE_ATTENDANCE_PREVIEW,
+    );
     const permissions = LiveClassesController.classroomPermissionsMap.get(id) || { allowStudentMic: false, allowStudentVideo: false };
 
     // Fallback to roster class attendance if recorded
-    if (!attendance || attendance.length === 0) {
+    if ((!attendance || attendance.length === 0) && !studentAttMap) {
       const liveClass = LiveClassesController.liveClassRoster.find((c) => c.id === id);
       if (liveClass?.attendance && Array.isArray(liveClass.attendance) && liveClass.attendance.length > 0) {
-        attendance = liveClass.attendance;
+        attendance = liveClass.attendance.slice(-LiveClassesController.MAX_INTERACTIVE_ATTENDANCE_PREVIEW);
         LiveClassesController.classroomAttendanceMap.set(id, attendance);
       }
     }
@@ -1315,7 +1834,9 @@ export class LiveClassesController {
       data: {
         sharedContent,
         messages,
+        whiteboardStrokes,
         attendance,
+        attendanceCount: studentAttMap ? studentAttMap.size : attendance.length,
         permissions,
       },
     };
@@ -1326,21 +1847,31 @@ export class LiveClassesController {
     @Param('id') id: string,
     @Body() body: { type: 'DOCUMENT' | 'AUDIO' | 'VIDEO' | 'WHITEBOARD' | 'NONE'; title: string; url?: string; whiteboardData?: any; senderName?: string }
   ) {
+    let boundedWhiteboardData = body.whiteboardData || null;
+    if (boundedWhiteboardData && Array.isArray(boundedWhiteboardData.strokes)) {
+      boundedWhiteboardData = {
+        ...boundedWhiteboardData,
+        strokes: boundedWhiteboardData.strokes.slice(-LiveClassesController.MAX_WHITEBOARD_STROKES_PER_CLASS),
+      };
+    }
+
     const content = {
       classId: id,
       type: body.type,
       title: body.title,
       url: body.url || null,
-      whiteboardData: body.whiteboardData || null,
+      whiteboardData: boundedWhiteboardData,
       sharedAt: new Date().toISOString(),
       senderName: body.senderName || 'Instructor',
     };
 
     if (body.type === 'NONE') {
       LiveClassesController.classroomContentMap.delete(id);
+      LiveClassesController.classroomWhiteboardMap.delete(id);
     } else {
       LiveClassesController.classroomContentMap.set(id, content);
     }
+    LiveClassesController.activeStateLoadedSet.add(String(id));
     await this.persistActiveState(id);
 
     PortalsDataController.broadcastEvent('CLASSROOM_CONTENT_SHARED', {
@@ -1354,6 +1885,19 @@ export class LiveClassesController {
   @Post(':id/whiteboard-stroke')
   async broadcastWhiteboardStroke(@Param('id') id: string, @Body() body: any) {
     const stroke = body?.stroke || (body?.x0 !== undefined ? body : null);
+    if (body?.clear === true || stroke?.type === 'CLEAR') {
+      LiveClassesController.classroomWhiteboardMap.set(id, []);
+    } else if (stroke) {
+      let strokes = LiveClassesController.classroomWhiteboardMap.get(id);
+      if (!strokes) {
+        strokes = [];
+        LiveClassesController.classroomWhiteboardMap.set(id, strokes);
+      }
+      strokes.push(stroke);
+      if (strokes.length > LiveClassesController.MAX_WHITEBOARD_STROKES_PER_CLASS) {
+        strokes.splice(0, strokes.length - LiveClassesController.MAX_WHITEBOARD_STROKES_PER_CLASS);
+      }
+    }
     PortalsDataController.broadcastEvent('WHITEBOARD_STROKE', {
       classId: id,
       stroke,
@@ -1387,6 +1931,9 @@ export class LiveClassesController {
       moderatedAt: null,
     };
     msgs.push(msg);
+    if (msgs.length > LiveClassesController.MAX_CHAT_MESSAGES_PER_CLASS) {
+      msgs.splice(0, msgs.length - LiveClassesController.MAX_CHAT_MESSAGES_PER_CLASS);
+    }
     await this.persistActiveState(id);
 
     PortalsDataController.broadcastEvent('CLASSROOM_CHAT_MESSAGE', {
@@ -1431,62 +1978,119 @@ export class LiveClassesController {
     @Param('id') id: string,
     @Body() body: { studentId: string; studentName: string; regNo?: string }
   ) {
-    if (!LiveClassesController.classroomAttendanceMap.has(id)) {
-      LiveClassesController.classroomAttendanceMap.set(id, []);
+    const studentId = String(body?.studentId || '').trim();
+    if (!studentId) {
+      return { status: 'error', message: 'Missing studentId' };
     }
-    const list = LiveClassesController.classroomAttendanceMap.get(id)!;
-    let student = list.find((s) => s.studentId === body.studentId);
+
+    let studentMap = LiveClassesController.classroomAttendanceIndexMap.get(id);
+    if (!studentMap) {
+      studentMap = new Map();
+      LiveClassesController.classroomAttendanceIndexMap.set(id, studentMap);
+    }
+
+    let previewList = LiveClassesController.classroomAttendanceMap.get(id);
+    if (!previewList) {
+      previewList = [];
+      LiveClassesController.classroomAttendanceMap.set(id, previewList);
+    }
+
+    const nowIso = new Date().toISOString();
+    let student = studentMap.get(studentId);
+    const isNewStudent = !student;
     if (!student) {
       student = {
-        studentId: body.studentId,
-        studentName: body.studentName,
+        studentId,
+        studentName: body.studentName || 'Student',
         regNo: body.regNo || 'REG-STD',
-        joinedAt: new Date().toISOString(),
-        lastActiveAt: new Date().toISOString(),
+        joinedAt: nowIso,
+        lastActiveAt: nowIso,
         stayMinutes: 1,
         status: 'PRESENT',
       };
-      list.push(student);
+      studentMap.set(studentId, student);
+      previewList.push(student);
+      if (previewList.length > LiveClassesController.MAX_INTERACTIVE_ATTENDANCE_PREVIEW) {
+        previewList.splice(0, previewList.length - LiveClassesController.MAX_INTERACTIVE_ATTENDANCE_PREVIEW);
+      }
     } else {
-      student.lastActiveAt = new Date().toISOString();
+      student.lastActiveAt = nowIso;
       student.stayMinutes = (student.stayMinutes || 1) + 1;
     }
 
-    // Persist auto-attendance to Supabase AttendanceSessions
+    // Persist auto-attendance to AttendanceSessions using cached class metadata & race-safe upsert/update
     try {
-      const dbLc: any = await (this.prisma as any).liveClasses.findUnique({
-        where: { id },
-        include: { batch: true },
-      }).catch(() => null);
-      if (dbLc) {
-        const totalMins = dbLc.scheduledStartTime && dbLc.scheduledEndTime
-          ? Math.max(1, Math.round((new Date(dbLc.scheduledEndTime).getTime() - new Date(dbLc.scheduledStartTime).getTime()) / 60000))
+      const meta = await this.getLightweightClassMeta(id);
+      const attendanceSessionsDelegate = (this.prisma as any)?.attendanceSessions;
+      if (meta?.batchId && attendanceSessionsDelegate) {
+        const totalMins = meta.scheduledStartTime && meta.scheduledEndTime
+          ? Math.max(1, Math.round((new Date(meta.scheduledEndTime).getTime() - new Date(meta.scheduledStartTime).getTime()) / 60000))
           : 60;
         const pct = Math.min(100, Number(((student.stayMinutes / totalMins) * 100).toFixed(2)));
-        await (this.prisma as any).attendanceSessions.upsert({
-          where: { liveClassId_studentUserId: { liveClassId: id, studentUserId: body.studentId } },
-          update: {
-            watchDurationMins: student.stayMinutes,
-            attendancePercentage: pct,
-            attendanceStatus: 'PRESENT',
-          },
-          create: {
-            tenantId: dbLc.tenantId || dbLc.batch?.tenantId || 'default',
-            liveClassId: id,
-            studentUserId: body.studentId,
-            batchId: dbLc.batchId,
-            watchDurationMins: student.stayMinutes,
-            attendancePercentage: pct,
-            attendanceStatus: 'PRESENT',
-          },
-        }).catch(() => {});
+
+        let updatedExisting = false;
+        if (!isNewStudent && typeof attendanceSessionsDelegate.updateMany === 'function') {
+          const upd = await attendanceSessionsDelegate
+            .updateMany({
+              where: { liveClassId: id, studentUserId: studentId },
+              data: {
+                watchDurationMins: student.stayMinutes,
+                attendancePercentage: pct,
+                attendanceStatus: 'PRESENT',
+              },
+            })
+            .catch(() => null);
+          updatedExisting = Boolean(upd && upd.count > 0);
+        }
+
+        if (!updatedExisting && typeof attendanceSessionsDelegate.upsert === 'function') {
+          try {
+            await attendanceSessionsDelegate.upsert({
+              where: { liveClassId_studentUserId: { liveClassId: id, studentUserId: studentId } },
+              update: {
+                watchDurationMins: student.stayMinutes,
+                attendancePercentage: pct,
+                attendanceStatus: 'PRESENT',
+              },
+              create: {
+                tenantId: meta.tenantId || 'default',
+                liveClassId: id,
+                studentUserId: studentId,
+                batchId: meta.batchId,
+                watchDurationMins: student.stayMinutes,
+                attendancePercentage: pct,
+                attendanceStatus: 'PRESENT',
+              },
+            });
+          } catch (err: any) {
+            if (err?.code === 'P2002' && typeof attendanceSessionsDelegate.updateMany === 'function') {
+              await attendanceSessionsDelegate
+                .updateMany({
+                  where: { liveClassId: id, studentUserId: studentId },
+                  data: {
+                    watchDurationMins: student.stayMinutes,
+                    attendancePercentage: pct,
+                    attendanceStatus: 'PRESENT',
+                  },
+                })
+                .catch(() => null);
+            }
+          }
+        }
       }
     } catch {}
 
-    PortalsDataController.broadcastEvent('CLASSROOM_ATTENDANCE_UPDATE', {
-      classId: id,
-      attendance: list,
-    });
+    const nowMs = Date.now();
+    const lastBroadcast = LiveClassesController.lastAttendanceBroadcastAt.get(id) || 0;
+    const minBroadcastIntervalMs = studentMap.size > 50 ? 5000 : 0;
+    if (nowMs - lastBroadcast >= minBroadcastIntervalMs) {
+      LiveClassesController.lastAttendanceBroadcastAt.set(id, nowMs);
+      PortalsDataController.broadcastEvent('CLASSROOM_ATTENDANCE_UPDATE', {
+        classId: id,
+        attendance: previewList,
+        attendanceCount: studentMap.size,
+      });
+    }
 
     return { status: 'success', data: student };
   }
@@ -1511,15 +2115,27 @@ export class LiveClassesController {
   @Post(':id/media-permissions')
   async updateMediaPermissions(
     @Param('id') id: string,
-    @Body() body: { allowStudentMic?: boolean; allowStudentVideo?: boolean; role?: string }
+    @Body() body: { allowStudentMic?: boolean; allowStudentVideo?: boolean; grantStudentId?: string; revokeStudentId?: string; role?: string }
   ) {
     await this.ensureActiveStateLoaded(id);
     const current = LiveClassesController.classroomPermissionsMap.get(id) || { allowStudentMic: false, allowStudentVideo: false };
     
     if (body.allowStudentMic !== undefined) current.allowStudentMic = Boolean(body.allowStudentMic);
     if (body.allowStudentVideo !== undefined) current.allowStudentVideo = Boolean(body.allowStudentVideo);
-    
+    if (body.grantStudentId) {
+      let granted = LiveClassesController.classroomGrantedSpeakersMap.get(id);
+      if (!granted) {
+        granted = new Set();
+        LiveClassesController.classroomGrantedSpeakersMap.set(id, granted);
+      }
+      granted.add(String(body.grantStudentId));
+    }
+    if (body.revokeStudentId) {
+      LiveClassesController.classroomGrantedSpeakersMap.get(id)?.delete(String(body.revokeStudentId));
+    }
+
     LiveClassesController.classroomPermissionsMap.set(id, current);
+    LiveClassesController.activeStateLoadedSet.add(String(id));
     await this.persistActiveState(id);
 
     // Broadcast permission change immediately to all students in room

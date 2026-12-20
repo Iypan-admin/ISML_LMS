@@ -44,8 +44,8 @@ export async function proxyToBackend(
       if (bodyText) init.body = bodyText;
     }
 
-    const rawTimeout = Number(process.env.BACKEND_PROXY_TIMEOUT_MS || 25000);
-    const timeoutMs = Number.isFinite(rawTimeout) && rawTimeout > 0 ? rawTimeout : 25000;
+    const rawTimeout = Number(process.env.BACKEND_PROXY_TIMEOUT_MS || 60000);
+    const timeoutMs = Number.isFinite(rawTimeout) && rawTimeout > 0 ? rawTimeout : 60000;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
 

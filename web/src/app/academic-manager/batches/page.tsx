@@ -331,7 +331,7 @@ export default function AcademicManagerBatchesPage() {
       {/* Top Breadcrumb & Campus Scoper */}
       <div className="space-y-3">
         <Breadcrumbs items={[{ label: 'Academic Structure' }, { label: 'Batches & Cohorts' }]} />
-        <CollegeFilterBar />
+
       </div>
 
       {/* Hero Header + Primary CTA */}

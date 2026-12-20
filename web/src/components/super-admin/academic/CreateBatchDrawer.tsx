@@ -86,8 +86,6 @@ type SchedulePreset = 'MWF' | 'TTS' | 'WEEKDAYS' | 'WEEKEND' | 'CUSTOM';
 
 function inferSchedulePreset(days: string[]): SchedulePreset {
   const set = new Set(days.map((d) => d.toUpperCase()));
-  if (set.size === 3 && set.has('MON') && set.has('WED') && set.has('FRI')) return 'MWF';
-  if (set.size === 3 && set.has('TUE') && set.has('THU') && set.has('SAT')) return 'TTS';
   if (set.size === 5 && ['MON', 'TUE', 'WED', 'THU', 'FRI'].every((d) => set.has(d))) {
     return 'WEEKDAYS';
   }
@@ -108,11 +106,14 @@ const PRESET_STAFFS = [
 ];
 
 function to24HourTime(raw: string): string | null {
-  const match = raw.trim().match(/^(\d{1,2}):(\d{2})(?:\s*(AM|PM))?$/i);
+  const match = raw
+    .replace(/\u202f|\u00a0/g, ' ')
+    .trim()
+    .match(/^(\d{1,2}):(\d{2})(?:\s*(AM|PM|A\.M\.|P\.M\.))?$/i);
   if (!match) return null;
   let hours = parseInt(match[1], 10);
   const minutes = parseInt(match[2], 10);
-  const meridiem = match[3]?.toUpperCase();
+  const meridiem = match[3]?.replace(/\./g, '').toUpperCase();
   if (minutes < 0 || minutes > 59) return null;
   if (meridiem) {
     if (hours < 1 || hours > 12) return null;
@@ -126,7 +127,10 @@ function to24HourTime(raw: string): string | null {
 
 function parseSlotTimes24(slot: string): { startTime: string; endTime: string } | null {
   if (!slot) return null;
-  const matches = Array.from(String(slot).matchAll(/(\d{1,2}:\d{2}(?:\s*(?:AM|PM))?)/gi));
+  const normalized = String(slot).replace(/\u202f|\u00a0/g, ' ');
+  const matches = Array.from(
+    normalized.matchAll(/(\d{1,2}:\d{2}(?:\s*(?:AM|PM|A\.M\.|P\.M\.))?)/gi)
+  );
   if (matches.length < 2) return null;
   const startTime = to24HourTime(matches[0][1]);
   const endTime = to24HourTime(matches[1][1]);
@@ -135,6 +139,30 @@ function parseSlotTimes24(slot: string): { startTime: string; endTime: string } 
 }
 
 const DAY_CODES = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'] as const;
+
+function normalizeScheduleDays(rawDays: unknown): string[] {
+  if (!Array.isArray(rawDays)) return [];
+  const result: string[] = [];
+  const seen = new Set<string>();
+  for (const item of rawDays) {
+    let code: string | null = null;
+    if (typeof item === 'number' || /^\d+$/.test(String(item).trim())) {
+      const idx = Number(item);
+      if (idx === 7) code = 'SUN';
+      else if (idx >= 0 && idx <= 6) code = DAY_CODES[idx];
+    } else {
+      const candidate = String(item).trim().toUpperCase().slice(0, 3);
+      if (WEEK_DAYS.some((wd) => wd.id === candidate)) {
+        code = candidate;
+      }
+    }
+    if (code && !seen.has(code)) {
+      seen.add(code);
+      result.push(code);
+    }
+  }
+  return result;
+}
 
 function formatLocalYmd(date: Date): string {
   const y = date.getFullYear();
@@ -220,7 +248,8 @@ export default function CreateBatchDrawer({
   const [admissionYear, setAdmissionYear] = useState(2026);
   const [graduationYear, setGraduationYear] = useState(2027);
   const [sectionsCount, setSectionsCount] = useState(1);
-  const [studentsCount, setStudentsCount] = useState(isSchoolMode ? 35 : 40);
+  const [studentsCount, setStudentsCount] = useState<number | ''>('');
+  const [showCustomCalendar, setShowCustomCalendar] = useState(false);
   const [status, setStatus] = useState<'ACTIVE' | 'GRADUATED' | 'INACTIVE' | 'DRAFT'>('ACTIVE');
 
   // Institution Scope Selection (School vs College vs Individual / Direct Students vs All)
@@ -232,18 +261,19 @@ export default function CreateBatchDrawer({
     if (!selectedCourseId || !coursesList.length) return;
     const course = coursesList.find((c: any) => c.id === selectedCourseId);
     if (course) {
-      const courseInstId = (course as any).collegeId || (course as any).institutionId || (course as any).tenantId || 'ALL';
-      setTargetInstitutionId(courseInstId);
-      if ((course as any).startDate) {
-        setScheduleStartDate(String((course as any).startDate).split('T')[0]);
-      } else {
-        setScheduleStartDate(formatLocalYmd(new Date()));
+      setTargetInstitutionId('ALL');
+      if (!(isEditMode && (editBatch as any)?.startDate)) {
+        if ((course as any).startDate) {
+          setScheduleStartDate(String((course as any).startDate).split('T')[0]);
+        } else {
+          setScheduleStartDate(formatLocalYmd(new Date()));
+        }
       }
-      if ((course as any).endDate) {
+      if (!(isEditMode && (editBatch as any)?.endDate) && (course as any).endDate) {
         setScheduleEndDate(String((course as any).endDate).split('T')[0]);
       }
     }
-  }, [selectedCourseId, coursesList]);
+  }, [selectedCourseId, coursesList, isEditMode, editBatch]);
 
   // Real Database Students
   const [availableStudents, setAvailableStudents] = useState<any[]>([]);
@@ -324,7 +354,7 @@ export default function CreateBatchDrawer({
 
         if (cancelled) return;
         setAvailableStudents(list);
-        setSelectedStudentIds(list.map((s: any) => s.id));
+        setSelectedStudentIds([]);
       } catch {
         if (cancelled) return;
         try {
@@ -342,7 +372,7 @@ export default function CreateBatchDrawer({
               data = data.filter((s: any) => s.tenantCode === 'SIVA-LIONS');
             }
             setAvailableStudents(data);
-            setSelectedStudentIds(data.map((s: any) => s.id));
+            setSelectedStudentIds([]);
           }
         } catch {
           setAvailableStudents([]);
@@ -373,10 +403,26 @@ export default function CreateBatchDrawer({
         }
         const json = await res.json();
         if (json && json.status === 'success' && Array.isArray(json.data) && json.data.length > 0) {
-          setAvailableFaculty(json.data);
-          if (!leadFacultyId) setLeadFacultyId(json.data[0].id);
-          if (!substituteFacultyId && json.data.length > 1) setSubstituteFacultyId(json.data[1].id);
-          if (!doubtFacultyId && json.data.length > 2) setDoubtFacultyId(json.data[2].id);
+          const list = json.data;
+          setAvailableFaculty(list);
+          if (editBatch) {
+            const leadMatch = editBatch.assignedFacultyName
+              ? list.find((f: any) => String(f.name || '').trim().toLowerCase() === String(editBatch.assignedFacultyName).trim().toLowerCase())
+              : null;
+            const doubtMatch = editBatch.assignedStaffNames?.[0]
+              ? list.find((f: any) => String(f.name || '').trim().toLowerCase() === String(editBatch.assignedStaffNames?.[0] || '').trim().toLowerCase())
+              : null;
+            const subMatch = editBatch.assignedStaffNames?.[1]
+              ? list.find((f: any) => String(f.name || '').trim().toLowerCase() === String(editBatch.assignedStaffNames?.[1] || '').trim().toLowerCase())
+              : null;
+            setLeadFacultyId(leadMatch?.id || list[0].id);
+            setSubstituteFacultyId(subMatch?.id || list[1]?.id || list[0].id);
+            setDoubtFacultyId(doubtMatch?.id || list[2]?.id || list[1]?.id || list[0].id);
+          } else {
+            if (!leadFacultyId) setLeadFacultyId(list[0].id);
+            if (!substituteFacultyId) setSubstituteFacultyId(list[1]?.id || list[0].id);
+            if (!doubtFacultyId) setDoubtFacultyId(list[2]?.id || list[1]?.id || list[0].id);
+          }
         } else {
           throw new Error();
         }
@@ -428,18 +474,18 @@ export default function CreateBatchDrawer({
   // Schedule & Timing
   const [isCustomTiming, setIsCustomTiming] = useState(false);
   const [batchTiming, setBatchTiming] = useState(() => activePresetTimings[0]);
-  const [startTime, setStartTime] = useState(isSchoolMode ? '08:30' : '09:00');
-  const [endTime, setEndTime] = useState(isSchoolMode ? '09:10' : '10:30');
+  const [startTime, setStartTime] = useState('');
+  const [endTime, setEndTime] = useState('');
   const [selectedDays, setSelectedDays] = useState<string[]>(['MON', 'WED', 'FRI']);
   const [schedulePreset, setSchedulePreset] = useState<SchedulePreset>('MWF');
   const [excludedDates, setExcludedDates] = useState<string[]>([]);
   const [extraDates, setExtraDates] = useState<string[]>([]);
   const [recurrence, setRecurrence] = useState<'WEEKLY' | 'BIWEEKLY'>('WEEKLY');
-  const [scheduleStartDate, setScheduleStartDate] = useState<string>(() => new Date().toISOString().split('T')[0]);
+  const [scheduleStartDate, setScheduleStartDate] = useState<string>(() => formatLocalYmd(new Date()));
   const [scheduleEndDate, setScheduleEndDate] = useState<string>(() => {
     const d = new Date();
     d.setMonth(d.getMonth() + 3);
-    return d.toISOString().split('T')[0];
+    return formatLocalYmd(d);
   });
   const [assignedFaculty, setAssignedFaculty] = useState(PRESET_STAFFS[0]);
   const [assignedStaffTutor, setAssignedStaffTutor] = useState(PRESET_STAFFS[5]);
@@ -494,38 +540,95 @@ export default function CreateBatchDrawer({
     return `${hour12.toString().padStart(2, '0')}:${(m || 0).toString().padStart(2, '0')} ${period}`;
   };
 
-  const effectiveTiming = isCustomTiming
-    ? `${formatTimeSlot(startTime)} – ${formatTimeSlot(endTime)} (Custom Slot)`
-    : batchTiming;
+  const effectiveTiming = useMemo(() => {
+    if (startTime && endTime) {
+      return `${formatTimeSlot(startTime)} – ${formatTimeSlot(endTime)}`;
+    }
+    return isCustomTiming ? '' : batchTiming;
+  }, [startTime, endTime, isCustomTiming, batchTiming]);
+
+  const effectiveScheduleType = useMemo<'Weekday' | 'Weekend' | 'Custom'>(() => {
+    if (
+      schedulePreset === 'WEEKEND' ||
+      (selectedDays.length > 0 && selectedDays.every((d) => d === 'SAT' || d === 'SUN'))
+    ) {
+      return 'Weekend';
+    }
+    if (
+      schedulePreset === 'WEEKDAYS' ||
+      (selectedDays.length > 0 &&
+        selectedDays.every((d) => ['MON', 'TUE', 'WED', 'THU', 'FRI'].includes(d)))
+    ) {
+      return 'Weekday';
+    }
+    return 'Custom';
+  }, [schedulePreset, selectedDays]);
 
   // Selected course object
   const selectedCourse = useMemo(() => {
     return coursesList.find((c) => c.id === selectedCourseId) || coursesList[0];
   }, [coursesList, selectedCourseId]);
 
+  useEffect(() => {
+    if (!isOpen || !coursesList.length) return;
+    if (selectedCourseId && coursesList.some((c) => c.id === selectedCourseId)) return;
+    if (editBatch) {
+      const targetName = (editBatch.courseNames?.[0] || editBatch.programName || '').trim().toLowerCase();
+      const matched = targetName
+        ? coursesList.find((c) => String(c.name || '').trim().toLowerCase() === targetName)
+        : undefined;
+      setSelectedCourseId(matched?.id || coursesList[0].id);
+    } else {
+      setSelectedCourseId(coursesList[0].id);
+    }
+  }, [isOpen, coursesList, selectedCourseId, editBatch]);
+
   const targetSessions = useMemo(
     () => getCourseTargetSessions(selectedCourse),
     [selectedCourse]
   );
 
+  const skipNextCalendarResetRef = React.useRef(false);
+
   useEffect(() => {
     if (isOpen) {
       if (editBatch) {
-        setName(editBatch.name);
+        const editAny = editBatch as Batch & {
+          startTime?: string;
+          endTime?: string;
+          startDate?: string;
+          endDate?: string;
+          excludedDates?: string[];
+          extraDates?: string[];
+        };
+        setName(editBatch.name || '');
         setAcademicYear(editBatch.academicYear || (editBatch.admissionYear ? `${editBatch.admissionYear}–${editBatch.graduationYear}` : '2026–2027'));
         setAdmissionYear(editBatch.admissionYear || 2026);
         setGraduationYear(editBatch.graduationYear || 2027);
         setSectionsCount(editBatch.sectionsCount || 1);
-        setStudentsCount(editBatch.studentsCount || 40);
+        const cap = Number(editBatch.maxStudents ?? editBatch.studentsCount ?? 0);
+        setStudentsCount(cap > 0 ? cap : '');
         setSelectedCourseId(editBatch.courseIds?.[0] || editBatch.programId || '');
-        setStatus(editBatch.status as any);
+        setStatus((editBatch.status as 'ACTIVE' | 'GRADUATED' | 'INACTIVE' | 'DRAFT') || 'ACTIVE');
 
-        const existingTiming = editBatch.batchTiming || activePresetTimings[1] || PRESET_TIMINGS[1];
-        const parsedExisting = parseSlotTimes24(existingTiming);
+        const existingTiming = editBatch.batchTiming || '';
+        const parsedFromSlot = parseSlotTimes24(existingTiming);
+        const parsedStartFallback = editAny.startTime ? to24HourTime(editAny.startTime) : null;
+        const parsedEndFallback = editAny.endTime ? to24HourTime(editAny.endTime) : null;
+        const parsedExisting =
+          parsedFromSlot ||
+          (parsedStartFallback && parsedEndFallback
+            ? { startTime: parsedStartFallback, endTime: parsedEndFallback }
+            : null);
+
         if (parsedExisting) {
           setStartTime(parsedExisting.startTime);
           setEndTime(parsedExisting.endTime);
+        } else {
+          setStartTime('');
+          setEndTime('');
         }
+
         const matchedPreset = activePresetTimings.find((p) => {
           if (p === existingTiming) return true;
           if (!parsedExisting) return false;
@@ -537,19 +640,35 @@ export default function CreateBatchDrawer({
           setIsCustomTiming(false);
         } else {
           setIsCustomTiming(true);
-          setBatchTiming(existingTiming);
+          setBatchTiming(existingTiming || activePresetTimings[1] || PRESET_TIMINGS[1]);
         }
 
-        const normalizedDays = Array.isArray(editBatch.scheduleDays)
-          ? editBatch.scheduleDays
-              .map((d) => String(d).trim().toUpperCase().slice(0, 3))
-              .filter((d) => WEEK_DAYS.some((wd) => wd.id === d))
-          : [];
+        const normalizedDays = normalizeScheduleDays(editBatch.scheduleDays);
         const resolvedDays = normalizedDays.length > 0 ? normalizedDays : ['MON', 'WED', 'FRI'];
         setSelectedDays(resolvedDays);
         setSchedulePreset(inferSchedulePreset(resolvedDays));
-        setExcludedDates([]);
-        setExtraDates([]);
+
+        if (editAny.startDate) {
+          setScheduleStartDate(String(editAny.startDate).split('T')[0]);
+        } else {
+          setScheduleStartDate(formatLocalYmd(new Date()));
+        }
+        if (editAny.endDate) {
+          setScheduleEndDate(String(editAny.endDate).split('T')[0]);
+        } else {
+          const fallbackEnd = new Date();
+          fallbackEnd.setMonth(fallbackEnd.getMonth() + 3);
+          setScheduleEndDate(formatLocalYmd(fallbackEnd));
+        }
+
+        const hydratedExcluded = Array.isArray(editAny.excludedDates) ? editAny.excludedDates : [];
+        const hydratedExtra = Array.isArray(editAny.extraDates) ? editAny.extraDates : [];
+        if (hydratedExcluded.length > 0 || hydratedExtra.length > 0) {
+          skipNextCalendarResetRef.current = true;
+        }
+        setExcludedDates(hydratedExcluded);
+        setExtraDates(hydratedExtra);
+        setShowCustomCalendar(false);
         setAssignedFaculty(editBatch.assignedFacultyName || PRESET_STAFFS[0]);
         setAssignedStaffTutor(editBatch.assignedStaffNames?.[0] || PRESET_STAFFS[5]);
       } else {
@@ -558,21 +677,27 @@ export default function CreateBatchDrawer({
         setAdmissionYear(2026);
         setGraduationYear(2027);
         setSectionsCount(1);
-        setStudentsCount(40);
+        setStudentsCount('');
         setStatus('ACTIVE');
         setBatchTiming(PRESET_TIMINGS[1]);
         setIsCustomTiming(false);
-        setStartTime('09:00');
-        setEndTime('10:30');
+        setStartTime('');
+        setEndTime('');
         setSelectedDays(['MON', 'WED', 'FRI']);
-        setSchedulePreset('MWF');
+        setSchedulePreset('CUSTOM');
+        setScheduleStartDate(formatLocalYmd(new Date()));
+        const defaultEnd = new Date();
+        defaultEnd.setMonth(defaultEnd.getMonth() + 3);
+        setScheduleEndDate(formatLocalYmd(defaultEnd));
         setExcludedDates([]);
         setExtraDates([]);
+        setShowCustomCalendar(false);
+        setSelectedStudentIds([]);
         setAssignedFaculty(PRESET_STAFFS[0]);
         setAssignedStaffTutor(PRESET_STAFFS[5]);
       }
     }
-  }, [isOpen, editBatch]);
+  }, [isOpen, editBatch, activePresetTimings]);
 
   // Auto-fill batch title when course changes if not custom typed
   const handleCourseChange = (courseId: string) => {
@@ -605,6 +730,10 @@ export default function CreateBatchDrawer({
 
   // Reset manual calendar customizations when course, start date, or weekly pattern changes
   useEffect(() => {
+    if (skipNextCalendarResetRef.current) {
+      skipNextCalendarResetRef.current = false;
+      return;
+    }
     setExcludedDates([]);
     setExtraDates([]);
   }, [selectedCourseId, scheduleStartDate, selectedDays, schedulePreset]);
@@ -669,24 +798,20 @@ export default function CreateBatchDrawer({
     setSchedulePreset(preset);
     if (preset === 'MWF') {
       setSelectedDays(['MON', 'WED', 'FRI']);
+      setExcludedDates([]);
+      setExtraDates([]);
     } else if (preset === 'TTS') {
       setSelectedDays(['TUE', 'THU', 'SAT']);
+      setExcludedDates([]);
+      setExtraDates([]);
     } else if (preset === 'WEEKDAYS') {
       setSelectedDays(['MON', 'TUE', 'WED', 'THU', 'FRI']);
-      setExtraDates((prev) =>
-        prev.filter((d) => {
-          const day = new Date(d + 'T00:00:00').getDay();
-          return day !== 0 && day !== 6;
-        })
-      );
+      setExcludedDates([]);
+      setExtraDates([]);
     } else if (preset === 'WEEKEND') {
       setSelectedDays(['SAT', 'SUN']);
-      setExtraDates((prev) =>
-        prev.filter((d) => {
-          const day = new Date(d + 'T00:00:00').getDay();
-          return day === 0 || day === 6;
-        })
-      );
+      setExcludedDates([]);
+      setExtraDates([]);
     }
   };
 
@@ -702,7 +827,7 @@ export default function CreateBatchDrawer({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (step !== 4 || isSubmitting) return;
+    if (step !== 3 || isSubmitting) return;
     if (!name.trim()) {
       showError('Please provide batch cohort title.');
       return;
@@ -713,7 +838,7 @@ export default function CreateBatchDrawer({
     }
     if (targetSessions > 0 && selectedClassDates.length !== targetSessions) {
       showError(sessionMismatchMessage);
-      setStep(2);
+      setStep(1);
       return;
     }
 
@@ -739,10 +864,15 @@ export default function CreateBatchDrawer({
     const assignedCount = selectedStudentIds.length > 0 ? selectedStudentIds.length : Number(studentsCount);
 
     if (isEditMode && editBatch) {
-      const resolvedTimes = isCustomTiming
-        ? { startTime, endTime }
-        : parseSlotTimes24(batchTiming) || { startTime, endTime };
-      const cleanTimingSlot = `${formatTimeSlot(resolvedTimes.startTime)} – ${formatTimeSlot(resolvedTimes.endTime)}`;
+      const parsedFallback = parseSlotTimes24(batchTiming);
+      const resolvedTimes =
+        startTime && endTime
+          ? { startTime, endTime }
+          : parsedFallback || { startTime, endTime };
+      const cleanTimingSlot =
+        resolvedTimes.startTime && resolvedTimes.endTime
+          ? `${formatTimeSlot(resolvedTimes.startTime)} – ${formatTimeSlot(resolvedTimes.endTime)}`
+          : effectiveTiming;
       const maxStudentsVal = Number(studentsCount) > 0 ? Number(studentsCount) : (assignedCount > 0 ? assignedCount : 1);
 
       const patchPayload = {
@@ -752,15 +882,12 @@ export default function CreateBatchDrawer({
         startTime: resolvedTimes.startTime,
         endTime: resolvedTimes.endTime,
         timingSlot: cleanTimingSlot,
-        batchTiming: effectiveTiming,
+        batchTiming: cleanTimingSlot,
         scheduleDays: selectedDays,
+        scheduleType: effectiveScheduleType,
         startDate: scheduleStartDate || undefined,
         endDate: effectiveEndDate || scheduleEndDate || undefined,
         selectedClassDates,
-        academicYear: academicYear.trim(),
-        admissionYear: Number(admissionYear),
-        graduationYear: Number(graduationYear),
-        sectionsCount: Number(sectionsCount),
         courseId: selectedCourseId || undefined,
         courseIds: selectedCourseId ? [selectedCourseId] : undefined,
         assignedFacultyName: leadFac,
@@ -800,7 +927,30 @@ export default function CreateBatchDrawer({
         fastCache.clear('/api/portals/batches');
         fastCache.clear('/api/live-classes');
         fastCache.clear('/api/portals/calendar');
+        fastCache.clear('/api/portals/students');
+        if (typeof window !== 'undefined') {
+          const cacheKeysToClear = [
+            'isml_batches_cache',
+            'isml_live_classes_cache',
+            'isml_student_live_classes_cache',
+            'isml_student_dashboard_cache',
+            'isml_student_curriculum_sessions_cache',
+            'isml_tutor_batches_cache',
+            'isml_tutor_live_classes_cache',
+            'isml_tutor_dashboard_cache',
+            'isml_tutor_allocations_cache',
+          ];
+          for (const cacheKey of cacheKeysToClear) {
+            try {
+              sessionStorage.removeItem(cacheKey);
+            } catch {}
+            try {
+              localStorage.removeItem(cacheKey);
+            } catch {}
+          }
+        }
 
+        const resolvedMaxStudents = savedBatchData?.maxStudents ?? maxStudentsVal;
         const updatedBatch: Batch = {
           ...editBatch,
           institutionId: assignedInst?.id || editBatch.institutionId,
@@ -814,7 +964,8 @@ export default function CreateBatchDrawer({
           graduationYear: Number(graduationYear),
           currentSemesterNumber: editBatch.currentSemesterNumber || 1,
           sectionsCount: Number(sectionsCount),
-          studentsCount: savedBatchData?.maxStudents ?? maxStudentsVal,
+          studentsCount: resolvedMaxStudents,
+          maxStudents: resolvedMaxStudents,
           courseIds: selectedCourseId ? [selectedCourseId] : editBatch.courseIds,
           courseNames: courseName ? [courseName] : editBatch.courseNames,
           batchTiming: cleanTimingSlot,
@@ -831,8 +982,10 @@ export default function CreateBatchDrawer({
           endTime: resolvedTimes.endTime,
           timingSlot: cleanTimingSlot,
           scheduleDays: selectedDays,
+          scheduleType: effectiveScheduleType,
+          selectedClassDates,
           startDate: scheduleStartDate || undefined,
-          endDate: scheduleEndDate || undefined,
+          endDate: effectiveEndDate || scheduleEndDate || undefined,
         };
 
         if (typeof window !== 'undefined') {
@@ -918,6 +1071,7 @@ export default function CreateBatchDrawer({
       courseNames: newBatch.courseNames,
       batchTiming: newBatch.batchTiming,
       scheduleDays: newBatch.scheduleDays,
+      scheduleType: effectiveScheduleType,
       startDate: scheduleStartDate || undefined,
       endDate: effectiveEndDate || scheduleEndDate || undefined,
       selectedClassDates,
@@ -1115,7 +1269,7 @@ export default function CreateBatchDrawer({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 lg:left-64 z-50 flex flex-col bg-[#FFFBEB] text-[#0D1B3E] font-sans overflow-hidden">
+    <div className="fixed inset-0 lg:left-72 z-40 w-full lg:w-[calc(100%-18rem)] h-full flex flex-col bg-[#FFFBEB] text-[#0D1B3E] font-sans overflow-hidden">
       {/* Header */}
       <div className="bg-[#FEF9E7] border-b-2 border-[#0D1B3E] px-3 sm:px-6 py-3.5 flex items-center justify-between gap-3 shrink-0">
         <div className="flex items-center gap-3 min-w-0">
@@ -1127,7 +1281,7 @@ export default function CreateBatchDrawer({
               {isEditMode ? 'Edit Batch Cohort' : 'Create Batch Cohort'}
             </h2>
             <p className="text-[11px] sm:text-xs font-medium text-[#0D1B3E]/70 truncate">
-              4-step cohort setup: curriculum, schedule, roster &amp; review
+              3-step cohort setup: curriculum, schedule, roster &amp; review
             </p>
           </div>
         </div>
@@ -1141,27 +1295,27 @@ export default function CreateBatchDrawer({
         </button>
       </div>
 
-      {/* Top 4-Step Progress Bar */}
+      {/* Top 3-Step Progress Bar */}
       <div className="bg-[#FFFDF5] border-b-2 border-[#0D1B3E] px-3 sm:px-6 py-2.5 shrink-0">
         <div className="w-full max-w-6xl mx-auto grid grid-cols-2 sm:flex sm:flex-wrap lg:flex-nowrap items-center gap-1.5 sm:gap-2">
           {[
-            { num: 1 as const, label: '1. Course & Batch' },
-            { num: 2 as const, label: '2. Timings & Calendar' },
-            { num: 3 as const, label: '3. Faculty & Students' },
-            { num: 4 as const, label: '4. Review & Create' },
+            { num: 1 as const, label: '1. Course & Schedule' },
+            { num: 2 as const, label: '2. Faculty & Students' },
+            { num: 3 as const, label: isEditMode ? '3. Review & Save' : '3. Review & Create' },
           ].map((item, idx) => {
-            const isStep1Valid = Boolean(selectedCourseId && name.trim());
-            const isStep2Valid =
+            const isStep1Valid =
+              Boolean(selectedCourseId && name.trim()) &&
+              Number(studentsCount) > 0 &&
+              Boolean(startTime && endTime) &&
               selectedDays.length > 0 &&
               Boolean(scheduleStartDate) &&
               Boolean(effectiveEndDate) &&
               isSessionTargetMet;
-            const isStep3Valid = Boolean(leadFacultyId);
+            const isStep2Valid = Boolean(leadFacultyId && doubtFacultyId);
             const canAccessStep =
               item.num === 1 ||
               (item.num === 2 && isStep1Valid) ||
-              (item.num === 3 && isStep1Valid && isStep2Valid) ||
-              (item.num === 4 && isStep1Valid && isStep2Valid && isStep3Valid);
+              (item.num === 3 && isStep1Valid && isStep2Valid);
             const isActive = step === item.num;
             const isCompleted = step > item.num;
             return (
@@ -1185,7 +1339,7 @@ export default function CreateBatchDrawer({
                   {isCompleted && <Check className="w-3.5 h-3.5 text-[#0D1B3E] stroke-[3] shrink-0" />}
                   <span className="truncate">{item.label}</span>
                 </button>
-                {idx < 3 && (
+                {idx < 2 && (
                   <span className="hidden sm:inline text-[#0D1B3E]/40 text-xs font-black shrink-0">
                     →
                   </span>
@@ -1253,68 +1407,39 @@ export default function CreateBatchDrawer({
                   )}
                 </div>
 
-                {/* ─── 2. Batch Cohort Title ─── */}
-                <div>
-                  <label className="block text-xs font-extrabold text-[#0D1B3E] uppercase tracking-wider mb-1.5">
-                    Batch Cohort Title *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. French A1 — Morning Cohort Alpha"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    className="w-full min-h-[42px] px-3.5 py-2 bg-[#FFFBEB] border-2 border-[#0D1B3E] rounded-xl text-xs sm:text-sm font-bold text-[#0D1B3E] placeholder:text-[#0D1B3E]/40 focus:bg-[#FFFDF5] focus:ring-2 focus:ring-[#F59E0B] outline-none"
-                  />
-                </div>
-
-                {/* Academic Year, Sections, Students Cap */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t-2 border-[#0D1B3E]/10">
-                  <div>
+                {/* ─── 2. Batch Cohort Title & Students Cap ─── */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+                  <div className="sm:col-span-2">
                     <label className="block text-xs font-extrabold text-[#0D1B3E] uppercase tracking-wider mb-1.5">
-                      Academic Year
+                      Batch Cohort Title *
                     </label>
                     <input
                       type="text"
-                      value={academicYear}
-                      onChange={(e) => setAcademicYear(e.target.value)}
-                      className="w-full min-h-[42px] px-3 py-2 bg-[#FFFBEB] border-2 border-[#0D1B3E] rounded-xl text-xs sm:text-sm font-bold text-[#0D1B3E] focus:bg-[#FFFDF5] focus:ring-2 focus:ring-[#F59E0B] outline-none"
+                      required
+                      placeholder="e.g. French A1 — Morning Cohort Alpha"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      className="w-full min-h-[42px] px-3.5 py-2 bg-[#FFFBEB] border-2 border-[#0D1B3E] rounded-xl text-xs sm:text-sm font-bold text-[#0D1B3E] placeholder:text-[#0D1B3E]/40 focus:bg-[#FFFDF5] focus:ring-2 focus:ring-[#F59E0B] outline-none"
                     />
                   </div>
 
                   <div>
                     <label className="block text-xs font-extrabold text-[#0D1B3E] uppercase tracking-wider mb-1.5">
-                      Sections
+                      Students Cap *
                     </label>
                     <input
                       type="number"
-                      min="1"
-                      max="10"
-                      value={sectionsCount}
-                      onChange={(e) => setSectionsCount(Number(e.target.value))}
-                      className="w-full min-h-[42px] px-3 py-2 bg-[#FFFBEB] border-2 border-[#0D1B3E] rounded-xl text-xs sm:text-sm font-bold text-[#0D1B3E] focus:bg-[#FFFDF5] focus:ring-2 focus:ring-[#F59E0B] outline-none"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-extrabold text-[#0D1B3E] uppercase tracking-wider mb-1.5">
-                      Students Cap
-                    </label>
-                    <input
-                      type="number"
+                      required
                       min="1"
                       max="500"
+                      placeholder="e.g. 40"
                       value={studentsCount}
-                      onChange={(e) => setStudentsCount(Number(e.target.value))}
+                      onChange={(e) => setStudentsCount(e.target.value ? Number(e.target.value) : '')}
                       className="w-full min-h-[42px] px-3 py-2 bg-[#FFFBEB] border-2 border-[#0D1B3E] rounded-xl text-xs sm:text-sm font-bold text-[#0D1B3E] focus:bg-[#FFFDF5] focus:ring-2 focus:ring-[#F59E0B] outline-none"
                     />
                   </div>
                 </div>
-              </div>
-            )}
 
-            {step === 2 && (
-              <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-4 sm:p-6 shadow-[4px_4px_0px_#0D1B3E] space-y-5">
                 {/* ─── CLASS TIMINGS & SCHEDULE DAYS ─── */}
                 <div className="space-y-4">
                   <div className="flex items-center justify-between flex-wrap gap-2">
@@ -1353,70 +1478,39 @@ export default function CreateBatchDrawer({
                       <label className="block text-xs font-extrabold text-[#0D1B3E]">
                         Session Timing Slot
                       </label>
-                      <div className="flex items-center p-0.5 bg-[#FEF9E7] border-2 border-[#0D1B3E] rounded-xl text-[11px] font-extrabold">
-                        <button
-                          type="button"
-                          onClick={() => setIsCustomTiming(false)}
-                          className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${
-                            !isCustomTiming
-                              ? 'bg-[#0D1B3E] text-[#FFFBEB]'
-                              : 'text-[#0D1B3E] hover:bg-[#FEF3C7]'
-                          }`}
-                        >
-                          Presets
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setIsCustomTiming(true)}
-                          className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${
-                            isCustomTiming
-                              ? 'bg-[#F59E0B] text-[#0D1B3E]'
-                              : 'text-[#0D1B3E] hover:bg-[#FEF3C7]'
-                          }`}
-                        >
-                          Custom Time
-                        </button>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-[#FEF9E7] p-3 rounded-xl border-2 border-[#0D1B3E]">
+                      <div>
+                        <span className="text-[11px] font-extrabold text-[#0D1B3E] block mb-1">
+                          Start Time *
+                        </span>
+                        <input
+                          type="time"
+                          required
+                          value={startTime}
+                          onChange={(e) => {
+                            setIsCustomTiming(true);
+                            setStartTime(e.target.value);
+                          }}
+                          className="w-full min-h-[40px] px-2.5 py-1.5 bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-xl text-xs font-bold text-[#0D1B3E]"
+                        />
+                      </div>
+                      <div>
+                        <span className="text-[11px] font-extrabold text-[#0D1B3E] block mb-1">
+                          End Time *
+                        </span>
+                        <input
+                          type="time"
+                          required
+                          value={endTime}
+                          onChange={(e) => {
+                            setIsCustomTiming(true);
+                            setEndTime(e.target.value);
+                          }}
+                          className="w-full min-h-[40px] px-2.5 py-1.5 bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-xl text-xs font-bold text-[#0D1B3E]"
+                        />
                       </div>
                     </div>
-
-                    {!isCustomTiming ? (
-                      <select
-                        value={batchTiming}
-                        onChange={(e) => setBatchTiming(e.target.value)}
-                        className="w-full min-h-[42px] px-3 py-2 bg-[#FFFBEB] border-2 border-[#0D1B3E] rounded-xl text-xs sm:text-sm font-bold text-[#0D1B3E] focus:ring-2 focus:ring-[#F59E0B] outline-none cursor-pointer"
-                      >
-                        {activePresetTimings.map((t) => (
-                          <option key={t} value={t}>
-                            {t}
-                          </option>
-                        ))}
-                      </select>
-                    ) : (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-[#FEF9E7] p-3 rounded-xl border-2 border-[#0D1B3E]">
-                        <div>
-                          <span className="text-[11px] font-extrabold text-[#0D1B3E] block mb-1">
-                            Start Time
-                          </span>
-                          <input
-                            type="time"
-                            value={startTime}
-                            onChange={(e) => setStartTime(e.target.value)}
-                            className="w-full min-h-[40px] px-2.5 py-1.5 bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-xl text-xs font-bold text-[#0D1B3E]"
-                          />
-                        </div>
-                        <div>
-                          <span className="text-[11px] font-extrabold text-[#0D1B3E] block mb-1">
-                            End Time
-                          </span>
-                          <input
-                            type="time"
-                            value={endTime}
-                            onChange={(e) => setEndTime(e.target.value)}
-                            className="w-full min-h-[40px] px-2.5 py-1.5 bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-xl text-xs font-bold text-[#0D1B3E]"
-                          />
-                        </div>
-                      </div>
-                    )}
                   </div>
 
                   {/* Day of Week Selector + Mutual Lock Presets */}
@@ -1442,18 +1536,6 @@ export default function CreateBatchDrawer({
 
                       <div className="flex items-center gap-1.5 flex-wrap">
                         {[
-                          {
-                            id: 'MWF' as const,
-                            label: 'MWF',
-                            activeCls: 'bg-[#D1FAE5] border-[#0D1B3E] text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]',
-                            idleCls: 'bg-[#FFFBEB] border-[#0D1B3E]/40 text-[#0D1B3E] hover:bg-[#D1FAE5]/60 hover:border-[#0D1B3E]',
-                          },
-                          {
-                            id: 'TTS' as const,
-                            label: 'TTS',
-                            activeCls: 'bg-[#EDE9FE] border-[#0D1B3E] text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]',
-                            idleCls: 'bg-[#FFFBEB] border-[#0D1B3E]/40 text-[#0D1B3E] hover:bg-[#EDE9FE]/60 hover:border-[#0D1B3E]',
-                          },
                           {
                             id: 'WEEKDAYS' as const,
                             label: 'Weekdays',
@@ -1569,24 +1651,35 @@ export default function CreateBatchDrawer({
                             : sessionMismatchMessage}
                         </span>
                       </div>
-                      {(excludedDates.length > 0 || extraDates.length > 0) && (
+                      <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                        {(excludedDates.length > 0 || extraDates.length > 0) && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setExcludedDates([]);
+                              setExtraDates([]);
+                            }}
+                            className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FFFDF5] border-2 border-[#0D1B3E] text-[11px] font-extrabold text-[#0D1B3E] hover:bg-[#FEF3C7] shadow-[2px_2px_0px_#0D1B3E] cursor-pointer"
+                          >
+                            <RotateCcw className="w-3 h-3" />
+                            <span>Reset to Auto ({targetSessions})</span>
+                          </button>
+                        )}
                         <button
                           type="button"
-                          onClick={() => {
-                            setExcludedDates([]);
-                            setExtraDates([]);
-                          }}
+                          onClick={() => setShowCustomCalendar((prev) => !prev)}
                           className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FFFDF5] border-2 border-[#0D1B3E] text-[11px] font-extrabold text-[#0D1B3E] hover:bg-[#FEF3C7] shadow-[2px_2px_0px_#0D1B3E] cursor-pointer"
                         >
-                          <RotateCcw className="w-3 h-3" />
-                          <span>Reset to Auto ({targetSessions})</span>
+                          <Calendar className="w-3 h-3" />
+                          <span>{showCustomCalendar || !isSessionTargetMet ? 'Hide Calendar' : 'Customize Dates on Calendar'}</span>
                         </button>
-                      )}
+                      </div>
                     </div>
                   )}
 
                   {/* Interactive Monthly Calendar with Academic Holidays & Day Locks */}
-                  <BatchScheduleCalendar
+                  {(showCustomCalendar || !isSessionTargetMet) && (
+                    <BatchScheduleCalendar
                     selectedDays={selectedDays}
                     startDate={scheduleStartDate}
                     endDate={calendarEndDate}
@@ -1605,11 +1698,12 @@ export default function CreateBatchDrawer({
                       }
                     }}
                   />
+                  )}
                 </div>
               </div>
             )}
 
-            {step === 3 && (
+            {step === 2 && (
               <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-4 sm:p-6 shadow-[4px_4px_0px_#0D1B3E] space-y-6">
                 {/* ─── TUTOR & FACULTY ASSIGNMENT ─── */}
                 <div className="pb-5 border-b-2 border-[#0D1B3E]/10 space-y-4">
@@ -1661,54 +1755,32 @@ export default function CreateBatchDrawer({
                       </p>
                     </div>
 
-                    {/* 2. Moderator */}
+                    {/* 2. Batch Moderator (Common for all students in this batch) */}
                     <div className="p-3.5 bg-[#FEF9E7] rounded-xl border-2 border-[#0D1B3E] space-y-2">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-extrabold text-[#0D1B3E] flex items-center gap-1.5">
                           <ShieldCheck className="w-3.5 h-3.5 text-[#0D1B3E]" />
-                          <span>{selectedCollegeId === 'ALL' ? 'Moderators (Per Institute)' : 'Moderator'}</span>
+                          <span>Batch Moderator</span>
                         </span>
-                        <span className="text-[9px] font-extrabold px-2 py-0.5 rounded-md bg-[#E0F2FE] text-[#0D1B3E] border border-[#0D1B3E] uppercase tracking-wide">
-                          Optional
+                        <span className="text-[9px] font-extrabold px-2 py-0.5 rounded-md bg-[#FEE2E2] text-[#0D1B3E] border border-[#0D1B3E] uppercase tracking-wide">
+                          Required *
                         </span>
                       </div>
-                      {selectedCollegeId === 'ALL' && filteredInstitutions.length > 0 ? (
-                        <div className="space-y-2 max-h-40 overflow-y-auto pr-1">
-                          {filteredInstitutions.map((inst) => (
-                            <div key={inst.id} className="space-y-1">
-                              <span className="text-[10px] font-extrabold text-[#0D1B3E]/80 block truncate">
-                                {inst.name}
-                              </span>
-                              <select
-                                onChange={(e) => setDoubtFacultyId(e.target.value)}
-                                className="w-full min-h-[38px] px-2.5 py-1.5 bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-xl text-xs font-bold text-[#0D1B3E] focus:outline-none focus:ring-2 focus:ring-[#F59E0B] cursor-pointer"
-                              >
-                                <option value="">-- Select Moderator ({inst.code}) --</option>
-                                {availableFaculty.map((fac) => (
-                                  <option key={fac.id} value={fac.id}>
-                                    {fac.name} ({fac.primaryLanguage || 'Moderator'})
-                                  </option>
-                                ))}
-                              </select>
-                            </div>
-                          ))}
-                        </div>
-                      ) : (
-                        <select
-                          value={doubtFacultyId}
-                          onChange={(e) => setDoubtFacultyId(e.target.value)}
-                          className="w-full min-h-[40px] px-3 py-2 bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-xl text-xs font-bold text-[#0D1B3E] focus:outline-none focus:ring-2 focus:ring-[#F59E0B] transition-all cursor-pointer"
-                        >
-                          <option value="">-- Select Moderator (Optional) --</option>
-                          {availableFaculty.map((fac) => (
-                            <option key={fac.id} value={fac.id}>
-                              {fac.name} ({fac.primaryLanguage || 'Moderator'})
-                            </option>
-                          ))}
-                        </select>
-                      )}
+                      <select
+                        required
+                        value={doubtFacultyId}
+                        onChange={(e) => setDoubtFacultyId(e.target.value)}
+                        className="w-full min-h-[40px] px-3 py-2 bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-xl text-xs font-bold text-[#0D1B3E] focus:outline-none focus:ring-2 focus:ring-[#F59E0B] transition-all cursor-pointer"
+                      >
+                        <option value="">-- Select Batch Moderator * --</option>
+                        {availableFaculty.map((fac) => (
+                          <option key={fac.id} value={fac.id}>
+                            {fac.name} ({fac.primaryLanguage || 'Moderator'})
+                          </option>
+                        ))}
+                      </select>
                       <p className="text-[10px] font-medium text-[#0D1B3E]/70 leading-tight">
-                        Oversees live sessions &amp; student doubts.
+                        Oversees live sessions &amp; doubts for all College, School &amp; Retail students in this batch.
                       </p>
                     </div>
                   </div>
@@ -1772,7 +1844,7 @@ export default function CreateBatchDrawer({
                           const scopedInsts = institutions;
                           return (
                             <>
-                              {scopedInsts.length > 1 && <option value="ALL">All Course Institutes</option>}
+                              <option value="ALL">All Institutions / Retail</option>
                               {scopedInsts.map((inst) => (
                                 <option key={inst.id} value={inst.id}>
                                   {inst.type === 'SCHOOL' ? '🏫' : '🎓'} {inst.name} ({inst.code})
@@ -1879,7 +1951,7 @@ export default function CreateBatchDrawer({
               </div>
             )}
 
-            {step === 4 && (
+            {step === 3 && (
               <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-4 sm:p-6 shadow-[4px_4px_0px_#0D1B3E] space-y-5">
                 <div className="flex items-center justify-between flex-wrap gap-2 border-b-2 border-[#0D1B3E]/10 pb-3">
                   <div>
@@ -1912,10 +1984,10 @@ export default function CreateBatchDrawer({
                   </div>
                   <div className="p-3.5 rounded-xl bg-[#EDE9FE] border-2 border-[#0D1B3E] space-y-1">
                     <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#0D1B3E]/70">
-                      Academic Cycle &amp; Capacity
+                      Intake Capacity
                     </span>
                     <p className="font-bold text-[#0D1B3E]">
-                      {academicYear} • {sectionsCount} Section(s) • Cap {studentsCount}
+                      Students Cap: {studentsCount || 0}
                     </p>
                   </div>
                   <div className="p-3.5 rounded-xl bg-[#D1FAE5] border-2 border-[#0D1B3E] space-y-1">
@@ -1923,7 +1995,7 @@ export default function CreateBatchDrawer({
                       Timings &amp; Days
                     </span>
                     <p className="font-bold text-[#0D1B3E]">
-                      {effectiveTiming} ({selectedDays.join(', ')})
+                      {effectiveTiming || 'Not set'} ({selectedDays.join(', ')}) • {effectiveScheduleType}
                     </p>
                   </div>
                   <div className="p-3.5 rounded-xl bg-[#FFFBEB] border-2 border-[#0D1B3E] space-y-1">
@@ -1993,38 +2065,47 @@ export default function CreateBatchDrawer({
           </div>
 
           <div className="flex items-center gap-2 w-full sm:w-auto">
-            {step < 4 ? (
+            {step < 3 ? (
               (() => {
                 const canProceedCurrentStep =
-                  (step === 1 && Boolean(selectedCourseId && name.trim())) ||
-                  (step === 2 &&
+                  (step === 1 &&
+                    Boolean(selectedCourseId && name.trim()) &&
+                    Number(studentsCount) > 0 &&
+                    Boolean(startTime && endTime) &&
                     selectedDays.length > 0 &&
                     Boolean(scheduleStartDate) &&
                     Boolean(effectiveEndDate)) ||
-                  (step === 3 && Boolean(leadFacultyId));
-                const isBlockedBySessionTarget = step === 2 && !isSessionTargetMet;
+                  (step === 2 && Boolean(leadFacultyId && doubtFacultyId));
+                const isBlockedBySessionTarget = step === 1 && !isSessionTargetMet;
                 return (
-                  <button
-                    type="button"
-                    disabled={!canProceedCurrentStep}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      if (!canProceedCurrentStep) return;
-                      if (isBlockedBySessionTarget) {
-                        showError(sessionMismatchMessage);
-                        return;
-                      }
-                      setStep((s) => (s < 4 ? ((s + 1) as 1 | 2 | 3 | 4) : 4));
-                    }}
-                    className={`w-full sm:w-auto min-h-[42px] px-5 py-2 bg-[#F59E0B] text-[#0D1B3E] border-2 border-[#0D1B3E] rounded-xl text-xs sm:text-sm font-black shadow-[3px_3px_0px_#0D1B3E] transition-all ${
-                      !canProceedCurrentStep || isBlockedBySessionTarget
-                        ? 'opacity-55 cursor-not-allowed'
-                        : 'hover:bg-[#D97706] active:translate-x-[1px] active:translate-y-[1px] active:shadow-[2px_2px_0px_#0D1B3E] cursor-pointer'
-                    }`}
-                  >
-                    Next Step →
-                  </button>
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto justify-end">
+                    {isBlockedBySessionTarget && sessionMismatchMessage && (
+                      <span className="text-[11px] font-extrabold text-[#991B1B] bg-[#FEE2E2] border border-[#0D1B3E] px-2.5 py-1 rounded-lg max-w-md">
+                        {sessionMismatchMessage}
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      disabled={!canProceedCurrentStep}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        if (!canProceedCurrentStep) return;
+                        if (isBlockedBySessionTarget) {
+                          showError(sessionMismatchMessage);
+                          return;
+                        }
+                        setStep((s) => (s < 3 ? ((s + 1) as 1 | 2 | 3) : 3));
+                      }}
+                      className={`w-full sm:w-auto min-h-[42px] px-5 py-2 bg-[#F59E0B] text-[#0D1B3E] border-2 border-[#0D1B3E] rounded-xl text-xs sm:text-sm font-black shadow-[3px_3px_0px_#0D1B3E] transition-all ${
+                        !canProceedCurrentStep || isBlockedBySessionTarget
+                          ? 'opacity-55 cursor-not-allowed'
+                          : 'hover:bg-[#D97706] active:translate-x-[1px] active:translate-y-[1px] active:shadow-[2px_2px_0px_#0D1B3E] cursor-pointer'
+                      }`}
+                    >
+                      Next Step →
+                    </button>
+                  </div>
                 );
               })()
             ) : (

@@ -4359,24 +4359,40 @@ export class PortalsDataController {
     @Query('limit') limit?: string,
     @Query('cursor') cursor?: string,
   ) {
-    const userRole = (req.user?.role || '').toUpperCase();
-    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'FINANCE', 'SALES', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN', 'TUTOR'];
+    const isStudent = this.isStudentUser(req.user);
+    const userRole = isStudent ? 'STUDENT' : (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'FINANCE', 'SALES', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN', 'TUTOR', 'STUDENT'];
     if (!allowedRoles.includes(userRole)) {
       throw new ForbiddenException('Insufficient permissions to view batches.');
     }
     const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'FINANCE', 'SALES'].includes(userRole);
     const trustedTenantId = req.user?.campusId || req.user?.tenantId;
-    if (!isGlobalRole && userRole !== 'TUTOR' && !trustedTenantId) {
+    if (!isGlobalRole && userRole !== 'TUTOR' && !isStudent && !trustedTenantId) {
       throw new ForbiddenException('Missing tenant context.');
     }
 
     const effectiveTenantId = isGlobalRole
       ? (collegeId && collegeId !== 'ALL' ? collegeId : undefined)
-      : (userRole === 'TUTOR' ? undefined : trustedTenantId);
+      : (userRole === 'TUTOR' || isStudent ? undefined : trustedTenantId);
     const pg = this.parsePagination(page, limit, cursor);
 
     try {
       const andClauses: any[] = [];
+      if (isStudent) {
+        const enrolledBatchIds = await this.getStudentEnrolledBatchIds(req.user);
+        if (enrolledBatchIds.length === 0) {
+          return {
+            status: 'success',
+            total: 0,
+            page: 1,
+            limit: pg.limit,
+            hasMore: false,
+            nextCursor: null,
+            data: [],
+          };
+        }
+        andClauses.push({ id: { in: enrolledBatchIds } });
+      }
       if (effectiveTenantId) {
         andClauses.push({
           OR: [
@@ -4452,7 +4468,7 @@ export class PortalsDataController {
         new Set(dbBatches.map((b: any) => b.courseId).filter(Boolean)),
       ) as string[];
 
-      const [tutors, instRows, courseRows, enrollmentRows] = await Promise.all([
+      const [tutors, instRows, courseRows, enrollmentRows, scheduleRows, batchTutorRows] = await Promise.all([
         tutorIds.length > 0
           ? this.prisma.users.findMany({
             where: { id: { in: tutorIds } },
@@ -4486,10 +4502,73 @@ export class PortalsDataController {
               })
               .catch(() => [])
           : Promise.resolve([]),
+        batchIds.length > 0 && typeof this.prisma.batchSchedules?.findMany === 'function'
+          ? this.prisma.batchSchedules
+              .findMany({
+                where: { batchId: { in: batchIds } },
+                select: {
+                  batchId: true,
+                  dayOfWeekNumber: true,
+                  startTime: true,
+                  endTime: true,
+                },
+                orderBy: { dayOfWeekNumber: 'asc' },
+              })
+              .catch(() => [])
+          : Promise.resolve([]),
+        batchIds.length > 0 && typeof this.prisma.batchTutors?.findMany === 'function'
+          ? this.prisma.batchTutors
+              .findMany({
+                where: { batchId: { in: batchIds } },
+                select: {
+                  batchId: true,
+                  tutorUserId: true,
+                  tutorRole: true,
+                },
+              })
+              .catch(() => [])
+          : Promise.resolve([]),
       ]);
 
+      const extraTutorIds = Array.from(
+        new Set(
+          (Array.isArray(batchTutorRows) ? batchTutorRows : [])
+            .map((bt: any) => bt?.tutorUserId)
+            .filter((tid: any) => tid && !tutorIds.includes(tid)),
+        ),
+      ) as string[];
+      const extraTutors =
+        extraTutorIds.length > 0
+          ? await this.prisma.users
+              .findMany({
+                where: { id: { in: extraTutorIds } },
+                select: { id: true, firstName: true, lastName: true },
+              })
+              .catch(() => [])
+          : [];
+      const allTutorRows = [...(Array.isArray(tutors) ? tutors : []), ...(Array.isArray(extraTutors) ? extraTutors : [])];
+
+      const DAY_NAMES = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+      const schedulesByBatch = new Map<string, any[]>();
+      (Array.isArray(scheduleRows) ? scheduleRows : []).forEach((s: any) => {
+        if (!s?.batchId) return;
+        if (!schedulesByBatch.has(s.batchId)) schedulesByBatch.set(s.batchId, []);
+        schedulesByBatch.get(s.batchId)!.push(s);
+      });
+      const tutorsByBatch = new Map<string, { main?: string; moderators: string[] }>();
+      (Array.isArray(batchTutorRows) ? batchTutorRows : []).forEach((bt: any) => {
+        if (!bt?.batchId || !bt?.tutorUserId) return;
+        if (!tutorsByBatch.has(bt.batchId)) tutorsByBatch.set(bt.batchId, { moderators: [] });
+        const entry = tutorsByBatch.get(bt.batchId)!;
+        if (bt.tutorRole === 'MAIN_TUTOR' && !entry.main) {
+          entry.main = bt.tutorUserId;
+        } else if (bt.tutorRole !== 'MAIN_TUTOR') {
+          entry.moderators.push(bt.tutorUserId);
+        }
+      });
+
       const tutorMap = new Map<string, string>(
-        tutors.map((t: any) => [t.id, `${t.firstName || ''} ${t.lastName || ''}`.trim()]),
+        allTutorRows.map((t: any) => [t.id, `${t.firstName || ''} ${t.lastName || ''}`.trim()]),
       );
       const instMap = new Map<string, string>(
         instRows.filter((i: any) => i?.id && i?.name).map((i: any) => [i.id, i.name]),
@@ -4528,6 +4607,38 @@ export class PortalsDataController {
               : 0;
         const retailEnrolledCount = retailStudentsByBatch.get(db.id)?.size ?? 0;
 
+        const batchScheds = schedulesByBatch.get(db.id) || [];
+        const scheduleDays = Array.from(
+          new Set(
+            batchScheds
+              .map((s: any) => DAY_NAMES[Number(s.dayOfWeekNumber)])
+              .filter(Boolean),
+          ),
+        );
+        const isWeekendOnly =
+          scheduleDays.length > 0 && scheduleDays.every((d) => d === 'SAT' || d === 'SUN');
+        const schedStart24 = batchScheds[0]?.startTime || null;
+        const schedEnd24 = batchScheds[0]?.endTime || null;
+        const fmt12 = (t24: string | null) => {
+          if (!t24) return null;
+          const p = this.parseBatchTimeString(t24);
+          if (!p) return t24;
+          const h12 = p.hours % 12 || 12;
+          const ampm = p.hours >= 12 ? 'PM' : 'AM';
+          return `${String(h12).padStart(2, '0')}:${String(p.minutes).padStart(2, '0')} ${ampm}`;
+        };
+        const schedTimingFormatted =
+          schedStart24 && schedEnd24 ? `${fmt12(schedStart24)} – ${fmt12(schedEnd24)}` : null;
+        const liveClassTimingFormatted =
+          db.liveClasses?.[0]?.scheduledStartTime && db.liveClasses?.[0]?.scheduledEndTime
+            ? `${new Date(db.liveClasses[0].scheduledStartTime).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })} – ${new Date(db.liveClasses[0].scheduledEndTime).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })}`
+            : null;
+        const batchTutorInfo = tutorsByBatch.get(db.id);
+        const resolvedTutorId = batchTutorInfo?.main || tutorId;
+        const resolvedModerators = (batchTutorInfo?.moderators || [])
+          .map((tid) => tutorMap.get(tid))
+          .filter(Boolean) as string[];
+
         return {
           id: db.id,
           name: db.name,
@@ -4551,12 +4662,15 @@ export class PortalsDataController {
           },
           courseIds: db.courseId ? [db.courseId] : [],
           courseNames: courseName ? [courseName] : [],
-          batchTiming: db.liveClasses?.[0]?.scheduledStartTime && db.liveClasses?.[0]?.scheduledEndTime
-            ? `${new Date(db.liveClasses[0].scheduledStartTime).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })} – ${new Date(db.liveClasses[0].scheduledEndTime).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })}`
-            : null,
-          scheduleDays: [],
-          assignedFacultyName: tutorId ? tutorMap.get(tutorId) || null : null,
-          assignedStaffNames: [],
+          startTime: schedStart24,
+          endTime: schedEnd24,
+          batchTiming: schedTimingFormatted || liveClassTimingFormatted,
+          scheduleDays,
+          scheduleType: isWeekendOnly ? 'Weekend' : 'Weekday',
+          startDate: db.startDate ? this.formatIstYmd(new Date(db.startDate)) : null,
+          endDate: db.endDate ? this.formatIstYmd(new Date(db.endDate)) : null,
+          assignedFacultyName: resolvedTutorId ? tutorMap.get(resolvedTutorId) || null : null,
+          assignedStaffNames: resolvedModerators,
           status: db.status === 'ONGOING' ? 'ACTIVE' : db.status || null,
         };
       });
@@ -5039,6 +5153,32 @@ export class PortalsDataController {
     return Array.from(result).sort((a, b) => a - b);
   }
 
+  private formatIstYmd(dt: Date): string {
+    const ist = new Date(dt.getTime() + 330 * 60000);
+    const y = ist.getUTCFullYear();
+    const m = String(ist.getUTCMonth() + 1).padStart(2, '0');
+    const d = String(ist.getUTCDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
+  private buildIstDate(ymd: string, hours: number, minutes: number): Date {
+    const hh = String(hours).padStart(2, '0');
+    const mm = String(minutes).padStart(2, '0');
+    return new Date(`${ymd}T${hh}:${mm}:00+05:30`);
+  }
+
+  private parseIstTimeFromDate(dt: Date): { hours: number; minutes: number; formatted24: string } | null {
+    if (!(dt instanceof Date) || Number.isNaN(dt.getTime())) return null;
+    const ist = new Date(dt.getTime() + 330 * 60000);
+    const hours = ist.getUTCHours();
+    const minutes = ist.getUTCMinutes();
+    return {
+      hours,
+      minutes,
+      formatted24: `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`,
+    };
+  }
+
   @UseGuards(JwtAuthGuard)
   @Patch('batches/:id')
   @Put('batches/:id')
@@ -5100,6 +5240,67 @@ export class PortalsDataController {
       throw new BadRequestException('Invalid scheduleDays provided.');
     }
 
+    const hasSelectedDatesArray = Array.isArray(payload?.selectedClassDates);
+    const rawSelectedDates: string[] = hasSelectedDatesArray
+      ? payload.selectedClassDates
+          .map((d: any) => {
+            const m = String(d || '').trim().match(/^(\d{4}-\d{2}-\d{2})/);
+            if (!m) return null;
+            const [y, mo, day] = m[1].split('-').map((n) => parseInt(n, 10));
+            const check = new Date(y, mo - 1, day);
+            if (check.getFullYear() !== y || check.getMonth() !== mo - 1 || check.getDate() !== day) {
+              return null;
+            }
+            return m[1];
+          })
+          .filter((d: string | null): d is string => Boolean(d))
+      : [];
+    if (hasSelectedDatesArray && payload.selectedClassDates.length > 0 && rawSelectedDates.length === 0) {
+      throw new BadRequestException('Invalid selectedClassDates provided. Expected YYYY-MM-DD dates.');
+    }
+
+    const rawTutorId = payload?.leadFacultyId ?? payload?.tutorId ?? payload?.mainTutorUserId ?? payload?.assignedFacultyId;
+    let validatedTutorId: string | null = null;
+    if (rawTutorId !== undefined && rawTutorId !== null && String(rawTutorId).trim() !== '') {
+      const candidateTutorId = String(rawTutorId).trim();
+      const facultyUser = await this.prisma.users.findUnique({ where: { id: candidateTutorId } });
+      if (!facultyUser || facultyUser.userType !== 'TUTOR') {
+        throw new NotFoundException('Assigned faculty tutor not found.');
+      }
+      if (!isGlobalRole && existingBatch.tenantId && facultyUser.tenantId !== existingBatch.tenantId) {
+        throw new ForbiddenException('Assigned faculty does not belong to the target tenant.');
+      }
+      validatedTutorId = facultyUser.id;
+    }
+
+    const hasStudentIds = Array.isArray(payload?.studentIds) || Array.isArray(payload?.selectedStudentIds);
+    const rawStuIds = Array.isArray(payload?.studentIds)
+      ? payload.studentIds
+      : Array.isArray(payload?.selectedStudentIds)
+        ? payload.selectedStudentIds
+        : [];
+    const stuIds: string[] = Array.from(
+      new Set(rawStuIds.map((sid: any) => String(sid || '').trim()).filter(Boolean)),
+    );
+    const studentTenantMap = new Map<string, string | null>();
+    if (hasStudentIds && stuIds.length > 0) {
+      const foundStudents = await this.prisma.users.findMany({
+        where: { id: { in: stuIds } },
+        select: { id: true, userType: true, tenantId: true },
+      });
+      const studentMap = new Map<string, any>(foundStudents.map((s: any) => [s.id, s]));
+      for (const sid of stuIds) {
+        const stu = studentMap.get(sid);
+        if (!stu || stu.userType !== 'STUDENT') {
+          throw new BadRequestException(`Invalid or nonexistent student ID: ${sid}`);
+        }
+        if (!isGlobalRole && existingBatch.tenantId && stu.tenantId !== existingBatch.tenantId) {
+          throw new ForbiddenException(`Student ${sid} does not belong to the target tenant.`);
+        }
+        studentTenantMap.set(sid, stu.tenantId ?? null);
+      }
+    }
+
     const batchUpdateData: any = {};
     if (payload?.name !== undefined && String(payload.name).trim()) {
       batchUpdateData.name = String(payload.name).trim();
@@ -5122,25 +5323,114 @@ export class PortalsDataController {
       batchUpdateData.endDate = new Date(payload.endDate);
     }
 
-    let result: { batch: any; updatedLiveClassesCount: number; updatedSchedulesCount: number };
+    let result: {
+      batch: any;
+      updatedLiveClassesCount: number;
+      updatedSchedulesCount: number;
+      effectiveStart: { hours: number; minutes: number; formatted24: string } | null;
+      effectiveEnd: { hours: number; minutes: number; formatted24: string } | null;
+    };
     try {
       result = await this.prisma.$transaction(async (tx: any) => {
         const updatedBatch = Object.keys(batchUpdateData).length > 0
           ? await tx.batches.update({ where: { id }, data: batchUpdateData })
           : existingBatch;
 
+        if (validatedTutorId && tx.batchTutors) {
+          if (typeof tx.batchTutors.deleteMany === 'function') {
+            await tx.batchTutors.deleteMany({
+              where: { batchId: id, tutorRole: 'MAIN_TUTOR' },
+            });
+          }
+          if (typeof tx.batchTutors.create === 'function') {
+            await tx.batchTutors.create({
+              data: {
+                batchId: id,
+                tutorUserId: validatedTutorId,
+                tutorRole: 'MAIN_TUTOR',
+                institutionId: existingBatch.tenantId ?? null,
+              },
+            });
+          }
+        }
+
+        if (hasStudentIds && tx.studentBatchEnrollments) {
+          if (typeof tx.studentBatchEnrollments.updateMany === 'function') {
+            await tx.studentBatchEnrollments.updateMany({
+              where: {
+                batchId: id,
+                status: 'ACTIVE',
+                ...(stuIds.length > 0 ? { studentUserId: { notIn: stuIds } } : {}),
+              },
+              data: {
+                status: 'DROPPED',
+                leftAt: new Date(),
+              },
+            });
+          }
+          const nodeCrypto = require('crypto');
+          for (let idx = 0; idx < stuIds.length; idx++) {
+            const sid = stuIds[idx];
+            const enrollTenantId = existingBatch.tenantId || studentTenantMap.get(sid) || jwtTenantId || 'DEFAULT';
+            if (typeof tx.studentBatchEnrollments.upsert === 'function') {
+              await tx.studentBatchEnrollments.upsert({
+                where: { studentUserId_batchId: { studentUserId: sid, batchId: id } },
+                update: {
+                  status: 'ACTIVE',
+                  leftAt: null,
+                },
+                create: {
+                  batchId: id,
+                  studentUserId: sid,
+                  tenantId: enrollTenantId,
+                  enrollmentNumber: `ENR-${Date.now().toString().slice(-6)}-${nodeCrypto.randomUUID().slice(0, 4)}-${idx + 1}`,
+                  validityExpiresAt: new Date(Date.now() + 365 * 86400000),
+                  status: 'ACTIVE',
+                },
+              });
+            }
+          }
+        }
+
         let updatedSchedulesCount = 0;
         let effectiveStart = parsedStart;
         let effectiveEnd = parsedEnd;
 
-        if ((!effectiveStart || !effectiveEnd) && hasScheduleDays) {
-          const existingSchedule = await tx.batchSchedules.findFirst({
-            where: { batchId: id },
-            select: { startTime: true, endTime: true },
-          });
+        if ((!effectiveStart || !effectiveEnd) && (hasScheduleDays || rawSelectedDates.length > 0)) {
+          const existingSchedule = typeof tx.batchSchedules?.findFirst === 'function'
+            ? await tx.batchSchedules.findFirst({
+                where: { batchId: id },
+                select: { startTime: true, endTime: true },
+              })
+            : null;
           if (existingSchedule) {
             effectiveStart = effectiveStart || this.parseBatchTimeString(existingSchedule.startTime);
             effectiveEnd = effectiveEnd || this.parseBatchTimeString(existingSchedule.endTime);
+          }
+        }
+
+        const existingLiveClass =
+          ((!effectiveStart || !effectiveEnd) && (hasScheduleDays || rawSelectedDates.length > 0)) ||
+          (!validatedTutorId && rawSelectedDates.length > 0)
+            ? (typeof tx.liveClasses?.findFirst === 'function'
+                ? await tx.liveClasses.findFirst({
+                    where: { batchId: id },
+                    orderBy: { scheduledStartTime: 'asc' },
+                    select: {
+                      scheduledStartTime: true,
+                      scheduledEndTime: true,
+                      mainTutorUserId: true,
+                    },
+                  })
+                : null)
+            : null;
+
+        if ((!effectiveStart || !effectiveEnd) && existingLiveClass) {
+          if (!effectiveStart && existingLiveClass.scheduledStartTime) {
+            effectiveStart = this.parseIstTimeFromDate(new Date(existingLiveClass.scheduledStartTime));
+          }
+          if (!effectiveEnd && existingLiveClass.scheduledEndTime) {
+            effectiveEnd = this.parseIstTimeFromDate(new Date(existingLiveClass.scheduledEndTime));
           }
         }
 
@@ -5186,10 +5476,116 @@ export class PortalsDataController {
         }
 
         let updatedLiveClassesCount = 0;
-        if (parsedStart && parsedEnd) {
+        if (rawSelectedDates.length > 0) {
+          const resolvedStart = effectiveStart || { hours: 9, minutes: 0, formatted24: '09:00' };
+          const resolvedEnd = effectiveEnd || { hours: 10, minutes: 30, formatted24: '10:30' };
+          effectiveStart = resolvedStart;
+          effectiveEnd = resolvedEnd;
           const durationMins = Math.max(
             30,
-            (parsedEnd.hours * 60 + parsedEnd.minutes) - (parsedStart.hours * 60 + parsedStart.minutes),
+            (resolvedEnd.hours * 60 + resolvedEnd.minutes) - (resolvedStart.hours * 60 + resolvedStart.minutes),
+          );
+
+          const batchTutor = !validatedTutorId && typeof tx.batchTutors?.findFirst === 'function'
+            ? await tx.batchTutors.findFirst({
+                where: { batchId: id },
+                select: { tutorUserId: true },
+              })
+            : null;
+          const mainTutorUserId =
+            validatedTutorId ||
+            batchTutor?.tutorUserId ||
+            existingLiveClass?.mainTutorUserId ||
+            req.user?.sub ||
+            req.user?.id ||
+            req.user?.userId ||
+            'UNASSIGNED';
+
+          const existingBatchClasses =
+            typeof tx.liveClasses?.findMany === 'function'
+              ? (await tx.liveClasses.findMany({
+                  where: { batchId: id },
+                  select: { id: true, status: true, scheduledStartTime: true },
+                })) || []
+              : [];
+
+          const oldIds = existingBatchClasses
+            .filter((lc: any) => lc?.id && lc.status !== 'LIVE')
+            .map((lc: any) => lc.id);
+          const activeLiveClasses = existingBatchClasses.filter((lc: any) => lc?.status === 'LIVE');
+          const preservedDateSet = new Set<string>(
+            activeLiveClasses
+              .filter((pc: any) => pc?.scheduledStartTime)
+              .map((pc: any) => this.formatIstYmd(new Date(pc.scheduledStartTime))),
+          );
+
+          const sortedDates = Array.from(new Set<string>(rawSelectedDates))
+            .filter((d) => !preservedDateSet.has(d))
+            .sort();
+
+          const hasOldRecordings =
+            oldIds.length > 0 && typeof tx.recordings?.findMany === 'function'
+              ? (
+                  (await tx.recordings.findMany({
+                    where: { liveClassId: { in: oldIds } },
+                    select: { id: true },
+                  })) || []
+                ).length > 0
+              : false;
+
+          if (sortedDates.length > 0) {
+            const newClassesData = sortedDates.map((dateStr, idx) => {
+              const start = this.buildIstDate(dateStr, resolvedStart.hours, resolvedStart.minutes);
+              const end = new Date(start.getTime() + durationMins * 60000);
+              return {
+                tenantId: existingBatch.tenantId ?? null,
+                batchId: id,
+                mainTutorUserId,
+                title: `${updatedBatch.name} — Session ${activeLiveClasses.length + idx + 1}`,
+                scheduledStartTime: start,
+                scheduledEndTime: end,
+                status: 'SCHEDULED' as const,
+              };
+            });
+            await tx.liveClasses.createMany({ data: newClassesData });
+            updatedLiveClassesCount = newClassesData.length;
+          }
+
+          if (oldIds.length > 0) {
+            if (hasOldRecordings && typeof tx.recordings?.updateMany === 'function') {
+              const targetNewClass =
+                (sortedDates.length > 0 && typeof tx.liveClasses?.findFirst === 'function'
+                  ? await tx.liveClasses.findFirst({
+                      where: { batchId: id, id: { notIn: oldIds } },
+                      orderBy: { scheduledStartTime: 'asc' },
+                      select: { id: true },
+                    })
+                  : null) || (activeLiveClasses[0]?.id ? { id: activeLiveClasses[0].id } : null);
+
+              if (targetNewClass?.id) {
+                await tx.recordings.updateMany({
+                  where: { liveClassId: { in: oldIds } },
+                  data: { liveClassId: targetNewClass.id },
+                });
+              }
+            }
+
+            if (typeof tx.attendanceSessions?.deleteMany === 'function') {
+              await tx.attendanceSessions.deleteMany({
+                where: { liveClassId: { in: oldIds } },
+              });
+            }
+
+            await tx.liveClasses.deleteMany({
+              where: { id: { in: oldIds } },
+            });
+          } else if (existingBatchClasses.length === 0 && typeof tx.liveClasses?.deleteMany === 'function') {
+            // No pre-existing rows found (no-op safety)
+          }
+        } else if (parsedStart && parsedEnd && effectiveStart && effectiveEnd) {
+          const durationMins = Math.max(
+            30,
+            (effectiveEnd.hours * 60 + effectiveEnd.minutes) - (effectiveStart.hours * 60 + effectiveStart.minutes),
           );
           const upcomingClasses = await tx.liveClasses.findMany({
             where: {
@@ -5202,28 +5598,42 @@ export class PortalsDataController {
           if (upcomingClasses.length > 0) {
             await Promise.all(
               upcomingClasses.map((lc: any) => {
-                const start = new Date(lc.scheduledStartTime);
-                start.setHours(parsedStart!.hours, parsedStart!.minutes, 0, 0);
+                const ymd = this.formatIstYmd(new Date(lc.scheduledStartTime));
+                const start = this.buildIstDate(ymd, effectiveStart!.hours, effectiveStart!.minutes);
                 const end = new Date(start.getTime() + durationMins * 60000);
                 return tx.liveClasses.update({
                   where: { id: lc.id },
                   data: {
                     scheduledStartTime: start,
                     scheduledEndTime: end,
+                    ...(validatedTutorId ? { mainTutorUserId: validatedTutorId } : {}),
                   },
                 });
               }),
             );
             updatedLiveClassesCount = upcomingClasses.length;
           }
+        } else if (validatedTutorId && typeof tx.liveClasses?.updateMany === 'function') {
+          const tutorRes = await tx.liveClasses.updateMany({
+            where: {
+              batchId: id,
+              status: { notIn: ['ENDED', 'LIVE', 'CANCELLED'] },
+            },
+            data: {
+              mainTutorUserId: validatedTutorId,
+            },
+          });
+          updatedLiveClassesCount = tutorRes?.count ?? 0;
         }
 
         return {
           batch: updatedBatch,
           updatedLiveClassesCount,
           updatedSchedulesCount,
+          effectiveStart,
+          effectiveEnd,
         };
-      });
+      }, { timeout: 30000, maxWait: 10000 });
     } catch (error) {
       if (
         error instanceof ForbiddenException ||
@@ -5232,9 +5642,12 @@ export class PortalsDataController {
       ) {
         throw error;
       }
-      throw new ServiceUnavailableException('Unable to update batch.');
+      throw new ServiceUnavailableException(error?.message || 'Unable to update batch.');
     }
 
+    LiveClassesController.liveClassRoster = LiveClassesController.liveClassRoster.filter(
+      (c) => c.batchId !== id || c.status === 'LIVE',
+    );
     BackendCacheService.invalidate('batches_master');
     BackendCacheService.invalidate('live_classes_list');
     BackendCacheService.invalidate('students_master_list');
@@ -5242,8 +5655,8 @@ export class PortalsDataController {
     const eventPayload = {
       batchId: id,
       batch: result.batch,
-      startTime: parsedStart?.formatted24 || null,
-      endTime: parsedEnd?.formatted24 || null,
+      startTime: result.effectiveStart?.formatted24 || null,
+      endTime: result.effectiveEnd?.formatted24 || null,
       scheduleDays: hasScheduleDays ? dayNumbers : undefined,
       updatedLiveClassesCount: result.updatedLiveClassesCount,
       updatedSchedulesCount: result.updatedSchedulesCount,
@@ -8945,13 +9358,14 @@ export class PortalsDataController {
 
     const clientIp = this.extractClientIp(req);
 
+    const usedEnrollmentFallback = typeof this.prisma.studentBatchEnrollments?.findMany !== 'function';
     const [
       user,
       profile,
       emergencyContact,
       feeLedgers,
       retailApproval,
-      retailEnrollment,
+      activeEnrollments,
       paidFeeTxn,
       studentOrders,
     ] = await Promise.all([
@@ -8976,12 +9390,23 @@ export class PortalsDataController {
       this.prisma.approvalRequests
         .findFirst({ where: { entityId: userId, entityType: 'RETAIL_STUDENT' } })
         .catch(() => null),
-      this.prisma.studentBatchEnrollments
-        .findFirst({
-          where: { studentUserId: userId, enrollmentNumber: { startsWith: 'RET-' } },
-          include: { batch: { select: { id: true, name: true, code: true, courseId: true } } },
-        })
-        .catch(() => null),
+      !usedEnrollmentFallback
+        ? this.prisma.studentBatchEnrollments
+            .findMany({
+              where: { studentUserId: userId, status: 'ACTIVE' },
+              include: { batch: { select: { id: true, name: true, code: true, courseId: true } } },
+              orderBy: { joinedAt: 'desc' },
+            })
+            .catch(() => [])
+        : typeof this.prisma.studentBatchEnrollments?.findFirst === 'function'
+          ? this.prisma.studentBatchEnrollments
+              .findFirst({
+                where: { studentUserId: userId, enrollmentNumber: { startsWith: 'RET-' } },
+                include: { batch: { select: { id: true, name: true, code: true, courseId: true } } },
+              })
+              .then((r: any) => (r ? [r] : []))
+              .catch(() => [])
+          : Promise.resolve([]),
       typeof this.prisma.feePaymentTransactions?.findFirst === 'function'
         ? this.prisma.feePaymentTransactions
             .findFirst({ where: { studentUserId: userId, paymentStatus: 'SUCCESS' }, orderBy: { paidAt: 'desc' } })
@@ -9001,7 +9426,21 @@ export class PortalsDataController {
         : Promise.resolve([]),
     ]);
 
-    const isRetail = Boolean(retailApproval || retailEnrollment);
+    const enrollmentList = Array.isArray(activeEnrollments) ? activeEnrollments : [];
+    const retEnrollment = usedEnrollmentFallback
+      ? enrollmentList[0] || null
+      : enrollmentList.find((e: any) => String(e?.enrollmentNumber || '').toUpperCase().startsWith('RET-')) || null;
+    const isRetail = Boolean(retailApproval || retEnrollment);
+    const retailEnrollment = retEnrollment || (isRetail ? enrollmentList[0] || null : null);
+    const enrolledBatchesMap = new Map<string, any>();
+    for (const enr of enrollmentList) {
+      const b = (enr as any)?.batch;
+      if (b?.id && !enrolledBatchesMap.has(b.id)) {
+        enrolledBatchesMap.set(b.id, b);
+      }
+    }
+    const enrolledBatches = Array.from(enrolledBatchesMap.values());
+    const enrolledBatch = (retailEnrollment as any)?.batch || enrolledBatches[0] || null;
     const approvalPayload: any = retailApproval?.submittedPayload || {};
     let targetCourseId = approvalPayload.courseId || (retailEnrollment as any)?.batch?.courseId || null;
 
@@ -9068,7 +9507,8 @@ export class PortalsDataController {
       data: {
         isRetail,
         enrolledCourse,
-        enrolledBatch: (retailEnrollment as any)?.batch || null,
+        enrolledBatch,
+        enrolledBatches,
         profileCompletionPct,
         completedFreeClass,
         feePaid,
@@ -9293,7 +9733,7 @@ export class PortalsDataController {
           .findMany({
             where: { studentUserId: studentId },
             include: {
-              feeStructure: { select: { id: true, name: true, courseId: true } },
+                            feeStructure: { select: { id: true, structureName: true, courseId: true } },
               ...(typeof this.prisma.feePaymentTransactions?.findMany === 'function'
                 ? { payments: { orderBy: { paidAt: 'desc' }, take: 5 } }
                 : {}),
@@ -9401,7 +9841,7 @@ export class PortalsDataController {
           collegeId: l.tenantId || l.institutionId || user?.tenantId || null,
           institutionId: l.institutionId || l.tenantId || user?.tenantId || null,
           collegeName: user?.tenant?.name || (retailApproval ? 'AiYpan Retail' : ''),
-          program: l?.feeStructure?.name || cInfo?.name || approvalPayload?.courseName || 'Enrolled Course',
+          program: l?.feeStructure?.structureName || l?.feeStructure?.name || cInfo?.name || approvalPayload?.courseName || 'Enrolled Course',
           courseId: cId,
           batch: primaryEnrollment?.batch?.name || '',
           totalFees,
@@ -9498,7 +9938,7 @@ export class PortalsDataController {
       .findMany({
         where: ledgerWhere,
         include: {
-          feeStructure: { select: { id: true, name: true, courseId: true } },
+                        feeStructure: { select: { id: true, structureName: true, courseId: true } },
         },
         orderBy: { updatedAt: 'desc' },
         take: 500,
@@ -9556,7 +9996,7 @@ export class PortalsDataController {
         collegeId: l.tenantId || l.institutionId || stu?.tenantId || null,
         institutionId: l.institutionId || l.tenantId || stu?.tenantId || null,
         collegeName: inst?.name || '',
-        program: l?.feeStructure?.name || 'Course Tuition',
+        program: l?.feeStructure?.structureName || l?.feeStructure?.name || 'Course Tuition',
         courseId: l?.feeStructure?.courseId || enroll?.batch?.courseId || null,
         batch: enroll?.batch?.name || '',
         totalFees,

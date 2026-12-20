@@ -1,6 +1,7 @@
 "use client";
 
 import { fastCache, fastFetch } from '@/lib/fastCache';
+import { getTabToken, getTabUser } from '@/lib/tabSession';
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Image from 'next/image';
@@ -104,11 +105,10 @@ export default function LiveClassesPage() {
     batchName: '',
   });
 
-  const getEnrolledBatchScope = () => {
+  const getEnrolledBatchScope = (userOverride?: any) => {
     try {
-      const stored = typeof window !== 'undefined' ? localStorage.getItem('isml_user') : null;
-      if (stored) {
-        const u = JSON.parse(stored);
+      const u = userOverride ?? getTabUser();
+      if (u) {
         const ids: string[] = Array.from(
           new Set(
             [
@@ -154,7 +154,7 @@ export default function LiveClassesPage() {
         setRecordingsLoading(true);
       }
       try {
-        const token = typeof window !== 'undefined' ? (localStorage.getItem('isml_token') || localStorage.getItem('token') || '') : '';
+        const token = getTabToken();
         const res = await fetch('/api/portals/recordings', {
           credentials: 'include',
           cache: 'no-store',
@@ -230,17 +230,16 @@ export default function LiveClassesPage() {
 
   useEffect(() => {
     try {
-      const stored = localStorage.getItem('isml_user');
-      if (stored) {
-        const u = JSON.parse(stored);
+      const u = getTabUser();
+      if (u) {
         if (u.role === 'STUDENT' || (u.rollNo && !u.role?.includes('MANAGER') && !u.role?.includes('ADMIN') && !u.role?.includes('TUTOR'))) {
-          setActiveStudent({
-            id: u.studentId || u.rollNo || u.id || '',
-            name: u.name || u.fullName || 'Student',
-            rollNo: u.rollNo || u.studentId || '',
-            collegeName: u.campusName || u.tenantName || '',
-            batchName: u.batchName || '',
-          });
+          setActiveStudent((prev) => ({
+            id: u.studentId || u.rollNo || u.id || prev.id,
+            name: u.name || u.fullName || prev.name || 'Student',
+            rollNo: u.rollNo || u.studentId || prev.rollNo,
+            collegeName: u.campusName || u.tenantName || prev.collegeName,
+            batchName: prev.batchName || u.batchName || '',
+          }));
         }
       }
     } catch { }
@@ -334,6 +333,7 @@ export default function LiveClassesPage() {
   }, [activeRoom]);
 
   const [classesList, setClassesList] = useState<LiveClass[]>([]);
+  const [liveClassesLoaded, setLiveClassesLoaded] = useState(false);
   const [calendarEvents, setCalendarEvents] = useState<any[]>([]);
   const [attendanceRecords, setAttendanceRecords] = useState<any[]>([]);
   // Waiting Room state for Student
@@ -397,9 +397,14 @@ export default function LiveClassesPage() {
     // Broadcast through backend interactive chat API so tutor and other students see it instantly
     if (activeRoom) {
       try {
+        const token = getTabToken();
         await fetch(`/api/live-classes/${activeRoom.id}/chat`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
           body: JSON.stringify({
             senderId: activeStudent.id,
             senderName: activeStudent.name,
@@ -420,9 +425,14 @@ export default function LiveClassesPage() {
     setHandRaised(nextState);
     if (activeRoom) {
       try {
+        const token = getTabToken();
         await fetch(`/api/live-classes/${activeRoom.id}/interaction`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
           body: JSON.stringify({
             type: 'HAND_RAISE',
             studentId: activeStudent.id,
@@ -440,9 +450,14 @@ export default function LiveClassesPage() {
 
     if (activeRoom) {
       try {
+        const token = getTabToken();
         await fetch(`/api/live-classes/${activeRoom.id}/interaction`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
           body: JSON.stringify({
             type: 'REACTION',
             studentId: activeStudent.id,
@@ -477,7 +492,7 @@ export default function LiveClassesPage() {
 
       const isBroadcasting = item.status === 'LIVE' || item.isBroadcastingNow === true;
       const isEnded = item.status === 'ENDED' || item.status === 'COMPLETED' || (!isBroadcasting && endDate.getTime() < now);
-      const isWithinWindow = now >= startDate.getTime() && now <= endDate.getTime();
+      const isWithinWindow = now >= startDate.getTime() - 10 * 60 * 1000 && now <= endDate.getTime();
       const isLive = !isEnded && (isBroadcasting || isWithinWindow);
       const isToday = startDate.toDateString() === new Date(now).toDateString();
 
@@ -511,81 +526,146 @@ export default function LiveClassesPage() {
   }, []);
 
   useEffect(() => {
-    const scope = getEnrolledBatchScope();
-    try {
-      const cached = sessionStorage.getItem('isml_student_live_classes_cache') || localStorage.getItem('isml_student_live_classes_cache');
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed)) {
-          const mapped = mapStudentLiveClasses(parsed.filter((c) => isItemInEnrolledBatch(c, scope)));
-          setClassesList(mapped);
-          if (mapped.length > 0 && mapped[0].batchName) {
-            setActiveStudent((prev) => ({
-              ...prev,
-              batchName: `${mapped[0].batchName} (${mapped[0].batchCode || 'BAT-01'})`,
-            }));
-          }
-        }
-      }
-    } catch {}
+    const url = '/api/live-classes';
+    let isCancelled = false;
 
-    let studentCampusId = '';
-    try {
-      const stored = localStorage.getItem('isml_user');
-      if (stored) {
-        const u = JSON.parse(stored);
-        studentCampusId = u.campusId || u.tenantId || (u.rollNo?.startsWith('AMER-COL') || u.campusName === 'The American College' ? '521323cd-00da-49a6-98ed-6b7918d181b4' : '');
-      } else {
-        studentCampusId = '521323cd-00da-49a6-98ed-6b7918d181b4';
-      }
-    } catch {}
-    const url = studentCampusId
-      ? `/api/live-classes?campusId=${encodeURIComponent(studentCampusId)}`
-      : '/api/live-classes';
-
-    const refreshLiveAndCalendar = (bypassCache = false) => {
+    const refreshLiveAndCalendar = async (bypassCache = false) => {
       if (bypassCache) {
         fastCache.clear('/api/live-classes');
         fastCache.clear('/api/portals/calendar');
+        fastCache.clear('/api/portals/attendance');
+        fastCache.clear('/api/portals/retail-status');
+        try {
+          sessionStorage.removeItem('isml_student_live_classes_cache');
+          localStorage.removeItem('isml_student_live_classes_cache');
+        } catch {}
       }
-      const fetchOpts: RequestInit | undefined = bypassCache ? { cache: 'no-store' } : undefined;
+      const token = getTabToken();
+      const fetchOpts: RequestInit = {
+        cache: 'no-store',
+        credentials: 'include',
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      };
+      let latestScope = getEnrolledBatchScope();
 
-      fetch(url, fetchOpts)
-        .then((r) => r.json())
-        .then((json) => {
-          if (json && Array.isArray(json.data)) {
-            const scoped = json.data.filter((c: any) => isItemInEnrolledBatch(c, scope));
-            fastCache.set(url, { ...json, data: scoped });
-            try {
-              const serialized = JSON.stringify(scoped);
-              sessionStorage.setItem('isml_student_live_classes_cache', serialized);
-              localStorage.setItem('isml_student_live_classes_cache', serialized);
-            } catch {}
-            const mapped = mapStudentLiveClasses(scoped);
-            if (mapped.length > 0 && mapped[0].batchName) {
-              setActiveStudent((prev) => ({
-                ...prev,
-                batchName: `${mapped[0].batchName} (${mapped[0].batchCode || 'BAT-01'})`,
-              }));
-            }
-            setClassesList(mapped);
-            setNowMs(Date.now());
+      const [retailRes, liveRes, calRes, attRes] = await Promise.allSettled([
+        fetch('/api/portals/retail-status', fetchOpts).then((r) => (r.ok ? r.json() : null)),
+        fetch(url, fetchOpts).then((r) => (r.ok ? r.json() : null)),
+        fetch('/api/portals/calendar', fetchOpts).then((r) => (r.ok ? r.json() : null)),
+        fetch('/api/portals/attendance', fetchOpts).then((r) => (r.ok ? r.json() : null)),
+      ]);
+
+      if (isCancelled) return;
+
+      if (retailRes.status === 'fulfilled' && retailRes.value) {
+        const retailData = retailRes.value?.data || retailRes.value;
+        const retailBatches: any[] = [];
+        if (Array.isArray(retailData?.enrolledBatches)) {
+          retailBatches.push(...retailData.enrolledBatches);
+        }
+        if (
+          retailData?.enrolledBatch?.id &&
+          !retailBatches.some((b) => String(b?.id) === String(retailData.enrolledBatch.id))
+        ) {
+          retailBatches.push(retailData.enrolledBatch);
+        }
+
+        if (retailBatches.length > 0) {
+          const primaryBatch = retailData?.enrolledBatch?.id ? retailData.enrolledBatch : retailBatches[0];
+          const resolvedIds = Array.from(
+            new Set([
+              ...latestScope.ids,
+              ...retailBatches.map((b) => b?.id).filter(Boolean).map(String),
+            ]),
+          );
+          const resolvedBatchName = String(primaryBatch?.name || latestScope.batchName || '').trim();
+          latestScope = {
+            ids: resolvedIds,
+            batchName: resolvedBatchName,
+          };
+
+          const displayBatchName = primaryBatch?.name
+            ? primaryBatch.code
+              ? `${primaryBatch.name} (${primaryBatch.code})`
+              : String(primaryBatch.name)
+            : resolvedBatchName;
+
+          if (displayBatchName) {
+            setActiveStudent((prev) => ({
+              ...prev,
+              batchName: displayBatchName,
+            }));
           }
-        })
-        .catch(() => { });
 
-      fetch('/api/portals/calendar', fetchOpts)
-        .then((r) => (r.ok ? r.json() : null))
-        .then((json) => {
-          if (!json) return;
-          fastCache.set('/api/portals/calendar', json);
-          const list = json.events || json.data || json.items || (Array.isArray(json) ? json : []);
-          if (Array.isArray(list)) setCalendarEvents(list.filter((ev: any) => isItemInEnrolledBatch(ev, scope)));
-        })
-        .catch(() => { });
+          try {
+            const tabUser = getTabUser();
+            if (tabUser) {
+              const existingIds = Array.isArray(tabUser.enrolledBatchIds)
+                ? tabUser.enrolledBatchIds.map(String)
+                : [];
+              const missingIds = resolvedIds.some((id) => !existingIds.includes(id));
+              if (
+                missingIds ||
+                (!tabUser.batchId && primaryBatch?.id) ||
+                (!tabUser.batchName && resolvedBatchName)
+              ) {
+                const updatedUser = {
+                  ...tabUser,
+                  batchId: tabUser.batchId || primaryBatch?.id,
+                  batchName: tabUser.batchName || resolvedBatchName,
+                  batchCode: tabUser.batchCode || primaryBatch?.code,
+                  enrolledBatchIds: Array.from(new Set([...existingIds, ...resolvedIds])),
+                };
+                const serialized = JSON.stringify(updatedUser);
+                sessionStorage.setItem('isml_user', serialized);
+                localStorage.setItem('isml_user', serialized);
+              }
+            }
+          } catch {}
+        }
+      }
+
+      if (liveRes.status === 'fulfilled' && liveRes.value) {
+        const json = liveRes.value;
+        const rawLive = Array.isArray(json?.data) ? json.data : Array.isArray(json) ? json : null;
+        if (rawLive) {
+          const scoped = rawLive.filter((c: any) => isItemInEnrolledBatch(c, latestScope));
+          fastCache.set(url, { ...(Array.isArray(json) ? {} : json), data: scoped });
+          try {
+            const serialized = JSON.stringify(scoped);
+            sessionStorage.setItem('isml_student_live_classes_cache', serialized);
+            localStorage.setItem('isml_student_live_classes_cache', serialized);
+          } catch {}
+          const mapped = mapStudentLiveClasses(scoped);
+          if (mapped.length > 0 && mapped[0].batchName) {
+            setActiveStudent((prev) => ({
+              ...prev,
+              batchName: prev.batchName || `${mapped[0].batchName} (${mapped[0].batchCode || 'BAT-01'})`,
+            }));
+          }
+          setClassesList(mapped);
+          setLiveClassesLoaded(true);
+          setNowMs(Date.now());
+        }
+      }
+
+      if (calRes.status === 'fulfilled' && calRes.value) {
+        const json = calRes.value;
+        fastCache.set('/api/portals/calendar', json);
+        const list = json.events || json.data || json.items || (Array.isArray(json) ? json : []);
+        if (Array.isArray(list)) {
+          setCalendarEvents(list.filter((ev: any) => isItemInEnrolledBatch(ev, latestScope)));
+        }
+      }
+
+      if (attRes.status === 'fulfilled' && attRes.value) {
+        const json = attRes.value;
+        const list = json.records || json.attendance || json.data || json.items || (Array.isArray(json) ? json : []);
+        if (Array.isArray(list)) setAttendanceRecords(list);
+      }
     };
 
-    refreshLiveAndCalendar(false);
+    void refreshLiveAndCalendar(true);
 
     const handleRealtime = (e: any) => {
       const type = e?.detail?.type;
@@ -601,22 +681,14 @@ export default function LiveClassesPage() {
         type === 'APPROVAL_REVIEWED' ||
         type === 'FACULTY_ASSIGNED'
       ) {
-        refreshLiveAndCalendar(true);
+        void refreshLiveAndCalendar(true);
       }
     };
 
     window.addEventListener('isml-realtime-event', handleRealtime);
 
-    fetch('/api/portals/attendance')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((json) => {
-        if (!json) return;
-        const list = json.records || json.attendance || json.data || json.items || (Array.isArray(json) ? json : []);
-        if (Array.isArray(list)) setAttendanceRecords(list);
-      })
-      .catch(() => { });
-
     return () => {
+      isCancelled = true;
       window.removeEventListener('isml-realtime-event', handleRealtime);
     };
   }, [mapStudentLiveClasses]);
@@ -629,7 +701,11 @@ export default function LiveClassesPage() {
 
     const interval = setInterval(async () => {
       try {
-        const res = await fetch(`/api/live-classes/${requestingClass.id}/join-status?studentId=${encodeURIComponent(studentId)}`);
+        const token = getTabToken();
+        const res = await fetch(`/api/live-classes/${requestingClass.id}/join-status?studentId=${encodeURIComponent(studentId)}`, {
+          credentials: 'include',
+          headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        });
         const json = await res.json();
         if (json.data?.status === 'APPROVED') {
           handleEnterRoom(requestingClass);
@@ -640,7 +716,7 @@ export default function LiveClassesPage() {
           clearInterval(interval);
         }
       } catch { }
-    }, 1500);
+    }, 500);
 
     return () => clearInterval(interval);
   }, [waitingRoomStatus, requestingClass, activeStudent, handleEnterRoom, handleExitRoom]);
@@ -651,7 +727,11 @@ export default function LiveClassesPage() {
     const classId = activeRoom.id;
 
     // 1. Initial fetch of interactive state from backend
-    fetch(`/api/live-classes/${classId}/interactive-state`)
+    const initToken = getTabToken();
+    fetch(`/api/live-classes/${classId}/interactive-state`, {
+      credentials: 'include',
+      headers: initToken ? { Authorization: `Bearer ${initToken}` } : undefined,
+    })
       .then((r) => r.json())
       .then((res) => {
         if (res.data) {
@@ -723,9 +803,14 @@ export default function LiveClassesPage() {
     const regNo = activeStudent.rollNo;
 
     const attendanceTimer = setInterval(() => {
+      const pingToken = getTabToken();
       fetch(`/api/live-classes/${classId}/attendance-ping`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(pingToken ? { Authorization: `Bearer ${pingToken}` } : {}),
+        },
         body: JSON.stringify({
           studentId,
           studentName,
@@ -737,7 +822,11 @@ export default function LiveClassesPage() {
     // Initial ping on entry
     fetch(`/api/live-classes/${classId}/attendance-ping`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(initToken ? { Authorization: `Bearer ${initToken}` } : {}),
+      },
       body: JSON.stringify({
         studentId,
         studentName,
@@ -899,9 +988,14 @@ export default function LiveClassesPage() {
     const regNo = activeStudent.rollNo || 'AMER-COL-STD-23';
 
     try {
+      const token = getTabToken();
       const res = await fetch(`/api/live-classes/${item.id}/request-join`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({
           studentId,
           studentName,
@@ -929,9 +1023,14 @@ export default function LiveClassesPage() {
     setRequestingClass(null);
 
     try {
+      const token = getTabToken();
       await fetch(`/api/live-classes/${classId}/cancel-join`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({ studentId, studentName }),
       });
     } catch { }
@@ -962,7 +1061,7 @@ export default function LiveClassesPage() {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   };
 
-  const todayYmd = toYmd(new Date());
+  const todayYmd = toYmd(new Date(nowMs));
 
   const getClassWindowMs = (cls: LiveClass) => {
     const raw = cls as any;
@@ -995,6 +1094,27 @@ export default function LiveClassesPage() {
     eventsByDate[ymd].push(ev);
   };
 
+  const isClassJoinableNow = (cls: LiveClass): boolean => {
+    const rawStatus = String(cls.status || '').toUpperCase();
+    if (rawStatus === 'CANCELLED') return false;
+    const { startMs, endMs } = getClassWindowMs(cls);
+    const hasEnd = !Number.isNaN(endMs);
+    if (hasEnd && nowMs > endMs) return false;
+    if (!Number.isNaN(startMs) && hasEnd && nowMs >= startMs - 10 * 60 * 1000 && nowMs <= endMs) {
+      return true;
+    }
+    if (rawStatus === 'COMPLETED' || rawStatus === 'ENDED') return false;
+    if (rawStatus === 'LIVE_NOW' || rawStatus === 'LIVE') return true;
+    return false;
+  };
+
+  const getDisabledJoinLabel = (cls: LiveClass): string => {
+    const { startMs, endMs } = getClassWindowMs(cls);
+    if (!Number.isNaN(endMs) && nowMs > endMs) return 'Ended';
+    if (!Number.isNaN(startMs) && nowMs < startMs - 10 * 60 * 1000) return 'Starts Soon';
+    return 'Join Now';
+  };
+
   const classIds = new Set<string>();
   classesList.forEach((cls) => {
     if (cls.id) classIds.add(String(cls.id));
@@ -1007,6 +1127,7 @@ export default function LiveClassesPage() {
       rawStatus === 'COMPLETED' ||
       rawStatus === 'ENDED' ||
       (!isLiveStatus && ((!Number.isNaN(endMs) && nowMs > endMs) || isPastDate));
+    const isJoinableWindow = !isCompleted && (isLiveStatus || isClassJoinableNow(cls));
     pushEvent(ymd, {
       id: `cls-${cls.id}`,
       title: cls.topic || 'Live Class',
@@ -1014,7 +1135,7 @@ export default function LiveClassesPage() {
       timeSlot: cls.timeSlot || '',
       dateYmd: ymd,
       category: isCompleted ? 'COMPLETED' : 'LIVE_UPCOMING',
-      status: cls.status,
+      status: isJoinableWindow ? 'LIVE_NOW' : cls.status,
       liveClass: cls,
     });
   });
@@ -1023,7 +1144,8 @@ export default function LiveClassesPage() {
     const ymd = toYmd(ev.scheduledStartTime || ev.scheduledAt || ev.startTime || ev.date || ev.startDate || ev.createdAt);
     const rawType = String(ev.type || ev.category || ev.eventType || '').toUpperCase();
     const isClassItem = rawType === 'CLASS' || rawType === 'LIVE_CLASS' || rawType.includes('LIVE_CLASS');
-    if (ev.id && classIds.has(String(ev.id)) && isClassItem) return;
+    const refClassId = String(ev.liveClassId || ev.classId || ev.id || '');
+    if (isClassItem && ((refClassId && classIds.has(refClassId)) || liveClassesLoaded)) return;
 
     const isExam =
       rawType.includes('EXAM') ||
@@ -1063,6 +1185,8 @@ export default function LiveClassesPage() {
   });
 
   attendanceRecords.forEach((rec, idx) => {
+    const refClassId = rec.classId || rec.liveClassId;
+    if (refClassId && liveClassesLoaded && !classIds.has(String(refClassId))) return;
     const ymd = toYmd(rec.scheduledStartTime || rec.scheduledAt || rec.startTime || rec.date || rec.createdAt);
     const attStatus = String(rec.status || 'PRESENT').toUpperCase();
     pushEvent(ymd, {
@@ -1075,24 +1199,6 @@ export default function LiveClassesPage() {
       status: attStatus,
     });
   });
-
-  const isClassJoinableNow = (cls: LiveClass): boolean => {
-    const { startMs, endMs } = getClassWindowMs(cls);
-    const hasEnd = !Number.isNaN(endMs);
-    if (hasEnd && nowMs > endMs) return false;
-    if (cls.status === 'LIVE_NOW') return true;
-    if (!Number.isNaN(startMs) && hasEnd) {
-      return nowMs >= startMs && nowMs <= endMs;
-    }
-    return false;
-  };
-
-  const getDisabledJoinLabel = (cls: LiveClass): string => {
-    const { startMs, endMs } = getClassWindowMs(cls);
-    if (!Number.isNaN(endMs) && nowMs > endMs) return 'Ended';
-    if (!Number.isNaN(startMs) && nowMs < startMs) return 'Starts Soon';
-    return 'Join Now';
-  };
 
   const upcomingAndLiveClasses = classesList.filter(
     (c) => c.status === 'LIVE_NOW' || c.status === 'TODAY' || c.status === 'UPCOMING'
@@ -1409,12 +1515,12 @@ export default function LiveClassesPage() {
                     </div>
                   ) : (
                     messages.map((m, idx) => (
-                      <div key={idx} className="p-2.5 rounded-xl bg-white dark:bg-[#131C31]/5 border border-white/10 space-y-1">
+                      <div key={idx} className="p-2.5 rounded-xl bg-[#1E293B] border border-[#334155] space-y-1">
                         <div className="flex items-center justify-between text-[10px]">
-                          <span className="font-bold text-cyan-300">{m.sender}</span>
+                          <span className="font-extrabold text-[#F59E0B]">{m.sender}</span>
                           <span className="text-slate-400">{m.time}</span>
                         </div>
-                        <p className="text-slate-200">{m.text}</p>
+                        <p className="text-xs text-slate-100 leading-relaxed">{m.text}</p>
                       </div>
                     ))
                   )}
@@ -1500,12 +1606,12 @@ export default function LiveClassesPage() {
                         </div>
                       ) : (
                         messages.map((m, idx) => (
-                          <div key={idx} className="p-2.5 rounded-xl bg-white dark:bg-[#131C31]/5 border border-white/10 space-y-1">
+                          <div key={idx} className="p-2.5 rounded-xl bg-[#1E293B] border border-[#334155] space-y-1">
                             <div className="flex items-center justify-between text-[10px]">
-                              <span className="font-bold text-cyan-300">{m.sender}</span>
+                              <span className="font-extrabold text-[#F59E0B]">{m.sender}</span>
                               <span className="text-slate-400">{m.time}</span>
                             </div>
-                            <p className="text-slate-200">{m.text}</p>
+                            <p className="text-xs text-slate-100 leading-relaxed">{m.text}</p>
                           </div>
                         ))
                       )}
@@ -1690,7 +1796,7 @@ export default function LiveClassesPage() {
                 : null;
 
               const isLiveNow = cell.events.some(
-                (e: any) => String(e?.status || '').toUpperCase() === 'LIVE'
+                (e: any) => ['LIVE', 'LIVE_NOW'].includes(String(e?.status || '').toUpperCase())
               );
               const isPresent = cell.events.some(
                 (e: any) => ['PRESENT', 'LATE'].includes(String(e?.status || '').toUpperCase())
@@ -1843,7 +1949,7 @@ export default function LiveClassesPage() {
 
                 const badgeLabel =
                   ev.category === "LIVE_UPCOMING"
-                    ? ev.status === "LIVE_NOW"
+                    ? ev.status === "LIVE_NOW" || ev.status === "LIVE"
                       ? "Live Now"
                       : "Upcoming"
                     : ev.category === "COMPLETED"
@@ -1871,7 +1977,7 @@ export default function LiveClassesPage() {
                         </h3>
                         <p className="text-xs font-medium text-[#0D1B3E]/70 truncate">{ev.subtitle}</p>
                       </div>
-                      {ev.liveClass && ev.category === "LIVE_UPCOMING" && (() => {
+                      {ev.liveClass && (ev.category === "LIVE_UPCOMING" || isClassJoinableNow(ev.liveClass)) && (() => {
                         const joinable = isClassJoinableNow(ev.liveClass!);
                         return (
                           <button

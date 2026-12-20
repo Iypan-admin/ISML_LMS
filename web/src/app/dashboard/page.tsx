@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import {
   Video,
@@ -36,6 +36,7 @@ const currentStudent = {
   batchName: '',
 };
 import { fastCache, fastFetch } from '@/lib/fastCache';
+import { getTabToken, getTabUser } from '@/lib/tabSession';
 import { DefaultAvatar } from '@/components/common/DefaultAvatar';
 import AttendancePage from '../attendance/page';
 
@@ -59,10 +60,12 @@ export default function DashboardPage() {
   const [recordings, setRecordings] = useState<any[]>([]);
   const [calendarEvents, setCalendarEvents] = useState<any[]>([]);
   const [liveClassesList, setLiveClassesList] = useState<any[]>([]);
+  const [liveClassesLoaded, setLiveClassesLoaded] = useState<boolean>(false);
   const [attendanceRecords, setAttendanceRecords] = useState<any[]>([]);
   const [examsCount, setExamsCount] = useState<number>(0);
   const [certificatesCount, setCertificatesCount] = useState<number>(0);
   const [calendarMonthOffset, setCalendarMonthOffset] = useState<number>(0);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [isClassLive, setIsClassLive] = useState<boolean>(false);
   const [liveSession, setLiveSession] = useState<any>(null);
   const [showTrialBanner, setShowTrialBanner] = useState<boolean>(true);
@@ -86,6 +89,10 @@ export default function DashboardPage() {
     feePaid: true,
   });
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [resolvedEnrolledBatchIds, setResolvedEnrolledBatchIds] = useState<string[]>([]);
+  const [resolvedBatchName, setResolvedBatchName] = useState<string>('');
+  const resolvedEnrolledBatchIdsRef = useRef<string[]>([]);
+  const resolvedBatchNameRef = useRef<string>('');
   const [showProfileModal, setShowProfileModal] = useState<boolean>(false);
   const [savingProfile, setSavingProfile] = useState<boolean>(false);
   const [profileForm, setProfileForm] = useState({
@@ -104,9 +111,8 @@ export default function DashboardPage() {
     let studentName = 'Muthu Pandian';
 
     try {
-      const stored = localStorage.getItem('isml_user');
-      if (stored) {
-        currentUser = JSON.parse(stored);
+      currentUser = getTabUser();
+      if (currentUser) {
         if (currentUser?.name) {
           studentName = currentUser.name;
           setStudentInfo((prev) => ({
@@ -140,9 +146,82 @@ export default function DashboardPage() {
       }
     } catch { }
 
+    const initialEnrolledBatchIds: string[] = Array.from(
+      new Set(
+        [
+          ...(Array.isArray(currentUser?.enrolledBatchIds) ? currentUser.enrolledBatchIds : []),
+          currentUser?.batchId,
+        ].filter(Boolean).map(String),
+      ),
+    );
+    const initialEnrolledBatchName = currentUser?.batchName ? String(currentUser.batchName).trim() : '';
+    resolvedEnrolledBatchIdsRef.current = initialEnrolledBatchIds;
+    resolvedBatchNameRef.current = initialEnrolledBatchName;
+    setResolvedEnrolledBatchIds(initialEnrolledBatchIds);
+    setResolvedBatchName(initialEnrolledBatchName);
+
     fastFetch('/api/portals/retail-status', (json) => {
       setIsLoading(false);
       const data = json?.data || json;
+      if (data) {
+        const retailBatches: any[] = [];
+        if (Array.isArray(data.enrolledBatches)) {
+          retailBatches.push(...data.enrolledBatches);
+        }
+        if (
+          data.enrolledBatch?.id &&
+          !retailBatches.some((b: any) => String(b?.id) === String(data.enrolledBatch.id))
+        ) {
+          retailBatches.push(data.enrolledBatch);
+        }
+        if (retailBatches.length > 0) {
+          const primaryBatch = data.enrolledBatch?.id ? data.enrolledBatch : retailBatches[0];
+          const nextIds = Array.from(
+            new Set([
+              ...resolvedEnrolledBatchIdsRef.current,
+              ...retailBatches.map((b: any) => b?.id).filter(Boolean).map(String),
+            ]),
+          );
+          const nextBatchName = String(primaryBatch?.name || resolvedBatchNameRef.current || '').trim();
+          resolvedEnrolledBatchIdsRef.current = nextIds;
+          resolvedBatchNameRef.current = nextBatchName;
+          setResolvedEnrolledBatchIds(nextIds);
+          setResolvedBatchName(nextBatchName);
+
+          if (nextBatchName) {
+            setStudentInfo((prev) => ({
+              ...prev,
+              batchName: prev.batchName || nextBatchName,
+            }));
+          }
+
+          try {
+            const tabUser = getTabUser();
+            if (tabUser) {
+              const existingIds = Array.isArray(tabUser.enrolledBatchIds)
+                ? tabUser.enrolledBatchIds.map(String)
+                : [];
+              const missingIds = nextIds.some((id) => !existingIds.includes(id));
+              if (
+                missingIds ||
+                (!tabUser.batchId && primaryBatch?.id) ||
+                (!tabUser.batchName && nextBatchName)
+              ) {
+                const updatedUser = {
+                  ...tabUser,
+                  batchId: tabUser.batchId || primaryBatch?.id,
+                  batchName: tabUser.batchName || nextBatchName,
+                  batchCode: tabUser.batchCode || primaryBatch?.code,
+                  enrolledBatchIds: Array.from(new Set([...existingIds, ...nextIds])),
+                };
+                const serialized = JSON.stringify(updatedUser);
+                sessionStorage.setItem('isml_user', serialized);
+                localStorage.setItem('isml_user', serialized);
+              }
+            }
+          } catch {}
+        }
+      }
       if (data && data.isRetail) {
         setRetailStatus({
           isRetail: true,
@@ -164,8 +243,8 @@ export default function DashboardPage() {
             code: data.enrolledBatch.code,
             status: 'ACTIVE',
           };
-          setBatchesList([enrolled]);
-          setActiveBatch(enrolled);
+          setBatchesList((prev) => (prev.length > 0 ? prev : [enrolled]));
+          setActiveBatch((prev: any) => prev || enrolled);
         }
         setProfileForm((prev) => ({
           ...prev,
@@ -296,49 +375,19 @@ export default function DashboardPage() {
       }
     });
 
-    // 2. Fetch real allocated batch from DB & live classes in current time window (scoped to student's campus)
-    const studentCampusId =
-      currentUser?.campusId ||
-      currentUser?.tenantId ||
-      (currentUser?.rollNo?.startsWith('AMER-COL') || currentUser?.campusName === 'The American College'
-        ? '521323cd-00da-49a6-98ed-6b7918d181b4'
-        : '521323cd-00da-49a6-98ed-6b7918d181b4');
-
-    const enrolledBatchIds: string[] = Array.from(
-      new Set(
-        [
-          ...(Array.isArray(currentUser?.enrolledBatchIds) ? currentUser.enrolledBatchIds : []),
-          currentUser?.batchId,
-        ].filter(Boolean).map(String),
-      ),
-    );
-    const enrolledBatchName = currentUser?.batchName ? String(currentUser.batchName).trim() : '';
+    // 2. Fetch real allocated batch from DB & live classes in current time window (scoped to enrolled batches)
     const isItemInEnrolledBatch = (item: any) => {
       if (!item) return false;
-      if (enrolledBatchIds.length === 0) return true;
-      if (item.batchId) return enrolledBatchIds.includes(String(item.batchId));
-      if (enrolledBatchName && item.batchName) return String(item.batchName).trim() === enrolledBatchName;
+      const scopeIds = resolvedEnrolledBatchIdsRef.current;
+      const scopeName = resolvedBatchNameRef.current;
+      if (scopeIds.length === 0) return true;
+      if (item.batchId) return scopeIds.includes(String(item.batchId));
+      if (scopeName && item.batchName) return String(item.batchName).trim() === scopeName;
       return false;
     };
 
-    const liveUrl = studentCampusId
-      ? `/api/live-classes?campusId=${encodeURIComponent(studentCampusId)}`
-      : '/api/live-classes';
-
+    const liveUrl = '/api/live-classes';
     const dashboardCache: Record<string, any> = {};
-    try {
-      const raw = sessionStorage.getItem('isml_student_dashboard_cache') || localStorage.getItem('isml_student_dashboard_cache');
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === 'object') {
-          Object.assign(dashboardCache, parsed);
-          if (Array.isArray(parsed.batchesList)) setBatchesList(parsed.batchesList.filter((b: any) => enrolledBatchIds.includes(String(b.id)) || (enrolledBatchName && b.name === enrolledBatchName)));
-          if (parsed.activeBatch && (enrolledBatchIds.length === 0 || enrolledBatchIds.includes(String(parsed.activeBatch.id)) || (enrolledBatchName && parsed.activeBatch.name === enrolledBatchName))) setActiveBatch(parsed.activeBatch);
-          if (Array.isArray(parsed.liveClassesList)) setLiveClassesList(parsed.liveClassesList.filter(isItemInEnrolledBatch));
-          if (Array.isArray(parsed.calendarEvents)) setCalendarEvents(parsed.calendarEvents.filter(isItemInEnrolledBatch));
-        }
-      }
-    } catch {}
 
     const persistDashboardCache = () => {
       try {
@@ -353,23 +402,45 @@ export default function DashboardPage() {
         fastCache.clear('/api/portals/batches');
         fastCache.clear('/api/live-classes');
         fastCache.clear('/api/portals/calendar');
+        fastCache.clear('/api/portals/recordings');
+        fastCache.clear('/api/portals/attendance');
+        delete dashboardCache.batchesList;
+        delete dashboardCache.activeBatch;
+        delete dashboardCache.liveClassesList;
+        delete dashboardCache.calendarEvents;
+        try {
+          sessionStorage.removeItem('isml_student_dashboard_cache');
+          localStorage.removeItem('isml_student_dashboard_cache');
+          sessionStorage.removeItem('isml_student_live_classes_cache');
+          localStorage.removeItem('isml_student_live_classes_cache');
+        } catch {}
       }
-      const fetchOpts: RequestInit | undefined = bypassCache ? { cache: 'no-store' } : undefined;
+      const fetchOpts: RequestInit = { cache: 'no-store' };
 
       fastFetch('/api/portals/batches', (json) => {
-        const batches = json?.data || [];
-        const enrolledBatches = (enrolledBatchIds.length > 0 || enrolledBatchName)
-          ? batches.filter((b: any) => enrolledBatchIds.includes(String(b.id)) || (enrolledBatchName && b.name === enrolledBatchName))
+        const batches = Array.isArray(json?.data) ? json.data : (Array.isArray(json) ? json : []);
+        const scopeIds = resolvedEnrolledBatchIdsRef.current;
+        const scopeName = resolvedBatchNameRef.current;
+        const matchedBatches = (scopeIds.length > 0 || scopeName)
+          ? batches.filter((b: any) => scopeIds.includes(String(b.id)) || (scopeName && b.name === scopeName))
           : [];
+        const enrolledBatches = matchedBatches.length > 0 ? matchedBatches : batches;
         setBatchesList(enrolledBatches);
         dashboardCache.batchesList = enrolledBatches;
         if (enrolledBatches.length > 0) {
           const studentBatch = enrolledBatches.find((b: any) =>
-            (enrolledBatchName && b.name === enrolledBatchName) ||
-            enrolledBatchIds.includes(String(b.id))
+            (scopeName && b.name === scopeName) ||
+            scopeIds.includes(String(b.id))
           ) || enrolledBatches[0];
           setActiveBatch(studentBatch);
           dashboardCache.activeBatch = studentBatch;
+          if (scopeIds.length === 0 && studentBatch?.id) {
+            const fallbackIds = enrolledBatches.map((b: any) => b?.id).filter(Boolean).map(String);
+            resolvedEnrolledBatchIdsRef.current = fallbackIds;
+            resolvedBatchNameRef.current = String(studentBatch.name || '').trim();
+            setResolvedEnrolledBatchIds(fallbackIds);
+            setResolvedBatchName(String(studentBatch.name || '').trim());
+          }
         } else {
           setActiveBatch(null);
           dashboardCache.activeBatch = null;
@@ -378,33 +449,13 @@ export default function DashboardPage() {
       }, fetchOpts);
 
       fastFetch(liveUrl, (json) => {
-        const rawList = Array.isArray(json?.data) ? json.data : [];
+        const rawList = Array.isArray(json?.data) ? json.data : (Array.isArray(json) ? json : []);
         const list = rawList.filter(isItemInEnrolledBatch);
-        const nowMs = Date.now();
-        const active = list.find((item: any) => {
-          if (studentCampusId && item.institutionId && item.institutionId !== studentCampusId) return false;
-          const startMs = item.scheduledStartTime ? new Date(item.scheduledStartTime).getTime() : 0;
-          const endMs = item.scheduledEndTime ? new Date(item.scheduledEndTime).getTime() : (startMs + (item.durationMinutes || 60) * 60000);
-          const isBroadcasting = item.status === 'LIVE' || item.isBroadcastingNow === true;
-          const isEnded = item.status === 'ENDED' || item.status === 'COMPLETED' || (!isBroadcasting && endMs > 0 && nowMs > endMs);
-          const inWindow = startMs > 0 && endMs > 0 && nowMs >= startMs && nowMs <= endMs;
-          return !isEnded && (isBroadcasting || inWindow);
-        });
-        if (active) {
-          const sD = new Date(active.scheduledStartTime);
-          const eD = new Date(active.scheduledEndTime);
-          const fmt = (d: Date) => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-          setLiveSession({
-            ...active,
-            timeRange: active.scheduledStartTime && active.scheduledEndTime
-              ? `${fmt(sD)} - ${fmt(eD)}`
-              : (active.timeSlot || `${fmt(sD)} - ${fmt(eD)}`),
-          });
-          setIsClassLive(true);
-        } else {
-          setLiveSession(null);
-          setIsClassLive(false);
-        }
+        setLiveClassesList(list);
+        setLiveClassesLoaded(true);
+        setNowMs(Date.now());
+        dashboardCache.liveClassesList = list;
+        persistDashboardCache();
       }, fetchOpts);
 
       fastFetch('/api/portals/calendar', (json) => {
@@ -415,16 +466,18 @@ export default function DashboardPage() {
         persistDashboardCache();
       }, fetchOpts);
 
-      fastFetch('/api/live-classes', (json) => {
+      fastFetch('/api/portals/recordings', (json) => {
         const rawList = Array.isArray(json?.data) ? json.data : (Array.isArray(json) ? json : []);
-        const list = rawList.filter(isItemInEnrolledBatch);
-        setLiveClassesList(list);
-        dashboardCache.liveClassesList = list;
-        persistDashboardCache();
+        setRecordings(rawList.filter(isItemInEnrolledBatch));
+      }, fetchOpts);
+
+      fastFetch('/api/portals/attendance', (json) => {
+        const list = Array.isArray(json?.data) ? json.data : (Array.isArray(json) ? json : []);
+        setAttendanceRecords(list);
       }, fetchOpts);
     };
 
-    refreshBatchesAndLive(false);
+    refreshBatchesAndLive(true);
 
     const handleRealtime = (e: any) => {
       const type = e?.detail?.type;
@@ -446,29 +499,57 @@ export default function DashboardPage() {
 
     window.addEventListener('isml-realtime-event', handleRealtime);
 
-    // 3. Fetch real class recordings & academic calendar events
-    fastFetch('/api/portals/recordings', (json) => {
-      const rawList = Array.isArray(json?.data) ? json.data : (Array.isArray(json) ? json : []);
-      setRecordings(rawList.filter(isItemInEnrolledBatch));
-    });
-    fastFetch('/api/portals/attendance', (json) => {
-      const list = Array.isArray(json?.data) ? json.data : (Array.isArray(json) ? json : []);
-      setAttendanceRecords(list);
-    });
     fastFetch('/api/portals/assessments', (json) => {
       const list = Array.isArray(json?.data) ? json.data : (Array.isArray(json) ? json : []);
       const pending = list.filter((a: any) => !['COMPLETED', 'GRADED', 'SUBMITTED'].includes(String(a.status || '').toUpperCase()));
       setExamsCount(pending.length);
-    });
+    }, { cache: 'no-store' });
     fastFetch('/api/portals/certificates', (json) => {
       const list = Array.isArray(json?.data) ? json.data : (Array.isArray(json) ? json : []);
       setCertificatesCount(list.length);
-    });
+    }, { cache: 'no-store' });
 
     return () => {
       window.removeEventListener('isml-realtime-event', handleRealtime);
     };
   }, []);
+
+  useEffect(() => {
+    const timer = setInterval(() => setNowMs(Date.now()), 15000);
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    const active = liveClassesList.find((item: any) => {
+      const startMs = item.scheduledStartTime ? new Date(item.scheduledStartTime).getTime() : 0;
+      const endMs = item.scheduledEndTime
+        ? new Date(item.scheduledEndTime).getTime()
+        : startMs + (item.durationMinutes || 60) * 60000;
+      const st = String(item.status || '').toUpperCase();
+      const isBroadcasting = st === 'LIVE' || st === 'LIVE_NOW' || item.isBroadcastingNow === true;
+      const isEnded = st === 'ENDED' || st === 'COMPLETED' || st === 'CANCELLED' || (!isBroadcasting && endMs > 0 && nowMs > endMs);
+      const inWindow = startMs > 0 && endMs > 0 && nowMs >= startMs - 10 * 60 * 1000 && nowMs <= endMs;
+      return !isEnded && (isBroadcasting || inWindow);
+    });
+    if (active) {
+      const sD = new Date(active.scheduledStartTime);
+      const eD = active.scheduledEndTime
+        ? new Date(active.scheduledEndTime)
+        : new Date(sD.getTime() + (active.durationMinutes || 60) * 60000);
+      const fmt = (d: Date) => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      setLiveSession({
+        ...active,
+        timeRange:
+          active.scheduledStartTime && active.scheduledEndTime
+            ? `${fmt(sD)} - ${fmt(eD)}`
+            : active.timeSlot || `${fmt(sD)} - ${fmt(eD)}`,
+      });
+      setIsClassLive(true);
+    } else {
+      setLiveSession(null);
+      setIsClassLive(false);
+    }
+  }, [liveClassesList, nowMs]);
 
   const displayName = (studentInfo.name && studentInfo.name.trim()) || 'Student';
   const firstName = displayName.split(' ')[0];
@@ -834,7 +915,7 @@ export default function DashboardPage() {
           {/* RIGHT 4 COLS: SCHEDULED (DYNAMIC FULL MONTH) */}
           <div className="lg:col-span-4 space-y-5">
             {(() => {
-              const now = new Date();
+              const now = new Date(nowMs);
               const viewDate = new Date(now.getFullYear(), now.getMonth() + calendarMonthOffset, 1);
               const year = viewDate.getFullYear();
               const month = viewDate.getMonth();
@@ -906,11 +987,14 @@ export default function DashboardPage() {
                       const liveDate = liveSession?.scheduledStartTime || liveSession?.scheduledAt || liveSession?.date || liveSession?.startTime;
                       const isLiveDate = Boolean(liveDate && toYmd(liveDate) === dateStr);
 
+                      const classIds = new Set(liveClassesList.map((lc: any) => String(lc.id || '')).filter(Boolean));
                       const matchedClasses = liveClassesList.filter((lc: any) => {
                         const d = lc.scheduledStartTime || lc.scheduledAt || lc.startTime || lc.date || lc.createdAt;
                         return toYmd(d) === dateStr;
                       });
                       const hasCompletedAttendance = attendanceRecords.some((ar: any) => {
+                        const refClassId = ar.classId || ar.liveClassId;
+                        if (refClassId && liveClassesLoaded && !classIds.has(String(refClassId))) return false;
                         const d = ar.date || ar.sessionDate || ar.createdAt;
                         return toYmd(d) === dateStr;
                       });
@@ -919,23 +1003,25 @@ export default function DashboardPage() {
                         return toYmd(d) === dateStr;
                       });
 
+                      const isClassEnded = (lc: any) => {
+                        const st = String(lc.status || '').toUpperCase();
+                        if (['COMPLETED', 'ENDED', 'FINISHED', 'CANCELLED'].includes(st)) return true;
+                        if (st === 'LIVE' || st === 'LIVE_NOW' || lc.isBroadcastingNow === true) return false;
+                        const endRaw = lc.scheduledEndTime || lc.endTime;
+                        const endMs = endRaw ? new Date(endRaw).getTime() : NaN;
+                        return (!Number.isNaN(endMs) && nowMs > endMs) || dateStr < todayYmd;
+                      };
+
                       const isCompletedClass =
                         hasCompletedAttendance ||
                         hasCompletedRecording ||
-                        matchedClasses.some((lc: any) => {
-                          const st = String(lc.status || '').toUpperCase();
-                          return ['COMPLETED', 'ENDED', 'FINISHED'].includes(st) || dateStr < todayYmd;
-                        });
+                        matchedClasses.some(isClassEnded);
+                      const isClassCalendarEvent = evType.includes('CLASS') || evType.includes('LIVE') || evType.includes('SESSION');
                       const isLiveOrUpcoming =
                         dateStr >= todayYmd &&
                         (isLiveDate ||
-                          matchedClasses.some((lc: any) => {
-                            const st = String(lc.status || '').toUpperCase();
-                            return st === 'LIVE' || !['COMPLETED', 'ENDED', 'FINISHED'].includes(st);
-                          }) ||
-                          evType.includes('CLASS') ||
-                          evType.includes('LIVE') ||
-                          evType.includes('SESSION'));
+                          matchedClasses.some((lc: any) => !isClassEnded(lc)) ||
+                          (isClassCalendarEvent && !liveClassesLoaded));
 
                       const cellClass = isToday
                         ? 'bg-[#0D1B3E] dark:bg-[#F59E0B] text-white dark:text-[#0D1B3E] font-black border-2 border-[#0D1B3E] dark:border-[#F59E0B] shadow-[2px_2px_0px_#F59E0B] dark:shadow-[2px_2px_0px_#020617]'
@@ -1019,11 +1105,21 @@ export default function DashboardPage() {
               <div className="relative w-8 h-8 rounded-xl bg-[#0D1B3E] dark:bg-[#1E293B] text-white dark:text-[#F59E0B] dark:border dark:border-[#334155] flex items-center justify-center shrink-0">
                 <Video className="w-4 h-4" />
                 {(() => {
-                  const todayStr = new Date().toISOString().slice(0, 10);
+                  const dNow = new Date(nowMs);
+                  const todayStr = `${dNow.getFullYear()}-${String(dNow.getMonth() + 1).padStart(2, '0')}-${String(dNow.getDate()).padStart(2, '0')}`;
                   const liveCount = liveClassesList.filter((lc: any) => {
                     const st = String(lc.status || '').toUpperCase();
-                    const d = String(lc.scheduledStartTime || lc.scheduledAt || lc.date || '').slice(0, 10);
-                    return st === 'LIVE' || (!['COMPLETED', 'ENDED', 'FINISHED'].includes(st) && d >= todayStr);
+                    if (st === 'LIVE' || st === 'LIVE_NOW' || lc.isBroadcastingNow === true) return true;
+                    if (['COMPLETED', 'ENDED', 'FINISHED', 'CANCELLED'].includes(st)) return false;
+                    const endRaw = lc.scheduledEndTime || lc.endTime;
+                    const endMs = endRaw ? new Date(endRaw).getTime() : NaN;
+                    if (!Number.isNaN(endMs) && nowMs > endMs) return false;
+                    const rawDate = lc.scheduledStartTime || lc.scheduledAt || lc.date;
+                    const dt = rawDate ? new Date(rawDate) : null;
+                    const d = dt && !isNaN(dt.getTime())
+                      ? `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`
+                      : '';
+                    return d >= todayStr;
                   }).length;
                   return liveCount > 0 ? (
                     <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-[#F59E0B] text-[#0D1B3E] border border-[#0D1B3E] dark:border-[#334155] text-[9px] font-black flex items-center justify-center">
@@ -1138,9 +1234,14 @@ export default function DashboardPage() {
                 e.preventDefault();
                 setSavingProfile(true);
                 try {
+                  const token = getTabToken();
                   const res = await fetch('/api/portals/student/profile', {
                     method: 'PATCH',
-                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',
+                    headers: {
+                      'Content-Type': 'application/json',
+                      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                    },
                     body: JSON.stringify(profileForm),
                   });
                   const filledCount = [

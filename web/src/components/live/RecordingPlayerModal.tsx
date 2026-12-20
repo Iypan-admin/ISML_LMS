@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import {
   Play,
   Pause,
@@ -19,6 +19,7 @@ export interface RecordingPlayerModalProps {
   title: string;
   subtitle?: string;
   videoUrl: string;
+  segments?: string[];
 }
 
 const SPEED_OPTIONS = [0.5, 1, 1.25, 1.5, 2] as const;
@@ -41,8 +42,19 @@ export default function RecordingPlayerModal({
   title,
   subtitle,
   videoUrl,
+  segments,
 }: RecordingPlayerModalProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const effectiveSegments = useMemo(
+    () => (Array.isArray(segments) && segments.length > 0 ? segments.filter(Boolean) : [videoUrl].filter(Boolean)),
+    [segments, videoUrl],
+  );
+  const [segmentIndex, setSegmentIndex] = useState(0);
+  const activeVideoUrl = effectiveSegments[segmentIndex] || videoUrl;
+
+  useEffect(() => {
+    setSegmentIndex(0);
+  }, [videoUrl, isOpen]);
   const videoRef = useRef<HTMLVideoElement>(null);
 
   const [isPlaying, setIsPlaying] = useState(false);
@@ -56,7 +68,7 @@ export default function RecordingPlayerModal({
     const video = videoRef.current;
     if (!video) return;
     if (video.paused || video.ended) {
-      void video.play();
+      video.play().catch(() => {});
     } else {
       video.pause();
     }
@@ -177,14 +189,32 @@ export default function RecordingPlayerModal({
 
       {/* Video Stage */}
       <div className="flex-1 min-h-0 flex items-center justify-center px-2 sm:px-6">
-        <video
-          ref={videoRef}
-          src={videoUrl}
+        {!activeVideoUrl ? (
+          <div className="text-center space-y-2 p-6 rounded-2xl bg-[#131C31] border border-[#334155] text-slate-300 max-w-md">
+            <p className="text-sm font-bold text-white">Recording Not Available Yet</p>
+            <p className="text-xs text-slate-400">
+              This session&apos;s video is either still uploading or was ended without auto-recording enabled.
+            </p>
+          </div>
+        ) : (
+          <video
+            ref={videoRef}
+            src={activeVideoUrl}
+            autoPlay
           playsInline
           onClick={togglePlay}
           onPlay={() => setIsPlaying(true)}
           onPause={() => setIsPlaying(false)}
-          onEnded={() => setIsPlaying(false)}
+          onEnded={() => {
+            if (segmentIndex + 1 < effectiveSegments.length) {
+              setSegmentIndex((prev) => prev + 1);
+              setTimeout(() => {
+                videoRef.current?.play().catch(() => {});
+              }, 50);
+            } else {
+              setIsPlaying(false);
+            }
+          }}
           onTimeUpdate={(e) => {
             const v = e.currentTarget;
             setCurrentTime(v.currentTime);
@@ -230,6 +260,7 @@ export default function RecordingPlayerModal({
           }}
           className="w-full max-h-full max-w-5xl rounded-lg bg-black object-contain cursor-pointer"
         />
+        )}
       </div>
 
       {/* Custom Controls */}

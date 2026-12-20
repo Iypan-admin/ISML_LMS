@@ -21,6 +21,10 @@ export interface AuthResponse {
     portalRoute: string;
     campusId: string;
     campusName: string;
+    batchId?: string | null;
+    batchName?: string | null;
+    batchCode?: string | null;
+    enrolledBatchIds?: string[];
   };
 }
 
@@ -122,6 +126,32 @@ export class AuthService {
 
         const accessToken = await this.jwtService.signAsync(payload);
 
+        let batchId: string | null = null;
+        let batchName: string | null = null;
+        let batchCode: string | null = null;
+        let enrolledBatchIds: string[] = [];
+
+        if (role === 'STUDENT' && typeof this.prisma.studentBatchEnrollments?.findMany === 'function') {
+          const enrollments = await this.prisma.studentBatchEnrollments
+            .findMany({
+              where: { studentUserId: dbUser.id, status: 'ACTIVE' },
+              include: { batch: { select: { id: true, name: true, code: true } } },
+              orderBy: { joinedAt: 'desc' },
+            })
+            .catch(() => []);
+          enrolledBatchIds = Array.from(
+            new Set((enrollments || []).map((e: any) => e?.batchId || e?.batch?.id).filter(Boolean)),
+          ) as string[];
+          const primaryBatch = (enrollments || []).find((e: any) => e?.batch)?.batch || null;
+          if (primaryBatch) {
+            batchId = primaryBatch.id || null;
+            batchName = primaryBatch.name || null;
+            batchCode = primaryBatch.code || null;
+          } else if (enrolledBatchIds.length > 0) {
+            batchId = enrolledBatchIds[0];
+          }
+        }
+
         return {
           accessToken,
           user: {
@@ -132,6 +162,14 @@ export class AuthService {
             portalRoute,
             campusId: dbUser.tenantId,
             campusName: dbUser.tenant?.name || 'Affiliated Campus',
+            ...(role === 'STUDENT'
+              ? {
+                  batchId,
+                  batchName,
+                  batchCode,
+                  enrolledBatchIds,
+                }
+              : {}),
           },
         };
       }
