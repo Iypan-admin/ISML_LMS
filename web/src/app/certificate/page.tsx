@@ -18,49 +18,49 @@ export default function CertificatePage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#FFFBEB] p-4 sm:p-6 space-y-5 animate-pulse">
-        <div className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] space-y-3">
-          <div className="h-6 w-44 rounded-lg bg-[#FEF3C7]" />
-          <div className="h-7 w-72 rounded-lg bg-[#0D1B3E]/10" />
-          <div className="h-4 w-96 max-w-full rounded-md bg-[#FEF9E7]" />
+      <div className="min-h-screen bg-[#FFFBEB] dark:bg-[#0B1221] p-4 sm:p-6 space-y-5 animate-pulse">
+        <div className="rounded-2xl border-2 border-[#0D1B3E] dark:border-[#334155] bg-[#FFFDF5] dark:bg-[#131C31] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] space-y-3">
+          <div className="h-6 w-44 rounded-lg bg-[#FEF3C7] dark:bg-[#1E293B]" />
+          <div className="h-7 w-72 rounded-lg bg-[#0D1B3E]/10 dark:bg-slate-700" />
+          <div className="h-4 w-96 max-w-full rounded-md bg-[#FEF9E7] dark:bg-[#1E293B]" />
         </div>
-        <div className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-6 sm:p-10 shadow-[3px_3px_0px_#0D1B3E] space-y-4">
-          <div className="h-12 w-12 rounded-xl bg-[#E0F2FE] mx-auto" />
-          <div className="h-5 w-56 rounded-lg bg-[#0D1B3E]/10 mx-auto" />
-          <div className="h-4 w-80 max-w-full rounded-md bg-[#FEF3C7] mx-auto blur-[1px]" />
+        <div className="rounded-2xl border-2 border-[#0D1B3E] dark:border-[#334155] bg-[#FFFDF5] dark:bg-[#131C31] p-6 sm:p-10 shadow-[3px_3px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] space-y-4">
+          <div className="h-12 w-12 rounded-xl bg-[#E0F2FE] dark:bg-[#1E293B] mx-auto" />
+          <div className="h-5 w-56 rounded-lg bg-[#0D1B3E]/10 dark:bg-slate-700 mx-auto" />
+          <div className="h-4 w-80 max-w-full rounded-md bg-[#FEF3C7] dark:bg-[#1E293B] mx-auto blur-[1px]" />
         </div>
       </div>
     );
   }
 
   return (
-    <div className="w-full min-h-screen bg-[#FFFBEB] text-[#0D1B3E] px-3 sm:px-6 py-4 sm:py-6 space-y-5 overflow-x-hidden font-sans">
+    <div className="w-full min-h-screen bg-[#FFFBEB] dark:bg-[#0B1221] text-[#0D1B3E] dark:text-slate-100 px-3 sm:px-6 py-4 sm:py-6 space-y-5 overflow-x-hidden font-sans">
       {/* Top Banner */}
-      <div className="w-full bg-[#FEF3C7] text-[#0D1B3E] p-4 sm:p-6 rounded-2xl border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] space-y-2">
-        <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[#FFFDF5] border border-[#0D1B3E] text-xs font-mono font-bold text-[#0D1B3E]">
+      <div className="w-full bg-[#FEF3C7] dark:bg-[#131C31] text-[#0D1B3E] dark:text-slate-100 p-4 sm:p-6 rounded-2xl border-2 border-[#0D1B3E] dark:border-[#334155] shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] space-y-2">
+        <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[#FFFDF5] dark:bg-[#1E293B] border border-[#0D1B3E] dark:border-[#334155] text-xs font-mono font-bold text-[#0D1B3E] dark:text-slate-100">
           <Award className="w-4 h-4 text-[#F59E0B]" />
           <span>Official Language Certificate</span>
         </div>
-        <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#0D1B3E]">Digital Certificate & Verification</h1>
-        <p className="text-xs sm:text-sm text-[#0D1B3E]/80 font-medium">
+        <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#0D1B3E] dark:text-slate-100">Digital Certificate & Verification</h1>
+        <p className="text-xs sm:text-sm text-[#0D1B3E]/80 dark:text-slate-300 font-medium">
           Official CEFR Language Certificates issued under joint authority of AiYpan & Partner Institutions.
         </p>
       </div>
 
       {!cert ? (
-        <div className="w-full bg-[#FFFDF5] p-6 sm:p-10 rounded-2xl border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] text-center space-y-3">
-          <div className="w-12 h-12 rounded-xl bg-[#EDE9FE] border-2 border-[#0D1B3E] flex items-center justify-center mx-auto">
-            <Award className="w-6 h-6 text-[#0D1B3E]" />
+        <div className="w-full bg-[#FFFDF5] dark:bg-[#131C31] p-6 sm:p-10 rounded-2xl border-2 border-[#0D1B3E] dark:border-[#334155] shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] text-center space-y-3">
+          <div className="w-12 h-12 rounded-xl bg-[#EDE9FE] dark:bg-[#1E293B] border-2 border-[#0D1B3E] dark:border-[#334155] flex items-center justify-center mx-auto">
+            <Award className="w-6 h-6 text-[#0D1B3E] dark:text-slate-100" />
           </div>
-          <h3 className="text-base font-extrabold text-[#0D1B3E]">No Certificates Issued Yet</h3>
-          <p className="text-xs sm:text-sm text-[#0D1B3E]/75 font-medium">
+          <h3 className="text-base font-extrabold text-[#0D1B3E] dark:text-slate-100">No Certificates Issued Yet</h3>
+          <p className="text-xs sm:text-sm text-[#0D1B3E]/75 dark:text-slate-300 font-medium">
             Your official CEFR language certificate will be generated and signed here once you complete all course modules and pass your final examination.
           </p>
         </div>
       ) : (
         <>
           {/* 🖼 LIGHT-COLORED WARM CREAM DIPLOMA CERTIFICATE TEMPLATE */}
-          <div className="w-full bg-[#FFFDF5] rounded-2xl border-4 sm:border-[6px] border-[#0D1B3E] p-4 sm:p-8 md:p-10 relative shadow-[6px_6px_0px_#0D1B3E] space-y-6 select-none overflow-hidden">
+          <div className="w-full bg-[#FFFDF5] dark:bg-[#131C31] rounded-2xl border-4 sm:border-[6px] border-[#0D1B3E] dark:border-[#334155] p-4 sm:p-8 md:p-10 relative shadow-[6px_6px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] space-y-6 select-none overflow-hidden">
         {/* Inner Gold Foil Corner Accents */}
         <div className="absolute inset-2 sm:inset-3 border-2 border-amber-400/70 rounded-xl pointer-events-none" />
 
@@ -164,13 +164,13 @@ export default function CertificatePage() {
       <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
         <button
           onClick={() => setShowQrModal(true)}
-          className="w-full sm:w-auto px-4 py-2.5 sm:px-6 sm:py-3 bg-[#EDE9FE] hover:bg-[#DDD6FE] text-[#0D1B3E] border-2 border-[#0D1B3E] text-xs font-extrabold rounded-xl shadow-[3px_3px_0px_#0D1B3E] flex items-center justify-center gap-2 cursor-pointer transition-transform active:scale-95"
+          className="w-full sm:w-auto px-4 py-2.5 sm:px-6 sm:py-3 bg-[#EDE9FE] dark:bg-[#1E293B] hover:bg-[#DDD6FE] dark:hover:bg-[#334155] text-[#0D1B3E] dark:text-slate-100 border-2 border-[#0D1B3E] dark:border-[#334155] text-xs font-extrabold rounded-xl shadow-[3px_3px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] flex items-center justify-center gap-2 cursor-pointer transition-transform active:scale-95"
         >
-          <QrCode className="w-4 h-4 text-[#0D1B3E]" />
+          <QrCode className="w-4 h-4 text-[#0D1B3E] dark:text-slate-100" />
           <span>Verify Certificate QR Code</span>
         </button>
 
-        <button className="w-full sm:w-auto px-4 py-2.5 sm:px-6 sm:py-3 bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] text-xs font-extrabold rounded-xl shadow-[3px_3px_0px_#0D1B3E] flex items-center justify-center gap-2 cursor-pointer transition-transform active:scale-95">
+        <button className="w-full sm:w-auto px-4 py-2.5 sm:px-6 sm:py-3 bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] dark:text-[#0D1B3E] border-2 border-[#0D1B3E] dark:border-[#334155] text-xs font-extrabold rounded-xl shadow-[3px_3px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] flex items-center justify-center gap-2 cursor-pointer transition-transform active:scale-95">
           <Download className="w-4 h-4" />
           <span>Download High-Res PDF Certificate</span>
         </button>
@@ -179,12 +179,12 @@ export default function CertificatePage() {
       {/* QR Code Verification Modal */}
       {showQrModal && (
         <div className="fixed inset-0 bg-[#0D1B3E]/75 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4">
-          <div className="bg-[#FFFDF5] rounded-2xl w-full max-w-md p-5 sm:p-6 text-center space-y-4 shadow-[6px_6px_0px_#0D1B3E] border-2 border-[#0D1B3E] font-sans">
-            <div className="flex items-center justify-between border-b-2 border-[#0D1B3E]/15 pb-3">
-              <span className="text-xs font-extrabold text-[#0D1B3E] flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-[#0D1B3E]" /> Official Academic QR Verification
+          <div className="bg-[#FFFDF5] dark:bg-[#131C31] rounded-2xl w-full max-w-md p-5 sm:p-6 text-center space-y-4 shadow-[6px_6px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] border-2 border-[#0D1B3E] dark:border-[#334155] font-sans">
+            <div className="flex items-center justify-between border-b-2 border-[#0D1B3E]/15 dark:border-[#334155] pb-3">
+              <span className="text-xs font-extrabold text-[#0D1B3E] dark:text-slate-100 flex items-center gap-1.5">
+                <ShieldCheck className="w-4 h-4 text-[#0D1B3E] dark:text-slate-100" /> Official Academic QR Verification
               </span>
-              <button onClick={() => setShowQrModal(false)} className="p-1 text-[#0D1B3E]/70 hover:text-[#0D1B3E]">
+              <button onClick={() => setShowQrModal(false)} className="p-1 text-[#0D1B3E]/70 dark:text-slate-300 hover:text-[#0D1B3E] dark:hover:text-slate-100">
                 <X className="w-5 h-5" />
               </button>
             </div>

@@ -393,9 +393,9 @@ export default function StudentDoubtsMessengerPage() {
   };
 
   return (
-    <div className="w-full overflow-x-hidden h-[calc(100vh-5.5rem)] flex flex-col bg-[#FFFBEB] rounded-2xl border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] overflow-hidden">
+    <div className="w-full overflow-x-hidden h-[calc(100vh-5.5rem)] flex flex-col bg-[#FFFBEB] dark:bg-[#0B1221] dark:text-slate-100 rounded-2xl border-2 border-[#0D1B3E] dark:border-[#334155] shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] overflow-hidden">
       {/* Top Bar + Responsive 2-Tab Switcher */}
-      <div className="px-3 sm:px-6 py-2.5 sm:py-3 bg-[#FFFDF5] border-b border-[#0D1B3E]/15 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 sm:gap-3 shrink-0">
+      <div className="px-3 sm:px-6 py-2.5 sm:py-3 bg-[#FFFDF5] dark:bg-[#131C31] border-b border-[#0D1B3E]/15 dark:border-[#334155] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 sm:gap-3 shrink-0">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 sm:gap-3">
             <div
@@ -416,10 +416,10 @@ export default function StudentDoubtsMessengerPage() {
               )}
             </div>
             <div>
-              <h1 className="text-sm sm:text-base font-extrabold text-[#0D1B3E] tracking-tight">
+              <h1 className="text-sm sm:text-base font-extrabold text-[#0D1B3E] dark:text-slate-100 tracking-tight">
                 {activeTab === 'ai' ? 'Kivi, AI Doubt Assistant' : 'Doubt Support'}
               </h1>
-              <p className="text-[11px] text-[#0D1B3E]/70">
+              <p className="text-[11px] text-[#0D1B3E]/70 dark:text-slate-300">
                 {activeTab === 'ai'
                   ? 'Kivi • 24/7 AI Doubt Assistant'
                   : '1-on-1 chat with your batch tutor'}
@@ -450,7 +450,7 @@ export default function StudentDoubtsMessengerPage() {
           <div
             role="tablist"
             aria-label="Doubt support mode"
-            className="w-full lg:w-auto grid grid-cols-2 lg:inline-flex p-1 rounded-xl bg-[#FEF9E7] border border-[#0D1B3E]/20 gap-1"
+            className="w-full lg:w-auto grid grid-cols-2 lg:inline-flex p-1 rounded-xl bg-[#FEF9E7] dark:bg-[#1E293B] border border-[#0D1B3E]/20 dark:border-[#334155] gap-1"
           >
             <button
               type="button"
@@ -459,14 +459,14 @@ export default function StudentDoubtsMessengerPage() {
               onClick={() => handleTabChange('tutor')}
               className={`px-2 py-1.5 text-[11px] sm:text-xs sm:px-3.5 rounded-lg font-bold transition-all flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-2 cursor-pointer ${
                 activeTab === 'tutor'
-                  ? 'bg-[#FEF3C7] text-[#0D1B3E] border border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]'
-                  : 'text-[#0D1B3E]/70 hover:text-[#0D1B3E] hover:bg-[#FFFDF5]'
+                  ? 'bg-[#FEF3C7] dark:bg-[#131C31] text-[#0D1B3E] dark:text-slate-100 border border-[#0D1B3E] dark:border-[#334155] shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[2px_2px_0px_#020617]'
+                  : 'text-[#0D1B3E]/70 dark:text-slate-300 hover:text-[#0D1B3E] dark:hover:text-slate-100 hover:bg-[#FFFDF5] dark:hover:bg-[#131C31]'
               }`}
             >
               <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                 <MessageSquare
                   className={`w-3.5 h-3.5 ${
-                    activeTab === 'tutor' ? 'text-[#0D1B3E]' : 'text-[#0D1B3E]/50'
+                    activeTab === 'tutor' ? 'text-[#0D1B3E] dark:text-slate-100' : 'text-[#0D1B3E]/50 dark:text-slate-400'
                   }`}
                 />
                 <span>1-on-1 Tutor</span>
@@ -490,8 +490,8 @@ export default function StudentDoubtsMessengerPage() {
               onClick={() => handleTabChange('ai')}
               className={`px-2 py-1.5 text-[11px] sm:text-xs sm:px-3.5 rounded-lg font-bold transition-all flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-2 cursor-pointer ${
                 activeTab === 'ai'
-                  ? 'bg-[#F59E0B] text-[#0D1B3E] border border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]'
-                  : 'text-[#0D1B3E]/70 hover:text-[#0D1B3E] hover:bg-[#FFFDF5]'
+                  ? 'bg-[#F59E0B] text-[#0D1B3E] dark:text-[#0D1B3E] border border-[#0D1B3E] dark:border-[#334155] shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[2px_2px_0px_#020617]'
+                  : 'text-[#0D1B3E]/70 dark:text-slate-300 hover:text-[#0D1B3E] dark:hover:text-slate-100 hover:bg-[#FFFDF5] dark:hover:bg-[#131C31]'
               }`}
             >
               <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
@@ -545,14 +545,14 @@ export default function StudentDoubtsMessengerPage() {
       ) : (
       <>
       {!isTutorOnline && (
-        <div className="px-3 sm:px-5 py-2.5 bg-[#FEF3C7] border-b-2 border-[#0D1B3E] flex flex-col sm:flex-row sm:items-center justify-between gap-2 shrink-0">
-          <p className="text-xs font-bold text-[#0D1B3E]">
+        <div className="px-3 sm:px-5 py-2.5 bg-[#FEF3C7] dark:bg-[#131C31] border-b-2 border-[#0D1B3E] dark:border-[#334155] flex flex-col sm:flex-row sm:items-center justify-between gap-2 shrink-0">
+          <p className="text-xs font-bold text-[#0D1B3E] dark:text-slate-100">
             Human tutors are online 9:00 AM – 5:00 PM IST. Need help right now? Ask Kivi, your 24/7 AI Doubt Assistant!
           </p>
           <button
             type="button"
             onClick={() => handleTabChange('ai')}
-            className="self-start sm:self-auto px-3 py-1.5 rounded-lg bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] text-xs font-extrabold border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] active:translate-x-[1px] active:translate-y-[1px] transition-all whitespace-nowrap cursor-pointer"
+            className="self-start sm:self-auto px-3 py-1.5 rounded-lg bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] dark:text-[#0D1B3E] text-xs font-extrabold border-2 border-[#0D1B3E] dark:border-[#334155] shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[2px_2px_0px_#020617] active:translate-x-[1px] active:translate-y-[1px] transition-all whitespace-nowrap cursor-pointer"
           >
             Ask Kivi Now →
           </button>
@@ -564,36 +564,36 @@ export default function StudentDoubtsMessengerPage() {
         <div
           className={`${
             mobileShowChat ? 'hidden md:flex' : 'flex'
-          } w-full md:w-80 border-r border-[#0D1B3E]/15 flex-col bg-[#FEF9E7] shrink-0`}
+          } w-full md:w-80 border-r border-[#0D1B3E]/15 dark:border-[#334155] flex-col bg-[#FEF9E7] dark:bg-[#131C31] shrink-0`}
         >
-          <div className="p-3 border-b border-[#0D1B3E]/15 bg-[#FFFDF5]">
+          <div className="p-3 border-b border-[#0D1B3E]/15 dark:border-[#334155] bg-[#FFFDF5] dark:bg-[#131C31]">
             <div className="relative">
-              <Search className="w-4 h-4 text-[#0D1B3E]/50 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-[#0D1B3E]/50 dark:text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search tutor or batch..."
-                className="w-full pl-9 pr-3 py-2 text-xs text-[#0D1B3E] placeholder:text-[#0D1B3E]/45 bg-[#FFFBEB] border border-[#0D1B3E]/20 rounded-xl focus:outline-none focus:border-[#0D1B3E]"
+                className="w-full pl-9 pr-3 py-2 text-xs text-[#0D1B3E] dark:text-slate-100 placeholder:text-[#0D1B3E]/45 dark:placeholder:text-slate-400 bg-[#FFFBEB] dark:bg-[#1E293B] border border-[#0D1B3E]/20 dark:border-[#334155] rounded-xl focus:outline-none focus:border-[#0D1B3E] dark:focus:border-slate-400"
               />
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto divide-y divide-[#0D1B3E]/10">
+          <div className="flex-1 overflow-y-auto divide-y divide-[#0D1B3E]/10 dark:divide-[#334155]">
             {loading ? (
               <div className="p-3 space-y-3 animate-pulse">
                 {[1, 2, 3, 4].map((i) => (
                   <div
                     key={i}
-                    className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-3 shadow-[3px_3px_0px_#0D1B3E] flex items-center gap-3"
+                    className="rounded-2xl border-2 border-[#0D1B3E] dark:border-[#334155] bg-[#FFFDF5] dark:bg-[#131C31] p-3 shadow-[3px_3px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] flex items-center gap-3"
                   >
-                    <div className="w-10 h-10 rounded-xl bg-[#FEF3C7] shrink-0" />
+                    <div className="w-10 h-10 rounded-xl bg-[#FEF3C7] dark:bg-[#1E293B] shrink-0" />
                     <div className="flex-1 space-y-2 min-w-0">
                       <div className="flex items-center justify-between gap-2">
-                        <div className="h-3.5 w-28 rounded bg-[#0D1B3E]/10" />
-                        <div className="h-3 w-10 rounded bg-[#E0F2FE] blur-[1px]" />
+                        <div className="h-3.5 w-28 rounded bg-[#0D1B3E]/10 dark:bg-slate-700" />
+                        <div className="h-3 w-10 rounded bg-[#E0F2FE] dark:bg-[#1E293B] blur-[1px]" />
                       </div>
-                      <div className="h-3 w-4/5 rounded bg-[#FEF9E7]" />
+                      <div className="h-3 w-4/5 rounded bg-[#FEF9E7] dark:bg-[#1E293B]" />
                     </div>
                   </div>
                 ))}
@@ -611,24 +611,24 @@ export default function StudentDoubtsMessengerPage() {
                     }}
                     className={`w-full text-left p-3 sm:p-3.5 transition-colors flex items-start gap-3 cursor-pointer ${
                       isActive
-                        ? 'bg-[#FEF3C7] border-l-4 border-l-[#0D1B3E]'
-                        : 'hover:bg-[#FFFDF5]'
+                        ? 'bg-[#FEF3C7] dark:bg-[#1E293B] border-l-4 border-l-[#0D1B3E] dark:border-l-[#F59E0B]'
+                        : 'hover:bg-[#FFFDF5] dark:hover:bg-[#1E293B]/60'
                     }`}
                   >
-                    <div className="w-9 h-9 rounded-full bg-[#E0F2FE] border border-[#0D1B3E]/20 text-[#0D1B3E] font-extrabold text-xs flex items-center justify-center shrink-0">
+                    <div className="w-9 h-9 rounded-full bg-[#E0F2FE] dark:bg-[#1E293B] border border-[#0D1B3E]/20 dark:border-[#334155] text-[#0D1B3E] dark:text-slate-100 font-extrabold text-xs flex items-center justify-center shrink-0">
                       {c.tutorName.charAt(0).toUpperCase()}
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-extrabold text-[#0D1B3E] truncate">{c.tutorName}</span>
+                        <span className="text-xs font-extrabold text-[#0D1B3E] dark:text-slate-100 truncate">{c.tutorName}</span>
                         <span className="text-[10px] text-[#0D1B3E] bg-[#D1FAE5] px-1.5 py-0.5 rounded-full font-bold shrink-0">
                           Tutor
                         </span>
                       </div>
-                      <div className="text-[10px] font-semibold text-[#0D1B3E]/65 truncate">
+                      <div className="text-[10px] font-semibold text-[#0D1B3E]/65 dark:text-slate-300 truncate">
                         {c.courseName} • {c.batchName}
                       </div>
-                      <p className="text-[11px] text-[#0D1B3E]/70 truncate mt-0.5">
+                      <p className="text-[11px] text-[#0D1B3E]/70 dark:text-slate-400 truncate mt-0.5">
                         {lastMsg ? lastMsg.text : 'Start chatting with your tutor...'}
                       </p>
                     </div>
@@ -643,35 +643,35 @@ export default function StudentDoubtsMessengerPage() {
         <div
           className={`${
             mobileShowChat ? 'flex' : 'hidden md:flex'
-          } flex-1 flex-col bg-[#FFFBEB] min-w-0`}
+          } flex-1 flex-col bg-[#FFFBEB] dark:bg-[#0B1221] min-w-0`}
         >
           {activeContact && (
             <>
               {/* Sticky Chat Header */}
-              <div className="sticky top-0 z-10 px-3 sm:px-5 py-2.5 sm:py-3 bg-[#FFFDF5] border-b border-[#0D1B3E]/15 flex items-center justify-between gap-2 shrink-0">
+              <div className="sticky top-0 z-10 px-3 sm:px-5 py-2.5 sm:py-3 bg-[#FFFDF5] dark:bg-[#131C31] border-b border-[#0D1B3E]/15 dark:border-[#334155] flex items-center justify-between gap-2 shrink-0">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <button
                     type="button"
                     onClick={() => setMobileShowChat(false)}
                     aria-label="Back to threads"
-                    className="md:hidden p-1.5 -ml-1 rounded-full text-[#0D1B3E] hover:bg-[#FEF3C7] transition-colors shrink-0"
+                    className="md:hidden p-1.5 -ml-1 rounded-full text-[#0D1B3E] dark:text-slate-100 hover:bg-[#FEF3C7] dark:hover:bg-[#1E293B] transition-colors shrink-0"
                   >
                     <ArrowLeft className="w-5 h-5" />
                   </button>
                   <div className="relative shrink-0">
-                    <div className="w-9 h-9 rounded-full bg-[#FEF3C7] border border-[#0D1B3E] text-[#0D1B3E] font-bold text-xs flex items-center justify-center">
+                    <div className="w-9 h-9 rounded-full bg-[#FEF3C7] dark:bg-[#1E293B] border border-[#0D1B3E] dark:border-[#334155] text-[#0D1B3E] dark:text-slate-100 font-bold text-xs flex items-center justify-center">
                       {activeContact.tutorName.charAt(0).toUpperCase()}
                     </div>
                     <span
                       title={isTutorOnline ? 'Online' : 'Offline'}
-                      className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full ring-2 ring-[#FFFDF5] ${
+                      className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full ring-2 ring-[#FFFDF5] dark:ring-[#131C31] ${
                         isTutorOnline ? 'bg-emerald-500' : 'bg-slate-400'
                       }`}
                     />
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <h2 className="text-xs sm:text-sm font-extrabold text-[#0D1B3E] flex items-center gap-1.5 truncate">
+                      <h2 className="text-xs sm:text-sm font-extrabold text-[#0D1B3E] dark:text-slate-100 flex items-center gap-1.5 truncate">
                         <span className="truncate">{activeContact.tutorName}</span>
                         <UserCheck className="w-3.5 h-3.5 text-[#F59E0B] shrink-0" />
                       </h2>
@@ -687,14 +687,14 @@ export default function StudentDoubtsMessengerPage() {
                           : 'Open'}
                       </span>
                     </div>
-                    <p className="text-[11px] text-[#0D1B3E]/65 truncate">
+                    <p className="text-[11px] text-[#0D1B3E]/65 dark:text-slate-300 truncate">
                       {activeContact.courseName} • {activeContact.batchName}
                     </p>
                   </div>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   {activeContact.isOtherTyping && (
-                    <span className="hidden sm:inline text-[11px] font-semibold text-[#0D1B3E] animate-pulse shrink-0">
+                    <span className="hidden sm:inline text-[11px] font-semibold text-[#0D1B3E] dark:text-slate-100 animate-pulse shrink-0">
                       {activeContact.tutorName} is typing...
                     </span>
                   )}
@@ -703,7 +703,7 @@ export default function StudentDoubtsMessengerPage() {
 
               {/* Messages */}
               <div
-                className="flex-1 overflow-y-auto p-3 sm:p-5 space-y-3 bg-[#FFFBEB]"
+                className="flex-1 overflow-y-auto p-3 sm:p-5 space-y-3 bg-[#FFFBEB] dark:bg-[#0B1221]"
                 style={{
                   backgroundImage: 'radial-gradient(rgba(13, 27, 62, 0.06) 1px, transparent 1px)',
                   backgroundSize: '18px 18px',
@@ -711,15 +711,15 @@ export default function StudentDoubtsMessengerPage() {
               >
                 {activeContact.messages.length > 0 && (
                   <div className="flex justify-center pb-1">
-                    <span className="px-3 py-1 rounded-full bg-[#FFFDF5] border border-[#0D1B3E]/15 text-[10px] font-bold text-[#0D1B3E]/70 tracking-wide">
+                    <span className="px-3 py-1 rounded-full bg-[#FFFDF5] dark:bg-[#131C31] border border-[#0D1B3E]/15 dark:border-[#334155] text-[10px] font-bold text-[#0D1B3E]/70 dark:text-slate-300 tracking-wide">
                       Today
                     </span>
                   </div>
                 )}
                 {activeContact.messages.length === 0 ? (
-                  <div className="h-full flex flex-col items-center justify-center text-center text-[#0D1B3E]/60">
-                    <MessageSquare className="w-9 h-9 mb-2 text-[#0D1B3E]/30" />
-                    <p className="text-xs font-bold text-[#0D1B3E]">
+                  <div className="h-full flex flex-col items-center justify-center text-center text-[#0D1B3E]/60 dark:text-slate-300">
+                    <MessageSquare className="w-9 h-9 mb-2 text-[#0D1B3E]/30 dark:text-slate-500" />
+                    <p className="text-xs font-bold text-[#0D1B3E] dark:text-slate-100">
                       Say hi to {activeContact.tutorName}
                     </p>
                     <p className="text-[11px] mt-0.5">
@@ -734,15 +734,15 @@ export default function StudentDoubtsMessengerPage() {
                         <div
                           className={`max-w-[85%] sm:max-w-[70%] rounded-2xl px-3.5 sm:px-4 py-2.5 text-xs leading-relaxed border ${
                             isMe
-                              ? 'bg-[#FEF3C7] text-[#0D1B3E] border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] rounded-br-sm'
-                              : 'bg-[#FFFDF5] text-[#0D1B3E] border-[#0D1B3E]/20 rounded-bl-sm'
+                              ? 'bg-[#FEF3C7] dark:bg-[#1E293B] text-[#0D1B3E] dark:text-slate-100 border-[#0D1B3E] dark:border-[#334155] shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[2px_2px_0px_#020617] rounded-br-sm'
+                              : 'bg-[#FFFDF5] dark:bg-[#131C31] text-[#0D1B3E] dark:text-slate-100 border-[#0D1B3E]/20 dark:border-[#334155] rounded-bl-sm'
                           }`}
                         >
-                          <p className="text-[10px] font-bold mb-0.5 text-[#0D1B3E]/65">
+                          <p className="text-[10px] font-bold mb-0.5 text-[#0D1B3E]/65 dark:text-slate-300">
                             {m.senderName}
                           </p>
                           <p className="whitespace-pre-wrap">{m.text}</p>
-                          <div className="mt-1 flex items-center justify-end gap-1 text-[10px] text-[#0D1B3E]/60">
+                          <div className="mt-1 flex items-center justify-end gap-1 text-[10px] text-[#0D1B3E]/60 dark:text-slate-400">
                             <span>
                               {new Date(m.createdAt).toLocaleTimeString([], {
                                 hour: '2-digit',
@@ -774,7 +774,7 @@ export default function StudentDoubtsMessengerPage() {
               </div>
 
               {/* Sticky Bottom Composer */}
-              <div className="sticky bottom-0 z-10 p-2.5 sm:p-3 bg-[#FFFDF5] border-t border-[#0D1B3E]/15 flex items-center gap-2 shrink-0">
+              <div className="sticky bottom-0 z-10 p-2.5 sm:p-3 bg-[#FFFDF5] dark:bg-[#131C31] border-t border-[#0D1B3E]/15 dark:border-[#334155] flex items-center gap-2 shrink-0">
                 <input
                   type="text"
                   value={composer}
@@ -803,13 +803,13 @@ export default function StudentDoubtsMessengerPage() {
                       ? `Message ${activeContact.tutorName}...`
                       : 'Tutors are offline (9 AM – 5 PM IST). Ask Kivi instead!'
                   }
-                  className="flex-1 min-w-0 px-3.5 py-2 text-xs text-[#0D1B3E] placeholder:text-[#0D1B3E]/45 bg-[#FFFBEB] border border-[#0D1B3E]/25 rounded-full focus:outline-none focus:border-[#0D1B3E] transition-all disabled:opacity-60 disabled:cursor-not-allowed"
+                  className="flex-1 min-w-0 px-3.5 py-2 text-xs text-[#0D1B3E] dark:text-slate-100 placeholder:text-[#0D1B3E]/45 dark:placeholder:text-slate-400 bg-[#FFFBEB] dark:bg-[#1E293B] border border-[#0D1B3E]/25 dark:border-[#334155] rounded-full focus:outline-none focus:border-[#0D1B3E] dark:focus:border-slate-400 transition-all disabled:opacity-60 disabled:cursor-not-allowed"
                 />
                 <button
                   onClick={handleSendMessage}
                   disabled={!isTutorOnline || !composer.trim() || isSending}
                   aria-label="Send message"
-                  className="w-9 h-9 sm:w-10 sm:h-10 bg-[#F59E0B] hover:bg-[#D97706] active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed text-[#0D1B3E] border border-[#0D1B3E] rounded-full flex items-center justify-center shrink-0 transition-all shadow-[2px_2px_0px_#0D1B3E] cursor-pointer"
+                  className="w-9 h-9 sm:w-10 sm:h-10 bg-[#F59E0B] hover:bg-[#D97706] active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed text-[#0D1B3E] dark:text-[#0D1B3E] border border-[#0D1B3E] dark:border-[#334155] rounded-full flex items-center justify-center shrink-0 transition-all shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[2px_2px_0px_#020617] cursor-pointer"
                 >
                   <Send className="w-4 h-4" />
                 </button>
@@ -820,17 +820,17 @@ export default function StudentDoubtsMessengerPage() {
 
         {/* Toggleable AI Syllabus Assistant (RAG) Right Panel */}
         {isRagOpen && (
-          <aside className="absolute inset-y-0 right-0 z-20 lg:static w-full sm:w-96 border-l border-[#0D1B3E]/15 bg-[#FFFDF5] flex flex-col shadow-lg lg:shadow-none shrink-0">
-            <div className="px-4 py-3 border-b border-[#0D1B3E]/15 bg-[#FEF3C7]/60 flex items-center justify-between gap-2">
+          <aside className="absolute inset-y-0 right-0 z-20 lg:static w-full sm:w-96 border-l border-[#0D1B3E]/15 dark:border-[#334155] bg-[#FFFDF5] dark:bg-[#131C31] flex flex-col shadow-lg lg:shadow-none shrink-0">
+            <div className="px-4 py-3 border-b border-[#0D1B3E]/15 dark:border-[#334155] bg-[#FEF3C7]/60 dark:bg-[#1E293B] flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
-                <div className="w-7 h-7 rounded-lg bg-[#F59E0B] border border-[#0D1B3E] text-[#0D1B3E] flex items-center justify-center shrink-0">
+                <div className="w-7 h-7 rounded-lg bg-[#F59E0B] border border-[#0D1B3E] dark:border-[#334155] text-[#0D1B3E] flex items-center justify-center shrink-0">
                   <BookOpen className="w-3.5 h-3.5" />
                 </div>
                 <div className="min-w-0">
-                  <h2 className="text-xs font-extrabold text-[#0D1B3E] truncate">
+                  <h2 className="text-xs font-extrabold text-[#0D1B3E] dark:text-slate-100 truncate">
                     AI Syllabus Assistant (RAG)
                   </h2>
-                  <p className="text-[10px] text-[#0D1B3E]/65 truncate">
+                  <p className="text-[10px] text-[#0D1B3E]/65 dark:text-slate-300 truncate">
                     Instant answers grounded in course sessions
                   </p>
                 </div>
@@ -839,24 +839,24 @@ export default function StudentDoubtsMessengerPage() {
                 type="button"
                 onClick={() => setIsRagOpen(false)}
                 aria-label="Close AI Syllabus Guide"
-                className="p-1.5 rounded-lg text-[#0D1B3E]/70 hover:text-[#0D1B3E] hover:bg-[#FFFBEB] transition-colors cursor-pointer"
+                className="p-1.5 rounded-lg text-[#0D1B3E]/70 dark:text-slate-300 hover:text-[#0D1B3E] dark:hover:text-slate-100 hover:bg-[#FFFBEB] dark:hover:bg-[#131C31] transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <form onSubmit={handleAskRag} className="p-3.5 border-b border-[#0D1B3E]/15 space-y-2.5 bg-[#FEF9E7]">
+            <form onSubmit={handleAskRag} className="p-3.5 border-b border-[#0D1B3E]/15 dark:border-[#334155] space-y-2.5 bg-[#FEF9E7] dark:bg-[#131C31]">
               <textarea
                 rows={3}
                 value={ragQuestion}
                 onChange={(e) => setRagQuestion(e.target.value)}
                 placeholder="Ask a question about grammar, vocabulary, or any lesson..."
-                className="w-full px-3 py-2 text-xs text-[#0D1B3E] placeholder:text-[#0D1B3E]/45 bg-[#FFFDF5] border border-[#0D1B3E]/20 rounded-xl focus:outline-none focus:border-[#0D1B3E] resize-none"
+                className="w-full px-3 py-2 text-xs text-[#0D1B3E] dark:text-slate-100 placeholder:text-[#0D1B3E]/45 dark:placeholder:text-slate-400 bg-[#FFFDF5] dark:bg-[#1E293B] border border-[#0D1B3E]/20 dark:border-[#334155] rounded-xl focus:outline-none focus:border-[#0D1B3E] dark:focus:border-slate-400 resize-none"
               />
               <button
                 type="submit"
                 disabled={!ragQuestion.trim() || ragLoading}
-                className="w-full py-2 px-3 bg-[#F59E0B] hover:bg-[#D97706] disabled:opacity-50 text-[#0D1B3E] border border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                className="w-full py-2 px-3 bg-[#F59E0B] hover:bg-[#D97706] disabled:opacity-50 text-[#0D1B3E] dark:text-[#0D1B3E] border border-[#0D1B3E] dark:border-[#334155] shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[2px_2px_0px_#020617] rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
               >
                 {ragLoading ? (
                   <>

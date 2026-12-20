@@ -483,41 +483,41 @@ export default function DashboardPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-[#FFFBEB] p-4 sm:p-6 space-y-5 animate-pulse">
+      <div className="min-h-screen bg-[#FFFBEB] dark:bg-[#0B1221] p-4 sm:p-6 space-y-5 animate-pulse">
         <div className="w-full max-w-7xl mx-auto space-y-5">
           {/* Hero Banner Skeleton */}
-          <div className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="rounded-2xl border-2 border-[#0D1B3E] dark:border-[#334155] bg-[#FFFDF5] dark:bg-[#131C31] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-4">
-              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-[#FEF3C7] border-2 border-[#0D1B3E]/20 shrink-0" />
+              <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-[#FEF3C7] dark:bg-[#1E293B] border-2 border-[#0D1B3E]/20 dark:border-[#334155] shrink-0" />
               <div className="space-y-2">
-                <div className="h-5 w-48 rounded-lg bg-[#0D1B3E]/10" />
-                <div className="h-3.5 w-64 sm:w-80 rounded bg-[#FEF3C7]" />
+                <div className="h-5 w-48 rounded-lg bg-[#0D1B3E]/10 dark:bg-[#1E293B]" />
+                <div className="h-3.5 w-64 sm:w-80 rounded bg-[#FEF3C7] dark:bg-[#1E293B]" />
               </div>
             </div>
-            <div className="h-9 w-36 rounded-xl bg-[#E0F2FE]" />
+            <div className="h-9 w-36 rounded-xl bg-[#E0F2FE] dark:bg-[#1E293B]" />
           </div>
 
           {/* Stats Row Skeleton */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             {[1, 2, 3, 4].map((idx) => (
-              <div key={idx} className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] space-y-3">
-                <div className="h-3.5 w-24 rounded bg-[#FEF3C7]" />
-                <div className="h-7 w-16 rounded bg-[#0D1B3E]/10 blur-[1px]" />
-                <div className="h-3 w-28 rounded bg-[#FEF9E7]" />
+              <div key={idx} className="rounded-2xl border-2 border-[#0D1B3E] dark:border-[#334155] bg-[#FFFDF5] dark:bg-[#131C31] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] space-y-3">
+                <div className="h-3.5 w-24 rounded bg-[#FEF3C7] dark:bg-[#1E293B]" />
+                <div className="h-7 w-16 rounded bg-[#0D1B3E]/10 dark:bg-[#1E293B] blur-[1px]" />
+                <div className="h-3 w-28 rounded bg-[#FEF9E7] dark:bg-[#1E293B]" />
               </div>
             ))}
           </div>
 
           {/* Main Content Grid Skeleton */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-            <div className="lg:col-span-2 rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] space-y-4">
-              <div className="h-5 w-40 rounded bg-[#0D1B3E]/10" />
-              <div className="h-28 w-full rounded-xl bg-[#FEF9E7]" />
-              <div className="h-28 w-full rounded-xl bg-[#E0F2FE]" />
+            <div className="lg:col-span-2 rounded-2xl border-2 border-[#0D1B3E] dark:border-[#334155] bg-[#FFFDF5] dark:bg-[#131C31] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] space-y-4">
+              <div className="h-5 w-40 rounded bg-[#0D1B3E]/10 dark:bg-[#1E293B]" />
+              <div className="h-28 w-full rounded-xl bg-[#FEF9E7] dark:bg-[#1E293B]" />
+              <div className="h-28 w-full rounded-xl bg-[#E0F2FE] dark:bg-[#1E293B]" />
             </div>
-            <div className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] space-y-4">
-              <div className="h-5 w-36 rounded bg-[#0D1B3E]/10" />
-              <div className="h-48 w-full rounded-xl bg-[#FEF3C7]" />
+            <div className="rounded-2xl border-2 border-[#0D1B3E] dark:border-[#334155] bg-[#FFFDF5] dark:bg-[#131C31] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] space-y-4">
+              <div className="h-5 w-36 rounded bg-[#0D1B3E]/10 dark:bg-[#1E293B]" />
+              <div className="h-48 w-full rounded-xl bg-[#FEF3C7] dark:bg-[#1E293B]" />
             </div>
           </div>
         </div>
@@ -526,12 +526,12 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="-m-4 sm:-m-6 min-h-[calc(100dvh-4rem)] bg-[#FFFBEB] text-[#0D1B3E] px-3 sm:px-6 py-4 sm:py-5 pb-24 font-sans overflow-x-hidden">
+    <div className="-m-4 sm:-m-6 min-h-[calc(100dvh-4rem)] bg-[#FFFBEB] dark:bg-[#0B1221] text-[#0D1B3E] dark:text-slate-100 px-3 sm:px-6 py-4 sm:py-5 pb-24 font-sans overflow-x-hidden">
       <div className="w-full max-w-7xl mx-auto space-y-5">
         {/* ─── 2. NEO-BRUTALIST PASTEL HERO BANNER ─── */}
-        <div className="rounded-2xl bg-[#FEF3C7] border border-[#0D1B3E]/15 text-[#0D1B3E] px-4 py-4 sm:px-6 sm:py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="rounded-2xl bg-[#FEF3C7] dark:bg-[#131C31] border border-[#0D1B3E]/15 dark:border-[#334155] dark:shadow-[3px_3px_0px_#020617] text-[#0D1B3E] dark:text-slate-100 px-4 py-4 sm:px-6 sm:py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
-            <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full border-2 border-[#0D1B3E] bg-[#FFFDF5] overflow-hidden shrink-0 shadow-[2px_2px_0px_#0D1B3E]">
+            <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full border-2 border-[#0D1B3E] dark:border-[#334155] bg-[#FFFDF5] dark:bg-[#1E293B] overflow-hidden shrink-0 shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[2px_2px_0px_#020617]">
               {studentInfo.avatarUrl && studentInfo.avatarUrl !== '/logo.png' ? (
                 <img
                   src={studentInfo.avatarUrl}
@@ -543,10 +543,10 @@ export default function DashboardPage() {
               )}
             </div>
             <div className="min-w-0 space-y-1">
-              <h1 className="text-lg sm:text-xl font-black tracking-tight text-[#0D1B3E] truncate">
+              <h1 className="text-lg sm:text-xl font-black tracking-tight text-[#0D1B3E] dark:text-slate-100 truncate">
                 {timeGreeting}, {displayName}
               </h1>
-              <p className="text-xs font-medium text-[#0D1B3E]/80 leading-relaxed">
+              <p className="text-xs font-medium text-[#0D1B3E]/80 dark:text-slate-300 leading-relaxed">
                 {studentInfo.collegeName ? `${studentInfo.collegeName} • ` : ''}Your daily hub for lessons, LSRW practice, live classes, and tutor support.
               </p>
             </div>
@@ -554,7 +554,7 @@ export default function DashboardPage() {
 
           <Link
             href={isClassLive ? '/live-classes' : '/student/curriculum'}
-            className="min-h-[44px] w-full sm:w-auto shrink-0 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] text-xs font-bold border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] active:translate-x-[1px] active:translate-y-[1px] transition"
+            className="min-h-[44px] w-full sm:w-auto shrink-0 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] dark:text-[#0D1B3E] text-xs font-bold border-2 border-[#0D1B3E] dark:border-[#334155] shadow-[3px_3px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] active:translate-x-[1px] active:translate-y-[1px] transition"
           >
             <BookOpen className="w-4 h-4" />
             <span>{isClassLive ? 'Join Live Class →' : 'Continue Learning →'}</span>
@@ -563,22 +563,22 @@ export default function DashboardPage() {
 
         {/* ─── RETAIL: 1ST FREE CLASS / RAZORPAY FEE UNLOCK BANNER ─── */}
         {retailStatus.isRetail && retailStatus.completedFreeClass && !retailStatus.feePaid && (
-          <div className="bg-[#FCE7F3] text-[#0D1B3E] p-4 sm:p-5 rounded-2xl border border-[#0D1B3E]/15 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+          <div className="bg-[#FCE7F3] dark:bg-[#131C31] text-[#0D1B3E] dark:text-slate-100 p-4 sm:p-5 rounded-2xl border border-[#0D1B3E]/15 dark:border-[#334155] dark:shadow-[3px_3px_0px_#020617] flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
             <div className="space-y-1 min-w-0 flex-1">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-[#FEF3C7] text-[#0D1B3E] border border-[#0D1B3E] uppercase tracking-wider flex items-center gap-1">
+                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-[#FEF3C7] dark:bg-[#F59E0B]/20 text-[#0D1B3E] dark:text-[#F59E0B] border border-[#0D1B3E] dark:border-[#F59E0B]/50 uppercase tracking-wider flex items-center gap-1">
                   <Gift className="w-3 h-3" />
                   <span>1st Free Class Completed</span>
                 </span>
-                <span className="text-xs font-bold text-[#0D1B3E]/80">Unlock Full Course Access</span>
+                <span className="text-xs font-bold text-[#0D1B3E]/80 dark:text-slate-300">Unlock Full Course Access</span>
               </div>
-              <h2 className="text-sm sm:text-base font-extrabold text-[#0D1B3E]">
+              <h2 className="text-sm sm:text-base font-extrabold text-[#0D1B3E] dark:text-slate-100">
                 Ready to continue? Pay your course fee to unlock all live classes, recordings &amp; certificates.
               </h2>
             </div>
             <Link
               href="/student/fees"
-              className="min-h-[44px] w-full md:w-auto justify-center px-5 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] active:translate-x-[1px] active:translate-y-[1px] text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition shrink-0"
+              className="min-h-[44px] w-full md:w-auto justify-center px-5 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] dark:text-[#0D1B3E] border-2 border-[#0D1B3E] dark:border-[#334155] shadow-[3px_3px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] active:translate-x-[1px] active:translate-y-[1px] text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition shrink-0"
             >
               <CreditCard className="w-4 h-4" />
               <span>Pay Course Fee</span>
@@ -589,27 +589,27 @@ export default function DashboardPage() {
 
         {/* ─── RETAIL: PROFILE COMPLETION CARD ─── */}
         {retailStatus.isRetail && retailStatus.profileCompletion < 100 && (
-          <div className="bg-[#E0F2FE] rounded-2xl border-2 border-[#0D1B3E] p-4 sm:p-5 shadow-[4px_4px_0px_#0D1B3E] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="bg-[#E0F2FE] dark:bg-[#131C31] rounded-2xl border-2 border-[#0D1B3E] dark:border-[#334155] p-4 sm:p-5 shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div className="space-y-2 flex-1 w-full">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-xl bg-[#FFFDF5] border-2 border-[#0D1B3E] text-[#0D1B3E] flex items-center justify-center shrink-0">
+                  <div className="w-8 h-8 rounded-xl bg-[#FFFDF5] dark:bg-[#1E293B] border-2 border-[#0D1B3E] dark:border-[#334155] text-[#0D1B3E] dark:text-[#F59E0B] flex items-center justify-center shrink-0">
                     <User className="w-4 h-4" />
                   </div>
                   <div>
-                    <h3 className="text-sm font-extrabold text-[#0D1B3E]">
+                    <h3 className="text-sm font-extrabold text-[#0D1B3E] dark:text-slate-100">
                       Profile Completion ({retailStatus.profileCompletion}%)
                     </h3>
-                    <p className="text-[11px] text-[#0D1B3E]/75 font-medium">
+                    <p className="text-[11px] text-[#0D1B3E]/75 dark:text-slate-300 font-medium">
                       Add your personal details, parent details, and phone number to complete your student profile.
                     </p>
                   </div>
                 </div>
-                <span className="text-xs font-black text-[#0D1B3E] tabular-nums shrink-0">
+                <span className="text-xs font-black text-[#0D1B3E] dark:text-slate-100 tabular-nums shrink-0">
                   {retailStatus.profileCompletion}%
                 </span>
               </div>
-              <div className="w-full h-2.5 rounded-full bg-[#FFFDF5] border border-[#0D1B3E] overflow-hidden">
+              <div className="w-full h-2.5 rounded-full bg-[#FFFDF5] dark:bg-[#0F172A] border border-[#0D1B3E] dark:border-[#334155] overflow-hidden">
                 <div
                   className="h-full rounded-full bg-[#F59E0B] transition-all duration-300"
                   style={{ width: `${Math.min(100, Math.max(0, retailStatus.profileCompletion))}%` }}
@@ -618,7 +618,7 @@ export default function DashboardPage() {
             </div>
             <Link
               href="/student/complete-profile"
-              className="min-h-[44px] inline-flex items-center justify-center w-full sm:w-auto shrink-0 px-4 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] active:translate-x-[1px] active:translate-y-[1px] text-xs font-bold transition text-center"
+              className="min-h-[44px] inline-flex items-center justify-center w-full sm:w-auto shrink-0 px-4 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] dark:text-[#0D1B3E] border-2 border-[#0D1B3E] dark:border-[#334155] shadow-[3px_3px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] active:translate-x-[1px] active:translate-y-[1px] text-xs font-bold transition text-center"
             >
               Complete Profile
             </Link>
@@ -627,21 +627,21 @@ export default function DashboardPage() {
 
         {/* ─── 3. LIVE NOW BANNER (Responsive) ─── */}
         {isClassLive && (liveSession || activeBatch) && (
-          <div className="bg-[#D1FAE5] text-[#0D1B3E] p-4 sm:p-5 rounded-2xl border border-[#0D1B3E]/15 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+          <div className="bg-[#D1FAE5] dark:bg-[#131C31] text-[#0D1B3E] dark:text-slate-100 p-4 sm:p-5 rounded-2xl border border-[#0D1B3E]/15 dark:border-[#334155] dark:shadow-[3px_3px_0px_#020617] flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
             <div className="space-y-1.5 min-w-0 flex-1">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-[#0D1B3E] text-white uppercase tracking-wider animate-pulse flex items-center gap-1">
+                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-[#0D1B3E] dark:bg-emerald-500/20 text-white dark:text-emerald-300 dark:border dark:border-emerald-400/50 uppercase tracking-wider animate-pulse flex items-center gap-1">
                   <span className="w-1.5 h-1.5 rounded-full bg-[#F59E0B]" />
                   <span>LIVE NOW</span>
                 </span>
-                <span className="text-xs text-[#0D1B3E]/80 font-bold truncate">
+                <span className="text-xs text-[#0D1B3E]/80 dark:text-slate-300 font-bold truncate">
                   {liveSession?.batchName || activeBatch?.name} • {studentInfo.collegeName}
                 </span>
               </div>
-              <h2 className="text-sm sm:text-base font-extrabold text-[#0D1B3E] truncate">
+              <h2 className="text-sm sm:text-base font-extrabold text-[#0D1B3E] dark:text-slate-100 truncate">
                 {liveSession?.courseName || activeBatch?.courseNames?.[0] || activeBatch?.courseName || studentInfo.courseName || 'Course'} — {liveSession?.title || 'Live Interactive Studio'}
               </h2>
-              <div className="flex items-center gap-3 text-[11px] text-[#0D1B3E]/80 font-medium flex-wrap">
+              <div className="flex items-center gap-3 text-[11px] text-[#0D1B3E]/80 dark:text-slate-300 font-medium flex-wrap">
                 <span className="flex items-center gap-1">
                   <User className="w-3.5 h-3.5" />
                   <span>{liveSession?.tutorName || activeBatch?.assignedFacultyName || activeBatch?.tutorName || 'Faculty'}</span>
@@ -655,7 +655,7 @@ export default function DashboardPage() {
             </div>
             <Link
               href="/live-classes"
-              className="min-h-[44px] w-full md:w-auto justify-center px-5 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] active:translate-x-[1px] active:translate-y-[1px] text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition shrink-0"
+              className="min-h-[44px] w-full md:w-auto justify-center px-5 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] dark:text-[#0D1B3E] border-2 border-[#0D1B3E] dark:border-[#334155] shadow-[3px_3px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] active:translate-x-[1px] active:translate-y-[1px] text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition shrink-0"
             >
               <Video className="w-4 h-4" />
               <span>JOIN LIVE CLASS</span>
@@ -669,40 +669,40 @@ export default function DashboardPage() {
           {/* LEFT 8 COLS: MY PROGRESS + ACTIVITY + COURSES */}
           <div className="lg:col-span-8 space-y-6">
             {/* TODAY'S STUDY FOCUS (Useful Quick Actions) */}
-            <div className="rounded-2xl bg-[#FFFDF5] border border-[#0D1B3E]/15 overflow-hidden">
-              <div className="px-4 py-3 border-b border-[#0D1B3E]/15 flex items-center justify-between bg-[#FEF9E7]">
-                <h2 className="text-sm font-extrabold text-[#0D1B3E] tracking-tight">Today&apos;s Study Focus</h2>
-                <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-[#FEF3C7] border border-[#0D1B3E] text-[#0D1B3E]">
+            <div className="rounded-2xl bg-[#FFFDF5] dark:bg-[#131C31] border border-[#0D1B3E]/15 dark:border-[#334155] dark:shadow-[3px_3px_0px_#020617] overflow-hidden">
+              <div className="px-4 py-3 border-b border-[#0D1B3E]/15 dark:border-[#334155] flex items-center justify-between bg-[#FEF9E7] dark:bg-[#1E293B]/60">
+                <h2 className="text-sm font-extrabold text-[#0D1B3E] dark:text-slate-100 tracking-tight">Today&apos;s Study Focus</h2>
+                <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-[#FEF3C7] dark:bg-[#F59E0B]/20 border border-[#0D1B3E] dark:border-[#F59E0B]/50 text-[#0D1B3E] dark:text-[#F59E0B]">
                   Quick Start
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-[#0D1B3E]/15">
+              <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-[#0D1B3E]/15 dark:divide-[#334155]">
                 <Link
                   href="/live-classes"
-                  className="p-4 flex items-center justify-between gap-3 bg-[#FEF3C7]/45 hover:bg-[#FEF3C7]/80 transition-colors min-h-[76px]"
+                  className="p-4 flex items-center justify-between gap-3 bg-[#FEF3C7]/45 dark:bg-[#131C31] hover:bg-[#FEF3C7]/80 dark:hover:bg-[#1E293B] transition-colors min-h-[76px]"
                 >
                   <div className="min-w-0">
-                    <div className="text-xs font-extrabold text-[#0D1B3E]">Live Classes &amp; Recordings</div>
-                    <div className="text-[11px] text-[#0D1B3E]/70 font-medium mt-0.5">
+                    <div className="text-xs font-extrabold text-[#0D1B3E] dark:text-slate-100">Live Classes &amp; Recordings</div>
+                    <div className="text-[11px] text-[#0D1B3E]/70 dark:text-slate-300 font-medium mt-0.5">
                       Join today&apos;s live session or watch replays
                     </div>
                   </div>
-                  <span className="shrink-0 px-3 py-1.5 rounded-xl bg-[#F59E0B] border-2 border-[#0D1B3E] text-[#0D1B3E] text-[11px] font-extrabold shadow-[2px_2px_0px_#0D1B3E]">
+                  <span className="shrink-0 px-3 py-1.5 rounded-xl bg-[#F59E0B] border-2 border-[#0D1B3E] dark:border-[#334155] text-[#0D1B3E] dark:text-[#0D1B3E] text-[11px] font-extrabold shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[2px_2px_0px_#020617]">
                     Open →
                   </span>
                 </Link>
 
-                <div className="p-4 flex items-center justify-between gap-3 bg-[#ECFDF5]/70 min-h-[76px]">
+                <div className="p-4 flex items-center justify-between gap-3 bg-[#ECFDF5]/70 dark:bg-[#131C31] min-h-[76px]">
                   <div className="min-w-0">
-                    <div className="text-xs font-extrabold text-[#0D1B3E]">24/7 AI Language Tutor</div>
-                    <div className="text-[11px] text-[#0D1B3E]/70 font-medium mt-0.5">
+                    <div className="text-xs font-extrabold text-[#0D1B3E] dark:text-slate-100">24/7 AI Language Tutor</div>
+                    <div className="text-[11px] text-[#0D1B3E]/70 dark:text-slate-300 font-medium mt-0.5">
                       Instant grammar, vocab &amp; exam-prep help
                     </div>
                   </div>
                   <Link
                     href="/doubts?tab=ai"
-                    className="shrink-0 px-3 py-1.5 rounded-xl bg-[#FFFDF5] hover:bg-[#F59E0B] border-2 border-[#0D1B3E] text-[#0D1B3E] text-[11px] font-extrabold shadow-[2px_2px_0px_#0D1B3E] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[1px_1px_0px_#0D1B3E] transition-all cursor-pointer"
+                    className="shrink-0 px-3 py-1.5 rounded-xl bg-[#FFFDF5] dark:bg-[#1E293B] hover:bg-[#F59E0B] dark:hover:bg-[#F59E0B] border-2 border-[#0D1B3E] dark:border-[#334155] text-[#0D1B3E] dark:text-slate-100 dark:hover:text-[#0D1B3E] text-[11px] font-extrabold shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[2px_2px_0px_#020617] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[1px_1px_0px_#0D1B3E] transition-all cursor-pointer"
                   >
                     Ask AI →
                   </Link>
@@ -711,73 +711,73 @@ export default function DashboardPage() {
             </div>
 
             {/* CORE LEARNING HUB (Unified Section with subtle dividers) */}
-            <div className="rounded-2xl bg-[#FFFDF5] border border-[#0D1B3E]/15 overflow-hidden">
-              <div className="px-4 py-3 border-b border-[#0D1B3E]/15 bg-[#FEF9E7]">
-                <h2 className="text-sm font-extrabold text-[#0D1B3E] tracking-tight">Core Learning Hub</h2>
+            <div className="rounded-2xl bg-[#FFFDF5] dark:bg-[#131C31] border border-[#0D1B3E]/15 dark:border-[#334155] dark:shadow-[3px_3px_0px_#020617] overflow-hidden">
+              <div className="px-4 py-3 border-b border-[#0D1B3E]/15 dark:border-[#334155] bg-[#FEF9E7] dark:bg-[#1E293B]/60">
+                <h2 className="text-sm font-extrabold text-[#0D1B3E] dark:text-slate-100 tracking-tight">Core Learning Hub</h2>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-[#0D1B3E]/15">
+              <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-[#0D1B3E]/15 dark:divide-[#334155]">
                 <Link
                   href="/student/curriculum"
-                  className="group min-h-[44px] p-4 flex items-center justify-between gap-3 hover:bg-[#F5F3FF] transition-colors sm:border-b sm:border-[#0D1B3E]/15"
+                  className="group min-h-[44px] p-4 flex items-center justify-between gap-3 hover:bg-[#F5F3FF] dark:hover:bg-[#1E293B] transition-colors sm:border-b sm:border-[#0D1B3E]/15 sm:dark:border-[#334155]"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-[#0D1B3E] text-white flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                    <div className="w-10 h-10 rounded-xl bg-[#0D1B3E] dark:bg-[#1E293B] text-white dark:text-[#F59E0B] dark:border dark:border-[#334155] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
                       <BookOpen className="w-5 h-5" />
                     </div>
                     <div className="min-w-0">
-                      <p className="text-xs sm:text-sm font-extrabold text-[#0D1B3E] leading-snug">My Curriculum</p>
-                      <p className="text-[11px] text-[#0D1B3E]/75 truncate mt-0.5">Lessons &amp; study roadmap</p>
+                      <p className="text-xs sm:text-sm font-extrabold text-[#0D1B3E] dark:text-slate-100 leading-snug">My Curriculum</p>
+                      <p className="text-[11px] text-[#0D1B3E]/75 dark:text-slate-300 truncate mt-0.5">Lessons &amp; study roadmap</p>
                     </div>
                   </div>
-                  <ArrowRight className="w-4 h-4 text-[#0D1B3E] shrink-0 group-hover:translate-x-0.5 transition-transform" />
+                  <ArrowRight className="w-4 h-4 text-[#0D1B3E] dark:text-slate-300 shrink-0 group-hover:translate-x-0.5 transition-transform" />
                 </Link>
 
                 <Link
                   href="/assignments"
-                  className="group min-h-[44px] p-4 flex items-center justify-between gap-3 hover:bg-[#FEF3C7]/60 transition-colors sm:border-b sm:border-[#0D1B3E]/15"
+                  className="group min-h-[44px] p-4 flex items-center justify-between gap-3 hover:bg-[#FEF3C7]/60 dark:hover:bg-[#1E293B] transition-colors sm:border-b sm:border-[#0D1B3E]/15 sm:dark:border-[#334155]"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-[#F59E0B] text-[#0D1B3E] border-2 border-[#0D1B3E] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                    <div className="w-10 h-10 rounded-xl bg-[#F59E0B] text-[#0D1B3E] border-2 border-[#0D1B3E] dark:border-[#334155] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
                       <Layers className="w-5 h-5" />
                     </div>
                     <div className="min-w-0">
-                      <p className="text-xs sm:text-sm font-extrabold text-[#0D1B3E] leading-snug">LSRW Assignments</p>
-                      <p className="text-[11px] text-[#0D1B3E]/75 truncate mt-0.5">Daily practice &amp; tasks</p>
+                      <p className="text-xs sm:text-sm font-extrabold text-[#0D1B3E] dark:text-slate-100 leading-snug">LSRW Assignments</p>
+                      <p className="text-[11px] text-[#0D1B3E]/75 dark:text-slate-300 truncate mt-0.5">Daily practice &amp; tasks</p>
                     </div>
                   </div>
-                  <ArrowRight className="w-4 h-4 text-[#0D1B3E] shrink-0 group-hover:translate-x-0.5 transition-transform" />
+                  <ArrowRight className="w-4 h-4 text-[#0D1B3E] dark:text-slate-300 shrink-0 group-hover:translate-x-0.5 transition-transform" />
                 </Link>
 
                 <Link
                   href="/speaking-practice"
-                  className="group min-h-[44px] p-4 flex items-center justify-between gap-3 hover:bg-[#ECFDF5] transition-colors"
+                  className="group min-h-[44px] p-4 flex items-center justify-between gap-3 hover:bg-[#ECFDF5] dark:hover:bg-[#1E293B] transition-colors"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-[#0D1B3E] text-white flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                    <div className="w-10 h-10 rounded-xl bg-[#0D1B3E] dark:bg-[#1E293B] text-white dark:text-[#F59E0B] dark:border dark:border-[#334155] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
                       <Mic className="w-5 h-5" />
                     </div>
                     <div className="min-w-0">
-                      <p className="text-xs sm:text-sm font-extrabold text-[#0D1B3E] leading-snug">AI Speaking Agent</p>
-                      <p className="text-[11px] text-[#0D1B3E]/75 truncate mt-0.5">1-on-1 live voice practice</p>
+                      <p className="text-xs sm:text-sm font-extrabold text-[#0D1B3E] dark:text-slate-100 leading-snug">AI Speaking Agent</p>
+                      <p className="text-[11px] text-[#0D1B3E]/75 dark:text-slate-300 truncate mt-0.5">1-on-1 live voice practice</p>
                     </div>
                   </div>
-                  <ArrowRight className="w-4 h-4 text-[#0D1B3E] shrink-0 group-hover:translate-x-0.5 transition-transform" />
+                  <ArrowRight className="w-4 h-4 text-[#0D1B3E] dark:text-slate-300 shrink-0 group-hover:translate-x-0.5 transition-transform" />
                 </Link>
 
                 <Link
                   href="/doubts"
-                  className="group min-h-[44px] p-4 flex items-center justify-between gap-3 hover:bg-[#FEF9E7] transition-colors"
+                  className="group min-h-[44px] p-4 flex items-center justify-between gap-3 hover:bg-[#FEF9E7] dark:hover:bg-[#1E293B] transition-colors"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-[#0D1B3E] text-white flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                    <div className="w-10 h-10 rounded-xl bg-[#0D1B3E] dark:bg-[#1E293B] text-white dark:text-[#F59E0B] dark:border dark:border-[#334155] flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
                       <MessageSquare className="w-5 h-5" />
                     </div>
                     <div className="min-w-0">
-                      <p className="text-xs sm:text-sm font-extrabold text-[#0D1B3E] leading-snug">Doubt Support</p>
-                      <p className="text-[11px] text-[#0D1B3E]/75 truncate mt-0.5">Ask mentors &amp; clear doubts</p>
+                      <p className="text-xs sm:text-sm font-extrabold text-[#0D1B3E] dark:text-slate-100 leading-snug">Doubt Support</p>
+                      <p className="text-[11px] text-[#0D1B3E]/75 dark:text-slate-300 truncate mt-0.5">Ask mentors &amp; clear doubts</p>
                     </div>
                   </div>
-                  <ArrowRight className="w-4 h-4 text-[#0D1B3E] shrink-0 group-hover:translate-x-0.5 transition-transform" />
+                  <ArrowRight className="w-4 h-4 text-[#0D1B3E] dark:text-slate-300 shrink-0 group-hover:translate-x-0.5 transition-transform" />
                 </Link>
               </div>
             </div>
@@ -786,10 +786,10 @@ export default function DashboardPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               {/* Courses & Batches */}
               {batchesList.length > 0 && (
-              <div className="rounded-2xl bg-[#FFFDF5] border-2 border-[#0D1B3E] p-5 shadow-[4px_4px_0px_#0D1B3E] space-y-4">
+              <div className="rounded-2xl bg-[#FFFDF5] dark:bg-[#131C31] border-2 border-[#0D1B3E] dark:border-[#334155] p-5 shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] space-y-4">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-extrabold text-[#0D1B3E]">Batches</h3>
-                  <Link href="/learning" className="text-xs font-bold text-[#0D1B3E] underline decoration-2 underline-offset-2 hover:text-[#D97706]">
+                  <h3 className="text-sm font-extrabold text-[#0D1B3E] dark:text-slate-100">Batches</h3>
+                  <Link href="/learning" className="text-xs font-bold text-[#0D1B3E] dark:text-slate-200 underline decoration-2 underline-offset-2 hover:text-[#D97706] dark:hover:text-[#F59E0B]">
                     View all
                   </Link>
                 </div>
@@ -798,25 +798,25 @@ export default function DashboardPage() {
                       <Link
                         key={b.id || idx}
                         href="/learning"
-                        className="min-h-[44px] flex items-center justify-between p-2.5 rounded-xl border border-[#0D1B3E]/15 hover:bg-[#FEF3C7]/60 transition"
+                        className="min-h-[44px] flex items-center justify-between p-2.5 rounded-xl border border-[#0D1B3E]/15 dark:border-[#334155] hover:bg-[#FEF3C7]/60 dark:hover:bg-[#1E293B] transition"
                       >
                         <div className="flex items-center gap-3 min-w-0">
-                          <div className="w-9 h-9 rounded-xl bg-[#EDE9FE] border border-[#0D1B3E] text-[#0D1B3E] flex items-center justify-center shrink-0">
+                          <div className="w-9 h-9 rounded-xl bg-[#EDE9FE] dark:bg-[#1E293B] border border-[#0D1B3E] dark:border-[#334155] text-[#0D1B3E] dark:text-[#F59E0B] flex items-center justify-center shrink-0">
                             <BookOpen className="w-4 h-4" />
                           </div>
                           <div className="min-w-0">
-                            <p className="text-xs font-bold text-[#0D1B3E] truncate">
+                            <p className="text-xs font-bold text-[#0D1B3E] dark:text-slate-100 truncate">
                               {b.courseName || b.name || 'Language Batch'}
                             </p>
-                            <p className="text-[11px] text-[#0D1B3E]/65 truncate">
+                            <p className="text-[11px] text-[#0D1B3E]/65 dark:text-slate-300 truncate">
                               {b.name} • {b.schedule || b.timing || 'Active'}
                             </p>
                           </div>
                         </div>
                         <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold border border-[#0D1B3E] shrink-0 ${b.status === 'ACTIVE'
-                            ? 'bg-[#D1FAE5] text-[#0D1B3E]'
-                            : 'bg-[#FFFDF7] text-[#0D1B3E]'
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold border border-[#0D1B3E] dark:border-[#334155] shrink-0 ${b.status === 'ACTIVE'
+                            ? 'bg-[#D1FAE5] dark:bg-emerald-500/20 text-[#0D1B3E] dark:text-emerald-300'
+                            : 'bg-[#FFFDF7] dark:bg-[#1E293B] text-[#0D1B3E] dark:text-slate-200'
                             }`}
                         >
                           {b.status || 'ACTIVE'}
@@ -846,24 +846,24 @@ export default function DashboardPage() {
               const batchTiming = activeBatch?.batchTiming || activeBatch?.schedule || activeBatch?.timing || 'Scheduled';
 
               return (
-                <div className="rounded-2xl bg-[#FFFDF5] border-2 border-[#0D1B3E] p-5 shadow-[4px_4px_0px_#0D1B3E] space-y-4">
+                <div className="rounded-2xl bg-[#FFFDF5] dark:bg-[#131C31] border-2 border-[#0D1B3E] dark:border-[#334155] p-5 shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] space-y-4">
                   <div className="flex items-center justify-between gap-2">
                     <div>
-                      <h3 className="text-sm font-extrabold text-[#0D1B3E]">Scheduled</h3>
+                      <h3 className="text-sm font-extrabold text-[#0D1B3E] dark:text-slate-100">Scheduled</h3>
                       <div className="flex items-center gap-1.5 mt-1">
                         <button
                           type="button"
                           onClick={() => setCalendarMonthOffset((m) => m - 1)}
-                          className="min-h-[36px] min-w-[36px] px-2 py-1 rounded-lg bg-[#FEF3C7] hover:bg-[#F59E0B] text-[#0D1B3E] border-2 border-[#0D1B3E] text-xs font-black transition cursor-pointer"
+                          className="min-h-[36px] min-w-[36px] px-2 py-1 rounded-lg bg-[#FEF3C7] dark:bg-[#1E293B] hover:bg-[#F59E0B] dark:hover:bg-[#F59E0B] text-[#0D1B3E] dark:text-slate-100 dark:hover:text-[#0D1B3E] border-2 border-[#0D1B3E] dark:border-[#334155] text-xs font-black transition cursor-pointer"
                           aria-label="Previous month"
                         >
                           ‹
                         </button>
-                        <p className="text-[11px] font-extrabold text-[#0D1B3E] min-w-[95px] text-center">{monthLabel}</p>
+                        <p className="text-[11px] font-extrabold text-[#0D1B3E] dark:text-slate-100 min-w-[95px] text-center">{monthLabel}</p>
                         <button
                           type="button"
                           onClick={() => setCalendarMonthOffset((m) => m + 1)}
-                          className="min-h-[36px] min-w-[36px] px-2 py-1 rounded-lg bg-[#FEF3C7] hover:bg-[#F59E0B] text-[#0D1B3E] border-2 border-[#0D1B3E] text-xs font-black transition cursor-pointer"
+                          className="min-h-[36px] min-w-[36px] px-2 py-1 rounded-lg bg-[#FEF3C7] dark:bg-[#1E293B] hover:bg-[#F59E0B] dark:hover:bg-[#F59E0B] text-[#0D1B3E] dark:text-slate-100 dark:hover:text-[#0D1B3E] border-2 border-[#0D1B3E] dark:border-[#334155] text-xs font-black transition cursor-pointer"
                           aria-label="Next month"
                         >
                           ›
@@ -872,13 +872,13 @@ export default function DashboardPage() {
                     </div>
                     <Link
                       href="/live-classes"
-                      className="min-h-[44px] inline-flex items-center px-3.5 py-1.5 rounded-xl bg-[#EDE9FE] hover:bg-[#DDD6FE] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] text-[11px] font-bold transition shrink-0"
+                      className="min-h-[44px] inline-flex items-center px-3.5 py-1.5 rounded-xl bg-[#EDE9FE] dark:bg-[#1E293B] hover:bg-[#DDD6FE] dark:hover:bg-[#334155] text-[#0D1B3E] dark:text-slate-100 border-2 border-[#0D1B3E] dark:border-[#334155] shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[2px_2px_0px_#020617] text-[11px] font-bold transition shrink-0"
                     >
                       View all
                     </Link>
                   </div>
 
-                  <div className="grid grid-cols-7 gap-1.5 text-center text-[11px] font-extrabold text-[#0D1B3E]/70">
+                  <div className="grid grid-cols-7 gap-1.5 text-center text-[11px] font-extrabold text-[#0D1B3E]/70 dark:text-slate-400">
                     {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => (
                       <div key={i} className="py-1">{d}</div>
                     ))}
@@ -938,14 +938,14 @@ export default function DashboardPage() {
                           evType.includes('SESSION'));
 
                       const cellClass = isToday
-                        ? 'bg-[#0D1B3E] text-white font-black border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#F59E0B]'
+                        ? 'bg-[#0D1B3E] dark:bg-[#F59E0B] text-white dark:text-[#0D1B3E] font-black border-2 border-[#0D1B3E] dark:border-[#F59E0B] shadow-[2px_2px_0px_#F59E0B] dark:shadow-[2px_2px_0px_#020617]'
                         : isLiveOrUpcoming
-                          ? 'bg-[#D1FAE5] text-[#0D1B3E] font-bold border-2 border-[#0D1B3E] hover:bg-[#A7F3D0]'
+                          ? 'bg-[#D1FAE5] dark:bg-emerald-500/20 text-[#0D1B3E] dark:text-emerald-200 font-bold border-2 border-[#0D1B3E] dark:border-emerald-400/50 hover:bg-[#A7F3D0] dark:hover:bg-emerald-500/30'
                           : isCompletedClass
-                            ? 'bg-[#FCE7F3] text-[#0D1B3E] font-bold border-2 border-[#0D1B3E] hover:bg-[#FBCFE8]'
+                            ? 'bg-[#FCE7F3] dark:bg-rose-500/20 text-[#0D1B3E] dark:text-rose-200 font-bold border-2 border-[#0D1B3E] dark:border-rose-400/50 hover:bg-[#FBCFE8] dark:hover:bg-rose-500/30'
                             : isExam
-                              ? 'bg-[#FEF3C7] text-[#0D1B3E] font-bold border-2 border-[#0D1B3E]'
-                              : 'bg-[#FFFDF7] text-[#0D1B3E] border border-[#0D1B3E]/20 hover:bg-[#E0F2FE]';
+                              ? 'bg-[#FEF3C7] dark:bg-amber-500/20 text-[#0D1B3E] dark:text-amber-200 font-bold border-2 border-[#0D1B3E] dark:border-amber-400/50'
+                              : 'bg-[#FFFDF7] dark:bg-[#0F172A] text-[#0D1B3E] dark:text-slate-200 border border-[#0D1B3E]/20 dark:border-[#334155] hover:bg-[#E0F2FE] dark:hover:bg-[#1E293B]';
 
                       const inner = (
                         <>
@@ -982,22 +982,22 @@ export default function DashboardPage() {
                   </div>
 
                   {/* Dynamic Color Legend */}
-                  <div className="pt-3 border-t-2 border-[#0D1B3E]/15 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                  <div className="pt-3 border-t-2 border-[#0D1B3E]/15 dark:border-[#334155] flex flex-wrap items-center justify-between gap-2 text-[11px]">
                     <div className="flex items-center gap-3 flex-wrap">
-                      <span className="inline-flex items-center gap-1.5 text-[#0D1B3E] font-bold">
-                        <span className="w-2.5 h-2.5 rounded-full bg-[#D1FAE5] border border-[#0D1B3E]" />
+                      <span className="inline-flex items-center gap-1.5 text-[#0D1B3E] dark:text-slate-200 font-bold">
+                        <span className="w-2.5 h-2.5 rounded-full bg-[#D1FAE5] dark:bg-emerald-500/40 border border-[#0D1B3E] dark:border-emerald-400" />
                         Live / Upcoming
                       </span>
-                      <span className="inline-flex items-center gap-1.5 text-[#0D1B3E] font-bold">
-                        <span className="w-2.5 h-2.5 rounded-full bg-[#FCE7F3] border border-[#0D1B3E]" />
+                      <span className="inline-flex items-center gap-1.5 text-[#0D1B3E] dark:text-slate-200 font-bold">
+                        <span className="w-2.5 h-2.5 rounded-full bg-[#FCE7F3] dark:bg-rose-500/40 border border-[#0D1B3E] dark:border-rose-400" />
                         Completed
                       </span>
-                      <span className="inline-flex items-center gap-1.5 text-[#0D1B3E] font-bold">
-                        <span className="w-2.5 h-2.5 rounded-full bg-[#FEF3C7] border border-[#0D1B3E]" />
+                      <span className="inline-flex items-center gap-1.5 text-[#0D1B3E] dark:text-slate-200 font-bold">
+                        <span className="w-2.5 h-2.5 rounded-full bg-[#FEF3C7] dark:bg-amber-500/40 border border-[#0D1B3E] dark:border-amber-400" />
                         Exam
                       </span>
                     </div>
-                    <span className="font-extrabold text-[#0D1B3E]">{batchTiming}</span>
+                    <span className="font-extrabold text-[#0D1B3E] dark:text-slate-100">{batchTiming}</span>
                   </div>
                 </div>
               );
@@ -1007,16 +1007,16 @@ export default function DashboardPage() {
         </div>
 
         {/* ─── MORE RESOURCES (FULL WIDTH, UNIFIED SECTION) ─── */}
-        <div className="rounded-2xl bg-[#FFFDF5] border border-[#0D1B3E]/15 overflow-hidden">
-          <div className="px-4 py-3 border-b border-[#0D1B3E]/15 bg-[#FEF9E7] flex items-center justify-between">
-            <h3 className="text-sm font-extrabold text-[#0D1B3E]">More Resources</h3>
+        <div className="rounded-2xl bg-[#FFFDF5] dark:bg-[#131C31] border border-[#0D1B3E]/15 dark:border-[#334155] dark:shadow-[3px_3px_0px_#020617] overflow-hidden">
+          <div className="px-4 py-3 border-b border-[#0D1B3E]/15 dark:border-[#334155] bg-[#FEF9E7] dark:bg-[#1E293B]/60 flex items-center justify-between">
+            <h3 className="text-sm font-extrabold text-[#0D1B3E] dark:text-slate-100">More Resources</h3>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-[#0D1B3E]/15">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-[#0D1B3E]/15 dark:divide-[#334155]">
             <Link
               href="/live-classes"
-              className="min-h-[44px] flex items-center gap-3 p-3.5 hover:bg-[#ECFDF5] transition-colors"
+              className="min-h-[44px] flex items-center gap-3 p-3.5 hover:bg-[#ECFDF5] dark:hover:bg-[#1E293B] transition-colors"
             >
-              <div className="relative w-8 h-8 rounded-xl bg-[#0D1B3E] text-white flex items-center justify-center shrink-0">
+              <div className="relative w-8 h-8 rounded-xl bg-[#0D1B3E] dark:bg-[#1E293B] text-white dark:text-[#F59E0B] dark:border dark:border-[#334155] flex items-center justify-center shrink-0">
                 <Video className="w-4 h-4" />
                 {(() => {
                   const todayStr = new Date().toISOString().slice(0, 10);
@@ -1026,108 +1026,108 @@ export default function DashboardPage() {
                     return st === 'LIVE' || (!['COMPLETED', 'ENDED', 'FINISHED'].includes(st) && d >= todayStr);
                   }).length;
                   return liveCount > 0 ? (
-                    <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-[#F59E0B] text-[#0D1B3E] border border-[#0D1B3E] text-[9px] font-black flex items-center justify-center">
+                    <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-[#F59E0B] text-[#0D1B3E] border border-[#0D1B3E] dark:border-[#334155] text-[9px] font-black flex items-center justify-center">
                       {liveCount > 9 ? '9+' : liveCount}
                     </span>
                   ) : null;
                 })()}
               </div>
               <div className="min-w-0">
-                <p className="text-xs font-extrabold text-[#0D1B3E] truncate">Live Classes</p>
-                <p className="text-[10px] text-[#0D1B3E]/70 truncate">Join live sessions</p>
+                <p className="text-xs font-extrabold text-[#0D1B3E] dark:text-slate-100 truncate">Live Classes</p>
+                <p className="text-[10px] text-[#0D1B3E]/70 dark:text-slate-300 truncate">Join live sessions</p>
               </div>
             </Link>
 
             <Link
               href="/live-classes#my-recordings"
-              className="min-h-[44px] flex items-center gap-3 p-3.5 hover:bg-[#F5F3FF] transition-colors"
+              className="min-h-[44px] flex items-center gap-3 p-3.5 hover:bg-[#F5F3FF] dark:hover:bg-[#1E293B] transition-colors"
             >
-              <div className="relative w-8 h-8 rounded-xl bg-[#0D1B3E] text-white flex items-center justify-center shrink-0">
+              <div className="relative w-8 h-8 rounded-xl bg-[#0D1B3E] dark:bg-[#1E293B] text-white dark:text-[#F59E0B] dark:border dark:border-[#334155] flex items-center justify-center shrink-0">
                 <Film className="w-4 h-4" />
                 {recordings.length > 0 && (
-                  <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-[#F59E0B] text-[#0D1B3E] border border-[#0D1B3E] text-[9px] font-black flex items-center justify-center">
+                  <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-[#F59E0B] text-[#0D1B3E] border border-[#0D1B3E] dark:border-[#334155] text-[9px] font-black flex items-center justify-center">
                     {recordings.length > 9 ? '9+' : recordings.length}
                   </span>
                 )}
               </div>
               <div className="min-w-0">
-                <p className="text-xs font-extrabold text-[#0D1B3E] truncate">Recordings</p>
-                <p className="text-[10px] text-[#0D1B3E]/70 truncate">Past classes</p>
+                <p className="text-xs font-extrabold text-[#0D1B3E] dark:text-slate-100 truncate">Recordings</p>
+                <p className="text-[10px] text-[#0D1B3E]/70 dark:text-slate-300 truncate">Past classes</p>
               </div>
             </Link>
 
             <Link
               href="/exams"
-              className="min-h-[44px] flex items-center gap-3 p-3.5 hover:bg-[#FEF3C7]/60 transition-colors"
+              className="min-h-[44px] flex items-center gap-3 p-3.5 hover:bg-[#FEF3C7]/60 dark:hover:bg-[#1E293B] transition-colors"
             >
-              <div className="relative w-8 h-8 rounded-xl bg-[#F59E0B] text-[#0D1B3E] border border-[#0D1B3E] flex items-center justify-center shrink-0">
+              <div className="relative w-8 h-8 rounded-xl bg-[#F59E0B] text-[#0D1B3E] border border-[#0D1B3E] dark:border-[#334155] flex items-center justify-center shrink-0">
                 <GraduationCap className="w-4 h-4" />
                 {examsCount > 0 && (
-                  <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-[#0D1B3E] text-white text-[9px] font-black flex items-center justify-center">
+                  <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-[#0D1B3E] dark:bg-slate-100 text-white dark:text-[#0D1B3E] text-[9px] font-black flex items-center justify-center">
                     {examsCount > 9 ? '9+' : examsCount}
                   </span>
                 )}
               </div>
               <div className="min-w-0">
-                <p className="text-xs font-extrabold text-[#0D1B3E] truncate">Exams</p>
-                <p className="text-[10px] text-[#0D1B3E]/70 truncate">Mock tests</p>
+                <p className="text-xs font-extrabold text-[#0D1B3E] dark:text-slate-100 truncate">Exams</p>
+                <p className="text-[10px] text-[#0D1B3E]/70 dark:text-slate-300 truncate">Mock tests</p>
               </div>
             </Link>
 
             <Link
               href="/student/career"
-              className="min-h-[44px] relative flex items-center gap-3 p-3.5 hover:bg-[#F5F3FF] transition-colors"
+              className="min-h-[44px] relative flex items-center gap-3 p-3.5 hover:bg-[#F5F3FF] dark:hover:bg-[#1E293B] transition-colors"
             >
-              <span className="px-1.5 py-0.5 rounded-full bg-[#F59E0B] text-[#0D1B3E] border border-[#0D1B3E] text-[9px] font-black tracking-wide shrink-0 order-last ml-auto">
+              <span className="px-1.5 py-0.5 rounded-full bg-[#F59E0B] text-[#0D1B3E] border border-[#0D1B3E] dark:border-[#334155] text-[9px] font-black tracking-wide shrink-0 order-last ml-auto">
                 FREE
               </span>
-              <div className="w-8 h-8 rounded-xl bg-[#0D1B3E] text-white flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-xl bg-[#0D1B3E] dark:bg-[#1E293B] text-white dark:text-[#F59E0B] dark:border dark:border-[#334155] flex items-center justify-center shrink-0">
                 <Briefcase className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <p className="text-xs font-extrabold text-[#0D1B3E] truncate">Career Portal</p>
-                <p className="text-[10px] text-[#0D1B3E]/70 truncate">Jobs &amp; internships</p>
+                <p className="text-xs font-extrabold text-[#0D1B3E] dark:text-slate-100 truncate">Career Portal</p>
+                <p className="text-[10px] text-[#0D1B3E]/70 dark:text-slate-300 truncate">Jobs &amp; internships</p>
               </div>
             </Link>
 
             <Link
               href="/certificate"
-              className="min-h-[44px] flex items-center gap-3 p-3.5 hover:bg-[#FEF9E7] transition-colors"
+              className="min-h-[44px] flex items-center gap-3 p-3.5 hover:bg-[#FEF9E7] dark:hover:bg-[#1E293B] transition-colors"
             >
-              <div className="relative w-8 h-8 rounded-xl bg-[#0D1B3E] text-white flex items-center justify-center shrink-0">
+              <div className="relative w-8 h-8 rounded-xl bg-[#0D1B3E] dark:bg-[#1E293B] text-white dark:text-[#F59E0B] dark:border dark:border-[#334155] flex items-center justify-center shrink-0">
                 <Award className="w-4 h-4" />
                 {certificatesCount > 0 && (
-                  <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-[#F59E0B] text-[#0D1B3E] border border-[#0D1B3E] text-[9px] font-black flex items-center justify-center">
+                  <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-[#F59E0B] text-[#0D1B3E] border border-[#0D1B3E] dark:border-[#334155] text-[9px] font-black flex items-center justify-center">
                     {certificatesCount > 9 ? '9+' : certificatesCount}
                   </span>
                 )}
               </div>
               <div className="min-w-0">
-                <p className="text-xs font-extrabold text-[#0D1B3E] truncate">Certificate</p>
-                <p className="text-[10px] text-[#0D1B3E]/70 truncate">Credentials</p>
+                <p className="text-xs font-extrabold text-[#0D1B3E] dark:text-slate-100 truncate">Certificate</p>
+                <p className="text-[10px] text-[#0D1B3E]/70 dark:text-slate-300 truncate">Credentials</p>
               </div>
             </Link>
           </div>
         </div>
 
         {/* ─── RESULTS & ANALYTICS SECTION (Embedded from /attendance) ─── */}
-        <div className="pt-4 border-t border-slate-200/80">
+        <div className="pt-4 border-t border-slate-200/80 dark:border-[#334155]">
           <AttendancePage />
         </div>
       </div>
       {/* ─── RETAIL: COMPLETE PROFILE MODAL ─── */}
       {showProfileModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-[#FFFDF5] rounded-2xl border border-[#0D1B3E]/15 w-full max-w-lg overflow-hidden">
-            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div className="fixed inset-0 z-50 bg-slate-900/50 dark:bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-[#FFFDF5] dark:bg-[#131C31] rounded-2xl border border-[#0D1B3E]/15 dark:border-[#334155] dark:shadow-[3px_3px_0px_#020617] w-full max-w-lg overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-100 dark:border-[#334155] flex items-center justify-between">
               <div>
-                <h3 className="text-base font-extrabold text-slate-900">Complete Your Profile</h3>
-                <p className="text-xs text-slate-500">Personal Details, Parent Details &amp; Phone</p>
+                <h3 className="text-base font-extrabold text-slate-900 dark:text-slate-100">Complete Your Profile</h3>
+                <p className="text-xs text-slate-500 dark:text-slate-300">Personal Details, Parent Details &amp; Phone</p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowProfileModal(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition cursor-pointer"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1E293B] transition cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>

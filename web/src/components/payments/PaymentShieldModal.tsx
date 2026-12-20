@@ -168,7 +168,7 @@ export function PaymentShieldModal({
       subtitle:
         detail ||
         'Creating your encrypted payment order with the gateway. Please stay on this page.',
-      cardBg: 'bg-[#FFFDF5]',
+      cardBg: 'bg-[#FFFDF5] dark:bg-[#131C31]',
     },
     CHECKOUT_OPEN: {
       badge: 'Step 2 of 3 • Gateway Active',
@@ -177,53 +177,53 @@ export function PaymentShieldModal({
       subtitle:
         detail ||
         'Finish your UPI, Card, or NetBanking payment in the secure Razorpay window.',
-      cardBg: 'bg-[#FFFDF5]',
+      cardBg: 'bg-[#FFFDF5] dark:bg-[#131C31]',
     },
     VERIFYING: {
       badge: 'Step 3 of 3 • Finalizing',
-      badgeBg: 'bg-[#FEF3C7] text-[#0D1B3E]',
+      badgeBg: 'bg-[#FEF3C7] text-[#0D1B3E] dark:bg-[#1E293B] dark:text-amber-300',
       title: 'Verifying with Bank...',
       subtitle:
         detail ||
         'Confirming payment signature and updating your student ledger. Do not close this tab.',
-      cardBg: 'bg-[#FFFDF5]',
+      cardBg: 'bg-[#FFFDF5] dark:bg-[#131C31]',
     },
     RETRYING: {
       badge: 'Slow Connection Protection',
-      badgeBg: 'bg-[#FEF3C7] text-[#0D1B3E]',
+      badgeBg: 'bg-[#FEF3C7] text-[#0D1B3E] dark:bg-[#1E293B] dark:text-amber-300',
       title: 'Verifying with Bank (Retrying on slow connection)...',
       subtitle:
         detail ||
         'Your network is slow, so we are safely retrying verification with the server. Your payment data is protected.',
-      cardBg: 'bg-[#FFFDF5]',
+      cardBg: 'bg-[#FFFDF5] dark:bg-[#131C31]',
     },
     SUCCESS: {
       badge: 'Transaction Verified',
-      badgeBg: 'bg-[#D1FAE5] text-[#0D1B3E]',
+      badgeBg: 'bg-[#D1FAE5] text-[#0D1B3E] dark:bg-emerald-950/60 dark:text-emerald-300',
       title: 'Payment Confirmed!',
       subtitle:
         detail ||
         'Your tuition fee has been settled and your student portal access is unlocked.',
-      cardBg: 'bg-[#FFFDF5]',
+      cardBg: 'bg-[#FFFDF5] dark:bg-[#131C31]',
     },
     FAILED: {
       badge: 'Action Needed',
-      badgeBg: 'bg-[#FEE2E2] text-[#991B1B]',
+      badgeBg: 'bg-[#FEE2E2] text-[#991B1B] dark:bg-rose-950/60 dark:text-rose-300',
       title: 'Payment Failed',
       subtitle:
         errorMessage ||
         detail ||
         'The transaction could not be completed. You are safely on the same page — you can retry immediately.',
-      cardBg: 'bg-[#FFFDF5]',
+      cardBg: 'bg-[#FFFDF5] dark:bg-[#131C31]',
     },
     DISMISSED: {
       badge: 'Checkout Closed',
-      badgeBg: 'bg-[#FEF3C7] text-[#0D1B3E]',
+      badgeBg: 'bg-[#FEF3C7] text-[#0D1B3E] dark:bg-[#1E293B] dark:text-amber-300',
       title: 'Payment Window Dismissed',
       subtitle:
         detail ||
         'You closed the Razorpay checkout before completion. No context was lost — retry whenever you are ready.',
-      cardBg: 'bg-[#FFFDF5]',
+      cardBg: 'bg-[#FFFDF5] dark:bg-[#131C31]',
     },
   };
 
@@ -268,19 +268,19 @@ export function PaymentShieldModal({
 
       {/* Main Neo-Brutalist Pastel Shield Card */}
       <div
-        className={`relative z-10 w-full max-w-md max-h-[92vh] overflow-y-auto ${current.cardBg} text-[#0D1B3E] rounded-t-3xl sm:rounded-3xl border-2 border-[#0D1B3E] shadow-[6px_6px_0px_#0D1B3E] animate-in zoom-in-95 duration-150`}
+        className={`relative z-10 w-full max-w-md max-h-[92vh] overflow-y-auto ${current.cardBg} text-[#0D1B3E] dark:text-slate-100 rounded-t-3xl sm:rounded-3xl border-2 border-[#0D1B3E] dark:border-[#334155] shadow-[6px_6px_0px_#0D1B3E] dark:shadow-[6px_6px_0px_#020617] animate-in zoom-in-95 duration-150`}
       >
         {/* Top Accent Strip */}
-        <div className="bg-[#FEF3C7] border-b-2 border-[#0D1B3E] px-4 py-3 flex items-center justify-between gap-2">
+        <div className="bg-[#FEF3C7] dark:bg-[#1E293B] border-b-2 border-[#0D1B3E] dark:border-[#334155] px-4 py-3 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            <div className="w-8 h-8 rounded-xl bg-[#F59E0B] border-2 border-[#0D1B3E] flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-xl bg-[#F59E0B] border-2 border-[#0D1B3E] dark:border-[#334155] flex items-center justify-center shrink-0">
               <ShieldCheck className="w-4 h-4 text-[#0D1B3E]" />
             </div>
             <div className="min-w-0">
-              <p className="text-xs font-black tracking-tight text-[#0D1B3E] truncate">
+              <p className="text-xs font-black tracking-tight text-[#0D1B3E] dark:text-slate-100 truncate">
                 AiYpan Payment Shield
               </p>
-              <p className="text-[10px] font-bold text-[#0D1B3E]/70 truncate">
+              <p className="text-[10px] font-bold text-[#0D1B3E]/70 dark:text-slate-300 truncate">
                 {isActive ? 'Navigation Lock Active' : 'Same-Page Recovery Ready'}
               </p>
             </div>
@@ -290,13 +290,13 @@ export function PaymentShieldModal({
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-xl bg-[#FFFDF5] hover:bg-[#F59E0B]/30 border-2 border-[#0D1B3E] text-[#0D1B3E] transition cursor-pointer shrink-0"
+              className="p-1.5 rounded-xl bg-[#FFFDF5] dark:bg-[#131C31] hover:bg-[#F59E0B]/30 dark:hover:bg-[#334155] border-2 border-[#0D1B3E] dark:border-[#334155] text-[#0D1B3E] dark:text-slate-100 transition cursor-pointer shrink-0"
               aria-label="Close payment status"
             >
               <X className="w-4 h-4" />
             </button>
           ) : (
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FFFDF5] border border-[#0D1B3E] text-[10px] font-black text-[#0D1B3E] shrink-0">
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FFFDF5] dark:bg-[#131C31] border border-[#0D1B3E] dark:border-[#334155] text-[10px] font-black text-[#0D1B3E] dark:text-slate-100 shrink-0">
               <Lock className="w-3 h-3" />
               <span>Locked</span>
             </span>
@@ -308,13 +308,13 @@ export function PaymentShieldModal({
           {showBackWarning && isActive && (
             <div
               role="alert"
-              className="p-3.5 rounded-2xl bg-[#FEF3C7] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] space-y-2.5 animate-in fade-in duration-150"
+              className="p-3.5 rounded-2xl bg-[#FEF3C7] dark:bg-[#1E293B] border-2 border-[#0D1B3E] dark:border-[#334155] shadow-[3px_3px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] space-y-2.5 animate-in fade-in duration-150"
             >
               <div className="flex items-start gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-[#F59E0B] border-2 border-[#0D1B3E] flex items-center justify-center shrink-0 mt-0.5">
+                <div className="w-8 h-8 rounded-xl bg-[#F59E0B] border-2 border-[#0D1B3E] dark:border-[#334155] flex items-center justify-center shrink-0 mt-0.5">
                   <ShieldAlert className="w-4 h-4 text-[#0D1B3E]" />
                 </div>
-                <p className="text-xs font-extrabold text-[#0D1B3E] leading-relaxed">
+                <p className="text-xs font-extrabold text-[#0D1B3E] dark:text-slate-100 leading-relaxed">
                   Don&apos;t go back or exit during payment! Staying on this page keeps your
                   transaction safe and prevents duplicate charges.
                 </p>
@@ -322,7 +322,7 @@ export function PaymentShieldModal({
               <button
                 type="button"
                 onClick={() => setShowBackWarning(false)}
-                className="w-full py-2 px-3 rounded-xl bg-[#0D1B3E] hover:bg-[#0D1B3E]/90 text-[#FFFDF5] text-xs font-black transition cursor-pointer"
+                className="w-full py-2 px-3 rounded-xl bg-[#0D1B3E] hover:bg-[#0D1B3E]/90 dark:bg-[#F59E0B] dark:hover:bg-[#D97706] text-[#FFFDF5] dark:text-[#0D1B3E] text-xs font-black transition cursor-pointer"
               >
                 Stay on Page
               </button>
@@ -333,46 +333,46 @@ export function PaymentShieldModal({
           <div className="text-center space-y-2.5">
             <div className="flex justify-center">
               <div
-                className={`w-14 h-14 rounded-2xl border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] flex items-center justify-center ${
+                className={`w-14 h-14 rounded-2xl border-2 border-[#0D1B3E] dark:border-[#334155] shadow-[3px_3px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] flex items-center justify-center ${
                   isSuccess
-                    ? 'bg-[#D1FAE5]'
+                    ? 'bg-[#D1FAE5] dark:bg-emerald-950/60'
                     : isFailure
-                    ? 'bg-[#FEE2E2]'
-                    : 'bg-[#FEF3C7]'
+                    ? 'bg-[#FEE2E2] dark:bg-rose-950/60'
+                    : 'bg-[#FEF3C7] dark:bg-[#1E293B]'
                 }`}
               >
                 {isSuccess ? (
-                  <CheckCircle2 className="w-7 h-7 text-[#0D1B3E]" />
+                  <CheckCircle2 className="w-7 h-7 text-[#0D1B3E] dark:text-emerald-300" />
                 ) : isFailure ? (
-                  <AlertTriangle className="w-7 h-7 text-[#991B1B]" />
+                  <AlertTriangle className="w-7 h-7 text-[#991B1B] dark:text-rose-300" />
                 ) : status === 'RETRYING' ? (
-                  <Wifi className="w-7 h-7 text-[#0D1B3E] animate-pulse" />
+                  <Wifi className="w-7 h-7 text-[#0D1B3E] dark:text-amber-300 animate-pulse" />
                 ) : (
-                  <Loader2 className="w-7 h-7 text-[#0D1B3E] animate-spin" />
+                  <Loader2 className="w-7 h-7 text-[#0D1B3E] dark:text-amber-300 animate-spin" />
                 )}
               </div>
             </div>
 
             <span
-              className={`inline-block px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border border-[#0D1B3E] ${current.badgeBg}`}
+              className={`inline-block px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border border-[#0D1B3E] dark:border-[#334155] ${current.badgeBg}`}
             >
               {current.badge}
             </span>
 
             <h2
               id="payment-shield-title"
-              className="text-lg sm:text-xl font-black text-[#0D1B3E] tracking-tight"
+              className="text-lg sm:text-xl font-black text-[#0D1B3E] dark:text-slate-100 tracking-tight"
             >
               {current.title}
             </h2>
 
-            <p className="text-xs sm:text-sm text-[#0D1B3E]/80 font-semibold leading-relaxed">
+            <p className="text-xs sm:text-sm text-[#0D1B3E]/80 dark:text-slate-300 font-semibold leading-relaxed">
               {current.subtitle}
             </p>
           </div>
 
           {/* Step Progress Bar */}
-          <div className="bg-[#FEF9E7] rounded-2xl border-2 border-[#0D1B3E] p-3">
+          <div className="bg-[#FEF9E7] dark:bg-[#1E293B] rounded-2xl border-2 border-[#0D1B3E] dark:border-[#334155] p-3">
             <div className="grid grid-cols-4 gap-1.5">
               {steps.map((step) => {
                 const completed = isSuccess || stepIndex > step.id;
@@ -380,17 +380,17 @@ export function PaymentShieldModal({
                 return (
                   <div key={step.id} className="text-center space-y-1">
                     <div
-                      className={`h-2 rounded-full border border-[#0D1B3E] transition-all ${
+                      className={`h-2 rounded-full border border-[#0D1B3E] dark:border-[#334155] transition-all ${
                         completed
                           ? 'bg-[#10B981]'
                           : currentStep
                           ? 'bg-[#F59E0B] animate-pulse'
-                          : 'bg-[#FFFDF5]'
+                          : 'bg-[#FFFDF5] dark:bg-[#0B1221]'
                       }`}
                     />
                     <span
                       className={`block text-[10px] font-black ${
-                        completed || currentStep ? 'text-[#0D1B3E]' : 'text-[#0D1B3E]/45'
+                        completed || currentStep ? 'text-[#0D1B3E] dark:text-slate-100' : 'text-[#0D1B3E]/45 dark:text-slate-500'
                       }`}
                     >
                       {step.label}
@@ -403,30 +403,30 @@ export function PaymentShieldModal({
 
           {/* Transaction Context Card */}
           {(typeof amount === 'number' || paymentTitle || receiptNo) && (
-            <div className="bg-[#FEF3C7]/60 rounded-2xl border-2 border-[#0D1B3E] p-3.5 space-y-1.5 text-xs">
+            <div className="bg-[#FEF3C7]/60 dark:bg-[#1E293B] rounded-2xl border-2 border-[#0D1B3E] dark:border-[#334155] p-3.5 space-y-1.5 text-xs">
               {paymentTitle && (
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-bold text-[#0D1B3E]/70 shrink-0">Payment For</span>
-                  <span className="font-black text-[#0D1B3E] text-right truncate">
+                  <span className="font-bold text-[#0D1B3E]/70 dark:text-slate-300 shrink-0">Payment For</span>
+                  <span className="font-black text-[#0D1B3E] dark:text-slate-100 text-right truncate">
                     {paymentTitle}
                   </span>
                 </div>
               )}
               {typeof amount === 'number' && amount > 0 && (
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-bold text-[#0D1B3E]/70">Amount</span>
-                  <span className="font-black font-mono text-sm text-[#0D1B3E]">
+                  <span className="font-bold text-[#0D1B3E]/70 dark:text-slate-300">Amount</span>
+                  <span className="font-black font-mono text-sm text-[#0D1B3E] dark:text-slate-100">
                     ₹{amount.toLocaleString()}
                   </span>
                 </div>
               )}
               {receiptNo && (
-                <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#0D1B3E]/15">
-                  <span className="font-bold text-[#0D1B3E]/70 flex items-center gap-1">
+                <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#0D1B3E]/15 dark:border-[#334155]">
+                  <span className="font-bold text-[#0D1B3E]/70 dark:text-slate-300 flex items-center gap-1">
                     <Receipt className="w-3.5 h-3.5" />
                     Receipt
                   </span>
-                  <span className="font-black font-mono text-[#0D1B3E]">#{receiptNo}</span>
+                  <span className="font-black font-mono text-[#0D1B3E] dark:text-slate-100">#{receiptNo}</span>
                 </div>
               )}
             </div>
@@ -434,7 +434,7 @@ export function PaymentShieldModal({
 
           {/* Action Buttons */}
           {isActive && (
-            <div className="flex items-center justify-center gap-2 text-[11px] font-bold text-[#0D1B3E]/75 bg-[#FEF3C7] border border-[#0D1B3E]/30 rounded-xl px-3 py-2 text-center">
+            <div className="flex items-center justify-center gap-2 text-[11px] font-bold text-[#0D1B3E]/75 dark:text-slate-300 bg-[#FEF3C7] dark:bg-[#1E293B] border border-[#0D1B3E]/30 dark:border-[#334155] rounded-xl px-3 py-2 text-center">
               <Lock className="w-3.5 h-3.5 shrink-0" />
               <span>Please do not press Back, refresh, or close this window.</span>
             </div>
@@ -446,7 +446,7 @@ export function PaymentShieldModal({
                 <button
                   type="button"
                   onClick={onRetryVerification}
-                  className="w-full py-3 px-4 rounded-2xl bg-[#FEF3C7] hover:bg-[#FDE68A] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none text-xs sm:text-sm font-black flex items-center justify-center gap-2 transition cursor-pointer"
+                  className="w-full py-3 px-4 rounded-2xl bg-[#FEF3C7] hover:bg-[#FDE68A] dark:bg-[#1E293B] dark:hover:bg-[#334155] text-[#0D1B3E] dark:text-slate-100 border-2 border-[#0D1B3E] dark:border-[#334155] shadow-[3px_3px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none text-xs sm:text-sm font-black flex items-center justify-center gap-2 transition cursor-pointer"
                 >
                   <RefreshCw className="w-4 h-4" />
                   <span>Re-verify Payment Status</span>
@@ -457,7 +457,7 @@ export function PaymentShieldModal({
                 <button
                   type="button"
                   onClick={onRetryPayment}
-                  className="w-full py-3 px-4 rounded-2xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none text-xs sm:text-sm font-black flex items-center justify-center gap-2 transition cursor-pointer"
+                  className="w-full py-3 px-4 rounded-2xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] dark:text-[#0D1B3E] border-2 border-[#0D1B3E] dark:border-[#334155] shadow-[3px_3px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none text-xs sm:text-sm font-black flex items-center justify-center gap-2 transition cursor-pointer"
                 >
                   <CreditCard className="w-4 h-4" />
                   <span>Retry Payment</span>
@@ -468,7 +468,7 @@ export function PaymentShieldModal({
                 <button
                   type="button"
                   onClick={onClose}
-                  className="w-full py-2.5 px-4 rounded-xl bg-[#FFFDF5] hover:bg-[#FEF3C7]/60 text-[#0D1B3E] border-2 border-[#0D1B3E]/30 text-xs font-bold transition cursor-pointer"
+                  className="w-full py-2.5 px-4 rounded-xl bg-[#FFFDF5] hover:bg-[#FEF3C7]/60 dark:bg-[#1E293B] dark:hover:bg-[#334155] text-[#0D1B3E] dark:text-slate-100 border-2 border-[#0D1B3E]/30 dark:border-[#334155] text-xs font-bold transition cursor-pointer"
                 >
                   Return to Page
                 </button>
@@ -480,7 +480,7 @@ export function PaymentShieldModal({
             <button
               type="button"
               onClick={onClose}
-              className="w-full py-3 px-4 rounded-2xl bg-[#D1FAE5] hover:bg-[#A7F3D0] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none text-xs sm:text-sm font-black flex items-center justify-center gap-2 transition cursor-pointer"
+              className="w-full py-3 px-4 rounded-2xl bg-[#D1FAE5] hover:bg-[#A7F3D0] dark:bg-emerald-950/60 dark:hover:bg-emerald-900/60 text-[#0D1B3E] dark:text-emerald-200 border-2 border-[#0D1B3E] dark:border-[#334155] shadow-[3px_3px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none text-xs sm:text-sm font-black flex items-center justify-center gap-2 transition cursor-pointer"
             >
               <CheckCircle2 className="w-4 h-4" />
               <span>Continue to Portal</span>

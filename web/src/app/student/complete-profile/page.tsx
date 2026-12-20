@@ -482,29 +482,29 @@ export default function CompleteStudentProfilePage() {
   }
 
   const inputCls =
-    "w-full rounded-xl border-2 border-[#0D1B3E] bg-[#FFFDF5] px-3.5 py-2.5 text-sm font-medium text-[#0D1B3E] placeholder:text-[#0D1B3E]/45 focus:bg-[#FFFBEB] focus:outline-none focus:ring-2 focus:ring-[#F59E0B] transition";
-  const labelCls = "block text-xs font-bold text-[#0D1B3E] mb-1.5";
+    "w-full rounded-xl border-2 border-[#0D1B3E] dark:border-[#334155] bg-[#FFFDF5] dark:bg-[#1E293B] px-3.5 py-2.5 text-sm font-medium text-[#0D1B3E] dark:text-slate-100 placeholder:text-[#0D1B3E]/45 dark:placeholder:text-slate-500 focus:bg-[#FFFBEB] dark:focus:bg-[#1E293B] focus:outline-none focus:ring-2 focus:ring-[#F59E0B] transition";
+  const labelCls = "block text-xs font-bold text-[#0D1B3E] dark:text-slate-100 mb-1.5";
 
   return (
-    <div className="min-h-screen w-full overflow-x-hidden bg-[#FFFBEB] text-[#0D1B3E] flex flex-col">
+    <div className="min-h-screen w-full overflow-x-hidden bg-[#FFFBEB] dark:bg-[#0B1221] text-[#0D1B3E] dark:text-slate-100 flex flex-col">
       {/* Top Edge-to-Edge Header */}
-      <header className="w-full border-b-2 border-[#0D1B3E] bg-[#FEF9E7] px-3 sm:px-6 lg:px-10 py-3.5 sm:py-4">
+      <header className="w-full border-b-2 border-[#0D1B3E] dark:border-[#334155] bg-[#FEF9E7] dark:bg-[#131C31] px-3 sm:px-6 lg:px-10 py-3.5 sm:py-4">
         <div className="w-full flex flex-wrap items-center justify-between gap-3 sm:gap-4">
           <div className="flex items-center gap-3 sm:gap-4">
           <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-4">
             <Link
               href="/dashboard"
-              className="self-start inline-flex items-center gap-1.5 rounded-xl border-2 border-[#0D1B3E] bg-[#FFFDF5] px-3 py-1.5 text-xs font-bold text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] hover:bg-[#FEF3C7] transition"
+              className="self-start inline-flex items-center gap-1.5 rounded-xl border-2 border-[#0D1B3E] dark:border-[#334155] bg-[#FFFDF5] dark:bg-[#1E293B] px-3 py-1.5 text-xs font-bold text-[#0D1B3E] dark:text-slate-100 shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[2px_2px_0px_#020617] hover:bg-[#FEF3C7] dark:hover:bg-[#334155] transition"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               Dashboard
             </Link>
             <div>
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-[#EDE9FE] border-2 border-[#0D1B3E] px-2.5 py-0.5 text-[11px] font-bold text-[#0D1B3E] mb-1">
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-[#EDE9FE] dark:bg-[#1E293B] border-2 border-[#0D1B3E] dark:border-[#334155] px-2.5 py-0.5 text-[11px] font-bold text-[#0D1B3E] dark:text-indigo-300 mb-1">
                 <Sparkles className="h-3 w-3" />
                 Student Onboarding Wizard
               </div>
-              <h1 className="text-lg sm:text-2xl font-extrabold text-[#0D1B3E] tracking-tight">
+              <h1 className="text-lg sm:text-2xl font-extrabold text-[#0D1B3E] dark:text-slate-100 tracking-tight">
                 Complete Your Student Profile
               </h1>
             </div>
@@ -513,12 +513,12 @@ export default function CompleteStudentProfilePage() {
 
           <div className="flex items-center gap-3 sm:gap-4">
             <div className="text-left sm:text-right">
-              <p className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#0D1B3E]/70">
+              <p className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#0D1B3E]/70 dark:text-slate-300">
                 Profile Completion
               </p>
-              <p className="text-base sm:text-lg font-extrabold text-[#0D1B3E]">{completionPct}%</p>
+              <p className="text-base sm:text-lg font-extrabold text-[#0D1B3E] dark:text-slate-100">{completionPct}%</p>
             </div>
-            <div className="w-28 sm:w-44 h-3 rounded-full border-2 border-[#0D1B3E] bg-[#FFFDF5] overflow-hidden">
+            <div className="w-28 sm:w-44 h-3 rounded-full border-2 border-[#0D1B3E] dark:border-[#334155] bg-[#FFFDF5] dark:bg-[#1E293B] overflow-hidden">
               <div
                 className="h-full bg-[#F59E0B] transition-all duration-300"
                 style={{ width: `${completionPct}%` }}
@@ -529,7 +529,7 @@ export default function CompleteStudentProfilePage() {
       </header>
 
       {/* Step Progress Bar */}
-      <div className="w-full border-b-2 border-[#0D1B3E] bg-[#FFFDF5] px-3 sm:px-6 lg:px-10 py-2.5 sm:py-4">
+      <div className="w-full border-b-2 border-[#0D1B3E] dark:border-[#334155] bg-[#FFFDF5] dark:bg-[#131C31] px-3 sm:px-6 lg:px-10 py-2.5 sm:py-4">
         <div className="w-full grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
           {STEPS.map((s) => {
             const Icon = s.icon;
@@ -545,30 +545,30 @@ export default function CompleteStudentProfilePage() {
                     setStep(s.id);
                   }
                 }}
-                className={`w-full flex items-center gap-2 sm:gap-3 rounded-xl sm:rounded-2xl border-2 border-[#0D1B3E] px-2.5 sm:px-4 py-2 sm:py-3 text-left transition ${
+                className={`w-full flex items-center gap-2 sm:gap-3 rounded-xl sm:rounded-2xl border-2 border-[#0D1B3E] dark:border-[#334155] px-2.5 sm:px-4 py-2 sm:py-3 text-left transition ${
                   isActive
-                    ? `${s.accentBg} shadow-[2px_2px_0px_#0D1B3E] sm:shadow-[4px_4px_0px_#0D1B3E]`
+                    ? `${s.accentBg} dark:bg-[#1E293B] shadow-[2px_2px_0px_#0D1B3E] sm:shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617]`
                     : isDone
-                    ? "bg-[#D1FAE5] hover:bg-[#A7F3D0]"
-                    : "bg-[#FEF9E7] opacity-70 cursor-default"
+                    ? "bg-[#D1FAE5] hover:bg-[#A7F3D0] dark:bg-emerald-950/50 dark:hover:bg-emerald-900/60"
+                    : "bg-[#FEF9E7] dark:bg-[#0B1221] opacity-70 cursor-default"
                 }`}
               >
                 <div
-                  className={`flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-lg sm:rounded-xl border-2 border-[#0D1B3E] ${
+                  className={`flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-lg sm:rounded-xl border-2 border-[#0D1B3E] dark:border-[#334155] ${
                     isActive
-                      ? "bg-[#FFFDF5] text-[#0D1B3E]"
+                      ? "bg-[#FFFDF5] dark:bg-[#131C31] text-[#0D1B3E] dark:text-amber-300"
                       : isDone
-                      ? "bg-[#0D1B3E] text-[#D1FAE5]"
-                      : "bg-[#FFFBEB] text-[#0D1B3E]/70"
+                      ? "bg-[#0D1B3E] dark:bg-emerald-600 text-[#D1FAE5] dark:text-white"
+                      : "bg-[#FFFBEB] dark:bg-[#1E293B] text-[#0D1B3E]/70 dark:text-slate-400"
                   }`}
                 >
                   {isDone ? <Check className="h-4 w-4" /> : <Icon className="h-4 w-4" />}
                 </div>
                 <div className="min-w-0">
-                  <p className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#0D1B3E]/70">
+                  <p className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#0D1B3E]/70 dark:text-slate-300">
                     Step {s.id} of 4
                   </p>
-                  <p className="text-xs sm:text-sm font-extrabold truncate text-[#0D1B3E]">
+                  <p className="text-xs sm:text-sm font-extrabold truncate text-[#0D1B3E] dark:text-slate-100">
                     {s.title}
                   </p>
                 </div>
@@ -581,34 +581,34 @@ export default function CompleteStudentProfilePage() {
       {/* Main Full-Width Content */}
       <main className="w-full flex-1 px-3 sm:px-6 lg:px-10 py-4 sm:py-6">
         {loading ? (
-          <div className="w-full rounded-2xl sm:rounded-3xl border-2 border-[#0D1B3E] bg-[#FFFDF5] shadow-[2px_2px_0px_#0D1B3E] sm:shadow-[4px_4px_0px_#0D1B3E] p-8 sm:p-12 flex items-center justify-center gap-3 text-[#0D1B3E]">
+          <div className="w-full rounded-2xl sm:rounded-3xl border-2 border-[#0D1B3E] dark:border-[#334155] bg-[#FFFDF5] dark:bg-[#131C31] shadow-[2px_2px_0px_#0D1B3E] sm:shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] p-8 sm:p-12 flex items-center justify-center gap-3 text-[#0D1B3E] dark:text-slate-100">
             <Loader2 className="h-5 w-5 animate-spin text-[#F59E0B]" />
             <span className="text-sm font-bold">Loading your profile details...</span>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="w-full space-y-5 sm:space-y-6">
             {errorMsg && (
-              <div className="w-full rounded-2xl border-2 border-[#0D1B3E] bg-[#FFE4E6] px-4 py-3 text-sm font-bold text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]">
+              <div className="w-full rounded-2xl border-2 border-[#0D1B3E] dark:border-rose-700 bg-[#FFE4E6] dark:bg-rose-950/60 px-4 py-3 text-sm font-bold text-[#0D1B3E] dark:text-rose-200 shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[2px_2px_0px_#020617]">
                 {errorMsg}
               </div>
             )}
             {savedMsg && (
-              <div className="w-full rounded-2xl border-2 border-[#0D1B3E] bg-[#D1FAE5] px-4 py-3 text-sm font-bold text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 text-[#0D1B3E] shrink-0" />
+              <div className="w-full rounded-2xl border-2 border-[#0D1B3E] dark:border-emerald-700 bg-[#D1FAE5] dark:bg-emerald-950/60 px-4 py-3 text-sm font-bold text-[#0D1B3E] dark:text-emerald-200 shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[2px_2px_0px_#020617] flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 text-[#0D1B3E] dark:text-emerald-400 shrink-0" />
                 {savedMsg}
               </div>
             )}
 
             {/* STEP 1: Personal Details & Photo */}
             {step === 1 && (
-              <section className="w-full rounded-2xl sm:rounded-3xl border-2 border-[#0D1B3E] bg-[#FFFDF5] shadow-[2px_2px_0px_#0D1B3E] sm:shadow-[4px_4px_0px_#0D1B3E] overflow-hidden">
-                <div className="bg-[#EDE9FE] px-4 sm:px-6 py-4 sm:py-5 border-b-2 border-[#0D1B3E] flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-xl border-2 border-[#0D1B3E] bg-[#FFFDF5] text-[#0D1B3E] flex items-center justify-center shrink-0">
+              <section className="w-full rounded-2xl sm:rounded-3xl border-2 border-[#0D1B3E] dark:border-[#334155] bg-[#FFFDF5] dark:bg-[#131C31] shadow-[2px_2px_0px_#0D1B3E] sm:shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] overflow-hidden">
+                <div className="bg-[#EDE9FE] dark:bg-[#1E293B] px-4 sm:px-6 py-4 sm:py-5 border-b-2 border-[#0D1B3E] dark:border-[#334155] flex items-center gap-3">
+                  <div className="h-10 w-10 rounded-xl border-2 border-[#0D1B3E] dark:border-[#334155] bg-[#FFFDF5] dark:bg-[#131C31] text-[#0D1B3E] dark:text-indigo-300 flex items-center justify-center shrink-0">
                     <User className="h-5 w-5" />
                   </div>
                   <div>
-                    <h2 className="text-base sm:text-lg font-extrabold text-[#0D1B3E]">Personal Details & Profile Photo</h2>
-                    <p className="text-xs font-medium text-[#0D1B3E]/75">
+                    <h2 className="text-base sm:text-lg font-extrabold text-[#0D1B3E] dark:text-slate-100">Personal Details & Profile Photo</h2>
+                    <p className="text-xs font-medium text-[#0D1B3E]/75 dark:text-slate-300">
                       Upload a clear headshot and verify your personal & academic details.
                     </p>
                   </div>
@@ -616,8 +616,8 @@ export default function CompleteStudentProfilePage() {
 
                 <div className="p-4 sm:p-6 lg:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8">
                   {/* Avatar Upload Column */}
-                  <div className="lg:col-span-4 flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#0D1B3E] bg-[#FEF9E7] p-5 sm:p-6 text-center">
-                    <div className="relative h-28 w-28 sm:h-32 sm:w-32 rounded-full border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] bg-[#EDE9FE] overflow-hidden flex items-center justify-center mb-4">
+                  <div className="lg:col-span-4 flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#0D1B3E] dark:border-[#334155] bg-[#FEF9E7] dark:bg-[#1E293B] p-5 sm:p-6 text-center">
+                    <div className="relative h-28 w-28 sm:h-32 sm:w-32 rounded-full border-2 border-[#0D1B3E] dark:border-[#334155] shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[2px_2px_0px_#020617] bg-[#EDE9FE] dark:bg-[#131C31] overflow-hidden flex items-center justify-center mb-4">
                       {form.avatarUrl ? (
                         <img
                           src={form.avatarUrl}
@@ -625,11 +625,11 @@ export default function CompleteStudentProfilePage() {
                           className="h-full w-full object-cover"
                         />
                       ) : (
-                        <User className="h-12 w-12 text-[#0D1B3E]/60" />
+                        <User className="h-12 w-12 text-[#0D1B3E]/60 dark:text-slate-400" />
                       )}
                       {photoUploading && (
-                        <div className="absolute inset-0 bg-[#FFFBEB]/80 flex items-center justify-center">
-                          <Loader2 className="h-6 w-6 animate-spin text-[#0D1B3E]" />
+                        <div className="absolute inset-0 bg-[#FFFBEB]/80 dark:bg-[#0B1221]/80 flex items-center justify-center">
+                          <Loader2 className="h-6 w-6 animate-spin text-[#0D1B3E] dark:text-amber-300" />
                         </div>
                       )}
                     </div>
@@ -646,7 +646,7 @@ export default function CompleteStudentProfilePage() {
                       <button
                         type="button"
                         onClick={() => fileInputRef.current?.click()}
-                        className="inline-flex items-center gap-1.5 rounded-xl border-2 border-[#0D1B3E] bg-[#F59E0B] px-4 py-2 text-xs font-extrabold text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] hover:bg-[#FBBF24] transition"
+                        className="inline-flex items-center gap-1.5 rounded-xl border-2 border-[#0D1B3E] dark:border-[#334155] bg-[#F59E0B] px-4 py-2 text-xs font-extrabold text-[#0D1B3E] dark:text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[2px_2px_0px_#020617] hover:bg-[#FBBF24] transition"
                       >
                         <Camera className="h-3.5 w-3.5" />
                         {form.avatarUrl ? "Change Photo" : "Upload Photo"}
@@ -655,14 +655,14 @@ export default function CompleteStudentProfilePage() {
                         <button
                           type="button"
                           onClick={() => setForm((p) => ({ ...p, avatarUrl: "" }))}
-                          className="inline-flex items-center gap-1 rounded-xl border-2 border-[#0D1B3E] bg-[#FFE4E6] px-3 py-2 text-xs font-bold text-[#0D1B3E] hover:bg-[#FECDD3] transition"
+                          className="inline-flex items-center gap-1 rounded-xl border-2 border-[#0D1B3E] dark:border-rose-700 bg-[#FFE4E6] dark:bg-rose-950/60 px-3 py-2 text-xs font-bold text-[#0D1B3E] dark:text-rose-200 hover:bg-[#FECDD3] dark:hover:bg-rose-900/60 transition"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                           Remove
                         </button>
                       )}
                     </div>
-                    <p className="mt-3 text-[11px] font-medium text-[#0D1B3E]/70">
+                    <p className="mt-3 text-[11px] font-medium text-[#0D1B3E]/70 dark:text-slate-300">
                       Upload a clear passport-size photo (JPG, PNG, or WebP).
                     </p>
                   </div>
@@ -671,12 +671,12 @@ export default function CompleteStudentProfilePage() {
                   <div className="lg:col-span-8 grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
                     <div>
                       <div className="flex items-center justify-between mb-1.5">
-                        <label className="block text-xs font-bold text-[#0D1B3E]">
-                          Full Name <span className="text-rose-600">*</span>
+                        <label className="block text-xs font-bold text-[#0D1B3E] dark:text-slate-100">
+                          Full Name <span className="text-rose-600 dark:text-rose-400">*</span>
                         </label>
                         <span
                           title="Registered name cannot be changed"
-                          className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0D1B3E] bg-[#FEF3C7] border border-[#0D1B3E] px-2 py-0.5 rounded-full"
+                          className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0D1B3E] dark:text-amber-300 bg-[#FEF3C7] dark:bg-[#1E293B] border border-[#0D1B3E] dark:border-[#334155] px-2 py-0.5 rounded-full"
                         >
                           <Lock className="w-3 h-3" />
                           Locked
@@ -690,19 +690,19 @@ export default function CompleteStudentProfilePage() {
                           readOnly
                           title="Registered name cannot be changed"
                           placeholder="e.g. Aarav Sharma"
-                          className="w-full rounded-xl border-2 border-[#0D1B3E]/40 bg-[#FEF9E7] pl-3.5 pr-9 py-2.5 text-sm font-medium text-[#0D1B3E]/65 cursor-not-allowed"
+                          className="w-full rounded-xl border-2 border-[#0D1B3E]/40 dark:border-[#334155] bg-[#FEF9E7] dark:bg-[#1E293B]/70 pl-3.5 pr-9 py-2.5 text-sm font-medium text-[#0D1B3E]/65 dark:text-slate-400 cursor-not-allowed"
                         />
-                        <Lock className="w-3.5 h-3.5 text-[#0D1B3E]/50 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <Lock className="w-3.5 h-3.5 text-[#0D1B3E]/50 dark:text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                       </div>
                     </div>
                     <div>
                       <div className="flex items-center justify-between mb-1.5">
-                        <label className="block text-xs font-bold text-[#0D1B3E]">
+                        <label className="block text-xs font-bold text-[#0D1B3E] dark:text-slate-100">
                           Email Address
                         </label>
                         <span
                           title="Email cannot be changed"
-                          className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0D1B3E] bg-[#FEF3C7] border border-[#0D1B3E] px-2 py-0.5 rounded-full"
+                          className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0D1B3E] dark:text-amber-300 bg-[#FEF3C7] dark:bg-[#1E293B] border border-[#0D1B3E] dark:border-[#334155] px-2 py-0.5 rounded-full"
                         >
                           <Lock className="w-3 h-3" />
                           Locked
@@ -716,13 +716,13 @@ export default function CompleteStudentProfilePage() {
                           readOnly
                           title="Email cannot be changed"
                           placeholder="student@example.com"
-                          className="w-full rounded-xl border-2 border-[#0D1B3E]/40 bg-[#FEF9E7] pl-3.5 pr-9 py-2.5 text-sm font-medium text-[#0D1B3E]/65 cursor-not-allowed"
+                          className="w-full rounded-xl border-2 border-[#0D1B3E]/40 dark:border-[#334155] bg-[#FEF9E7] dark:bg-[#1E293B]/70 pl-3.5 pr-9 py-2.5 text-sm font-medium text-[#0D1B3E]/65 dark:text-slate-400 cursor-not-allowed"
                         />
-                        <Lock className="w-3.5 h-3.5 text-[#0D1B3E]/50 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <Lock className="w-3.5 h-3.5 text-[#0D1B3E]/50 dark:text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                       </div>
                     </div>
                     <div>
-                      <label className={labelCls}>Phone Number <span className="text-rose-600">*</span></label>
+                      <label className={labelCls}>Phone Number <span className="text-rose-600 dark:text-rose-400">*</span></label>
                       <div className="relative">
                         <input
                           type="tel"
@@ -731,9 +731,9 @@ export default function CompleteStudentProfilePage() {
                           readOnly
                           title="Registered mobile number cannot be changed"
                           placeholder="+91 98765 43210"
-                          className="w-full rounded-xl border-2 border-[#0D1B3E]/40 bg-[#FEF9E7] pl-3.5 pr-9 py-2.5 text-sm font-medium text-[#0D1B3E]/65 cursor-not-allowed"
+                          className="w-full rounded-xl border-2 border-[#0D1B3E]/40 dark:border-[#334155] bg-[#FEF9E7] dark:bg-[#1E293B]/70 pl-3.5 pr-9 py-2.5 text-sm font-medium text-[#0D1B3E]/65 dark:text-slate-400 cursor-not-allowed"
                         />
-                        <Lock className="w-3.5 h-3.5 text-[#0D1B3E]/50 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <Lock className="w-3.5 h-3.5 text-[#0D1B3E]/50 dark:text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                       </div>
                     </div>
                     <div>
@@ -776,8 +776,8 @@ export default function CompleteStudentProfilePage() {
                         className={inputCls}
                       />
                       {bloodDropdownOpen && (
-                        <div className="absolute z-30 mt-1.5 w-full max-h-52 overflow-y-auto rounded-xl border-2 border-[#0D1B3E] bg-[#FFFDF5] shadow-[4px_4px_0px_#0D1B3E] p-1.5">
-                          <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-[#0D1B3E]/60">
+                        <div className="absolute z-30 mt-1.5 w-full max-h-52 overflow-y-auto rounded-xl border-2 border-[#0D1B3E] dark:border-[#334155] bg-[#FFFDF5] dark:bg-[#131C31] shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[4px_4px_0px_#020617] p-1.5">
+                          <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-[#0D1B3E]/60 dark:text-slate-400">
                             Common &amp; Rare Blood Groups
                           </div>
                           <div className="grid grid-cols-2 gap-1">
@@ -801,8 +801,8 @@ export default function CompleteStudentProfilePage() {
                                   }}
                                   className={`text-left px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors ${
                                     form.bloodGroup === bg
-                                      ? "bg-[#FEF3C7] text-[#0D1B3E] border-2 border-[#0D1B3E]"
-                                      : "text-[#0D1B3E] hover:bg-[#FEF9E7]"
+                                      ? "bg-[#FEF3C7] dark:bg-[#1E293B] text-[#0D1B3E] dark:text-amber-300 border-2 border-[#0D1B3E] dark:border-[#334155]"
+                                      : "text-[#0D1B3E] dark:text-slate-100 hover:bg-[#FEF9E7] dark:hover:bg-[#1E293B]"
                                   }`}
                                 >
                                   {bg}
@@ -854,14 +854,14 @@ export default function CompleteStudentProfilePage() {
 
             {/* STEP 2: Residential Address */}
             {step === 2 && (
-              <section className="w-full rounded-2xl sm:rounded-3xl border-2 border-[#0D1B3E] bg-[#FFFDF5] shadow-[2px_2px_0px_#0D1B3E] sm:shadow-[4px_4px_0px_#0D1B3E] overflow-hidden">
-                <div className="bg-[#E0F2FE] px-4 sm:px-6 py-4 sm:py-5 border-b-2 border-[#0D1B3E] flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-xl border-2 border-[#0D1B3E] bg-[#FFFDF5] text-[#0D1B3E] flex items-center justify-center shrink-0">
+              <section className="w-full rounded-2xl sm:rounded-3xl border-2 border-[#0D1B3E] dark:border-[#334155] bg-[#FFFDF5] dark:bg-[#131C31] shadow-[2px_2px_0px_#0D1B3E] sm:shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] overflow-hidden">
+                <div className="bg-[#E0F2FE] dark:bg-[#1E293B] px-4 sm:px-6 py-4 sm:py-5 border-b-2 border-[#0D1B3E] dark:border-[#334155] flex items-center gap-3">
+                  <div className="h-10 w-10 rounded-xl border-2 border-[#0D1B3E] dark:border-[#334155] bg-[#FFFDF5] dark:bg-[#131C31] text-[#0D1B3E] dark:text-sky-300 flex items-center justify-center shrink-0">
                     <MapPin className="h-5 w-5" />
                   </div>
                   <div>
-                    <h2 className="text-base sm:text-lg font-extrabold text-[#0D1B3E]">Residential Address</h2>
-                    <p className="text-xs font-medium text-[#0D1B3E]/75">
+                    <h2 className="text-base sm:text-lg font-extrabold text-[#0D1B3E] dark:text-slate-100">Residential Address</h2>
+                    <p className="text-xs font-medium text-[#0D1B3E]/75 dark:text-slate-300">
                       Where should we send certificates, study kits, and official correspondence?
                     </p>
                   </div>
@@ -914,16 +914,16 @@ export default function CompleteStudentProfilePage() {
 
             {/* STEP 3: Parent / Guardian & Emergency Contact */}
             {step === 3 && (
-              <section className="w-full rounded-2xl sm:rounded-3xl border-2 border-[#0D1B3E] bg-[#FFFDF5] shadow-[2px_2px_0px_#0D1B3E] sm:shadow-[4px_4px_0px_#0D1B3E] overflow-hidden">
-                <div className="bg-[#FEF3C7] px-4 sm:px-6 py-4 sm:py-5 border-b-2 border-[#0D1B3E] flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-xl border-2 border-[#0D1B3E] bg-[#FFFDF5] text-[#0D1B3E] flex items-center justify-center shrink-0">
+              <section className="w-full rounded-2xl sm:rounded-3xl border-2 border-[#0D1B3E] dark:border-[#334155] bg-[#FFFDF5] dark:bg-[#131C31] shadow-[2px_2px_0px_#0D1B3E] sm:shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] overflow-hidden">
+                <div className="bg-[#FEF3C7] dark:bg-[#1E293B] px-4 sm:px-6 py-4 sm:py-5 border-b-2 border-[#0D1B3E] dark:border-[#334155] flex items-center gap-3">
+                  <div className="h-10 w-10 rounded-xl border-2 border-[#0D1B3E] dark:border-[#334155] bg-[#FFFDF5] dark:bg-[#131C31] text-[#0D1B3E] dark:text-amber-300 flex items-center justify-center shrink-0">
                     <Users className="h-5 w-5" />
                   </div>
                   <div>
-                    <h2 className="text-base sm:text-lg font-extrabold text-[#0D1B3E]">
+                    <h2 className="text-base sm:text-lg font-extrabold text-[#0D1B3E] dark:text-slate-100">
                       Parent / Guardian & Emergency Contact
                     </h2>
-                    <p className="text-xs font-medium text-[#0D1B3E]/75">
+                    <p className="text-xs font-medium text-[#0D1B3E]/75 dark:text-slate-300">
                       Provide a trusted family or guardian contact for safety and academic updates.
                     </p>
                   </div>
@@ -985,20 +985,20 @@ export default function CompleteStudentProfilePage() {
 
             {/* STEP 4: Review & Confirm */}
             {step === 4 && (
-              <section className="w-full rounded-2xl sm:rounded-3xl border-2 border-[#0D1B3E] bg-[#FFFDF5] shadow-[2px_2px_0px_#0D1B3E] sm:shadow-[4px_4px_0px_#0D1B3E] overflow-hidden">
-                <div className="bg-[#D1FAE5] px-4 sm:px-6 py-4 sm:py-5 border-b-2 border-[#0D1B3E] flex flex-wrap items-center justify-between gap-3 sm:gap-4">
+              <section className="w-full rounded-2xl sm:rounded-3xl border-2 border-[#0D1B3E] dark:border-[#334155] bg-[#FFFDF5] dark:bg-[#131C31] shadow-[2px_2px_0px_#0D1B3E] sm:shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] overflow-hidden">
+                <div className="bg-[#D1FAE5] dark:bg-[#1E293B] px-4 sm:px-6 py-4 sm:py-5 border-b-2 border-[#0D1B3E] dark:border-[#334155] flex flex-wrap items-center justify-between gap-3 sm:gap-4">
                   <div className="flex items-center gap-3">
-                    <div className="h-10 w-10 rounded-xl border-2 border-[#0D1B3E] bg-[#FFFDF5] text-[#0D1B3E] flex items-center justify-center shrink-0">
+                    <div className="h-10 w-10 rounded-xl border-2 border-[#0D1B3E] dark:border-[#334155] bg-[#FFFDF5] dark:bg-[#131C31] text-[#0D1B3E] dark:text-emerald-300 flex items-center justify-center shrink-0">
                       <ShieldCheck className="h-5 w-5" />
                     </div>
                     <div>
-                      <h2 className="text-base sm:text-lg font-extrabold text-[#0D1B3E]">Review & Confirm</h2>
-                      <p className="text-xs font-medium text-[#0D1B3E]/75">
+                      <h2 className="text-base sm:text-lg font-extrabold text-[#0D1B3E] dark:text-slate-100">Review & Confirm</h2>
+                      <p className="text-xs font-medium text-[#0D1B3E]/75 dark:text-slate-300">
                         Verify your details below and submit to unlock AI Speaking Practice.
                       </p>
                     </div>
                   </div>
-                  <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#0D1B3E] bg-[#FFFDF5] px-3 py-1 text-xs font-extrabold text-[#0D1B3E]">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#0D1B3E] dark:border-[#334155] bg-[#FFFDF5] dark:bg-[#131C31] px-3 py-1 text-xs font-extrabold text-[#0D1B3E] dark:text-emerald-300">
                     <GraduationCap className="h-3.5 w-3.5" />
                     {completionPct}% Ready
                   </span>
@@ -1006,111 +1006,111 @@ export default function CompleteStudentProfilePage() {
 
                 <div className="p-4 sm:p-6 lg:p-8 grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
                   {/* Card 1: Personal */}
-                  <div className="rounded-2xl border-2 border-[#0D1B3E] bg-[#EDE9FE] p-4 sm:p-5 space-y-3 shadow-[2px_2px_0px_#0D1B3E]">
+                  <div className="rounded-2xl border-2 border-[#0D1B3E] dark:border-[#334155] bg-[#EDE9FE] dark:bg-[#1E293B] p-4 sm:p-5 space-y-3 shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[2px_2px_0px_#020617]">
                     <div className="flex items-center justify-between">
-                      <h3 className="text-sm font-extrabold text-[#0D1B3E]">Personal & Photo</h3>
+                      <h3 className="text-sm font-extrabold text-[#0D1B3E] dark:text-slate-100">Personal & Photo</h3>
                       <button
                         type="button"
                         onClick={() => setStep(1)}
-                        className="text-xs font-bold text-[#0D1B3E] underline hover:opacity-75"
+                        className="text-xs font-bold text-[#0D1B3E] dark:text-amber-300 underline hover:opacity-75"
                       >
                         Edit
                       </button>
                     </div>
                     <div className="flex items-center gap-3">
-                      <div className="h-12 w-12 rounded-full bg-[#FFFDF5] border-2 border-[#0D1B3E] overflow-hidden flex items-center justify-center shrink-0">
+                      <div className="h-12 w-12 rounded-full bg-[#FFFDF5] dark:bg-[#131C31] border-2 border-[#0D1B3E] dark:border-[#334155] overflow-hidden flex items-center justify-center shrink-0">
                         {form.avatarUrl ? (
                           <img src={form.avatarUrl} alt="Avatar" className="h-full w-full object-cover" />
                         ) : (
-                          <User className="h-5 w-5 text-[#0D1B3E]/60" />
+                          <User className="h-5 w-5 text-[#0D1B3E]/60 dark:text-slate-400" />
                         )}
                       </div>
                       <div className="min-w-0">
-                        <p className="text-sm font-extrabold text-[#0D1B3E] truncate">{form.fullName}</p>
-                        <p className="text-xs font-medium text-[#0D1B3E]/75 truncate">{form.email || "No email"}</p>
+                        <p className="text-sm font-extrabold text-[#0D1B3E] dark:text-slate-100 truncate">{form.fullName}</p>
+                        <p className="text-xs font-medium text-[#0D1B3E]/75 dark:text-slate-300 truncate">{form.email || "No email"}</p>
                       </div>
                     </div>
-                    <dl className="text-xs space-y-1.5 text-[#0D1B3E] pt-1">
+                    <dl className="text-xs space-y-1.5 text-[#0D1B3E] dark:text-slate-100 pt-1">
                       <div className="flex justify-between gap-2">
-                        <dt className="text-[#0D1B3E]/70">Phone:</dt>
+                        <dt className="text-[#0D1B3E]/70 dark:text-slate-300">Phone:</dt>
                         <dd className="font-bold">{form.phone}</dd>
                       </div>
                       <div className="flex justify-between gap-2">
-                        <dt className="text-[#0D1B3E]/70">DOB / Gender:</dt>
+                        <dt className="text-[#0D1B3E]/70 dark:text-slate-300">DOB / Gender:</dt>
                         <dd className="font-bold">
                           {form.dateOfBirth} • {form.gender}
                         </dd>
                       </div>
                       <div className="flex justify-between gap-2">
-                        <dt className="text-[#0D1B3E]/70">Blood Group:</dt>
+                        <dt className="text-[#0D1B3E]/70 dark:text-slate-300">Blood Group:</dt>
                         <dd className="font-bold">{form.bloodGroup}</dd>
                       </div>
                       <div className="flex justify-between gap-2">
-                        <dt className="text-[#0D1B3E]/70">Education:</dt>
+                        <dt className="text-[#0D1B3E]/70 dark:text-slate-300">Education:</dt>
                         <dd className="font-bold text-right">{form.educationLevel}</dd>
                       </div>
                     </dl>
                   </div>
 
                   {/* Card 2: Address */}
-                  <div className="rounded-2xl border-2 border-[#0D1B3E] bg-[#E0F2FE] p-4 sm:p-5 space-y-3 shadow-[2px_2px_0px_#0D1B3E]">
+                  <div className="rounded-2xl border-2 border-[#0D1B3E] dark:border-[#334155] bg-[#E0F2FE] dark:bg-[#1E293B] p-4 sm:p-5 space-y-3 shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[2px_2px_0px_#020617]">
                     <div className="flex items-center justify-between">
-                      <h3 className="text-sm font-extrabold text-[#0D1B3E]">Residential Address</h3>
+                      <h3 className="text-sm font-extrabold text-[#0D1B3E] dark:text-slate-100">Residential Address</h3>
                       <button
                         type="button"
                         onClick={() => setStep(2)}
-                        className="text-xs font-bold text-[#0D1B3E] underline hover:opacity-75"
+                        className="text-xs font-bold text-[#0D1B3E] dark:text-amber-300 underline hover:opacity-75"
                       >
                         Edit
                       </button>
                     </div>
-                    <dl className="text-xs space-y-2 text-[#0D1B3E]">
+                    <dl className="text-xs space-y-2 text-[#0D1B3E] dark:text-slate-100">
                       <div>
-                        <dt className="text-[#0D1B3E]/70">Street Address</dt>
+                        <dt className="text-[#0D1B3E]/70 dark:text-slate-300">Street Address</dt>
                         <dd className="font-bold mt-0.5">{form.addressLine}</dd>
                       </div>
                       <div className="flex justify-between gap-2">
-                        <dt className="text-[#0D1B3E]/70">City:</dt>
+                        <dt className="text-[#0D1B3E]/70 dark:text-slate-300">City:</dt>
                         <dd className="font-bold">{form.city}</dd>
                       </div>
                       <div className="flex justify-between gap-2">
-                        <dt className="text-[#0D1B3E]/70">State:</dt>
+                        <dt className="text-[#0D1B3E]/70 dark:text-slate-300">State:</dt>
                         <dd className="font-bold">{form.state}</dd>
                       </div>
                       <div className="flex justify-between gap-2">
-                        <dt className="text-[#0D1B3E]/70">Pincode:</dt>
+                        <dt className="text-[#0D1B3E]/70 dark:text-slate-300">Pincode:</dt>
                         <dd className="font-bold">{form.pincode}</dd>
                       </div>
                     </dl>
                   </div>
 
                   {/* Card 3: Guardian */}
-                  <div className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FEF3C7] p-4 sm:p-5 space-y-3 shadow-[2px_2px_0px_#0D1B3E]">
+                  <div className="rounded-2xl border-2 border-[#0D1B3E] dark:border-[#334155] bg-[#FEF3C7] dark:bg-[#1E293B] p-4 sm:p-5 space-y-3 shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[2px_2px_0px_#020617]">
                     <div className="flex items-center justify-between">
-                      <h3 className="text-sm font-extrabold text-[#0D1B3E]">Guardian & Emergency</h3>
+                      <h3 className="text-sm font-extrabold text-[#0D1B3E] dark:text-slate-100">Guardian & Emergency</h3>
                       <button
                         type="button"
                         onClick={() => setStep(3)}
-                        className="text-xs font-bold text-[#0D1B3E] underline hover:opacity-75"
+                        className="text-xs font-bold text-[#0D1B3E] dark:text-amber-300 underline hover:opacity-75"
                       >
                         Edit
                       </button>
                     </div>
-                    <dl className="text-xs space-y-2 text-[#0D1B3E]">
+                    <dl className="text-xs space-y-2 text-[#0D1B3E] dark:text-slate-100">
                       <div className="flex justify-between gap-2">
-                        <dt className="text-[#0D1B3E]/70">Name:</dt>
+                        <dt className="text-[#0D1B3E]/70 dark:text-slate-300">Name:</dt>
                         <dd className="font-bold">{form.parentName}</dd>
                       </div>
                       <div className="flex justify-between gap-2">
-                        <dt className="text-[#0D1B3E]/70">Relationship:</dt>
+                        <dt className="text-[#0D1B3E]/70 dark:text-slate-300">Relationship:</dt>
                         <dd className="font-bold">{form.parentRelation}</dd>
                       </div>
                       <div className="flex justify-between gap-2">
-                        <dt className="text-[#0D1B3E]/70">Phone:</dt>
+                        <dt className="text-[#0D1B3E]/70 dark:text-slate-300">Phone:</dt>
                         <dd className="font-bold">{form.parentPhone}</dd>
                       </div>
                       <div className="flex justify-between gap-2">
-                        <dt className="text-[#0D1B3E]/70">Email:</dt>
+                        <dt className="text-[#0D1B3E]/70 dark:text-slate-300">Email:</dt>
                         <dd className="font-bold truncate">{form.parentEmail || "—"}</dd>
                       </div>
                     </dl>
@@ -1120,12 +1120,12 @@ export default function CompleteStudentProfilePage() {
             )}
 
             {/* Wizard Navigation Footer */}
-            <div className="w-full flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 sm:gap-4 rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] px-4 sm:px-6 py-4 shadow-[2px_2px_0px_#0D1B3E] sm:shadow-[4px_4px_0px_#0D1B3E]">
+            <div className="w-full flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 sm:gap-4 rounded-2xl border-2 border-[#0D1B3E] dark:border-[#334155] bg-[#FFFDF5] dark:bg-[#131C31] px-4 sm:px-6 py-4 shadow-[2px_2px_0px_#0D1B3E] sm:shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617]">
               <button
                 type="button"
                 onClick={handlePrevious}
                 disabled={step === 1 || saving}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl border-2 border-[#0D1B3E] bg-[#FEF9E7] px-4 py-2.5 text-sm font-bold text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] hover:bg-[#FEF3C7] disabled:opacity-40 disabled:cursor-not-allowed transition"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl border-2 border-[#0D1B3E] dark:border-[#334155] bg-[#FEF9E7] dark:bg-[#1E293B] px-4 py-2.5 text-sm font-bold text-[#0D1B3E] dark:text-slate-100 shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[2px_2px_0px_#020617] hover:bg-[#FEF3C7] dark:hover:bg-[#334155] disabled:opacity-40 disabled:cursor-not-allowed transition"
               >
                 <ArrowLeft className="h-4 w-4" />
                 Previous
@@ -1136,7 +1136,7 @@ export default function CompleteStudentProfilePage() {
                   type="button"
                   onClick={handleNext}
                   disabled={saving || Boolean(validateStep(step))}
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl border-2 border-[#0D1B3E] bg-[#F59E0B] px-6 py-2.5 text-sm font-extrabold text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] hover:bg-[#FBBF24] disabled:opacity-50 disabled:cursor-not-allowed transition"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl border-2 border-[#0D1B3E] dark:border-[#334155] bg-[#F59E0B] px-6 py-2.5 text-sm font-extrabold text-[#0D1B3E] dark:text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[2px_2px_0px_#020617] hover:bg-[#FBBF24] disabled:opacity-50 disabled:cursor-not-allowed transition"
                 >
                   Next Step
                   <ArrowRight className="h-4 w-4" />
@@ -1145,7 +1145,7 @@ export default function CompleteStudentProfilePage() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl border-2 border-[#0D1B3E] bg-[#F59E0B] px-6 py-2.5 text-sm font-extrabold text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] hover:bg-[#FBBF24] disabled:opacity-60 transition"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl border-2 border-[#0D1B3E] dark:border-[#334155] bg-[#F59E0B] px-6 py-2.5 text-sm font-extrabold text-[#0D1B3E] dark:text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[2px_2px_0px_#020617] hover:bg-[#FBBF24] disabled:opacity-60 transition"
                 >
                   {saving ? (
                     <>

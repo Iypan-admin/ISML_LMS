@@ -471,7 +471,7 @@ export default function StudentAssignmentsStudioPage() {
         <div className="w-full px-3 py-3.5 sm:px-6">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-2 border-[#0D1B3E] bg-[#F59E0B] text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-2 border-[#0D1B3E] bg-[#F59E0B] text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617]">
                 <ClipboardCheck className="h-5 w-5" />
               </div>
               <div>
@@ -494,7 +494,7 @@ export default function StudentAssignmentsStudioPage() {
 
             {/* Session Completion Progress */}
             {activeSession && (
-              <div className="flex items-center gap-3 rounded-xl border-2 border-[#0D1B3E] bg-[#FEF9E7] px-3.5 py-2 shadow-[2px_2px_0px_#0D1B3E]">
+              <div className="flex items-center gap-3 rounded-xl border-2 border-[#0D1B3E] bg-[#FEF9E7] px-3.5 py-2 shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617]">
                 <div className="text-right">
                   <p className="text-[11px] font-bold uppercase tracking-wider text-[#0D1B3E]/70">
                     Session {activeSession.sessionNumber} Progress
@@ -534,7 +534,7 @@ export default function StudentAssignmentsStudioPage() {
                       !unlocked
                         ? "cursor-not-allowed bg-[#FEF9E7] text-[#0D1B3E]/40 opacity-60"
                         : isSelected
-                        ? "bg-[#F59E0B] text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]"
+                        ? "bg-[#F59E0B] text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617]"
                         : "bg-[#FFFDF5] text-[#0D1B3E] hover:bg-[#FEF3C7]"
                     }`}
                   >
@@ -556,7 +556,7 @@ export default function StudentAssignmentsStudioPage() {
       <main className="w-full px-3 py-6 sm:px-6">
         {toast && (
           <div
-            className={`mb-5 flex items-center gap-2 rounded-xl border-2 border-[#0D1B3E] px-4 py-3 text-sm font-bold shadow-[3px_3px_0px_#0D1B3E] ${
+            className={`mb-5 flex items-center gap-2 rounded-xl border-2 border-[#0D1B3E] px-4 py-3 text-sm font-bold shadow-[3px_3px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] ${
               toast.type === "success"
                 ? "bg-[#D1FAE5] text-[#0D1B3E]"
                 : "bg-[#FCE7F3] text-[#0D1B3E]"
@@ -573,13 +573,13 @@ export default function StudentAssignmentsStudioPage() {
 
         {loading && (
           <div className="min-h-screen bg-[#FFFBEB] p-4 sm:p-6 space-y-5 animate-pulse rounded-2xl">
-            <div className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] space-y-3">
+            <div className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] space-y-3">
               <div className="h-5 w-52 rounded bg-[#0D1B3E]/10" />
               <div className="h-3.5 w-72 rounded bg-[#FEF3C7]" />
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {[1, 2, 3, 4].map((idx) => (
-                <div key={idx} className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] space-y-3">
+                <div key={idx} className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] space-y-3">
                   <div className="flex items-center justify-between">
                     <div className="h-4 w-36 rounded bg-[#0D1B3E]/10" />
                     <div className="h-5 w-16 rounded-full bg-[#E0F2FE] blur-[1px]" />
@@ -593,7 +593,7 @@ export default function StudentAssignmentsStudioPage() {
         )}
 
         {!loading && error && (
-          <div className="flex items-start gap-3 rounded-2xl border-2 border-[#0D1B3E] bg-[#FEF3C7] p-5 text-sm text-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E]">
+          <div className="flex items-start gap-3 rounded-2xl border-2 border-[#0D1B3E] bg-[#FEF3C7] p-5 text-sm text-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617]">
             <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-[#0D1B3E]" />
             <div>
               <p className="font-extrabold">Could not load assignments</p>
@@ -658,7 +658,7 @@ export default function StudentAssignmentsStudioPage() {
               {/* Left Pane: Prompt & View-Only Media */}
               <section
                 aria-label="Lab Prompt and Materials"
-                className="space-y-4 rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-5 shadow-[4px_4px_0px_#0D1B3E] lg:col-span-6 lg:p-6"
+                className="space-y-4 rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-5 shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] lg:col-span-6 lg:p-6"
               >
                 <div className="border-b-2 border-[#0D1B3E]/15 pb-3">
                   <p className="text-xs font-bold uppercase tracking-wider text-[#0D1B3E]/70">
@@ -712,16 +712,16 @@ export default function StudentAssignmentsStudioPage() {
                                 const concept = parsed?.coreConcept || parsed?.concept || "";
                                 const topics: string[] = Array.isArray(parsed?.subTopics) ? parsed.subTopics : [];
                                 return (
-                                  <div className="space-y-2.5 text-sm text-slate-700">
+                                  <div className="space-y-2.5 text-sm text-slate-700 dark:text-slate-300">
                                     {concept && (
-                                      <p className="leading-relaxed text-slate-800">{concept}</p>
+                                      <p className="leading-relaxed text-slate-800 dark:text-slate-100">{concept}</p>
                                     )}
                                     {topics.length > 0 && (
                                       <div className="flex flex-wrap gap-1.5">
                                         {topics.map((t, idx) => (
                                           <span
                                             key={idx}
-                                            className="px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 text-xs font-medium text-slate-700"
+                                            className="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-[#1E293B] border border-slate-200 dark:border-[#334155] text-xs font-medium text-slate-700 dark:text-slate-300"
                                           >
                                             {t}
                                           </span>
@@ -736,7 +736,7 @@ export default function StudentAssignmentsStudioPage() {
                             }
                             return (
                               <div
-                                className="prose prose-sm max-w-none text-slate-700 [&_strong]:font-bold [&_strong]:text-slate-900 [&_ul]:list-disc [&_ul]:pl-5"
+                                className="prose prose-sm max-w-none text-slate-700 [&_strong]:font-bold [&_strong]:text-slate-900 dark:text-slate-100 [&_ul]:list-disc [&_ul]:pl-5"
                                 dangerouslySetInnerHTML={{ __html: item.contentHtml }}
                               />
                             );
@@ -785,7 +785,7 @@ export default function StudentAssignmentsStudioPage() {
               {/* Right Pane: Clean Answer / Submission Workspace */}
               <section
                 aria-label="Answer and Submission Workspace"
-                className="flex flex-col justify-between space-y-5 rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-5 shadow-[4px_4px_0px_#0D1B3E] lg:col-span-6 lg:p-6"
+                className="flex flex-col justify-between space-y-5 rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-5 shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] lg:col-span-6 lg:p-6"
               >
                 <div className="space-y-4">
                   <div className="border-b-2 border-[#0D1B3E]/15 pb-3">
@@ -805,7 +805,7 @@ export default function StudentAssignmentsStudioPage() {
 
                   {/* Speaking Lab: 1-on-1 AI Speaking Coach Launch Card */}
                   {activeLab === "speaking" && (
-                    <div className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FCE7F3] p-5 shadow-[3px_3px_0px_#0D1B3E]">
+                    <div className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FCE7F3] p-5 shadow-[3px_3px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617]">
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <div>
                           <h3 className="text-sm font-extrabold text-[#0D1B3E]">
@@ -817,7 +817,7 @@ export default function StudentAssignmentsStudioPage() {
                         </div>
                         <Link
                           href="/speaking-practice"
-                          className="inline-flex h-10 sm:h-11 w-full sm:w-auto shrink-0 items-center justify-center gap-2 rounded-xl border-2 border-[#0D1B3E] bg-[#F59E0B] px-4 py-2 text-xs sm:text-sm font-extrabold text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] sm:shadow-[3px_3px_0px_#0D1B3E] transition-colors hover:bg-[#D97706]"
+                          className="inline-flex h-10 sm:h-11 w-full sm:w-auto shrink-0 items-center justify-center gap-2 rounded-xl border-2 border-[#0D1B3E] bg-[#F59E0B] px-4 py-2 text-xs sm:text-sm font-extrabold text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] sm:shadow-[3px_3px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] transition-colors hover:bg-[#D97706]"
                         >
                           <Sparkles className="h-4 w-4" />
                           Start 1-on-1 AI Coach Session →
@@ -946,7 +946,7 @@ export default function StudentAssignmentsStudioPage() {
                     <div className="flex items-center justify-between">
                       <label
                         htmlFor="studio-answer"
-                        className="text-xs font-semibold uppercase tracking-wide text-slate-700"
+                        className="text-xs font-semibold uppercase tracking-wide text-slate-700 dark:text-slate-300"
                       >
                         {activeLab === "listening"
                           ? "Summary / Answer"
@@ -957,7 +957,7 @@ export default function StudentAssignmentsStudioPage() {
                           : "Speaking Notes"}
                       </label>
                       {activeLab === "writing" && (
-                        <span className="text-xs font-medium text-slate-500">
+                        <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
                           {countWords(answers[labKey] ?? "")} words
                         </span>
                       )}
@@ -1053,7 +1053,7 @@ export default function StudentAssignmentsStudioPage() {
                         <img
                           src={uploadedFiles[labKey]}
                           alt="Uploaded notebook preview"
-                          className="max-h-48 rounded-xl border border-slate-200 object-cover"
+                          className="max-h-48 rounded-xl border border-slate-200 dark:border-[#334155] object-cover"
                         />
                       )}
                     </div>
@@ -1069,7 +1069,7 @@ export default function StudentAssignmentsStudioPage() {
                     className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl border-2 border-[#0D1B3E] px-5 py-2.5 text-sm font-extrabold transition-colors ${
                       submittedKeys[labKey]
                         ? "cursor-not-allowed bg-[#D1FAE5] text-[#0D1B3E] opacity-85"
-                        : "cursor-pointer bg-[#F59E0B] text-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] hover:bg-[#D97706] disabled:opacity-60"
+                        : "cursor-pointer bg-[#F59E0B] text-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] hover:bg-[#D97706] disabled:opacity-60"
                     }`}
                   >
                     {submittingKey === labKey ? (

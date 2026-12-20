@@ -377,27 +377,27 @@ export default function ProfilePage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#FFFBEB] p-4 sm:p-6 space-y-5 animate-pulse">
-        <div className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] flex flex-wrap items-center justify-between gap-4">
+      <div className="min-h-screen bg-[#FFFBEB] dark:bg-[#0B1221] p-4 sm:p-6 space-y-5 animate-pulse">
+        <div className="rounded-2xl border-2 border-[#0D1B3E] dark:border-[#334155] bg-[#FFFDF5] dark:bg-[#131C31] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-4">
-            <div className="w-16 h-16 rounded-2xl bg-[#FEF3C7] border border-[#0D1B3E]/20" />
+            <div className="w-16 h-16 rounded-2xl bg-[#FEF3C7] dark:bg-[#1E293B] border border-[#0D1B3E]/20 dark:border-[#334155]" />
             <div className="space-y-2">
-              <div className="h-5 w-44 rounded-lg bg-[#0D1B3E]/10" />
-              <div className="h-3.5 w-60 rounded-md bg-[#E0F2FE]" />
+              <div className="h-5 w-44 rounded-lg bg-[#0D1B3E]/10 dark:bg-slate-700" />
+              <div className="h-3.5 w-60 rounded-md bg-[#E0F2FE] dark:bg-[#1E293B]" />
             </div>
           </div>
-          <div className="h-8 w-24 rounded-xl bg-[#FEF3C7] blur-[1px]" />
+          <div className="h-8 w-24 rounded-xl bg-[#FEF3C7] dark:bg-[#1E293B] blur-[1px]" />
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {[1, 2].map((i) => (
             <div
               key={i}
-              className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] space-y-3"
+              className="rounded-2xl border-2 border-[#0D1B3E] dark:border-[#334155] bg-[#FFFDF5] dark:bg-[#131C31] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] space-y-3"
             >
-              <div className="h-5 w-40 rounded-lg bg-[#0D1B3E]/10" />
-              <div className="h-10 w-full rounded-xl bg-[#FEF9E7]" />
-              <div className="h-10 w-full rounded-xl bg-[#FEF3C7]" />
-              <div className="h-10 w-32 rounded-xl bg-[#E0F2FE]" />
+              <div className="h-5 w-40 rounded-lg bg-[#0D1B3E]/10 dark:bg-slate-700" />
+              <div className="h-10 w-full rounded-xl bg-[#FEF9E7] dark:bg-[#1E293B]" />
+              <div className="h-10 w-full rounded-xl bg-[#FEF3C7] dark:bg-[#1E293B]" />
+              <div className="h-10 w-32 rounded-xl bg-[#E0F2FE] dark:bg-[#1E293B]" />
             </div>
           ))}
         </div>
@@ -406,12 +406,12 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className="w-full min-h-full bg-[#FFFBEB] text-[#0D1B3E] space-y-6 pb-10 pt-4 px-3 sm:px-6 overflow-x-hidden">
+    <div className="w-full min-h-full bg-[#FFFBEB] dark:bg-[#0B1221] text-[#0D1B3E] dark:text-slate-100 space-y-6 pb-10 pt-4 px-3 sm:px-6 overflow-x-hidden">
       {/* Full-Width Neo-Brutalist Header Banner */}
-      <div className="w-full bg-[#FEF9E7] border-2 border-[#0D1B3E] rounded-2xl p-4 sm:p-7 shadow-[2px_2px_0px_#0D1B3E] sm:shadow-[4px_4px_0px_#0D1B3E]">
+      <div className="w-full bg-[#FEF9E7] dark:bg-[#131C31] border-2 border-[#0D1B3E] dark:border-[#334155] rounded-2xl p-4 sm:p-7 shadow-[2px_2px_0px_#0D1B3E] sm:shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617]">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div className="flex items-center gap-3 sm:gap-4 min-w-0">
-            <div className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-full overflow-hidden border-2 border-[#0D1B3E] bg-[#FFFDF5] shrink-0 shadow-[2px_2px_0px_#0D1B3E]">
+            <div className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-full overflow-hidden border-2 border-[#0D1B3E] dark:border-[#334155] bg-[#FFFDF5] dark:bg-[#1E293B] shrink-0 shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[2px_2px_0px_#020617]">
               {profile.avatarUrl ? (
                 <img
                   src={profile.avatarUrl}
@@ -423,14 +423,14 @@ export default function ProfilePage() {
               )}
             </div>
             <div className="min-w-0">
-              <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0D1B3E] bg-[#FEF3C7] border-2 border-[#0D1B3E] px-2.5 py-0.5 rounded-full mb-1.5 shadow-[1px_1px_0px_#0D1B3E]">
+              <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0D1B3E] dark:text-slate-100 bg-[#FEF3C7] dark:bg-[#1E293B] border-2 border-[#0D1B3E] dark:border-[#334155] px-2.5 py-0.5 rounded-full mb-1.5 shadow-[1px_1px_0px_#0D1B3E] dark:shadow-[1px_1px_0px_#020617]">
                 <User className="w-3.5 h-3.5" />
                 <span>My Profile</span>
               </div>
-              <h1 className="text-xl sm:text-2xl font-extrabold text-[#0D1B3E] tracking-tight truncate">
+              <h1 className="text-xl sm:text-2xl font-extrabold text-[#0D1B3E] dark:text-slate-100 tracking-tight truncate">
                 {profile.fullName}
               </h1>
-              <p className="text-xs sm:text-sm text-[#0D1B3E]/80 font-medium mt-0.5 break-all">
+              <p className="text-xs sm:text-sm text-[#0D1B3E]/80 dark:text-slate-300 font-medium mt-0.5 break-all">
                 {profile.email || 'Student Account'}
                 {profile.rollNo ? ` • ${profile.rollNo}` : ''}
               </p>
@@ -441,19 +441,19 @@ export default function ProfilePage() {
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full lg:w-auto">
             <a
               href="/student/complete-profile"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] text-xs font-extrabold border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] active:translate-x-[1px] active:translate-y-[1px] transition-all"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] dark:text-[#0D1B3E] text-xs font-extrabold border-2 border-[#0D1B3E] dark:border-[#334155] shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[2px_2px_0px_#020617] active:translate-x-[1px] active:translate-y-[1px] transition-all"
             >
               <span>Edit Full Profile</span>
             </a>
-            <div className="w-full sm:w-auto sm:min-w-[220px] bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-xl px-4 py-3 shadow-[2px_2px_0px_#0D1B3E]">
-              <div className="flex items-center justify-between text-xs font-bold text-[#0D1B3E] mb-1.5">
-                <span className="inline-flex items-center gap-1 text-[#0D1B3E]">
+            <div className="w-full sm:w-auto sm:min-w-[220px] bg-[#FFFDF5] dark:bg-[#1E293B] border-2 border-[#0D1B3E] dark:border-[#334155] rounded-xl px-4 py-3 shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[2px_2px_0px_#020617]">
+              <div className="flex items-center justify-between text-xs font-bold text-[#0D1B3E] dark:text-slate-100 mb-1.5">
+                <span className="inline-flex items-center gap-1 text-[#0D1B3E] dark:text-slate-100">
                   <Sparkles className="w-3.5 h-3.5 text-[#F59E0B]" />
                   Profile Completion
                 </span>
-                <span className="text-[#0D1B3E] font-extrabold">{completionPct}%</span>
+                <span className="text-[#0D1B3E] dark:text-slate-100 font-extrabold">{completionPct}%</span>
               </div>
-              <div className="w-full h-2.5 bg-[#FEF3C7] border border-[#0D1B3E] rounded-full overflow-hidden">
+              <div className="w-full h-2.5 bg-[#FEF3C7] dark:bg-[#0B1221] border border-[#0D1B3E] dark:border-[#334155] rounded-full overflow-hidden">
                 <div
                   className="h-full bg-[#F59E0B] rounded-full transition-all duration-300"
                   style={{ width: `${completionPct}%` }}
@@ -467,43 +467,43 @@ export default function ProfilePage() {
       {/* Full-Width Content Grid */}
       <div className="w-full grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left Column: Account Overview & Sign Out */}
-        <div className="w-full bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl p-4 sm:p-6 shadow-[2px_2px_0px_#0D1B3E] sm:shadow-[4px_4px_0px_#0D1B3E] space-y-5 flex flex-col justify-between">
+        <div className="w-full bg-[#FFFDF5] dark:bg-[#131C31] border-2 border-[#0D1B3E] dark:border-[#334155] rounded-2xl p-4 sm:p-6 shadow-[2px_2px_0px_#0D1B3E] sm:shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] space-y-5 flex flex-col justify-between">
           <div className="space-y-4">
-            <h2 className="text-sm font-extrabold text-[#0D1B3E] uppercase tracking-wider">
+            <h2 className="text-sm font-extrabold text-[#0D1B3E] dark:text-slate-100 uppercase tracking-wider">
               Account Overview
             </h2>
 
             <div className="space-y-3 text-sm">
-              <div className="p-3.5 rounded-xl bg-[#FEF9E7] border-2 border-[#0D1B3E]">
-                <span className="text-xs font-bold text-[#0D1B3E]/70 flex items-center gap-1.5">
-                  <User className="w-3.5 h-3.5 text-[#0D1B3E]" /> Full Name
+              <div className="p-3.5 rounded-xl bg-[#FEF9E7] dark:bg-[#1E293B] border-2 border-[#0D1B3E] dark:border-[#334155]">
+                <span className="text-xs font-bold text-[#0D1B3E]/70 dark:text-slate-300 flex items-center gap-1.5">
+                  <User className="w-3.5 h-3.5 text-[#0D1B3E] dark:text-slate-100" /> Full Name
                 </span>
-                <p className="font-bold text-[#0D1B3E] mt-1">{profile.fullName}</p>
+                <p className="font-bold text-[#0D1B3E] dark:text-slate-100 mt-1">{profile.fullName}</p>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-[#FEF9E7] border-2 border-[#0D1B3E]">
-                <span className="text-xs font-bold text-[#0D1B3E]/70 flex items-center gap-1.5">
-                  <Mail className="w-3.5 h-3.5 text-[#0D1B3E]" /> Email Address
+              <div className="p-3.5 rounded-xl bg-[#FEF9E7] dark:bg-[#1E293B] border-2 border-[#0D1B3E] dark:border-[#334155]">
+                <span className="text-xs font-bold text-[#0D1B3E]/70 dark:text-slate-300 flex items-center gap-1.5">
+                  <Mail className="w-3.5 h-3.5 text-[#0D1B3E] dark:text-slate-100" /> Email Address
                 </span>
-                <p className="font-bold text-[#0D1B3E] mt-1 break-all">
+                <p className="font-bold text-[#0D1B3E] dark:text-slate-100 mt-1 break-all">
                   {profile.email || '—'}
                 </p>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-[#FEF9E7] border-2 border-[#0D1B3E]">
-                <span className="text-xs font-bold text-[#0D1B3E]/70 flex items-center gap-1.5">
-                  <Phone className="w-3.5 h-3.5 text-[#0D1B3E]" /> Mobile Number
+              <div className="p-3.5 rounded-xl bg-[#FEF9E7] dark:bg-[#1E293B] border-2 border-[#0D1B3E] dark:border-[#334155]">
+                <span className="text-xs font-bold text-[#0D1B3E]/70 dark:text-slate-300 flex items-center gap-1.5">
+                  <Phone className="w-3.5 h-3.5 text-[#0D1B3E] dark:text-slate-100" /> Mobile Number
                 </span>
-                <p className="font-bold text-[#0D1B3E] mt-1">
+                <p className="font-bold text-[#0D1B3E] dark:text-slate-100 mt-1">
                   {profile.phone || 'Not provided'}
                 </p>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-[#E0F2FE] border-2 border-[#0D1B3E]">
-                <span className="text-xs font-bold text-[#0D1B3E] flex items-center gap-1.5">
-                  <BookOpen className="w-3.5 h-3.5 text-[#0D1B3E]" /> Course / Batch
+              <div className="p-3.5 rounded-xl bg-[#E0F2FE] dark:bg-[#1E293B] border-2 border-[#0D1B3E] dark:border-[#334155]">
+                <span className="text-xs font-bold text-[#0D1B3E] dark:text-slate-100 flex items-center gap-1.5">
+                  <BookOpen className="w-3.5 h-3.5 text-[#0D1B3E] dark:text-slate-100" /> Course / Batch
                 </span>
-                <p className="font-bold text-[#0D1B3E] mt-1">{profile.courseBatch}</p>
+                <p className="font-bold text-[#0D1B3E] dark:text-slate-100 mt-1">{profile.courseBatch}</p>
               </div>
             </div>
           </div>
@@ -556,12 +556,12 @@ export default function ProfilePage() {
         </div>
 
         {/* Right Column: Editable Profile Form */}
-        <div className="lg:col-span-2 w-full bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl p-4 sm:p-7 shadow-[2px_2px_0px_#0D1B3E] sm:shadow-[4px_4px_0px_#0D1B3E]">
-          <div className="border-b-2 border-[#0D1B3E]/15 pb-4 mb-6">
-            <h2 className="text-base sm:text-lg font-extrabold text-[#0D1B3E]">
+        <div className="lg:col-span-2 w-full bg-[#FFFDF5] dark:bg-[#131C31] border-2 border-[#0D1B3E] dark:border-[#334155] rounded-2xl p-4 sm:p-7 shadow-[2px_2px_0px_#0D1B3E] sm:shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617]">
+          <div className="border-b-2 border-[#0D1B3E]/15 dark:border-[#334155] pb-4 mb-6">
+            <h2 className="text-base sm:text-lg font-extrabold text-[#0D1B3E] dark:text-slate-100">
               Personal Information
             </h2>
-            <p className="text-xs sm:text-sm text-[#0D1B3E]/75 font-medium mt-1">
+            <p className="text-xs sm:text-sm text-[#0D1B3E]/75 dark:text-slate-300 font-medium mt-1">
               Update your Full Name and Mobile Number. Your Email address is locked for account security.
             </p>
           </div>
@@ -572,12 +572,12 @@ export default function ProfilePage() {
               <div className="space-y-1.5">
                 <label
                   htmlFor="fullName"
-                  className="block text-xs font-bold text-[#0D1B3E]"
+                  className="block text-xs font-bold text-[#0D1B3E] dark:text-slate-100"
                 >
                   Full Name
                 </label>
                 <div className="relative">
-                  <User className="w-4 h-4 text-[#0D1B3E]/60 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <User className="w-4 h-4 text-[#0D1B3E]/60 dark:text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     id="fullName"
                     type="text"
@@ -585,7 +585,7 @@ export default function ProfilePage() {
                     disabled
                     readOnly
                     title="Use Edit Full Profile to update"
-                    className="w-full pl-10 pr-4 py-2.5 text-sm font-semibold text-[#0D1B3E]/70 bg-[#FEF9E7] border-2 border-[#0D1B3E]/40 rounded-xl cursor-not-allowed"
+                    className="w-full pl-10 pr-4 py-2.5 text-sm font-semibold text-[#0D1B3E]/70 dark:text-slate-300 bg-[#FEF9E7] dark:bg-[#1E293B] border-2 border-[#0D1B3E]/40 dark:border-[#334155] rounded-xl cursor-not-allowed"
                   />
                 </div>
               </div>
@@ -594,12 +594,12 @@ export default function ProfilePage() {
               <div className="space-y-1.5">
                 <label
                   htmlFor="phone"
-                  className="block text-xs font-bold text-[#0D1B3E]"
+                  className="block text-xs font-bold text-[#0D1B3E] dark:text-slate-100"
                 >
                   Mobile Number
                 </label>
                 <div className="relative">
-                  <Phone className="w-4 h-4 text-[#0D1B3E]/60 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <Phone className="w-4 h-4 text-[#0D1B3E]/60 dark:text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     id="phone"
                     type="tel"
@@ -607,7 +607,7 @@ export default function ProfilePage() {
                     disabled
                     readOnly
                     title="Use Edit Full Profile to update"
-                    className="w-full pl-10 pr-4 py-2.5 text-sm font-semibold text-[#0D1B3E]/70 bg-[#FEF9E7] border-2 border-[#0D1B3E]/40 rounded-xl cursor-not-allowed"
+                    className="w-full pl-10 pr-4 py-2.5 text-sm font-semibold text-[#0D1B3E]/70 dark:text-slate-300 bg-[#FEF9E7] dark:bg-[#1E293B] border-2 border-[#0D1B3E]/40 dark:border-[#334155] rounded-xl cursor-not-allowed"
                   />
                 </div>
               </div>
@@ -618,20 +618,20 @@ export default function ProfilePage() {
               <div className="flex items-center justify-between">
                 <label
                   htmlFor="email"
-                  className="block text-xs font-bold text-[#0D1B3E]"
+                  className="block text-xs font-bold text-[#0D1B3E] dark:text-slate-100"
                 >
                   Email Address
                 </label>
                 <span
                   title="Email cannot be changed"
-                  className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0D1B3E] bg-[#FEF3C7] border border-[#0D1B3E] px-2 py-0.5 rounded-full"
+                  className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0D1B3E] dark:text-slate-100 bg-[#FEF3C7] dark:bg-[#1E293B] border border-[#0D1B3E] dark:border-[#334155] px-2 py-0.5 rounded-full"
                 >
                   <Lock className="w-3 h-3" />
                   Locked
                 </span>
               </div>
               <div className="relative" title="Email cannot be changed">
-                <Mail className="w-4 h-4 text-[#0D1B3E]/60 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <Mail className="w-4 h-4 text-[#0D1B3E]/60 dark:text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   id="email"
                   type="email"
@@ -639,7 +639,7 @@ export default function ProfilePage() {
                   disabled
                   readOnly
                   title="Email cannot be changed"
-                  className="w-full pl-10 pr-4 py-2.5 text-sm font-semibold text-[#0D1B3E]/70 bg-[#FEF9E7] border-2 border-[#0D1B3E]/40 rounded-xl cursor-not-allowed"
+                  className="w-full pl-10 pr-4 py-2.5 text-sm font-semibold text-[#0D1B3E]/70 dark:text-slate-300 bg-[#FEF9E7] dark:bg-[#1E293B] border-2 border-[#0D1B3E]/40 dark:border-[#334155] rounded-xl cursor-not-allowed"
                 />
               </div>
             </div>
@@ -649,38 +649,38 @@ export default function ProfilePage() {
               <div className="space-y-1.5">
                 <label
                   htmlFor="courseName"
-                  className="block text-xs font-bold text-[#0D1B3E]"
+                  className="block text-xs font-bold text-[#0D1B3E] dark:text-slate-100"
                 >
                   Course
                 </label>
                 <div className="relative">
-                  <BookOpen className="w-4 h-4 text-[#0D1B3E]/60 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <BookOpen className="w-4 h-4 text-[#0D1B3E]/60 dark:text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     id="courseName"
                     type="text"
                     value={profile.courseBatch.split(' • ')[0] || 'Not assigned'}
                     disabled
                     readOnly
-                    className="w-full pl-10 pr-4 py-2.5 text-sm font-semibold text-[#0D1B3E]/70 bg-[#FEF9E7] border-2 border-[#0D1B3E]/40 rounded-xl cursor-not-allowed"
+                    className="w-full pl-10 pr-4 py-2.5 text-sm font-semibold text-[#0D1B3E]/70 dark:text-slate-300 bg-[#FEF9E7] dark:bg-[#1E293B] border-2 border-[#0D1B3E]/40 dark:border-[#334155] rounded-xl cursor-not-allowed"
                   />
                 </div>
               </div>
               <div className="space-y-1.5">
                 <label
                   htmlFor="batchName"
-                  className="block text-xs font-bold text-[#0D1B3E]"
+                  className="block text-xs font-bold text-[#0D1B3E] dark:text-slate-100"
                 >
                   Batch
                 </label>
                 <div className="relative">
-                  <BookOpen className="w-4 h-4 text-[#0D1B3E]/60 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <BookOpen className="w-4 h-4 text-[#0D1B3E]/60 dark:text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     id="batchName"
                     type="text"
                     value={profile.courseBatch.split(' • ')[1] || 'Not assigned'}
                     disabled
                     readOnly
-                    className="w-full pl-10 pr-4 py-2.5 text-sm font-semibold text-[#0D1B3E]/70 bg-[#FEF9E7] border-2 border-[#0D1B3E]/40 rounded-xl cursor-not-allowed"
+                    className="w-full pl-10 pr-4 py-2.5 text-sm font-semibold text-[#0D1B3E]/70 dark:text-slate-300 bg-[#FEF9E7] dark:bg-[#1E293B] border-2 border-[#0D1B3E]/40 dark:border-[#334155] rounded-xl cursor-not-allowed"
                   />
                 </div>
               </div>
@@ -710,82 +710,82 @@ export default function ProfilePage() {
 
       {/* Complete Onboarding Details (Neo-Brutalist Pastel Cards) */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
-        <div className="rounded-2xl border-2 border-[#0D1B3E] bg-[#EDE9FE] p-4 sm:p-5 shadow-[2px_2px_0px_#0D1B3E] sm:shadow-[4px_4px_0px_#0D1B3E] space-y-3">
-          <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#0D1B3E]">
+        <div className="rounded-2xl border-2 border-[#0D1B3E] dark:border-[#334155] bg-[#EDE9FE] dark:bg-[#131C31] p-4 sm:p-5 shadow-[2px_2px_0px_#0D1B3E] sm:shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] space-y-3">
+          <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#0D1B3E] dark:text-slate-100">
             Personal &amp; Academic
           </h3>
           <dl className="space-y-2 text-xs">
             <div className="flex justify-between gap-2">
-              <dt className="text-[#0D1B3E]/75 font-medium">Date of Birth</dt>
-              <dd className="font-bold text-[#0D1B3E]">{profile.dateOfBirth || '—'}</dd>
+              <dt className="text-[#0D1B3E]/75 dark:text-slate-300 font-medium">Date of Birth</dt>
+              <dd className="font-bold text-[#0D1B3E] dark:text-slate-100">{profile.dateOfBirth || '—'}</dd>
             </div>
             <div className="flex justify-between gap-2">
-              <dt className="text-[#0D1B3E]/75 font-medium">Gender</dt>
-              <dd className="font-bold text-[#0D1B3E]">{profile.gender || '—'}</dd>
+              <dt className="text-[#0D1B3E]/75 dark:text-slate-300 font-medium">Gender</dt>
+              <dd className="font-bold text-[#0D1B3E] dark:text-slate-100">{profile.gender || '—'}</dd>
             </div>
             <div className="flex justify-between gap-2">
-              <dt className="text-[#0D1B3E]/75 font-medium">Blood Group</dt>
-              <dd className="font-bold text-[#0D1B3E]">{profile.bloodGroup || '—'}</dd>
+              <dt className="text-[#0D1B3E]/75 dark:text-slate-300 font-medium">Blood Group</dt>
+              <dd className="font-bold text-[#0D1B3E] dark:text-slate-100">{profile.bloodGroup || '—'}</dd>
             </div>
             <div className="flex justify-between gap-2">
-              <dt className="text-[#0D1B3E]/75 font-medium">Nationality</dt>
-              <dd className="font-bold text-[#0D1B3E]">{profile.nationality || '—'}</dd>
+              <dt className="text-[#0D1B3E]/75 dark:text-slate-300 font-medium">Nationality</dt>
+              <dd className="font-bold text-[#0D1B3E] dark:text-slate-100">{profile.nationality || '—'}</dd>
             </div>
             <div className="flex justify-between gap-2">
-              <dt className="text-[#0D1B3E]/75 font-medium">Education</dt>
-              <dd className="font-bold text-[#0D1B3E]">{profile.educationLevel || '—'}</dd>
+              <dt className="text-[#0D1B3E]/75 dark:text-slate-300 font-medium">Education</dt>
+              <dd className="font-bold text-[#0D1B3E] dark:text-slate-100">{profile.educationLevel || '—'}</dd>
             </div>
-            <div className="pt-2 border-t-2 border-[#0D1B3E]/15">
-              <dt className="text-[#0D1B3E]/75 font-medium mb-0.5">Learning Goal</dt>
-              <dd className="font-semibold text-[#0D1B3E]">{profile.learningGoal || '—'}</dd>
+            <div className="pt-2 border-t-2 border-[#0D1B3E]/15 dark:border-[#334155]">
+              <dt className="text-[#0D1B3E]/75 dark:text-slate-300 font-medium mb-0.5">Learning Goal</dt>
+              <dd className="font-semibold text-[#0D1B3E] dark:text-slate-100">{profile.learningGoal || '—'}</dd>
             </div>
           </dl>
         </div>
 
-        <div className="rounded-2xl border-2 border-[#0D1B3E] bg-[#E0F2FE] p-4 sm:p-5 shadow-[2px_2px_0px_#0D1B3E] sm:shadow-[4px_4px_0px_#0D1B3E] space-y-3">
-          <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#0D1B3E]">
+        <div className="rounded-2xl border-2 border-[#0D1B3E] dark:border-[#334155] bg-[#E0F2FE] dark:bg-[#131C31] p-4 sm:p-5 shadow-[2px_2px_0px_#0D1B3E] sm:shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] space-y-3">
+          <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#0D1B3E] dark:text-slate-100">
             Residential Address
           </h3>
           <dl className="space-y-2 text-xs">
             <div>
-              <dt className="text-[#0D1B3E]/75 font-medium mb-0.5">Street / Area</dt>
-              <dd className="font-bold text-[#0D1B3E]">{profile.addressLine || '—'}</dd>
+              <dt className="text-[#0D1B3E]/75 dark:text-slate-300 font-medium mb-0.5">Street / Area</dt>
+              <dd className="font-bold text-[#0D1B3E] dark:text-slate-100">{profile.addressLine || '—'}</dd>
             </div>
             <div className="flex justify-between gap-2">
-              <dt className="text-[#0D1B3E]/75 font-medium">City</dt>
-              <dd className="font-bold text-[#0D1B3E]">{profile.city || '—'}</dd>
+              <dt className="text-[#0D1B3E]/75 dark:text-slate-300 font-medium">City</dt>
+              <dd className="font-bold text-[#0D1B3E] dark:text-slate-100">{profile.city || '—'}</dd>
             </div>
             <div className="flex justify-between gap-2">
-              <dt className="text-[#0D1B3E]/75 font-medium">State</dt>
-              <dd className="font-bold text-[#0D1B3E]">{profile.state || '—'}</dd>
+              <dt className="text-[#0D1B3E]/75 dark:text-slate-300 font-medium">State</dt>
+              <dd className="font-bold text-[#0D1B3E] dark:text-slate-100">{profile.state || '—'}</dd>
             </div>
             <div className="flex justify-between gap-2">
-              <dt className="text-[#0D1B3E]/75 font-medium">Pincode</dt>
-              <dd className="font-bold text-[#0D1B3E]">{profile.pincode || '—'}</dd>
+              <dt className="text-[#0D1B3E]/75 dark:text-slate-300 font-medium">Pincode</dt>
+              <dd className="font-bold text-[#0D1B3E] dark:text-slate-100">{profile.pincode || '—'}</dd>
             </div>
           </dl>
         </div>
 
-        <div className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FEF3C7] p-4 sm:p-5 shadow-[2px_2px_0px_#0D1B3E] sm:shadow-[4px_4px_0px_#0D1B3E] space-y-3">
-          <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#0D1B3E]">
+        <div className="rounded-2xl border-2 border-[#0D1B3E] dark:border-[#334155] bg-[#FEF3C7] dark:bg-[#131C31] p-4 sm:p-5 shadow-[2px_2px_0px_#0D1B3E] sm:shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] space-y-3">
+          <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#0D1B3E] dark:text-slate-100">
             Guardian &amp; Emergency
           </h3>
           <dl className="space-y-2 text-xs">
             <div className="flex justify-between gap-2">
-              <dt className="text-[#0D1B3E]/75 font-medium">Guardian Name</dt>
-              <dd className="font-bold text-[#0D1B3E]">{profile.parentName || '—'}</dd>
+              <dt className="text-[#0D1B3E]/75 dark:text-slate-300 font-medium">Guardian Name</dt>
+              <dd className="font-bold text-[#0D1B3E] dark:text-slate-100">{profile.parentName || '—'}</dd>
             </div>
             <div className="flex justify-between gap-2">
-              <dt className="text-[#0D1B3E]/75 font-medium">Relationship</dt>
-              <dd className="font-bold text-[#0D1B3E]">{profile.parentRelation || '—'}</dd>
+              <dt className="text-[#0D1B3E]/75 dark:text-slate-300 font-medium">Relationship</dt>
+              <dd className="font-bold text-[#0D1B3E] dark:text-slate-100">{profile.parentRelation || '—'}</dd>
             </div>
             <div className="flex justify-between gap-2">
-              <dt className="text-[#0D1B3E]/75 font-medium">Phone</dt>
-              <dd className="font-bold text-[#0D1B3E]">{profile.parentPhone || '—'}</dd>
+              <dt className="text-[#0D1B3E]/75 dark:text-slate-300 font-medium">Phone</dt>
+              <dd className="font-bold text-[#0D1B3E] dark:text-slate-100">{profile.parentPhone || '—'}</dd>
             </div>
             <div className="flex justify-between gap-2">
-              <dt className="text-[#0D1B3E]/75 font-medium">Email</dt>
-              <dd className="font-bold text-[#0D1B3E] break-all">{profile.parentEmail || '—'}</dd>
+              <dt className="text-[#0D1B3E]/75 dark:text-slate-300 font-medium">Email</dt>
+              <dd className="font-bold text-[#0D1B3E] dark:text-slate-100 break-all">{profile.parentEmail || '—'}</dd>
             </div>
           </dl>
         </div>

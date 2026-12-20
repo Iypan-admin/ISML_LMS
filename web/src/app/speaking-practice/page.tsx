@@ -270,7 +270,7 @@ export default function SpeakingPracticePage() {
       {!activeSession && (
         <header className="border-b-2 border-[#0D1B3E] bg-[#FEF9E7] px-3 sm:px-6 py-3 flex items-center justify-between sticky top-0 z-30 w-full">
         <div className="flex items-center space-x-3">
-          <div className="w-10 h-10 rounded-xl bg-[#F59E0B] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-[#F59E0B] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] flex items-center justify-center shrink-0">
             <Mic className="w-5 h-5 text-[#0D1B3E]" />
           </div>
           <div className="min-w-0">
@@ -306,10 +306,10 @@ export default function SpeakingPracticePage() {
         ) : activeTab === 'practice' ? (
           /* MINIMALIST VOICE AGENT LAUNCHER */
           <div className="flex-1 flex flex-col justify-start sm:justify-center pt-2 pb-24 sm:py-6 w-full">
-            <div className="w-full bg-[#FFFDF5] rounded-none border-0 shadow-none sm:rounded-3xl sm:border-2 sm:border-[#0D1B3E] sm:shadow-[4px_4px_0px_#0D1B3E] p-4 sm:p-8 flex flex-col items-center text-center space-y-4 sm:space-y-6">
+            <div className="w-full bg-[#FFFDF5] rounded-none border-0 shadow-none sm:rounded-3xl sm:border-2 sm:border-[#0D1B3E] sm:shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] p-4 sm:p-8 flex flex-col items-center text-center space-y-4 sm:space-y-6">
               {/* Voice Agent Icon */}
               <div className="relative flex items-center justify-center w-20 h-20 sm:w-24 sm:h-24">
-                <div className="w-16 h-16 sm:w-24 sm:h-24 rounded-full bg-[#D1FAE5] border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] flex items-center justify-center">
+                <div className="w-16 h-16 sm:w-24 sm:h-24 rounded-full bg-[#D1FAE5] border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] flex items-center justify-center">
                   <Mic className="w-7 h-7 sm:w-10 sm:h-10 text-[#0D1B3E]" />
                 </div>
               </div>
@@ -336,7 +336,7 @@ export default function SpeakingPracticePage() {
                       onClick={() => setSelectedLanguage(lang.code)}
                       className={`min-h-[44px] py-2.5 px-2 rounded-xl border-2 text-center transition cursor-pointer ${
                         selectedLanguage === lang.code
-                          ? 'bg-[#FEF3C7] border-[#0D1B3E] text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] font-bold'
+                          ? 'bg-[#FEF3C7] border-[#0D1B3E] text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] font-bold'
                           : 'bg-[#FFFBEB] border-[#0D1B3E]/30 text-[#0D1B3E]/75 hover:border-[#0D1B3E] hover:bg-[#FEF9E7]'
                       }`}
                     >
@@ -360,7 +360,7 @@ export default function SpeakingPracticePage() {
                       onClick={() => setSelectedLevel(lvl)}
                       className={`min-h-[44px] px-4 py-2 rounded-full text-xs font-extrabold border-2 transition cursor-pointer ${
                         selectedLevel === lvl
-                          ? 'bg-[#E0F2FE] text-[#0D1B3E] border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]'
+                          ? 'bg-[#E0F2FE] text-[#0D1B3E] border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617]'
                           : 'bg-[#FFFBEB] text-[#0D1B3E]/75 border-[#0D1B3E]/30 hover:border-[#0D1B3E]'
                       }`}
                     >
@@ -375,7 +375,7 @@ export default function SpeakingPracticePage() {
                 type="button"
                 onClick={startSpeakingSession}
                 disabled={isStarting}
-                className="w-full min-h-[48px] py-4 rounded-2xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none font-extrabold text-base flex items-center justify-center space-x-2.5 transition-all cursor-pointer disabled:opacity-50"
+                className="w-full min-h-[48px] py-4 rounded-2xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none font-extrabold text-base flex items-center justify-center space-x-2.5 transition-all cursor-pointer disabled:opacity-50"
               >
                 {isStarting ? (
                   <>
@@ -402,7 +402,7 @@ export default function SpeakingPracticePage() {
               <button
                 type="button"
                 onClick={fetchHistory}
-                className="min-h-[44px] px-4 py-2 bg-[#FFFDF5] hover:bg-[#FEF3C7] text-xs font-bold text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] rounded-xl flex items-center space-x-1.5 transition cursor-pointer"
+                className="min-h-[44px] px-4 py-2 bg-[#FFFDF5] hover:bg-[#FEF3C7] text-xs font-bold text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] rounded-xl flex items-center space-x-1.5 transition cursor-pointer"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${loadingHistory ? 'animate-spin' : ''}`} />
                 <span>Refresh</span>
@@ -412,7 +412,7 @@ export default function SpeakingPracticePage() {
             {loadingHistory ? (
               <div className="min-h-screen bg-[#FFFBEB] p-4 sm:p-6 space-y-5 animate-pulse rounded-2xl">
                 {[1, 2, 3].map((idx) => (
-                  <div key={idx} className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] flex items-center justify-between gap-4">
+                  <div key={idx} className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] flex items-center justify-between gap-4">
                     <div className="space-y-2.5 flex-1">
                       <div className="h-4 w-48 rounded bg-[#0D1B3E]/10" />
                       <div className="h-3 w-32 rounded bg-[#FEF3C7]" />
@@ -422,7 +422,7 @@ export default function SpeakingPracticePage() {
                 ))}
               </div>
             ) : historyList.length === 0 ? (
-              <div className="p-8 sm:p-12 text-center bg-[#FFFDF5] border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] rounded-2xl text-[#0D1B3E] text-sm space-y-2">
+              <div className="p-8 sm:p-12 text-center bg-[#FFFDF5] border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] rounded-2xl text-[#0D1B3E] text-sm space-y-2">
                 <History className="w-8 h-8 text-[#0D1B3E]/50 mx-auto" />
                 <p className="font-extrabold text-[#0D1B3E]">No speaking practice sessions yet.</p>
                 <p className="text-xs text-[#0D1B3E]/70">
@@ -430,7 +430,7 @@ export default function SpeakingPracticePage() {
                 </p>
                 <button
                   onClick={() => setActiveTab('practice')}
-                  className="mt-3 min-h-[44px] px-5 py-2.5 bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] text-xs font-extrabold rounded-xl transition cursor-pointer"
+                  className="mt-3 min-h-[44px] px-5 py-2.5 bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] text-xs font-extrabold rounded-xl transition cursor-pointer"
                 >
                   Start First Practice
                 </button>
@@ -443,7 +443,7 @@ export default function SpeakingPracticePage() {
                   return (
                     <div
                       key={item.id}
-                      className="bg-[#FFFDF5] border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] rounded-2xl p-5 transition space-y-3"
+                      className="bg-[#FFFDF5] border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] rounded-2xl p-5 transition space-y-3"
                     >
                       <div className="flex items-center justify-between">
                         <div className="flex items-center space-x-2">
@@ -1307,7 +1307,7 @@ function SpeakingArenaInner({
     <div className="flex-1 flex flex-col w-full gap-3">
       {/* Wrong Language Friendly Banner */}
       {wrongLangNotice && (
-        <div className="bg-[#FEF3C7] border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] rounded-2xl px-4 py-2.5 flex items-center justify-between text-xs text-[#0D1B3E]">
+        <div className="bg-[#FEF3C7] border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] rounded-2xl px-4 py-2.5 flex items-center justify-between text-xs text-[#0D1B3E]">
           <div className="flex items-center space-x-2.5">
             <Globe2 className="w-4 h-4 text-[#0D1B3E] shrink-0" />
             <span className="font-bold">{wrongLangNotice}</span>
@@ -1324,7 +1324,7 @@ function SpeakingArenaInner({
 
       {/* Mic Permission Alert Banner */}
       {micPermission === 'denied' && (
-        <div className="bg-[#FCE7F3] border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] rounded-2xl p-4 flex items-center justify-between text-xs text-[#0D1B3E]">
+        <div className="bg-[#FCE7F3] border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] rounded-2xl p-4 flex items-center justify-between text-xs text-[#0D1B3E]">
           <div className="flex items-center space-x-3">
             <div className="w-9 h-9 rounded-xl bg-[#F59E0B] border-2 border-[#0D1B3E] flex items-center justify-center text-[#0D1B3E] shrink-0">
               <MicOff className="w-5 h-5" />
@@ -1339,7 +1339,7 @@ function SpeakingArenaInner({
           <button
             type="button"
             onClick={requestMicPermission}
-            className="min-h-[44px] px-4 py-2 bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] font-extrabold text-xs rounded-xl transition shrink-0 ml-3 cursor-pointer"
+            className="min-h-[44px] px-4 py-2 bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] font-extrabold text-xs rounded-xl transition shrink-0 ml-3 cursor-pointer"
           >
             Retry
           </button>
@@ -1365,7 +1365,7 @@ function SpeakingArenaInner({
         <div
           className={`${
             showMobileTranscript ? 'hidden lg:flex' : 'flex'
-          } lg:col-span-5 bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl sm:rounded-3xl p-4 sm:p-6 flex-col justify-between items-center shadow-[4px_4px_0px_#0D1B3E] relative overflow-hidden min-h-[calc(100dvh-1.5rem)] lg:min-h-0 lg:h-[calc(100dvh-2rem)]`}
+          } lg:col-span-5 bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl sm:rounded-3xl p-4 sm:p-6 flex-col justify-between items-center shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] relative overflow-hidden min-h-[calc(100dvh-1.5rem)] lg:min-h-0 lg:h-[calc(100dvh-2rem)]`}
         >
           {/* Top Minimal Pill */}
           <div className="w-full flex items-center justify-between text-xs text-[#0D1B3E] z-10">
@@ -1432,7 +1432,7 @@ function SpeakingArenaInner({
                       ? `scale(${1 + Math.min(0.14, (micVolume / 100) * 0.14)})`
                       : undefined,
                 }}
-                className={`relative w-32 h-32 sm:w-36 sm:h-36 rounded-full flex items-center justify-center border-2 border-[#0D1B3E] cursor-pointer transition-all duration-150 hover:scale-105 active:scale-95 focus:outline-none shadow-[4px_4px_0px_#0D1B3E] ${
+                className={`relative w-32 h-32 sm:w-36 sm:h-36 rounded-full flex items-center justify-center border-2 border-[#0D1B3E] cursor-pointer transition-all duration-150 hover:scale-105 active:scale-95 focus:outline-none shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] ${
                   isSpeaking
                     ? 'bg-[#EDE9FE] animate-pulse'
                     : isThinking
@@ -1507,7 +1507,7 @@ function SpeakingArenaInner({
             <button
               type="button"
               onClick={toggleMic}
-              className={`w-12 h-12 rounded-full flex items-center justify-center border-2 border-[#0D1B3E] transition shadow-[2px_2px_0px_#0D1B3E] cursor-pointer ${
+              className={`w-12 h-12 rounded-full flex items-center justify-center border-2 border-[#0D1B3E] transition shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] cursor-pointer ${
                 micActive
                   ? 'bg-[#D1FAE5] text-[#0D1B3E] hover:bg-[#A7F3D0]'
                   : 'bg-[#FCE7F3] text-[#0D1B3E]'
@@ -1520,7 +1520,7 @@ function SpeakingArenaInner({
             <button
               type="button"
               onClick={() => setShowMobileTranscript((v) => !v)}
-              className="w-12 h-12 rounded-full flex items-center justify-center bg-[#E0F2FE] border-2 border-[#0D1B3E] text-[#0D1B3E] hover:bg-[#BAE6FD] transition shadow-[2px_2px_0px_#0D1B3E] lg:hidden cursor-pointer"
+              className="w-12 h-12 rounded-full flex items-center justify-center bg-[#E0F2FE] border-2 border-[#0D1B3E] text-[#0D1B3E] hover:bg-[#BAE6FD] transition shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] lg:hidden cursor-pointer"
               title="Toggle Live Transcript"
             >
               <MessageSquare className="w-5 h-5" />
@@ -1529,7 +1529,7 @@ function SpeakingArenaInner({
             <button
               type="button"
               onClick={onEnd}
-              className="w-14 h-14 rounded-full flex items-center justify-center bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] transition transform hover:scale-105 active:scale-95 cursor-pointer"
+              className="w-14 h-14 rounded-full flex items-center justify-center bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] transition transform hover:scale-105 active:scale-95 cursor-pointer"
               title="End Call"
             >
               <PhoneOff className="w-6 h-6" />
@@ -1541,7 +1541,7 @@ function SpeakingArenaInner({
         <div
           className={`${
             showMobileTranscript ? 'flex' : 'hidden lg:flex'
-          } lg:col-span-7 bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 flex-col justify-between shadow-[4px_4px_0px_#0D1B3E] min-h-[calc(100dvh-1.5rem)] lg:min-h-0 lg:h-[calc(100dvh-2rem)]`}
+          } lg:col-span-7 bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 flex-col justify-between shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] min-h-[calc(100dvh-1.5rem)] lg:min-h-0 lg:h-[calc(100dvh-2rem)]`}
         >
           {/* Transcript Header */}
           <div className="flex items-center justify-between pb-3 border-b-2 border-[#0D1B3E]/15">
@@ -1626,7 +1626,7 @@ function SpeakingArenaInner({
             <button
               type="submit"
               disabled={!inputText.trim() || isThinking}
-              className="min-h-[44px] min-w-[44px] p-2.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] transition disabled:opacity-40 flex items-center justify-center cursor-pointer"
+              className="min-h-[44px] min-w-[44px] p-2.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] transition disabled:opacity-40 flex items-center justify-center cursor-pointer"
               title="Send"
             >
               <Send className="w-4 h-4" />

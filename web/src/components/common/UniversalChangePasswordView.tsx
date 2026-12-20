@@ -155,7 +155,7 @@ export default function UniversalChangePasswordView({
   };
 
   return (
-    <div className="w-full min-h-screen bg-[#FFFBEB] text-[#0D1B3E] space-y-6 px-3 sm:px-6 pb-12 font-sans overflow-x-hidden">
+    <div className="w-full min-h-screen bg-[#FFFBEB] dark:bg-[#0B1221] text-[#0D1B3E] dark:text-slate-100 space-y-6 px-3 sm:px-6 pb-12 font-sans overflow-x-hidden">
       <Breadcrumbs
         items={[
           { label: defaultBreadcrumbParent },
@@ -164,33 +164,33 @@ export default function UniversalChangePasswordView({
       />
 
       {/* Header Banner */}
-      <div className="bg-[#FFFDF5] p-4 sm:p-5 rounded-2xl border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] sm:shadow-[4px_4px_0px_#0D1B3E] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="bg-[#FFFDF5] dark:bg-[#131C31] p-4 sm:p-5 rounded-2xl border-2 border-[#0D1B3E] dark:border-[#334155] shadow-[2px_2px_0px_#0D1B3E] sm:shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2 mb-1.5">
-            <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#FEF3C7] text-[#0D1B3E] border border-[#0D1B3E]">
+            <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#FEF3C7] dark:bg-[#1E293B] text-[#0D1B3E] dark:text-amber-300 border border-[#0D1B3E] dark:border-[#334155]">
               {portalTitle}
             </span>
-            <span className="text-xs text-[#0D1B3E]/40">•</span>
-            <span className="text-xs font-bold text-[#0D1B3E]/80">
+            <span className="text-xs text-[#0D1B3E]/40 dark:text-slate-500">•</span>
+            <span className="text-xs font-bold text-[#0D1B3E]/80 dark:text-slate-300">
               Account Security & Cryptographic Auth
             </span>
           </div>
-          <h1 className="text-xl sm:text-2xl font-black text-[#0D1B3E] tracking-tight flex items-center gap-2">
+          <h1 className="text-xl sm:text-2xl font-black text-[#0D1B3E] dark:text-slate-100 tracking-tight flex items-center gap-2">
             <KeyRound className="w-6 h-6 text-[#F59E0B]" />
             <span>Change Portal Password</span>
           </h1>
-          <p className="text-xs font-medium text-[#0D1B3E]/70 mt-0.5">
+          <p className="text-xs font-medium text-[#0D1B3E]/70 dark:text-slate-300 mt-0.5">
             Update your access credentials. Enforced for institutional integrity and access audit compliance.
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 self-start sm:self-auto bg-[#FEF9E7] p-2.5 rounded-xl border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]">
-          <div className="w-8 h-8 rounded-full bg-[#EDE9FE] text-[#0D1B3E] border border-[#0D1B3E] flex items-center justify-center font-black text-xs shrink-0">
+        <div className="flex items-center gap-2.5 self-start sm:self-auto bg-[#FEF9E7] dark:bg-[#1E293B] p-2.5 rounded-xl border-2 border-[#0D1B3E] dark:border-[#334155] shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[2px_2px_0px_#020617]">
+          <div className="w-8 h-8 rounded-full bg-[#EDE9FE] dark:bg-indigo-950/60 text-[#0D1B3E] dark:text-indigo-200 border border-[#0D1B3E] dark:border-[#334155] flex items-center justify-center font-black text-xs shrink-0">
             {currentName ? currentName.charAt(0) : 'U'}
           </div>
           <div className="text-left">
-            <p className="text-xs font-black text-[#0D1B3E] truncate max-w-[160px]">{currentName || 'Verified Admin'}</p>
-            <p className="text-[10px] font-mono font-bold text-[#0D1B3E]/70 truncate max-w-[160px]">{currentEmail || 'admin@AiYpan.edu'}</p>
+            <p className="text-xs font-black text-[#0D1B3E] dark:text-slate-100 truncate max-w-[160px]">{currentName || 'Verified Admin'}</p>
+            <p className="text-[10px] font-mono font-bold text-[#0D1B3E]/70 dark:text-slate-300 truncate max-w-[160px]">{currentEmail || 'admin@AiYpan.edu'}</p>
           </div>
         </div>
       </div>
@@ -198,17 +198,17 @@ export default function UniversalChangePasswordView({
       {/* Main Password Change Form Card */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         {/* Form Column */}
-        <div className="md:col-span-2 bg-[#FFFDF5] p-4 sm:p-6 rounded-2xl border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] sm:shadow-[4px_4px_0px_#0D1B3E] space-y-5">
-          <div className="pb-3 border-b-2 border-[#0D1B3E]/15">
-            <h2 className="text-sm font-black text-[#0D1B3E]">Update Credentials</h2>
-            <p className="text-xs font-medium text-[#0D1B3E]/70 mt-0.5">
+        <div className="md:col-span-2 bg-[#FFFDF5] dark:bg-[#131C31] p-4 sm:p-6 rounded-2xl border-2 border-[#0D1B3E] dark:border-[#334155] shadow-[2px_2px_0px_#0D1B3E] sm:shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] space-y-5">
+          <div className="pb-3 border-b-2 border-[#0D1B3E]/15 dark:border-[#334155]">
+            <h2 className="text-sm font-black text-[#0D1B3E] dark:text-slate-100">Update Credentials</h2>
+            <p className="text-xs font-medium text-[#0D1B3E]/70 dark:text-slate-300 mt-0.5">
               Enter your existing password and choose a secure replacement.
             </p>
           </div>
 
           {errorMsg && (
-            <div className="p-3.5 rounded-xl bg-rose-100 border-2 border-[#0D1B3E] text-[#0D1B3E] text-xs flex items-start gap-2.5 shadow-[2px_2px_0px_#0D1B3E]">
-              <AlertCircle className="w-4 h-4 text-rose-700 shrink-0 mt-0.5" />
+            <div className="p-3.5 rounded-xl bg-rose-100 dark:bg-rose-950/60 border-2 border-[#0D1B3E] dark:border-rose-700 text-[#0D1B3E] dark:text-rose-200 text-xs flex items-start gap-2.5 shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[2px_2px_0px_#020617]">
+              <AlertCircle className="w-4 h-4 text-rose-700 dark:text-rose-400 shrink-0 mt-0.5" />
               <div>
                 <span className="font-black">Error: </span>
                 <span className="font-medium">{errorMsg}</span>
@@ -217,8 +217,8 @@ export default function UniversalChangePasswordView({
           )}
 
           {successMsg && (
-            <div className="p-3.5 rounded-xl bg-[#D1FAE5] border-2 border-[#0D1B3E] text-[#0D1B3E] text-xs flex items-start gap-2.5 shadow-[2px_2px_0px_#0D1B3E]">
-              <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+            <div className="p-3.5 rounded-xl bg-[#D1FAE5] dark:bg-emerald-950/60 border-2 border-[#0D1B3E] dark:border-emerald-700 text-[#0D1B3E] dark:text-emerald-200 text-xs flex items-start gap-2.5 shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[2px_2px_0px_#020617]">
+              <CheckCircle2 className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" />
               <div>
                 <span className="font-black">Success: </span>
                 <span className="font-medium">{successMsg}</span>
@@ -229,7 +229,7 @@ export default function UniversalChangePasswordView({
           <form onSubmit={handleSubmit} className="space-y-4">
             {/* Account Email (Read-Only) */}
             <div>
-              <label className="block text-xs font-black text-[#0D1B3E] mb-1">
+              <label className="block text-xs font-black text-[#0D1B3E] dark:text-slate-100 mb-1">
                 Account Email ID
               </label>
               <input
@@ -237,15 +237,15 @@ export default function UniversalChangePasswordView({
                 value={currentEmail}
                 readOnly
                 aria-label="Account Email ID"
-                className="w-full px-3.5 py-2.5 bg-[#FEF9E7] border-2 border-[#0D1B3E] rounded-xl text-xs font-mono font-bold text-[#0D1B3E]/75 cursor-not-allowed select-all"
+                className="w-full px-3.5 py-2.5 bg-[#FEF9E7] dark:bg-[#1E293B] border-2 border-[#0D1B3E] dark:border-[#334155] rounded-xl text-xs font-mono font-bold text-[#0D1B3E]/75 dark:text-slate-300 cursor-not-allowed select-all"
               />
             </div>
 
             {/* Old Password */}
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label className="text-xs font-black text-[#0D1B3E]">
-                  Current (Old) Password <span className="text-rose-600">*</span>
+                <label className="text-xs font-black text-[#0D1B3E] dark:text-slate-100">
+                  Current (Old) Password <span className="text-rose-600 dark:text-rose-400">*</span>
                 </label>
               </div>
               <div className="relative">
@@ -255,13 +255,13 @@ export default function UniversalChangePasswordView({
                   onChange={(e) => setOldPassword(e.target.value)}
                   placeholder="Enter current password"
                   required
-                  className="w-full pl-3.5 pr-10 py-2.5 bg-[#FFFBEB] border-2 border-[#0D1B3E] rounded-xl text-xs font-mono font-bold text-[#0D1B3E] placeholder:text-[#0D1B3E]/40 focus:outline-none focus:bg-[#FEF9E7] transition"
+                  className="w-full pl-3.5 pr-10 py-2.5 bg-[#FFFBEB] dark:bg-[#1E293B] border-2 border-[#0D1B3E] dark:border-[#334155] rounded-xl text-xs font-mono font-bold text-[#0D1B3E] dark:text-slate-100 placeholder:text-[#0D1B3E]/40 dark:placeholder:text-slate-500 focus:outline-none focus:bg-[#FEF9E7] dark:focus:bg-[#1E293B] transition"
                 />
                 <button
                   type="button"
                   onClick={() => setShowOldPwd(!showOldPwd)}
                   aria-label={showOldPwd ? 'Hide current password' : 'Show current password'}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#0D1B3E]/60 hover:text-[#0D1B3E] cursor-pointer"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#0D1B3E]/60 dark:text-slate-400 hover:text-[#0D1B3E] dark:hover:text-slate-100 cursor-pointer"
                 >
                   {showOldPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
@@ -270,8 +270,8 @@ export default function UniversalChangePasswordView({
 
             {/* New Password */}
             <div>
-              <label className="block text-xs font-black text-[#0D1B3E] mb-1">
-                New Password <span className="text-rose-600">*</span>
+              <label className="block text-xs font-black text-[#0D1B3E] dark:text-slate-100 mb-1">
+                New Password <span className="text-rose-600 dark:text-rose-400">*</span>
               </label>
               <div className="relative">
                 <input
@@ -280,13 +280,13 @@ export default function UniversalChangePasswordView({
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="At least 6 characters"
                   required
-                  className="w-full pl-3.5 pr-10 py-2.5 bg-[#FFFBEB] border-2 border-[#0D1B3E] rounded-xl text-xs font-mono font-bold text-[#0D1B3E] placeholder:text-[#0D1B3E]/40 focus:outline-none focus:bg-[#FEF9E7] transition"
+                  className="w-full pl-3.5 pr-10 py-2.5 bg-[#FFFBEB] dark:bg-[#1E293B] border-2 border-[#0D1B3E] dark:border-[#334155] rounded-xl text-xs font-mono font-bold text-[#0D1B3E] dark:text-slate-100 placeholder:text-[#0D1B3E]/40 dark:placeholder:text-slate-500 focus:outline-none focus:bg-[#FEF9E7] dark:focus:bg-[#1E293B] transition"
                 />
                 <button
                   type="button"
                   onClick={() => setShowNewPwd(!showNewPwd)}
                   aria-label={showNewPwd ? 'Hide new password' : 'Show new password'}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#0D1B3E]/60 hover:text-[#0D1B3E] cursor-pointer"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#0D1B3E]/60 dark:text-slate-400 hover:text-[#0D1B3E] dark:hover:text-slate-100 cursor-pointer"
                 >
                   {showNewPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
@@ -296,12 +296,12 @@ export default function UniversalChangePasswordView({
               {newPassword && (
                 <div className="mt-2 space-y-1">
                   <div className="flex items-center justify-between text-[10px]">
-                    <span className="font-bold text-[#0D1B3E]/70">Password Strength:</span>
+                    <span className="font-bold text-[#0D1B3E]/70 dark:text-slate-300">Password Strength:</span>
                     <span className={`font-black ${passwordStrength.textColor}`}>
                       {passwordStrength.label}
                     </span>
                   </div>
-                  <div className="w-full h-2 bg-[#FEF3C7] border border-[#0D1B3E] rounded-full overflow-hidden">
+                  <div className="w-full h-2 bg-[#FEF3C7] dark:bg-[#1E293B] border border-[#0D1B3E] dark:border-[#334155] rounded-full overflow-hidden">
                     <div
                       className={`h-full transition-all duration-300 ${passwordStrength.color}`}
                       style={{ width: `${passwordStrength.score}%` }}
@@ -313,8 +313,8 @@ export default function UniversalChangePasswordView({
 
             {/* Confirm New Password */}
             <div>
-              <label className="block text-xs font-black text-[#0D1B3E] mb-1">
-                Confirm New Password <span className="text-rose-600">*</span>
+              <label className="block text-xs font-black text-[#0D1B3E] dark:text-slate-100 mb-1">
+                Confirm New Password <span className="text-rose-600 dark:text-rose-400">*</span>
               </label>
               <div className="relative">
                 <input
@@ -323,13 +323,13 @@ export default function UniversalChangePasswordView({
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Re-enter new password"
                   required
-                  className="w-full pl-3.5 pr-10 py-2.5 bg-[#FFFBEB] border-2 border-[#0D1B3E] rounded-xl text-xs font-mono font-bold text-[#0D1B3E] placeholder:text-[#0D1B3E]/40 focus:outline-none focus:bg-[#FEF9E7] transition"
+                  className="w-full pl-3.5 pr-10 py-2.5 bg-[#FFFBEB] dark:bg-[#1E293B] border-2 border-[#0D1B3E] dark:border-[#334155] rounded-xl text-xs font-mono font-bold text-[#0D1B3E] dark:text-slate-100 placeholder:text-[#0D1B3E]/40 dark:placeholder:text-slate-500 focus:outline-none focus:bg-[#FEF9E7] dark:focus:bg-[#1E293B] transition"
                 />
                 <button
                   type="button"
                   onClick={() => setShowConfirmPwd(!showConfirmPwd)}
                   aria-label={showConfirmPwd ? 'Hide confirm password' : 'Show confirm password'}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#0D1B3E]/60 hover:text-[#0D1B3E] cursor-pointer"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[#0D1B3E]/60 dark:text-slate-400 hover:text-[#0D1B3E] dark:hover:text-slate-100 cursor-pointer"
                 >
                   {showConfirmPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
@@ -337,7 +337,7 @@ export default function UniversalChangePasswordView({
             </div>
 
             {/* Action Buttons */}
-            <div className="pt-3 border-t-2 border-[#0D1B3E]/15 flex flex-col sm:flex-row sm:items-center sm:justify-end gap-3">
+            <div className="pt-3 border-t-2 border-[#0D1B3E]/15 dark:border-[#334155] flex flex-col sm:flex-row sm:items-center sm:justify-end gap-3">
               <button
                 type="button"
                 onClick={() => {
@@ -347,14 +347,14 @@ export default function UniversalChangePasswordView({
                   setErrorMsg(null);
                   setSuccessMsg(null);
                 }}
-                className="w-full sm:w-auto px-4 py-2.5 bg-[#FEF9E7] hover:bg-[#FEF3C7] border-2 border-[#0D1B3E] rounded-xl text-xs font-black text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] active:translate-x-[1px] active:translate-y-[1px] transition cursor-pointer"
+                className="w-full sm:w-auto px-4 py-2.5 bg-[#FEF9E7] hover:bg-[#FEF3C7] dark:bg-[#1E293B] dark:hover:bg-[#334155] border-2 border-[#0D1B3E] dark:border-[#334155] rounded-xl text-xs font-black text-[#0D1B3E] dark:text-slate-100 shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[2px_2px_0px_#020617] active:translate-x-[1px] active:translate-y-[1px] transition cursor-pointer"
               >
                 Reset Fields
               </button>
               <button
                 type="submit"
                 disabled={isLoading}
-                className="w-full sm:w-auto px-5 py-2.5 bg-[#F59E0B] hover:bg-[#D97706] border-2 border-[#0D1B3E] text-[#0D1B3E] rounded-xl text-xs font-black transition flex items-center justify-center gap-2 shadow-[2px_2px_0px_#0D1B3E] sm:shadow-[4px_4px_0px_#0D1B3E] active:translate-x-[1px] active:translate-y-[1px] cursor-pointer disabled:opacity-50"
+                className="w-full sm:w-auto px-5 py-2.5 bg-[#F59E0B] hover:bg-[#D97706] border-2 border-[#0D1B3E] dark:border-[#334155] text-[#0D1B3E] dark:text-[#0D1B3E] rounded-xl text-xs font-black transition flex items-center justify-center gap-2 shadow-[2px_2px_0px_#0D1B3E] sm:shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] active:translate-x-[1px] active:translate-y-[1px] cursor-pointer disabled:opacity-50"
               >
                 {isLoading ? (
                   <>
@@ -374,15 +374,15 @@ export default function UniversalChangePasswordView({
 
         {/* Security Guidance Column */}
         <div className="space-y-4">
-          <div className="bg-[#FFFDF5] p-4 sm:p-5 rounded-2xl border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] sm:shadow-[4px_4px_0px_#0D1B3E] space-y-3">
-            <div className="flex items-center gap-2 text-[#0D1B3E] font-black text-xs uppercase tracking-wider">
-              <ShieldCheck className="w-4 h-4 text-emerald-700" />
+          <div className="bg-[#FFFDF5] dark:bg-[#131C31] p-4 sm:p-5 rounded-2xl border-2 border-[#0D1B3E] dark:border-[#334155] shadow-[2px_2px_0px_#0D1B3E] sm:shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] space-y-3">
+            <div className="flex items-center gap-2 text-[#0D1B3E] dark:text-slate-100 font-black text-xs uppercase tracking-wider">
+              <ShieldCheck className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
               <span>Password Security Rules</span>
             </div>
-            <ul className="text-xs font-medium text-[#0D1B3E]/85 space-y-2">
+            <ul className="text-xs font-medium text-[#0D1B3E]/85 dark:text-slate-300 space-y-2">
               <li className="flex items-start gap-2">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#F59E0B] mt-1.5 shrink-0" />
-                <span>Minimum <strong className="font-black text-[#0D1B3E]">6 characters</strong> in length.</span>
+                <span>Minimum <strong className="font-black text-[#0D1B3E] dark:text-slate-100">6 characters</strong> in length.</span>
               </li>
               <li className="flex items-start gap-2">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#F59E0B] mt-1.5 shrink-0" />
@@ -399,11 +399,11 @@ export default function UniversalChangePasswordView({
             </ul>
           </div>
 
-          <div className="bg-[#EDE9FE] p-4 rounded-2xl border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] sm:shadow-[4px_4px_0px_#0D1B3E] space-y-2">
-            <span className="text-[10px] font-black uppercase tracking-wider text-[#0D1B3E] block">
+          <div className="bg-[#EDE9FE] dark:bg-[#131C31] p-4 rounded-2xl border-2 border-[#0D1B3E] dark:border-[#334155] shadow-[2px_2px_0px_#0D1B3E] sm:shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] space-y-2">
+            <span className="text-[10px] font-black uppercase tracking-wider text-[#0D1B3E] dark:text-indigo-300 block">
               Multi-Portal Single Sign-On
             </span>
-            <p className="text-xs font-medium text-[#0D1B3E]/85 leading-relaxed">
+            <p className="text-xs font-medium text-[#0D1B3E]/85 dark:text-slate-300 leading-relaxed">
               Updating your password here will immediately update your login authentication across both the web portals and mobile clients.
             </p>
           </div>

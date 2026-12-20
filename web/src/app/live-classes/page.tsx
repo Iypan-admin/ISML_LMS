@@ -1161,7 +1161,7 @@ export default function LiveClassesPage() {
   // Prevent SSR hydration mismatch before browser mounted
   if (!mounted) {
     return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center text-slate-500">
+      <div className="min-h-screen bg-slate-950 flex items-center justify-center text-slate-500 dark:text-slate-400">
         <div className="w-8 h-8 border-2 border-cyan-400 border-t-transparent rounded-full animate-spin" />
       </div>
     );
@@ -1192,7 +1192,7 @@ export default function LiveClassesPage() {
 
             <button
               onClick={handleExitRoom}
-              className="p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white"
+              className="p-1.5 rounded-full bg-white dark:bg-[#131C31]/10 hover:bg-white/20 text-slate-300 hover:text-white"
               title="Exit Class"
             >
               <X className="w-5 h-5" />
@@ -1264,7 +1264,7 @@ export default function LiveClassesPage() {
                   className={`p-2.5 sm:p-3 rounded-full border transition-all cursor-pointer relative ${micOn
                     ? 'bg-emerald-600 border-emerald-500 text-white shadow-lg shadow-emerald-600/30 ring-2 ring-emerald-400/30'
                     : !canStudentUnmute
-                      ? 'bg-slate-800/80 border-slate-700/60 text-slate-500 hover:text-slate-400'
+                      ? 'bg-slate-800/80 border-slate-700/60 text-slate-500 dark:text-slate-400 hover:text-slate-400'
                       : 'bg-rose-600/20 border-rose-500/40 text-rose-400 hover:bg-rose-600/30'
                     }`}
                   title={
@@ -1295,7 +1295,7 @@ export default function LiveClassesPage() {
                   className={`p-2.5 sm:p-3 rounded-full border transition-all cursor-pointer relative ${videoOn
                     ? 'bg-blue-600 border-blue-500 text-white shadow-lg shadow-blue-600/30 ring-2 ring-blue-400/30'
                     : !canStudentShareVideo
-                      ? 'bg-slate-800/80 border-slate-700/60 text-slate-500 hover:text-slate-400'
+                      ? 'bg-slate-800/80 border-slate-700/60 text-slate-500 dark:text-slate-400 hover:text-slate-400'
                       : 'bg-slate-800 border-white/10 text-slate-400 hover:text-slate-300'
                     }`}
                   title={
@@ -1327,7 +1327,7 @@ export default function LiveClassesPage() {
                 {/* Emoji Quick Reactions */}
                 <div className="hidden md:flex items-center gap-1 bg-slate-800/80 p-1 rounded-full border border-white/10">
                   {['👏', '👍', '❤️', '❓'].map((emoji) => (
-                    <button key={emoji} onClick={() => handleSendReaction(emoji)} className="p-1 hover:bg-white/10 rounded-full text-sm">
+                    <button key={emoji} onClick={() => handleSendReaction(emoji)} className="p-1 hover:bg-white dark:bg-[#131C31]/10 rounded-full text-sm">
                       {emoji}
                     </button>
                   ))}
@@ -1398,18 +1398,18 @@ export default function LiveClassesPage() {
                 </div>
                 <div className="flex-1 p-4 overflow-y-auto space-y-3 text-xs">
                   {messages.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center h-full text-center p-6 text-slate-500 space-y-2">
-                      <div className="w-10 h-10 rounded-full bg-white/5 flex items-center justify-center text-slate-400">
+                    <div className="flex flex-col items-center justify-center h-full text-center p-6 text-slate-500 dark:text-slate-400 space-y-2">
+                      <div className="w-10 h-10 rounded-full bg-white dark:bg-[#131C31]/5 flex items-center justify-center text-slate-400">
                         <MessageSquare className="w-5 h-5" />
                       </div>
                       <p className="font-semibold text-slate-400 text-xs">No chat messages yet</p>
-                      <p className="text-[11px] text-slate-500">
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
                         Ask any question! Your doubts are answered by the assigned Doubt Solver Tutor or escalated to the Lead Trainer.
                       </p>
                     </div>
                   ) : (
                     messages.map((m, idx) => (
-                      <div key={idx} className="p-2.5 rounded-xl bg-white/5 border border-white/10 space-y-1">
+                      <div key={idx} className="p-2.5 rounded-xl bg-white dark:bg-[#131C31]/5 border border-white/10 space-y-1">
                         <div className="flex items-center justify-between text-[10px]">
                           <span className="font-bold text-cyan-300">{m.sender}</span>
                           <span className="text-slate-400">{m.time}</span>
@@ -1444,12 +1444,12 @@ export default function LiveClassesPage() {
             {rightDrawerTab === 'PEOPLE' && (
               <div className="flex-1 p-4 overflow-y-auto space-y-2 text-xs">
                 {participantsList.length === 0 ? (
-                  <div className="text-center p-6 text-slate-500">
+                  <div className="text-center p-6 text-slate-500 dark:text-slate-400">
                     <p className="text-xs">No learners connected yet.</p>
                   </div>
                 ) : (
                   participantsList.map((p) => (
-                    <div key={p.id} className="p-2.5 bg-white/5 border border-white/10 rounded-xl flex items-center justify-between">
+                    <div key={p.id} className="p-2.5 bg-white dark:bg-[#131C31]/5 border border-white/10 rounded-xl flex items-center justify-between">
                       <div className="flex items-center gap-2.5">
                         <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs ${p.isHost ? 'bg-cyan-600 text-white' : 'bg-blue-600/30 text-blue-300'}`}>
                           {p.name.charAt(0).toUpperCase()}
@@ -1482,7 +1482,7 @@ export default function LiveClassesPage() {
               <div className="bg-[#1E1E1E] rounded-t-3xl h-[70vh] flex flex-col border-t border-white/10">
                 <div className="p-3 bg-[#181818] border-b border-white/10 flex items-center justify-between rounded-t-3xl">
                   <span className="text-xs font-bold text-cyan-300">{rightDrawerTab}</span>
-                  <button onClick={() => setMobileDrawerOpen(false)} className="p-1.5 bg-white/10 rounded-lg text-slate-300">
+                  <button onClick={() => setMobileDrawerOpen(false)} className="p-1.5 bg-white dark:bg-[#131C31]/10 rounded-lg text-slate-300">
                     <X className="w-5 h-5" />
                   </button>
                 </div>
@@ -1491,16 +1491,16 @@ export default function LiveClassesPage() {
                   <div className="flex-1 flex flex-col h-full overflow-hidden">
                     <div className="flex-1 p-3 overflow-y-auto space-y-3 text-xs">
                       {messages.length === 0 ? (
-                        <div className="flex flex-col items-center justify-center h-full text-center p-6 text-slate-500 space-y-2">
-                          <div className="w-10 h-10 rounded-full bg-white/5 flex items-center justify-center text-slate-400">
+                        <div className="flex flex-col items-center justify-center h-full text-center p-6 text-slate-500 dark:text-slate-400 space-y-2">
+                          <div className="w-10 h-10 rounded-full bg-white dark:bg-[#131C31]/5 flex items-center justify-center text-slate-400">
                             <MessageSquare className="w-5 h-5" />
                           </div>
                           <p className="font-semibold text-slate-400 text-xs">No chat messages yet</p>
-                          <p className="text-[11px] text-slate-500">Live conversation between tutor & classmates will appear here.</p>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400">Live conversation between tutor & classmates will appear here.</p>
                         </div>
                       ) : (
                         messages.map((m, idx) => (
-                          <div key={idx} className="p-2.5 rounded-xl bg-white/5 border border-white/10 space-y-1">
+                          <div key={idx} className="p-2.5 rounded-xl bg-white dark:bg-[#131C31]/5 border border-white/10 space-y-1">
                             <div className="flex items-center justify-between text-[10px]">
                               <span className="font-bold text-cyan-300">{m.sender}</span>
                               <span className="text-slate-400">{m.time}</span>
@@ -1529,12 +1529,12 @@ export default function LiveClassesPage() {
                 {rightDrawerTab === 'PEOPLE' && (
                   <div className="flex-1 p-3 overflow-y-auto space-y-2 text-xs">
                     {participantsList.length === 0 ? (
-                      <div className="text-center p-6 text-slate-500">
+                      <div className="text-center p-6 text-slate-500 dark:text-slate-400">
                         <p className="text-xs">No learners connected yet.</p>
                       </div>
                     ) : (
                       participantsList.map((p) => (
-                        <div key={p.id} className="p-2.5 bg-white/5 border border-white/10 rounded-xl flex items-center justify-between">
+                        <div key={p.id} className="p-2.5 bg-white dark:bg-[#131C31]/5 border border-white/10 rounded-xl flex items-center justify-between">
                           <div className="flex items-center gap-2.5">
                             <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs ${p.isHost ? 'bg-cyan-600 text-white' : 'bg-blue-600/30 text-blue-300'}`}>
                               {p.name.charAt(0).toUpperCase()}
@@ -1570,7 +1570,7 @@ export default function LiveClassesPage() {
   return (
     <div className="w-full min-h-screen bg-[#FFFBEB] text-[#0D1B3E] min-w-0 overflow-x-hidden px-3 sm:px-6 py-4 sm:py-6 space-y-5 pb-10 font-sans">
       {/* Top Neo-Brutalist Pastel Header */}
-      <div className="bg-[#FEF3C7] text-[#0D1B3E] rounded-2xl p-4 sm:p-6 border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
+      <div className="bg-[#FEF3C7] text-[#0D1B3E] rounded-2xl p-4 sm:p-6 border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
         <div className="space-y-1 min-w-0">
           <div className="flex items-center gap-2 text-xs font-mono font-bold text-[#0D1B3E]/80">
             <ShieldCheck className="w-4 h-4 text-[#0D1B3E] shrink-0" />
@@ -1590,7 +1590,7 @@ export default function LiveClassesPage() {
           {liveNowClass && (
             <button
               onClick={() => handleStudentJoinClick(liveNowClass)}
-              className="bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] px-4 py-2.5 min-h-[44px] rounded-xl text-xs font-extrabold shrink-0 inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
+              className="bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] px-4 py-2.5 min-h-[44px] rounded-xl text-xs font-extrabold shrink-0 inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
             >
               <span className="w-2 h-2 rounded-full bg-[#0D1B3E] animate-pulse" />
               <Video className="w-3.5 h-3.5" />
@@ -1603,7 +1603,7 @@ export default function LiveClassesPage() {
       {/* Main Grid: Calendar Card + Selected Date Schedule */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start">
         {/* Calendar Card */}
-        <div className="lg:col-span-7 min-w-0 bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] p-3.5 sm:p-5 space-y-3 sm:space-y-4">
+        <div className="lg:col-span-7 min-w-0 bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] p-3.5 sm:p-5 space-y-3 sm:space-y-4">
           {/* Month Navigation */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -1733,7 +1733,7 @@ export default function LiveClassesPage() {
                   key={cell.dateStr}
                   onClick={() => setSelectedCalendarDate(cell.dateStr)}
                   className={`min-h-[48px] sm:min-h-[72px] min-w-0 p-1 sm:p-1.5 rounded-xl border text-left flex flex-col justify-between transition-all cursor-pointer ${eventBoxClass} ${
-                    cell.isToday ? "border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]" : ""
+                    cell.isToday ? "border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617]" : ""
                   } ${
                     isSelected ? "ring-2 ring-[#0D1B3E] ring-offset-1 border-[#0D1B3E]" : ""
                   }`}
@@ -1777,7 +1777,7 @@ export default function LiveClassesPage() {
         </div>
 
         {/* Selected Date Schedule & Events Panel */}
-        <div className="lg:col-span-5 min-w-0 bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] p-3.5 sm:p-5 space-y-3.5 sm:space-y-4">
+        <div className="lg:col-span-5 min-w-0 bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] p-3.5 sm:p-5 space-y-3.5 sm:space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <h2 className="text-base font-extrabold text-[#0D1B3E]">
@@ -1904,7 +1904,7 @@ export default function LiveClassesPage() {
       </div>
 
       {/* 🎬 MY RECORDINGS SECTION */}
-      <div id="my-recordings" className="min-w-0 scroll-mt-20 bg-[#FFFDF5] border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] rounded-2xl p-3.5 sm:p-5 space-y-3.5 sm:space-y-4">
+      <div id="my-recordings" className="min-w-0 scroll-mt-20 bg-[#FFFDF5] border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] rounded-2xl p-3.5 sm:p-5 space-y-3.5 sm:space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-[#E0F2FE] text-[#0D1B3E] flex items-center justify-center border-2 border-[#0D1B3E]">
@@ -1967,7 +1967,7 @@ export default function LiveClassesPage() {
           <div className="min-h-screen bg-[#FFFBEB] p-4 sm:p-6 space-y-5 animate-pulse rounded-2xl">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {[1, 2, 3].map((idx) => (
-                <div key={idx} className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] space-y-3">
+                <div key={idx} className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] space-y-3">
                   <div className="h-32 w-full rounded-xl bg-[#E0F2FE]" />
                   <div className="h-4 w-3/4 rounded bg-[#0D1B3E]/10" />
                   <div className="flex items-center justify-between">
@@ -2125,7 +2125,7 @@ export default function LiveClassesPage() {
 
       {waitingRoomStatus === 'WAITING' && (
         <div className="fixed inset-0 z-50 bg-[#0D1B3E]/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#FFFDF5] rounded-3xl p-6 sm:p-8 max-w-md w-full text-center space-y-4 border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] animate-in zoom-in-95">
+          <div className="bg-[#FFFDF5] rounded-3xl p-6 sm:p-8 max-w-md w-full text-center space-y-4 border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] animate-in zoom-in-95">
             <div className="w-16 h-16 rounded-full bg-[#E0F2FE] text-[#0D1B3E] mx-auto flex items-center justify-center border-2 border-[#0D1B3E]">
               <Clock className="w-8 h-8 animate-spin" />
             </div>
@@ -2158,7 +2158,7 @@ export default function LiveClassesPage() {
       {/* ❌ DECLINED MODAL */}
       {waitingRoomStatus === 'DECLINED' && (
         <div className="fixed inset-0 z-50 bg-[#0D1B3E]/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#FFFDF5] rounded-3xl p-6 sm:p-8 max-w-md w-full text-center space-y-4 border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E]">
+          <div className="bg-[#FFFDF5] rounded-3xl p-6 sm:p-8 max-w-md w-full text-center space-y-4 border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617]">
             <div className="w-16 h-16 rounded-full bg-[#FCE7F3] text-[#0D1B3E] mx-auto flex items-center justify-center border-2 border-[#0D1B3E]">
               <X className="w-8 h-8" />
             </div>

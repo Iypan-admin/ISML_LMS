@@ -478,7 +478,7 @@ export default function StudentCurriculumPage() {
   return (
     <div className="min-h-screen bg-[#FFFBEB] text-[#0D1B3E] px-3 sm:px-6 lg:px-8 py-4 sm:py-6 pb-20 overflow-x-hidden">
       {/* AiYpan Neo-Brutalist Pastel Header Banner */}
-      <div className="bg-[#FEF9E7] border-2 border-[#0D1B3E] rounded-2xl shadow-[4px_4px_0px_#0D1B3E] p-4 sm:p-6 mb-5">
+      <div className="bg-[#FEF9E7] border-2 border-[#0D1B3E] rounded-2xl shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] p-4 sm:p-6 mb-5">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="space-y-1.5 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
@@ -562,12 +562,12 @@ export default function StudentCurriculumPage() {
       {/* Loading / Error States */}
       {loading && sessions.length === 0 && (
         <div className="min-h-screen bg-[#FFFBEB] p-4 sm:p-6 space-y-5 animate-pulse rounded-2xl">
-          <div className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] space-y-3">
+          <div className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] space-y-3">
             <div className="h-5 w-48 rounded bg-[#0D1B3E]/10" />
             <div className="h-3.5 w-72 rounded bg-[#FEF3C7]" />
           </div>
           {[1, 2, 3].map((idx) => (
-            <div key={idx} className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] space-y-3">
+            <div key={idx} className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] space-y-3">
               <div className="flex items-center justify-between gap-3">
                 <div className="h-4 w-44 rounded bg-[#0D1B3E]/10" />
                 <div className="h-6 w-20 rounded-full bg-[#E0F2FE] blur-[1px]" />
@@ -580,7 +580,7 @@ export default function StudentCurriculumPage() {
       )}
 
       {error && sessions.length === 0 && !loading && (
-        <div className="bg-[#FCE7F3] border-2 border-[#0D1B3E] rounded-2xl shadow-[4px_4px_0px_#0D1B3E] p-6 flex items-start gap-3 text-[#0D1B3E]">
+        <div className="bg-[#FCE7F3] border-2 border-[#0D1B3E] rounded-2xl shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] p-6 flex items-start gap-3 text-[#0D1B3E]">
           <AlertCircle className="w-5 h-5 shrink-0 mt-0.5 text-rose-700" />
           <div>
             <h3 className="font-bold text-sm">Could not load curriculum sessions</h3>
@@ -593,7 +593,7 @@ export default function StudentCurriculumPage() {
       {activeTab === "syllabus" && (
         <div className="space-y-4">
           {courseSyllabus ? (
-            <div className="bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl overflow-hidden shadow-[4px_4px_0px_#0D1B3E]">
+            <div className="bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl overflow-hidden shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617]">
               <div className="px-4 sm:px-6 py-4 border-b-2 border-[#0D1B3E] bg-[#FEF9E7] flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-xs font-extrabold uppercase tracking-wider text-[#0D1B3E]/70">Course Syllabus</p>
@@ -620,7 +620,7 @@ export default function StudentCurriculumPage() {
               </div>
             </div>
           ) : (
-            <div className="bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl shadow-[4px_4px_0px_#0D1B3E] p-8 text-center text-sm font-medium text-[#0D1B3E]/70">
+            <div className="bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] p-8 text-center text-sm font-medium text-[#0D1B3E]/70">
               No syllabus uploaded yet.
             </div>
           )}
@@ -631,7 +631,7 @@ export default function StudentCurriculumPage() {
       {activeTab === "planner" && (
         <div className="space-y-4">
           {masterSessionPlanner ? (
-            <div className="bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl overflow-hidden shadow-[4px_4px_0px_#0D1B3E]">
+            <div className="bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl overflow-hidden shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617]">
               <div className="px-4 sm:px-6 py-4 border-b-2 border-[#0D1B3E] bg-[#FEF9E7] flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-xs font-extrabold uppercase tracking-wider text-[#0D1B3E]/70">Master Session Planner</p>
@@ -658,7 +658,7 @@ export default function StudentCurriculumPage() {
               </div>
             </div>
           ) : (
-            <div className="bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl shadow-[4px_4px_0px_#0D1B3E] p-8 text-center text-sm font-medium text-[#0D1B3E]/70">
+            <div className="bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] p-8 text-center text-sm font-medium text-[#0D1B3E]/70">
               No master session planner uploaded yet.
             </div>
           )}
@@ -667,7 +667,7 @@ export default function StudentCurriculumPage() {
 
       {/* TAB 3: Other Materials (Unlocked Sessions Only, No Download) */}
       {activeTab === "resources" && unlockedSessions.length === 0 && (
-        <div className="bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl shadow-[4px_4px_0px_#0D1B3E] p-8 text-center text-sm font-medium text-[#0D1B3E]/70">
+        <div className="bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] p-8 text-center text-sm font-medium text-[#0D1B3E]/70">
           Materials will appear here after your first live class.
         </div>
       )}
@@ -700,7 +700,7 @@ export default function StudentCurriculumPage() {
           </div>
 
           {/* Session Selector */}
-          <div className="bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl shadow-[4px_4px_0px_#0D1B3E] p-3 sm:p-4">
+          <div className="bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] p-3 sm:p-4">
             <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
               <label className="text-xs font-extrabold uppercase tracking-wider text-[#0D1B3E]/70 shrink-0">
                 Jump to Session
@@ -750,7 +750,7 @@ export default function StudentCurriculumPage() {
               return (
                 <div
                   key={session.id}
-                  className={`bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl overflow-hidden shadow-[4px_4px_0px_#0D1B3E] ${
+                  className={`bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl overflow-hidden shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] ${
                     session.isUnlocked ? "" : "opacity-75"
                   }`}
                 >
@@ -848,7 +848,7 @@ export default function StudentCurriculumPage() {
                                       mat.kind === "pptx" ? "pptx" : "pdf"
                                     )
                                   }
-                                  className="min-h-[44px] px-3.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] border-2 border-[#0D1B3E] text-[#0D1B3E] text-xs font-bold inline-flex items-center gap-1.5 shrink-0 transition-colors shadow-[2px_2px_0px_#0D1B3E]"
+                                  className="min-h-[44px] px-3.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] border-2 border-[#0D1B3E] text-[#0D1B3E] text-xs font-bold inline-flex items-center gap-1.5 shrink-0 transition-colors shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617]"
                                 >
                                   <Eye className="w-3.5 h-3.5" />
                                   <span>{mat.kind === "pptx" ? "View PPTX" : "View PDF"}</span>
@@ -1083,7 +1083,7 @@ export default function StudentCurriculumPage() {
                                                     fileKind
                                                   )
                                                 }
-                                                className="min-h-[44px] px-3.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] border-2 border-[#0D1B3E] text-[#0D1B3E] text-xs font-bold inline-flex items-center gap-1.5 shadow-[2px_2px_0px_#0D1B3E]"
+                                                className="min-h-[44px] px-3.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] border-2 border-[#0D1B3E] text-[#0D1B3E] text-xs font-bold inline-flex items-center gap-1.5 shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617]"
                                               >
                                                 <Eye className="w-3.5 h-3.5" />
                                                 <span>
@@ -1098,7 +1098,7 @@ export default function StudentCurriculumPage() {
                                     <div className="pt-1">
                                       <Link
                                         href="/assignments"
-                                        className="inline-flex items-center justify-center gap-1.5 w-full min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold bg-[#F59E0B] text-[#0D1B3E] hover:bg-[#D97706] border-2 border-[#0D1B3E] transition shadow-[2px_2px_0px_#0D1B3E]"
+                                        className="inline-flex items-center justify-center gap-1.5 w-full min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold bg-[#F59E0B] text-[#0D1B3E] hover:bg-[#D97706] border-2 border-[#0D1B3E] transition shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617]"
                                       >
                                         <span>Go to Assessment Page →</span>
                                       </Link>
@@ -1123,7 +1123,7 @@ export default function StudentCurriculumPage() {
       {activeTab === "resources" && (
         <div className="space-y-4">
           {/* Filter & Search Bar */}
-          <div className="bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl shadow-[4px_4px_0px_#0D1B3E] p-4 space-y-3">
+          <div className="bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] p-4 space-y-3">
             <div className="relative">
               <Search className="w-4 h-4 text-[#0D1B3E]/50 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
@@ -1162,11 +1162,11 @@ export default function StudentCurriculumPage() {
 
           {/* Materials List */}
           {filteredMaterials.length === 0 ? (
-            <div className="bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl shadow-[4px_4px_0px_#0D1B3E] p-8 text-center text-[#0D1B3E]/70 text-sm font-medium">
+            <div className="bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] p-8 text-center text-[#0D1B3E]/70 text-sm font-medium">
               No unlocked materials match your filter.
             </div>
           ) : (
-            <div className="bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl shadow-[4px_4px_0px_#0D1B3E] divide-y-2 divide-[#0D1B3E]/15">
+            <div className="bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] divide-y-2 divide-[#0D1B3E]/15">
               {filteredMaterials.map((mat) => (
                 <div
                   key={mat.id}
@@ -1218,7 +1218,7 @@ export default function StudentCurriculumPage() {
                             mat.kind === "pptx" ? "pptx" : "pdf"
                           )
                         }
-                        className="min-h-[44px] px-4 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] text-xs font-bold inline-flex items-center gap-1.5 shadow-[2px_2px_0px_#0D1B3E]"
+                        className="min-h-[44px] px-4 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] text-xs font-bold inline-flex items-center gap-1.5 shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617]"
                       >
                         <Eye className="w-4 h-4" />
                         <span>{mat.kind === "pptx" ? "View PPTX" : "View PDF"}</span>
@@ -1240,7 +1240,7 @@ export default function StudentCurriculumPage() {
           aria-modal="true"
           aria-label={viewer.title}
         >
-          <div className="bg-[#FFFDF5] w-full h-full sm:h-[90vh] sm:max-w-5xl rounded-none sm:rounded-2xl sm:border-2 sm:border-[#0D1B3E] sm:shadow-[6px_6px_0px_#0D1B3E] flex flex-col overflow-hidden">
+          <div className="bg-[#FFFDF5] w-full h-full sm:h-[90vh] sm:max-w-5xl rounded-none sm:rounded-2xl sm:border-2 sm:border-[#0D1B3E] sm:shadow-[6px_6px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] flex flex-col overflow-hidden">
             {/* Modal Header */}
             <div className="px-4 sm:px-6 py-3 border-b-2 border-[#0D1B3E] flex items-center justify-between gap-3 bg-[#FEF9E7]">
               <div className="flex items-center gap-2.5 min-w-0">

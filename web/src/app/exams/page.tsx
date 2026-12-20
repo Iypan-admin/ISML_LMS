@@ -279,7 +279,7 @@ export default function ExamsPage() {
   if (loading && assessments.length === 0) {
     return (
       <div className="min-h-screen bg-[#FFFBEB] p-4 sm:p-6 space-y-5 animate-pulse">
-        <div className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] flex flex-wrap items-center justify-between gap-4">
+        <div className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-[#FEF3C7] border border-[#0D1B3E]/20" />
             <div className="space-y-2">
@@ -296,7 +296,7 @@ export default function ExamsPage() {
           {[1, 2, 3, 4].map((i) => (
             <div
               key={i}
-              className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] space-y-3"
+              className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] space-y-3"
             >
               <div className="flex items-center justify-between">
                 <div className="h-5 w-20 rounded-full bg-[#E0F2FE]" />
@@ -327,7 +327,7 @@ export default function ExamsPage() {
                 <ArrowLeft className="w-4 h-4" /> Back to Assessments
               </button>
             ) : (
-              <div className="w-10 h-10 rounded-xl bg-[#F59E0B] border-2 border-[#0D1B3E] flex items-center justify-center text-[#0D1B3E] font-bold shadow-[2px_2px_0px_#0D1B3E]">
+              <div className="w-10 h-10 rounded-xl bg-[#F59E0B] border-2 border-[#0D1B3E] flex items-center justify-center text-[#0D1B3E] font-bold shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617]">
                 <GraduationCap className="w-5 h-5" />
               </div>
             )}
@@ -355,7 +355,7 @@ export default function ExamsPage() {
                 onClick={() => setActiveTab('LRW')}
                 className={`px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-lg text-[11px] sm:text-xs font-bold transition-all flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap cursor-pointer ${
                   activeTab === 'LRW'
-                    ? 'bg-[#F59E0B] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]'
+                    ? 'bg-[#F59E0B] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617]'
                     : 'text-[#0D1B3E]/70 hover:text-[#0D1B3E]'
                 }`}
               >
@@ -366,7 +366,7 @@ export default function ExamsPage() {
                 onClick={() => setActiveTab('SPEAKING')}
                 className={`px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-lg text-[11px] sm:text-xs font-bold transition-all flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap cursor-pointer ${
                   activeTab === 'SPEAKING'
-                    ? 'bg-[#F59E0B] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]'
+                    ? 'bg-[#F59E0B] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617]'
                     : 'text-[#0D1B3E]/70 hover:text-[#0D1B3E]'
                 }`}
               >
@@ -404,7 +404,7 @@ export default function ExamsPage() {
       {/* VIEW 1: CLEAN INTERACTIVE CARDS (ONLINE ASSESSMENTS 1-4) */}
       {!activeTestWorkspace && activeTab === 'LRW' && (
         <main className="w-full px-3 sm:px-6 py-6 sm:py-8 space-y-6">
-          <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] p-5 sm:p-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] p-5 sm:p-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             <div>
               <h2 className="text-lg sm:text-xl font-extrabold text-[#0D1B3E]">
                 Continuous Online Assessments
@@ -421,7 +421,7 @@ export default function ExamsPage() {
 
           {/* 4 CARDS GRID (TEST 1, TEST 2, TEST 3, TEST 4) */}
           {lrwAssessments.length === 0 ? (
-            <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] p-10 sm:p-12 text-center">
+            <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] p-10 sm:p-12 text-center">
               <div className="w-16 h-16 rounded-2xl bg-[#FEF3C7] text-[#0D1B3E] flex items-center justify-center mx-auto mb-4 border-2 border-[#0D1B3E]">
                 <BookOpen className="w-8 h-8 stroke-[1.5]" />
               </div>
@@ -448,7 +448,7 @@ export default function ExamsPage() {
                     className={`rounded-2xl border-2 border-[#0D1B3E] transition-all p-5 sm:p-6 flex flex-col justify-between ${
                       isCompleted
                         ? 'bg-[#FEF9E7] opacity-80 cursor-not-allowed'
-                        : 'bg-[#FFFDF5] shadow-[4px_4px_0px_#0D1B3E] hover:-translate-y-0.5 cursor-pointer group duration-200'
+                        : 'bg-[#FFFDF5] shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] hover:-translate-y-0.5 cursor-pointer group duration-200'
                     }`}
                   >
                     <div>
@@ -457,7 +457,7 @@ export default function ExamsPage() {
                           className={`w-9 h-9 rounded-xl font-extrabold text-sm flex items-center justify-center border-2 border-[#0D1B3E] ${
                             isCompleted
                               ? 'bg-[#FEF3C7] text-[#0D1B3E]'
-                              : 'bg-[#F59E0B] text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] group-hover:scale-105 transition-transform'
+                              : 'bg-[#F59E0B] text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] group-hover:scale-105 transition-transform'
                           }`}
                         >
                           0{test.sequenceNumber}
@@ -500,7 +500,7 @@ export default function ExamsPage() {
                           <span>Completed (Under Evaluation)</span>
                         </div>
                       ) : (
-                        <div className="min-h-[44px] w-full py-2.5 px-4 rounded-xl bg-[#F59E0B] group-hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-[2px_2px_0px_#0D1B3E]">
+                        <div className="min-h-[44px] w-full py-2.5 px-4 rounded-xl bg-[#F59E0B] group-hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617]">
                           <Play className="w-3.5 h-3.5 fill-current" />
                           <span>Enter Assessment 0{test.sequenceNumber}</span>
                           <ChevronRight className="w-4 h-4 ml-auto" />
@@ -704,7 +704,7 @@ export default function ExamsPage() {
 
                     {/* AT THE TIME ORU QUESTION MATTUM SHOW AAGUM */}
                     {currentQ && (
-                      <div className="border-2 border-[#0D1B3E] rounded-2xl p-5 bg-[#FEF9E7] shadow-[4px_4px_0px_#0D1B3E] space-y-3">
+                      <div className="border-2 border-[#0D1B3E] rounded-2xl p-5 bg-[#FEF9E7] shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] space-y-3">
                         <div className="flex items-center justify-between border-b-2 border-[#0D1B3E]/15 pb-2.5">
                           <span className="text-xs font-extrabold uppercase tracking-wider text-[#0D1B3E]">
                             Question {currentQuestionIndex + 1} of {currentQuestions.length}
@@ -754,7 +754,7 @@ export default function ExamsPage() {
                             <button
                               type="button"
                               onClick={toggleQuestionAudio}
-                              className="w-11 h-11 rounded-full flex items-center justify-center transition-all cursor-pointer border-2 border-[#0D1B3E] bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] flex-shrink-0"
+                              className="w-11 h-11 rounded-full flex items-center justify-center transition-all cursor-pointer border-2 border-[#0D1B3E] bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] flex-shrink-0"
                               title={questionAudioPlaying ? "Pause Audio" : "Play Audio Track"}
                             >
                               {questionAudioPlaying ? (
@@ -832,7 +832,7 @@ export default function ExamsPage() {
                           onClick={() => setCurrentQuestionIndex(qIdx)}
                           className={`min-w-[44px] min-h-[44px] px-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center border-2 border-[#0D1B3E] ${
                             isCurrent
-                              ? 'bg-[#F59E0B] text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]'
+                              ? 'bg-[#F59E0B] text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617]'
                               : isAnswered
                               ? 'bg-[#D1FAE5] text-[#0D1B3E]'
                               : 'bg-[#FFFDF5] text-[#0D1B3E] hover:bg-[#FEF3C7]'
@@ -869,8 +869,8 @@ export default function ExamsPage() {
                 </div>
 
                 {submittedSuccess || activeTestWorkspace.status === 'COMPLETED' ? (
-                  <div className="p-6 sm:p-10 bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl text-center my-6 shadow-[4px_4px_0px_#0D1B3E] space-y-5">
-                    <div className="w-16 h-16 bg-[#D1FAE5] border-2 border-[#0D1B3E] text-[#0D1B3E] rounded-2xl flex items-center justify-center mx-auto shadow-[3px_3px_0px_#0D1B3E]">
+                  <div className="p-6 sm:p-10 bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl text-center my-6 shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] space-y-5">
+                    <div className="w-16 h-16 bg-[#D1FAE5] border-2 border-[#0D1B3E] text-[#0D1B3E] rounded-2xl flex items-center justify-center mx-auto shadow-[3px_3px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617]">
                       <Check className="w-8 h-8 stroke-[3]" />
                     </div>
 
@@ -907,7 +907,7 @@ export default function ExamsPage() {
                     <div className="pt-2 flex items-center justify-center gap-3">
                       <button
                         onClick={() => setActiveTestWorkspace(null)}
-                        className="min-h-[44px] px-6 py-2.5 bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] text-xs font-bold rounded-xl transition-all shadow-[3px_3px_0px_#0D1B3E] cursor-pointer"
+                        className="min-h-[44px] px-6 py-2.5 bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] text-xs font-bold rounded-xl transition-all shadow-[3px_3px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] cursor-pointer"
                       >
                         Return to Assessments
                       </button>
@@ -916,7 +916,7 @@ export default function ExamsPage() {
                 ) : (
                   currentQ && (
                     <div className="space-y-5">
-                      <div className="bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-xl p-5 shadow-[4px_4px_0px_#0D1B3E] space-y-4">
+                      <div className="bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-xl p-5 shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] space-y-4">
                         <div className="flex items-center justify-between border-b-2 border-[#0D1B3E]/15 pb-2">
                           <label className="text-xs font-extrabold text-[#0D1B3E] uppercase tracking-wider">
                             Response for Question {currentQuestionIndex + 1}
@@ -938,7 +938,7 @@ export default function ExamsPage() {
                                   onClick={() => setSelectedAnswers({ ...selectedAnswers, [currentQ.id]: optVal })}
                                   className={`min-h-[44px] flex items-center gap-3 p-3 rounded-xl border-2 border-[#0D1B3E] cursor-pointer transition-all ${
                                     isChecked
-                                      ? 'bg-[#FEF3C7] shadow-[2px_2px_0px_#0D1B3E]'
+                                      ? 'bg-[#FEF3C7] shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617]'
                                       : 'bg-[#FEF9E7] hover:bg-[#FEF3C7]/60'
                                   }`}
                                 >
@@ -1032,7 +1032,7 @@ export default function ExamsPage() {
                     {currentQuestionIndex < currentQuestions.length - 1 ? (
                       <button
                         onClick={() => setCurrentQuestionIndex((p) => p + 1)}
-                        className="min-h-[44px] px-6 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] text-xs font-bold shadow-[3px_3px_0px_#0D1B3E] flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                        className="min-h-[44px] px-6 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] text-xs font-bold shadow-[3px_3px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] flex items-center justify-center gap-1.5 transition-all cursor-pointer"
                       >
                         Next <ChevronRight className="w-4 h-4" />
                       </button>
@@ -1040,7 +1040,7 @@ export default function ExamsPage() {
                       <button
                         onClick={handleSubmitLRW}
                         disabled={isSubmitting}
-                        className="min-h-[44px] px-7 py-3 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] active:scale-95 text-[#0D1B3E] border-2 border-[#0D1B3E] text-xs font-bold shadow-[3px_3px_0px_#0D1B3E] flex items-center justify-center gap-2 transition-all disabled:opacity-50 cursor-pointer"
+                        className="min-h-[44px] px-7 py-3 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] active:scale-95 text-[#0D1B3E] border-2 border-[#0D1B3E] text-xs font-bold shadow-[3px_3px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] flex items-center justify-center gap-2 transition-all disabled:opacity-50 cursor-pointer"
                       >
                         {isSubmitting ? 'Submitting...' : <><Send className="w-4 h-4" /> Final Submit Assessment</>}
                       </button>
@@ -1057,7 +1057,7 @@ export default function ExamsPage() {
       {activeTab === 'SPEAKING' && (
         <main className="w-full px-3 sm:px-6 py-6 sm:py-8 space-y-6">
           {!scheduledLiveExam ? (
-            <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] p-10 sm:p-12 text-center">
+            <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] p-10 sm:p-12 text-center">
               <div className="w-16 h-16 rounded-2xl bg-[#FEF3C7] text-[#0D1B3E] flex items-center justify-center mx-auto mb-4 border-2 border-[#0D1B3E]">
                 <Video className="w-8 h-8 stroke-[1.5]" />
               </div>
@@ -1069,10 +1069,10 @@ export default function ExamsPage() {
               </p>
             </div>
           ) : (
-            <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] p-5 sm:p-8 space-y-6">
+            <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] p-5 sm:p-8 space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b-2 border-[#0D1B3E]/15">
                 <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-2xl bg-[#E0F2FE] text-[#0D1B3E] flex items-center justify-center font-bold border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]">
+                  <div className="w-12 h-12 rounded-2xl bg-[#E0F2FE] text-[#0D1B3E] flex items-center justify-center font-bold border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617]">
                     <Video className="w-6 h-6" />
                   </div>
                   <div>
@@ -1162,7 +1162,7 @@ export default function ExamsPage() {
                   <button
                     type="button"
                     onClick={() => setSpeakingJoinState('WAITING_APPROVAL')}
-                    className="min-h-[44px] w-full sm:w-auto px-8 py-3.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] active:scale-95 text-[#0D1B3E] border-2 border-[#0D1B3E] font-bold text-xs shadow-[3px_3px_0px_#0D1B3E] flex items-center justify-center gap-2 transition-all cursor-pointer"
+                    className="min-h-[44px] w-full sm:w-auto px-8 py-3.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] active:scale-95 text-[#0D1B3E] border-2 border-[#0D1B3E] font-bold text-xs shadow-[3px_3px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] flex items-center justify-center gap-2 transition-all cursor-pointer"
                   >
                     <Video className="w-4 h-4" />
                     <span>Join Live Speaking Exam with {assignedTutor}</span>
@@ -1182,7 +1182,7 @@ export default function ExamsPage() {
                     <button
                       type="button"
                       onClick={() => setSpeakingJoinState('WAITING_APPROVAL')}
-                      className="min-h-[44px] w-full sm:w-auto px-4 py-3.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] text-xs font-bold transition-all cursor-pointer"
+                      className="min-h-[44px] w-full sm:w-auto px-4 py-3.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] text-xs font-bold transition-all cursor-pointer"
                       title="Join viva room with tutor approval"
                     >
                       Join with Tutor Approval
@@ -1196,7 +1196,7 @@ export default function ExamsPage() {
           {/* ⏳ MODAL: WAITING FOR TUTOR APPROVAL (EXAM STAGE ENTRY) */}
           {speakingJoinState === 'WAITING_APPROVAL' && (
             <div className="fixed inset-0 z-50 bg-[#0D1B3E]/70 backdrop-blur-sm flex items-center justify-center p-4">
-              <div className="bg-[#FFFDF5] rounded-3xl p-6 sm:p-8 max-w-md w-full text-center space-y-5 shadow-[6px_6px_0px_#0D1B3E] border-2 border-[#0D1B3E] animate-in zoom-in-95">
+              <div className="bg-[#FFFDF5] rounded-3xl p-6 sm:p-8 max-w-md w-full text-center space-y-5 shadow-[6px_6px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] border-2 border-[#0D1B3E] animate-in zoom-in-95">
                 <div className="w-16 h-16 rounded-full bg-[#FEF3C7] text-[#0D1B3E] mx-auto flex items-center justify-center border-2 border-[#0D1B3E]">
                   <Clock className="w-8 h-8 animate-spin" />
                 </div>
@@ -1229,7 +1229,7 @@ export default function ExamsPage() {
                         ? `/live-classes?room=${encodeURIComponent(scheduledLiveExam.roomName || 'isml-speaking-viva')}`
                         : `/live-classes?room=viva-${finalSpeakingExam?.courseId || 'exam'}`
                     }
-                    className="min-h-[44px] w-full sm:w-auto px-5 py-2.5 bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] rounded-xl text-xs font-bold shadow-[3px_3px_0px_#0D1B3E] cursor-pointer transition-colors flex items-center justify-center"
+                    className="min-h-[44px] w-full sm:w-auto px-5 py-2.5 bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] rounded-xl text-xs font-bold shadow-[3px_3px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] cursor-pointer transition-colors flex items-center justify-center"
                   >
                     Admit to Live Room →
                   </Link>
@@ -1239,7 +1239,7 @@ export default function ExamsPage() {
           )}
 
           {/* Guidelines Box */}
-          <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] p-5 sm:p-6 space-y-3">
+          <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] p-5 sm:p-6 space-y-3">
             <h3 className="text-xs font-extrabold text-[#0D1B3E] uppercase tracking-wider flex items-center gap-2">
               <AlertCircle className="w-4 h-4 text-[#0D1B3E]" /> Examination Protocol & Checklist
             </h3>

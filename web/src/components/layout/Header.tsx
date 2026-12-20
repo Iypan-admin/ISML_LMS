@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
@@ -25,7 +25,9 @@ import {
   MessageSquare,
   Briefcase,
   LogOut,
-  AlertTriangle
+  AlertTriangle,
+  Sun,
+  Moon
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { performSecureLogout } from '@/lib/tabSession';
@@ -64,15 +66,29 @@ export default function Header() {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [passwordSaved, setPasswordSaved] = useState(false);
+  const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const unreadCount = 0;
   const liveClassCount = useLiveClassCount();
   const hasLiveClass = liveClassCount > 0;
+
+  useEffect(() => {
+    const saved = localStorage.getItem('aiypan_theme') === 'dark' ? 'dark' : 'light';
+    setTheme(saved);
+    document.documentElement.classList.toggle('dark', saved === 'dark');
+  }, []);
+
+  const toggleTheme = () => {
+    const next = theme === 'dark' ? 'light' : 'dark';
+    setTheme(next);
+    localStorage.setItem('aiypan_theme', next);
+    document.documentElement.classList.toggle('dark', next === 'dark');
+  };
 
   if (pathname === '/login') return null;
 
   return (
     <>
-      <header className="fixed lg:sticky top-0 left-0 right-0 lg:left-auto lg:right-auto z-50 bg-[#FFFDF5] border-b-2 border-[#0D1B3E] px-3 sm:px-4 py-2 sm:py-2.5 flex items-center justify-between gap-2 w-full transition-all">
+      <header className="fixed lg:sticky top-0 left-0 right-0 lg:left-auto lg:right-auto z-50 bg-[#FFFDF5] dark:bg-[#0B1221] border-b-2 border-[#0D1B3E] dark:border-[#334155] dark:text-slate-100 px-3 sm:px-4 py-2 sm:py-2.5 flex items-center justify-between gap-2 w-full transition-all">
         {/* Left: Mobile Brand Logo & Search */}
         <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
           <Link href="/dashboard" className="flex items-center gap-2 lg:hidden min-h-[44px] shrink-0">
@@ -80,33 +96,33 @@ export default function Header() {
               <Image src="/brand/aiypan-icon.png" unoptimized alt="AiYpan Logo" fill sizes="32px" className="object-contain" priority />
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
-              <span className="font-extrabold text-sm text-[#0D1B3E] tracking-tight">AiYpan</span>
-              <span className="hidden sm:inline-block px-1.5 py-0.5 rounded-md border border-[#0D1B3E] text-[9px] font-black bg-[#FEF3C7] text-[#0D1B3E] tracking-wider">
+              <span className="font-extrabold text-sm text-[#0D1B3E] dark:text-slate-100 tracking-tight">AiYpan</span>
+              <span className="hidden sm:inline-block px-1.5 py-0.5 rounded-md border border-[#0D1B3E] dark:border-[#334155] text-[9px] font-black bg-[#FEF3C7] dark:bg-[#1E293B] text-[#0D1B3E] dark:text-slate-100 tracking-wider">
                 STUDENT
               </span>
             </div>
           </Link>
 
           {/* Global Search Bar */}
-          <div className="hidden sm:flex items-center bg-[#FFFBEB] border-2 border-[#0D1B3E] rounded-xl px-3 py-1.5 min-h-[44px] w-60 md:w-80 focus-within:bg-[#FEF3C7] focus-within:shadow-[2px_2px_0px_#0D1B3E] transition-all">
-            <Search className="w-4 h-4 text-[#0D1B3E] mr-2 shrink-0" />
+          <div className="hidden sm:flex items-center bg-[#FFFBEB] dark:bg-[#111827] border-2 border-[#0D1B3E] dark:border-[#334155] rounded-xl px-3 py-1.5 min-h-[44px] w-60 md:w-80 focus-within:bg-[#FEF3C7] dark:focus-within:bg-[#1E293B] focus-within:shadow-[2px_2px_0px_#0D1B3E] dark:focus-within:shadow-[2px_2px_0px_#334155] transition-all">
+            <Search className="w-4 h-4 text-[#0D1B3E] dark:text-slate-300 mr-2 shrink-0" />
             <input
               id="header-search-input"
               name="search"
               type="text"
               placeholder="Search lessons, grammar rules, recordings..."
-              className="bg-transparent text-xs font-medium text-[#0D1B3E] placeholder-[#0D1B3E]/55 outline-none w-full"
+              className="bg-transparent text-xs font-medium text-[#0D1B3E] dark:text-slate-100 placeholder-[#0D1B3E]/55 dark:placeholder-slate-400 outline-none w-full"
               suppressHydrationWarning
             />
           </div>
         </div>
 
-        {/* Right: Live Badge, Notifications, Profile */}
+        {/* Right: Live Badge, Notifications, Theme Toggle, Profile */}
         <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
           {/* Live Class Indicator */}
           <Link
             href="/live-classes"
-            className="flex items-center gap-1.5 px-2.5 sm:px-3 h-9 sm:h-10 rounded-full bg-[#FCE7F3] border-2 border-[#0D1B3E] text-[#0D1B3E] text-xs font-bold hover:bg-[#FBCFE8] hover:shadow-[2px_2px_0px_#0D1B3E] transition-all"
+            className="flex items-center gap-1.5 px-2.5 sm:px-3 h-9 sm:h-10 rounded-full bg-[#FCE7F3] dark:bg-[#1E293B] border-2 border-[#0D1B3E] dark:border-[#334155] text-[#0D1B3E] dark:text-slate-100 text-xs font-bold hover:bg-[#FBCFE8] dark:hover:bg-[#334155] hover:shadow-[2px_2px_0px_#0D1B3E] dark:hover:shadow-[2px_2px_0px_#334155] transition-all"
           >
             <span className="relative flex h-2 w-2 shrink-0">
               {hasLiveClass && (
@@ -123,7 +139,7 @@ export default function Header() {
           {/* Notifications Bell */}
           <Link
             href="/notifications"
-            className="relative w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center bg-[#EDE9FE] border-2 border-[#0D1B3E] text-[#0D1B3E] hover:bg-[#DDD6FE] hover:shadow-[2px_2px_0px_#0D1B3E] rounded-xl transition-all"
+            className="relative w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center bg-[#EDE9FE] dark:bg-[#1E293B] border-2 border-[#0D1B3E] dark:border-[#334155] text-[#0D1B3E] dark:text-slate-100 hover:bg-[#DDD6FE] dark:hover:bg-[#334155] hover:shadow-[2px_2px_0px_#0D1B3E] dark:hover:shadow-[2px_2px_0px_#334155] rounded-xl transition-all"
             title="Notifications"
           >
             <Bell className="w-5 h-5" />
@@ -134,9 +150,20 @@ export default function Header() {
             )}
           </Link>
 
+          {/* Dark Mode Toggle */}
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            className="w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center bg-[#FEF3C7] dark:bg-[#1E293B] border-2 border-[#0D1B3E] dark:border-[#334155] text-[#0D1B3E] dark:text-amber-300 hover:bg-[#FDE68A] dark:hover:bg-[#334155] hover:shadow-[2px_2px_0px_#0D1B3E] dark:hover:shadow-[2px_2px_0px_#334155] rounded-xl transition-all cursor-pointer"
+          >
+            {theme === 'dark' ? <Sun className="w-4 h-4 sm:w-5 sm:h-5" /> : <Moon className="w-4 h-4 sm:w-5 sm:h-5" />}
+          </button>
+
           {/* College Tag on Header */}
-          <div className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 min-h-[44px] bg-[#FEF3C7] border-2 border-[#0D1B3E] rounded-xl text-xs font-bold text-[#0D1B3E]">
-            <ShieldCheck className="w-3.5 h-3.5 text-[#0D1B3E] shrink-0" />
+          <div className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 min-h-[44px] bg-[#FEF3C7] dark:bg-[#1E293B] border-2 border-[#0D1B3E] dark:border-[#334155] rounded-xl text-xs font-bold text-[#0D1B3E] dark:text-slate-100">
+            <ShieldCheck className="w-3.5 h-3.5 text-[#0D1B3E] dark:text-slate-100 shrink-0" />
             <span>{currentStudent.collegeName}</span>
           </div>
 
