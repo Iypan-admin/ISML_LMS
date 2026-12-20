@@ -187,7 +187,7 @@ export default function CompleteStudentProfilePage() {
           base.bloodGroup = p.bloodGroup || base.bloodGroup;
           base.nationality = p.nationality || base.nationality;
           base.avatarUrl = p.avatarUrl || base.avatarUrl;
-          base.addressLine = p.addressLine || base.addressLine;
+          base.addressLine = p.addressLine || p.address || base.addressLine;
           base.city = p.city || base.city;
           base.state = p.state || base.state;
           base.pincode = p.pincode || base.pincode;
@@ -243,7 +243,7 @@ export default function CompleteStudentProfilePage() {
             bloodGroup: p?.bloodGroup || prev.bloodGroup,
             nationality: p?.nationality || prev.nationality,
             avatarUrl: p?.avatarUrl || prev.avatarUrl,
-            addressLine: p?.addressLine || prev.addressLine,
+            addressLine: p?.addressLine || p?.address || prev.addressLine,
             city: p?.city || prev.city,
             state: p?.state || prev.state,
             pincode: p?.pincode || prev.pincode,
@@ -296,7 +296,7 @@ export default function CompleteStudentProfilePage() {
             bloodGroup: p?.bloodGroup || prev.bloodGroup,
             nationality: p?.nationality || prev.nationality,
             avatarUrl: p?.avatarUrl || prev.avatarUrl,
-            addressLine: p?.addressLine || prev.addressLine,
+            addressLine: p?.addressLine || p?.address || prev.addressLine,
             city: p?.city || prev.city,
             state: p?.state || prev.state,
             pincode: p?.pincode || prev.pincode,

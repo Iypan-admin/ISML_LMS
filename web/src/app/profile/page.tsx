@@ -114,10 +114,13 @@ export default function ProfilePage() {
   const [loading, setLoading] = useState<boolean>(() => {
     if (typeof window === 'undefined') return true;
     try {
-      return !(
+      const raw =
         sessionStorage.getItem('isml_retail_profile_cache') ||
-        localStorage.getItem('isml_retail_profile_cache')
-      );
+        localStorage.getItem('isml_retail_profile_cache');
+      if (!raw) return true;
+      const parsed = JSON.parse(raw);
+      const hasPhone = Boolean(parsed?.user?.phone || parsed?.profile?.phone || parsed?.phone);
+      return !hasPhone;
     } catch {
       return true;
     }
@@ -171,7 +174,7 @@ export default function ProfilePage() {
       if (phoneVal) setPhoneInput(phoneVal);
     } catch {}
   }, []);
-  const [phoneInput, setPhoneInput] = useState('');
+  const [phoneInput, setPhoneInput] = useState(() => profile.phone || '');
   const [saving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [showSignOutModal, setShowSignOutModal] = useState(false);
