@@ -182,9 +182,9 @@ export default function CreateCourseDrawer({
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [audienceSearch, setAudienceSearch] = useState('');
-  const [language, setLanguage] = useState('French');
-  const [proficiencyLevel, setProficiencyLevel] = useState('A1 (Beginner)');
-  const [totalSessions, setTotalSessions] = useState('36');
+  const [language, setLanguage] = useState('');
+  const [proficiencyLevel, setProficiencyLevel] = useState('');
+  const [totalSessions, setTotalSessions] = useState('');
   const [scheduleFormat, setScheduleFormat] = useState<'Weekday' | 'Weekend' | 'Both'>('Weekday');
   const [retailAccess, setRetailAccess] = useState<'1st Course Free' | 'Paid'>('Paid');
 
@@ -261,7 +261,7 @@ export default function CreateCourseDrawer({
 
   useEffect(() => {
     if (isOpen) {
-      setStep(editCourse ? 2 : 1);
+      setStep(1);
       setAudienceSearch('');
       if (editCourse) {
         setName(editCourse.name);
@@ -276,7 +276,15 @@ export default function CreateCourseDrawer({
               : []
         );
         setDepartment(editCourse.department);
-        setAcademicYear(editCourse.academicYear || '2026â€“2027');
+        setLanguage((editCourse as any).language || editCourse.department || '');
+        setProficiencyLevel((editCourse as any).proficiencyLevel || '');
+        setTotalSessions(
+          (editCourse as any).totalSessions || (editCourse as any).sessionsCount
+            ? String((editCourse as any).totalSessions ?? (editCourse as any).sessionsCount)
+            : ''
+        );
+        setCourseFee(editCourse.courseFee !== undefined && editCourse.courseFee !== null ? String(editCourse.courseFee) : '');
+        setAcademicYear(editCourse.academicYear || '2026–2027');
         setPrimaryFaculty(editCourse.facultyName || 'Joy Jk');
         setSubstituteTutors(editCourse.substituteTutors || ['Ms. Ananya Sharma (TA)']);
         setDoubtSupportTutor(editCourse.doubtSupportTutor || 'Mr. Karthik Sundaram (TA)');
@@ -295,21 +303,22 @@ export default function CreateCourseDrawer({
 
       } else {
         setName('');
-        setCode(`CRS-${Math.random().toString(36).substring(2, 6).toUpperCase()}-${Date.now().toString().slice(-3)}`);
-        setCollegeId(defaultInst?.id || 'inst-01');
-        setCollegeName(defaultInst?.name || 'Loyola College');
-        setSelectedCollegeIds(defaultInst?.id ? [defaultInst.id] : []);
-        setDepartment('Foreign Languages');
-        setAcademicYear('2026â€“2027');
+        setCode('');
+        setLanguage('');
+        setProficiencyLevel('');
+        setTotalSessions('');
+        setCollegeId('ALL_INSTITUTIONS');
+        setCollegeName('All Campuses');
+        setSelectedCollegeIds([]);
+        setDepartment('');
+        setAcademicYear('2026–2027');
         setPrimaryFaculty('');
-        setSubstituteTutors(['JK Faculty']);
-        setDoubtSupportTutor('Prof. Antoine Martin');
-        setAssignedCollegeTutor('JK Faculty');
+        setSubstituteTutors([]);
+        setDoubtSupportTutor('');
+        setAssignedCollegeTutor('');
         setStatus('DRAFT');
-        const today = getTodayStr();
-        setStartDate(today);
-        setEndDate(addDaysToStr(today, 90));
-
+        setStartDate('');
+        setEndDate('');
       }
     }
   }, [isOpen, editCourse, defaultInst]);
@@ -341,9 +350,9 @@ export default function CreateCourseDrawer({
     setSubstituteTutors((prev) => prev.filter((_, idx) => idx !== index));
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (step !== 3) return;
+  const handleSubmit = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (step !== 2) return;
     if (isSubmitting) return;
     if (!name.trim()) {
       showError('Please enter course title.');
@@ -361,7 +370,7 @@ export default function CreateCourseDrawer({
           ...editCourse,
           code: resolvedCode,
           name,
-          collegeId,
+          collegeId: collegeId === 'ALL_INSTITUTIONS' || collegeId === 'RETAIL' ? undefined : collegeId,
           emiEnabled,
           emiMonths: emiEnabled ? Number(emiMonths) : 0,
           collegeName,
@@ -379,6 +388,9 @@ export default function CreateCourseDrawer({
           campusTutors,
           startDate,
           endDate,
+          language,
+          proficiencyLevel,
+          totalSessions: Number(totalSessions) || 36,
           courseFee: Number(courseFee) || editCourse.courseFee,
           feeType,
           status,
@@ -440,7 +452,7 @@ export default function CreateCourseDrawer({
         body: JSON.stringify({
           code: resolvedCode,
           name,
-          collegeId,
+          collegeId: collegeId === 'ALL_INSTITUTIONS' || collegeId === 'RETAIL' ? undefined : collegeId,
           courseFee: Number(courseFee) || 0,
           feeType,
           emiEnabled,
@@ -534,7 +546,7 @@ export default function CreateCourseDrawer({
   ];
 
   return (
-    <div className="fixed inset-0 z-[100] w-full h-full flex font-sans overflow-hidden bg-[#FFFBEB] text-[#0D1B3E]">
+    <div className="fixed inset-0 top-16 lg:left-72 z-30 w-full lg:w-[calc(100%-18rem)] h-[calc(100dvh-4rem)] flex font-sans overflow-hidden bg-[#FFFBEB] text-[#0D1B3E]">
       <div className="relative w-full h-full bg-[#FFFBEB] text-[#0D1B3E] flex flex-col z-10 overflow-hidden rounded-none">
         {/* Header */}
         <div className="px-3 sm:px-6 py-3 sm:py-4 bg-[#FEF9E7] border-b-2 border-[#0D1B3E] flex items-center justify-between gap-3 shrink-0">
@@ -547,7 +559,7 @@ export default function CreateCourseDrawer({
                 {isEditMode ? 'Edit Course' : 'Create New Course'}
               </h2>
               <p className="text-[11px] sm:text-xs font-semibold text-[#0D1B3E]/70 truncate">
-                3-Step Course Wizard • {durationLabel}
+                2-Step Course Wizard • {durationLabel}
               </p>
             </div>
           </div>
@@ -564,8 +576,11 @@ export default function CreateCourseDrawer({
 
         {/* Top Stepper Bar */}
         <div className="px-3 sm:px-6 py-2.5 sm:py-3 bg-[#FFFDF5] border-b-2 border-[#0D1B3E] shrink-0">
-          <div className="grid grid-cols-3 gap-2 sm:gap-3">
-            {steps.map((s) => {
+          <div className="grid grid-cols-2 gap-2 sm:gap-3">
+            {[
+              { num: 1 as const, label: 'Course Details' },
+              { num: 2 as const, label: 'Review & Create' },
+            ].map((s) => {
               const isActive = step === s.num;
               const isDone = step > s.num;
               return (
@@ -574,8 +589,7 @@ export default function CreateCourseDrawer({
                   type="button"
                   onClick={() => {
                     if (s.num === 1) setStep(1);
-                    else if (s.num === 2 && canProceedStep1) setStep(2);
-                    else if (s.num === 3 && canProceedStep1 && canProceedStep2) setStep(3);
+                    else if (s.num === 2 && canProceedStep2) setStep(2);
                   }}
                   className={`px-2.5 py-1.5 sm:px-4 sm:py-2 rounded-xl border-2 border-[#0D1B3E] text-left text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
                     isActive
@@ -609,10 +623,10 @@ export default function CreateCourseDrawer({
         </div>
 
         {/* Body */}
-        <form onSubmit={handleSubmit} className="flex-1 flex flex-col min-h-0 overflow-hidden bg-[#FFFBEB]">
+        <form onSubmit={(e) => e.preventDefault()} className="flex-1 flex flex-col min-h-0 overflow-hidden bg-[#FFFBEB]">
           <div className="flex-1 overflow-y-auto overflow-x-hidden px-3 sm:px-6 py-4 sm:py-6 space-y-5">
-            {/* STEP 1: TARGET AUDIENCE */}
-            {step === 1 && (
+            {/* STEP 1 (hidden): TARGET AUDIENCE REMOVED - GLOBAL COURSE */}
+            {false && (
               <div className="space-y-4">
                 <div className="p-3.5 sm:p-4 rounded-2xl bg-[#FFFDF5] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E]">
                   <h3 className="text-sm sm:text-base font-black text-[#0D1B3E]">Select Target Audience</h3>
@@ -751,7 +765,7 @@ export default function CreateCourseDrawer({
             )}
 
             {/* STEP 2: COURSE DETAILS & SCHEDULE */}
-            {step === 2 && (
+            {step === 1 && (
               <div className="space-y-4">
                 <div className="p-3.5 sm:p-4 rounded-2xl bg-[#FFFDF5] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E]">
                   <h3 className="text-sm sm:text-base font-black text-[#0D1B3E]">Course Details & Schedule</h3>
@@ -788,6 +802,7 @@ export default function CreateCourseDrawer({
                         }}
                         className="w-full px-3 py-2 text-xs sm:text-sm font-semibold bg-[#FEF9E7] border-2 border-[#0D1B3E] rounded-xl text-[#0D1B3E] focus:outline-none focus:ring-2 focus:ring-[#F59E0B] focus:bg-[#FFFDF5]"
                       >
+                        <option value="">Select Language</option>
                         {['French', 'German', 'Japanese', 'Spanish', 'Korean', 'English'].map((lang) => (
                           <option key={lang} value={lang}>{lang}</option>
                         ))}
@@ -803,6 +818,7 @@ export default function CreateCourseDrawer({
                         onChange={(e) => setProficiencyLevel(e.target.value)}
                         className="w-full px-3 py-2 text-xs sm:text-sm font-semibold bg-[#FEF9E7] border-2 border-[#0D1B3E] rounded-xl text-[#0D1B3E] focus:outline-none focus:ring-2 focus:ring-[#F59E0B] focus:bg-[#FFFDF5]"
                       >
+                        <option value="">Select Proficiency Level</option>
                         {[
                           'A1 (Beginner)',
                           'A2 (Elementary)',
@@ -918,7 +934,7 @@ export default function CreateCourseDrawer({
             )}
 
             {/* STEP 3: REVIEW & CREATE */}
-            {step === 3 && (
+            {step === 2 && (
               <div className="space-y-4">
                 <div className="p-3.5 sm:p-4 rounded-2xl bg-[#FFFDF5] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E]">
                   <h3 className="text-sm sm:text-base font-black text-[#0D1B3E]">
@@ -957,10 +973,6 @@ export default function CreateCourseDrawer({
                       <div className="text-[11px] font-bold text-[#0D1B3E]/70 uppercase tracking-wide">Total Sessions</div>
                       <div className="font-black text-[#0D1B3E] mt-0.5">{totalSessions} Sessions</div>
                     </div>
-                    <div className="p-3 rounded-xl bg-[#FEF3C7] border-2 border-[#0D1B3E]">
-                      <div className="text-[11px] font-bold text-[#0D1B3E]/70 uppercase tracking-wide">Schedule Format</div>
-                      <div className="font-black text-[#0D1B3E] mt-0.5">{scheduleFormat}</div>
-                    </div>
                     <div className="p-3 rounded-xl bg-[#FEF9E7] border-2 border-[#0D1B3E]">
                       <div className="text-[11px] font-bold text-[#0D1B3E]/70 uppercase tracking-wide">Duration</div>
                       <div className="font-black text-[#0D1B3E] mt-0.5">{durationLabel}</div>
@@ -986,7 +998,7 @@ export default function CreateCourseDrawer({
             {step > 1 ? (
               <button
                 type="button"
-                onClick={() => setStep((prev) => (prev === 3 ? 2 : 1))}
+                onClick={() => setStep(1)}
                 className="px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl border-2 border-[#0D1B3E] bg-[#FFFDF5] hover:bg-[#FEF3C7] text-[#0D1B3E] text-xs font-bold shadow-[2px_2px_0px_#0D1B3E] active:translate-x-[1px] active:translate-y-[1px] transition-all cursor-pointer"
               >
                 Back
@@ -1001,15 +1013,15 @@ export default function CreateCourseDrawer({
               </button>
             )}
 
-            {step < 3 ? (
+            {step < 2 ? (
               <button
                 key="next-step-btn"
                 type="button"
-                disabled={step === 1 ? !canProceedStep1 : !canProceedStep2}
+                disabled={!canProceedStep2}
                 onClick={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
-                  setStep((prev) => (prev === 1 ? 2 : 3));
+                  setStep(2);
                 }}
                 className="px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl border-2 border-[#0D1B3E] bg-[#F59E0B] hover:bg-[#D97706] disabled:opacity-50 disabled:cursor-not-allowed text-[#0D1B3E] text-xs font-bold shadow-[2px_2px_0px_#0D1B3E] active:translate-x-[1px] active:translate-y-[1px] transition-all cursor-pointer"
               >
@@ -1018,7 +1030,8 @@ export default function CreateCourseDrawer({
             ) : (
               <button
                 key="submit-course-btn"
-                type="submit"
+                type="button"
+                onClick={() => handleSubmit()}
                 disabled={isSubmitting}
                 className="px-3 py-1.5 sm:px-4 sm:py-2 rounded-xl border-2 border-[#0D1B3E] bg-[#F59E0B] hover:bg-[#D97706] disabled:opacity-50 disabled:cursor-not-allowed text-[#0D1B3E] text-xs font-bold shadow-[2px_2px_0px_#0D1B3E] active:translate-x-[1px] active:translate-y-[1px] transition-all flex items-center gap-1.5 cursor-pointer"
               >

@@ -129,82 +129,47 @@ export default function CourseDetailDrawer({
         onClick={onClose}
       />
 
-      <div className="fixed inset-y-0 right-0 max-w-full flex pl-6 sm:pl-10">
-        <div className="w-screen max-w-2xl bg-white shadow-2xl flex flex-col border-l border-slate-200 animate-in slide-in-from-right duration-300 font-sans">
+      <div className="fixed inset-y-0 right-0 max-w-full flex pl-4 sm:pl-10">
+        <div className="w-screen max-w-2xl bg-[#FFFBEB] shadow-[-6px_0px_0px_#0D1B3E] flex flex-col border-l-2 border-[#0D1B3E] animate-in slide-in-from-right duration-300 font-sans">
           
           {/* Header */}
-          <div className="p-5 bg-gradient-to-r from-slate-900 via-[#0B2447] to-slate-900 text-white shrink-0">
+          <div className="p-4 sm:p-5 bg-[#FFFDF5] border-b-2 border-[#0D1B3E] text-[#0D1B3E] shrink-0">
             <div className="flex items-start justify-between gap-4">
               <div className="space-y-1.5 flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-mono text-xs font-black bg-blue-500/25 text-blue-300 px-2 py-0.5 rounded border border-blue-400/30">
+                  <span className="font-mono text-xs font-black bg-[#E0F2FE] text-[#0D1B3E] px-2 py-0.5 rounded-md border border-[#0D1B3E]">
                     {course.code}
                   </span>
-                  <span className="text-[11px] font-bold text-slate-300 bg-white/10 px-2 py-0.5 rounded">
+                  <span className="text-[11px] font-bold text-[#0D1B3E] bg-[#FEF3C7] px-2 py-0.5 rounded-md border border-[#0D1B3E]/40">
                     AY {course.academicYear || '2026–2027'}
                   </span>
                   <span
-                    className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                    className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border border-[#0D1B3E] ${
                       isPublished
-                        ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'
-                        : 'bg-amber-500/20 text-amber-300 border border-amber-400/30'
+                        ? 'bg-[#D1FAE5] text-[#0D1B3E]'
+                        : 'bg-[#FEF3C7] text-[#0D1B3E]'
                     }`}
                   >
                     {isPublished ? 'Active ✓ Authorized' : 'Draft • Pending Approval'}
                   </span>
                 </div>
-                <h2 className="text-xl font-bold tracking-tight text-white truncate">
+                <h2 className="text-lg sm:text-xl font-black tracking-tight text-[#0D1B3E] truncate">
                   {course.name}
                 </h2>
-                <p className="text-xs text-slate-300 flex items-center gap-1.5 flex-wrap">
-                  <Building2 className="w-3.5 h-3.5 text-blue-400 shrink-0" />
-                  <span className="font-semibold text-white">{course.collegeName || 'Affiliated Campus'}</span>
-                  <span>•</span>
-                  <span>{course.department || 'Languages & Linguistics'}</span>
-                </p>
               </div>
 
               <button
                 onClick={onClose}
-                className="p-1.5 rounded-lg bg-white/10 text-slate-300 hover:text-white hover:bg-white/20 transition-colors shrink-0"
+                className="p-1.5 rounded-xl bg-[#FFFDF5] text-[#0D1B3E] hover:bg-[#FEF3C7] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] transition-colors shrink-0 cursor-pointer"
                 title="Close"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
-
-            {/* Navigation Tabs */}
-            <div className="flex items-center gap-2 mt-4 pt-3 border-t border-white/10">
-              <button
-                onClick={() => setActiveTab('OVERVIEW')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                  activeTab === 'OVERVIEW'
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-slate-300 hover:text-white hover:bg-white/10'
-                }`}
-              >
-                <BookOpen className="w-3.5 h-3.5" />
-                <span>Course Details</span>
-              </button>
-              <button
-                onClick={() => setActiveTab('STUDENTS')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
-                  activeTab === 'STUDENTS'
-                    ? 'bg-blue-600 text-white shadow-sm'
-                    : 'text-slate-300 hover:text-white hover:bg-white/10'
-                }`}
-              >
-                <Users className="w-3.5 h-3.5" />
-                <span>Enrolled Students</span>
-                <span className="ml-1 px-1.5 py-0.2 bg-white/20 rounded-full text-[10px] font-black">
-                  {collegeLearners.length}
-                </span>
-              </button>
-            </div>
           </div>
 
           {/* Drawer Body */}
-          <div className="flex-1 overflow-y-auto p-5 space-y-5 bg-slate-50/70">
+          <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 bg-[#FFFBEB]">
 
             {activeTab === 'OVERVIEW' ? (
               <>
@@ -234,14 +199,14 @@ export default function CourseDetailDrawer({
                 </div>
 
                 {/* Duration Track & Academic Schedule Matrix */}
-                <div className="bg-white rounded-xl p-4 border border-slate-200/90 shadow-2xs space-y-3">
-                  <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                <div className="bg-[#FFFDF5] rounded-2xl p-4 border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] space-y-3">
+                  <h3 className="text-xs font-bold text-[#0D1B3E]/85 uppercase tracking-wider flex items-center gap-1.5">
                     <Calendar className="w-3.5 h-3.5 text-blue-600" />
                     <span>Duration Track & Schedule Timeline</span>
                   </h3>
 
                   <div className="grid grid-cols-2 gap-3 text-xs">
-                    <div className="p-3 bg-slate-50 rounded-lg border border-slate-100">
+                    <div className="p-3 bg-[#FEF9E7] rounded-xl border border-[#0D1B3E]/30">
                       <span className="text-[10px] text-slate-400 font-bold uppercase">Duration Total</span>
                       <p className="text-base font-extrabold text-[#0B2447] mt-0.5">
                         {course.durationDays ? `${course.durationDays} Days` : (course.duration || '90 Days')}
@@ -251,13 +216,13 @@ export default function CourseDetailDrawer({
                       </span>
                     </div>
 
-                    <div className="p-3 bg-slate-50 rounded-lg border border-slate-100">
-                      <span className="text-[10px] text-slate-400 font-bold uppercase">Semester / Cycle</span>
-                      <p className="text-base font-extrabold text-[#0B2447] mt-0.5">
-                        Semester {course.semester || 1}
+                    <div className="p-3 bg-[#FEF9E7] rounded-xl border border-[#0D1B3E]/30">
+                      <span className="text-[10px] text-[#0D1B3E]/65 font-bold uppercase">Total Sessions</span>
+                      <p className="text-base font-extrabold text-[#0D1B3E] mt-0.5">
+                        {(course as any).totalSessions || (course as any).sessionsCount || '—'} Sessions
                       </p>
-                      <span className="text-[10px] font-semibold text-slate-500">
-                        AY {course.academicYear || '2026–2027'}
+                      <span className="text-[10px] font-semibold text-[#0D1B3E]/65">
+                        {(course as any).language || 'Language Course'}
                       </span>
                     </div>
                   </div>
@@ -269,7 +234,7 @@ export default function CourseDetailDrawer({
                         <Clock className="w-3.5 h-3.5 text-blue-600" />
                         <span>Course Kick-off (Start)</span>
                       </div>
-                      <p className="text-sm font-black text-slate-900 font-mono">
+                      <p className="text-sm font-black text-[#0D1B3E] font-mono">
                         {course.startDate
                           ? new Date(course.startDate).toLocaleDateString('en-GB', {
                               day: '2-digit',
@@ -278,7 +243,7 @@ export default function CourseDetailDrawer({
                             })
                           : 'Immediate Access'}
                       </p>
-                      <span className="text-[10px] text-slate-500 mt-0.5 block">
+                      <span className="text-[10px] text-[#0D1B3E]/65 mt-0.5 block">
                         Student logins and batch live classes activate.
                       </span>
                     </div>
@@ -288,7 +253,7 @@ export default function CourseDetailDrawer({
                         <Calendar className="w-3.5 h-3.5 text-indigo-600" />
                         <span>Course Completion (End)</span>
                       </div>
-                      <p className="text-sm font-black text-slate-900 font-mono">
+                      <p className="text-sm font-black text-[#0D1B3E] font-mono">
                         {course.endDate
                           ? new Date(course.endDate).toLocaleDateString('en-GB', {
                               day: '2-digit',
@@ -297,89 +262,20 @@ export default function CourseDetailDrawer({
                             })
                           : 'Term-End Examination'}
                       </p>
-                      <span className="text-[10px] text-slate-500 mt-0.5 block">
+                      <span className="text-[10px] text-[#0D1B3E]/65 mt-0.5 block">
                         Final viva, grading evaluation & certifications.
                       </span>
                     </div>
                   </div>
                 </div>
 
-                {/* Faculty & Academic Staff Allocation */}
-                <div className="bg-white rounded-xl p-4 border border-slate-200/90 shadow-2xs space-y-3">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
-                      <UserCheck className="w-3.5 h-3.5 text-blue-600" />
-                      <span>Assigned Faculty & Campus Tutors</span>
-                    </h3>
-                    <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
-                      Real DB Staff
-                    </span>
-                  </div>
-
-                  <div className="space-y-2 text-xs">
-                    {/* Primary Lead Faculty */}
-                    <div className="flex items-center justify-between p-3 bg-slate-50 rounded-lg border border-slate-100">
-                      <div>
-                        <span className="text-[10px] text-slate-400 font-bold uppercase block">Lead Academic Faculty</span>
-                        <span className="font-bold text-slate-900 text-xs">{course.facultyName || 'Madame Claire Dubois'}</span>
-                      </div>
-                      <span className="px-2.5 py-1 rounded bg-blue-100 text-blue-800 text-[10px] font-bold">
-                        Primary Lead
-                      </span>
-                    </div>
-
-                    {/* Campus-Assigned Dedicated College Tutor */}
-                    <div className="flex items-center justify-between p-3 bg-teal-50/50 rounded-lg border border-teal-100">
-                      <div>
-                        <span className="text-[10px] text-teal-700 font-bold uppercase block">
-                          Campus Assigned Tutor ({course.collegeName || 'Campus Lead'})
-                        </span>
-                        <span className="font-bold text-slate-900 text-xs">
-                          {course.assignedCollegeTutor || (course.substituteTutors && course.substituteTutors[0]) || 'JK Faculty'}
-                        </span>
-                      </div>
-                      <span className="px-2.5 py-1 rounded bg-teal-100 text-teal-800 text-[10px] font-bold">
-                        College Incharge
-                      </span>
-                    </div>
-
-                    {/* Substitute / Teaching Assistant */}
-                    {course.substituteTutors && course.substituteTutors.length > 0 && (
-                      <div className="flex items-center justify-between p-3 bg-slate-50 rounded-lg border border-slate-100">
-                        <div>
-                          <span className="text-[10px] text-slate-400 font-bold uppercase block">Substitute / Teaching Assistant</span>
-                          <span className="font-semibold text-slate-700 text-xs">
-                            {course.substituteTutors.join(', ')}
-                          </span>
-                        </div>
-                        <span className="px-2.5 py-1 rounded bg-slate-200 text-slate-700 text-[10px] font-bold">
-                          Substitute
-                        </span>
-                      </div>
-                    )}
-
-                    {/* Moderator */}
-                    <div className="flex items-center justify-between p-3 bg-slate-50 rounded-lg border border-slate-100">
-                      <div>
-                        <span className="text-[10px] text-slate-400 font-bold uppercase block">Moderator</span>
-                        <span className="font-semibold text-slate-700 text-xs">
-                          {course.doubtSupportTutor || 'Prof. Antoine Martin'}
-                        </span>
-                      </div>
-                      <span className="px-2.5 py-1 rounded bg-purple-100 text-purple-800 text-[10px] font-bold">
-                        Moderator
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
                 {/* Financial & Fee Structure */}
-                <div className="bg-white rounded-xl p-4 border border-slate-200/90 shadow-2xs space-y-2">
-                  <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                <div className="bg-[#FFFDF5] rounded-2xl p-4 border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] space-y-2">
+                  <h3 className="text-xs font-bold text-[#0D1B3E]/85 uppercase tracking-wider flex items-center gap-1.5">
                     <IndianRupee className="w-3.5 h-3.5 text-blue-600" />
                     <span>Course Tuition & Enrollment Fee</span>
                   </h3>
-                  <div className="flex items-center justify-between p-3 bg-slate-50 rounded-lg border border-slate-100">
+                  <div className="flex items-center justify-between p-3 bg-[#FEF9E7] rounded-xl border border-[#0D1B3E]/30">
                     <span className="text-xs text-slate-600 font-medium">Standard Per-Student Fee:</span>
                     <span className="text-base font-extrabold text-[#0B2447]">
                       {course.courseFee ? `₹${course.courseFee.toLocaleString('en-IN')}` : 'Included in Campus Plan'}
@@ -387,23 +283,6 @@ export default function CourseDetailDrawer({
                   </div>
                 </div>
 
-                {/* Quick Banner to switch to Students Tab */}
-                <div className="p-4 bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-100 rounded-xl flex items-center justify-between">
-                  <div>
-                    <h4 className="text-xs font-bold text-blue-950">
-                      Enrolled Learners Roster ({collegeLearners.length} Students)
-                    </h4>
-                    <p className="text-[11px] text-slate-600 mt-0.5">
-                      View full student roll numbers, attendance and department details for {course.collegeName || 'this campus'}.
-                    </p>
-                  </div>
-                  <button
-                    onClick={() => setActiveTab('STUDENTS')}
-                    className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold transition-colors cursor-pointer shrink-0 ml-3"
-                  >
-                    View Students List →
-                  </button>
-                </div>
               </>
             ) : (
               /* Enrolled Students Tab filtered by College */
@@ -412,12 +291,12 @@ export default function CourseDetailDrawer({
                 <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs space-y-3">
                   <div className="flex items-center justify-between">
                     <div>
-                      <h3 className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                      <h3 className="text-xs font-bold text-[#0D1B3E] flex items-center gap-1.5">
                         <Users className="w-3.5 h-3.5 text-blue-600" />
                         <span>{course.collegeName || 'Campus'} Enrolled Cohort</span>
                       </h3>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
-                        Department: <span className="font-semibold text-slate-700">{course.department || 'All Departments'}</span>
+                      <p className="text-[11px] text-[#0D1B3E]/65 mt-0.5">
+                        Department: <span className="font-semibold text-[#0D1B3E]/85">{course.department || 'All Departments'}</span>
                       </p>
                     </div>
                     <span className="px-2.5 py-1 bg-blue-100 text-blue-800 text-xs font-black rounded-lg">
@@ -465,14 +344,14 @@ export default function CourseDetailDrawer({
                 {loadingStudents ? (
                   <div className="bg-white p-8 rounded-xl border border-slate-200 text-center space-y-2">
                     <Loader2 className="w-7 h-7 text-blue-600 animate-spin mx-auto" />
-                    <p className="text-xs font-bold text-slate-700">Connecting to database...</p>
-                    <p className="text-[11px] text-slate-500">Retrieving real enrolled learners from Supabase PostgreSQL.</p>
+                    <p className="text-xs font-bold text-[#0D1B3E]/85">Connecting to database...</p>
+                    <p className="text-[11px] text-[#0D1B3E]/65">Retrieving real enrolled learners from Supabase PostgreSQL.</p>
                   </div>
                 ) : filteredLearners.length === 0 ? (
                   <div className="bg-white p-8 rounded-xl border border-dashed border-slate-300 text-center space-y-2">
                     <Users className="w-8 h-8 text-slate-400 mx-auto" />
-                    <p className="text-xs font-bold text-slate-700">No students found matching your criteria</p>
-                    <p className="text-[11px] text-slate-500">No student records registered under {course.collegeName || 'this campus'} yet.</p>
+                    <p className="text-xs font-bold text-[#0D1B3E]/85">No students found matching your criteria</p>
+                    <p className="text-[11px] text-[#0D1B3E]/65">No student records registered under {course.collegeName || 'this campus'} yet.</p>
                   </div>
                 ) : (
                   <div className="space-y-2.5">
@@ -487,14 +366,14 @@ export default function CourseDetailDrawer({
                           </div>
                           <div className="min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
-                              <span className="font-bold text-xs text-slate-900 truncate">
+                              <span className="font-bold text-xs text-[#0D1B3E] truncate">
                                 {learner.name}
                               </span>
                               <span className="font-mono text-[10px] font-black bg-blue-50 text-blue-800 px-1.5 py-0.5 rounded border border-blue-200">
                                 {learner.studentId}
                               </span>
                             </div>
-                            <p className="text-[11px] text-slate-500 truncate flex items-center gap-1 mt-0.5">
+                            <p className="text-[11px] text-[#0D1B3E]/65 truncate flex items-center gap-1 mt-0.5">
                               <span>{course.name || learner.programName || 'Course'}</span>
                             </p>
                             <p className="text-[10px] text-slate-400 font-mono truncate">
@@ -530,25 +409,13 @@ export default function CourseDetailDrawer({
           </div>
 
           {/* Footer Actions */}
-          <div className="p-4 bg-white border-t border-slate-200 flex items-center justify-between gap-3 shrink-0">
+          <div className="p-4 bg-[#FFFDF5] border-t-2 border-[#0D1B3E] flex items-center justify-end gap-3 shrink-0">
             <button
               onClick={onClose}
-              className="px-4 py-2 text-xs font-bold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer"
+              className="px-4 py-2 text-xs font-extrabold text-[#0D1B3E] bg-[#FFFDF5] hover:bg-[#FEF3C7] border-2 border-[#0D1B3E] rounded-xl shadow-[2px_2px_0px_#0D1B3E] transition-colors cursor-pointer"
             >
               Close
             </button>
-
-            {onEdit && (
-              <button
-                onClick={() => {
-                  onClose();
-                  onEdit(course);
-                }}
-                className="px-4 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors cursor-pointer shadow-sm flex items-center gap-1.5"
-              >
-                <span>Edit Course Builder</span>
-              </button>
-            )}
           </div>
 
         </div>

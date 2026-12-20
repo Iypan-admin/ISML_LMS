@@ -3689,6 +3689,77 @@ export class PortalsDataController {
 
   // 11. Super Admin Courses & Curriculum Tree CRUD
   @UseGuards(JwtAuthGuard)
+  @Patch('courses')
+  async updateCourse(@Req() req: any, @Body() payload: any) {
+    const id = String(payload?.id || '').trim();
+    if (!id) {
+      throw new BadRequestException('Course id is required for update.');
+    }
+    const existing = await this.prisma.courses.findUnique({ where: { id } }).catch(() => null);
+    if (!existing) {
+      throw new NotFoundException(`Course ${id} not found.`);
+    }
+
+    let existingMeta: Record<string, any> = {};
+    if (existing.description) {
+      try {
+        const parsed = JSON.parse(existing.description);
+        if (parsed && typeof parsed === 'object') existingMeta = parsed;
+      } catch {
+        existingMeta = { summary: existing.description };
+      }
+    }
+
+    const rawSessions = payload?.totalSessions ?? payload?.sessionsCount;
+    const parsedTotalSessions =
+      rawSessions !== undefined && rawSessions !== null && Number.isFinite(Number(rawSessions)) && Number(rawSessions) > 0
+        ? Math.floor(Number(rawSessions))
+        : existingMeta.totalSessions ?? existingMeta.sessionsCount ?? existing.totalHours;
+
+    const updatedMeta = {
+      ...existingMeta,
+      ...(payload?.totalSessions !== undefined ? { totalSessions: parsedTotalSessions, sessionsCount: parsedTotalSessions } : {}),
+      ...(payload?.language !== undefined ? { language: payload.language } : {}),
+      ...(payload?.proficiencyLevel !== undefined ? { proficiencyLevel: payload.proficiencyLevel } : {}),
+      ...(payload?.startDate !== undefined ? { startDate: payload.startDate } : {}),
+      ...(payload?.endDate !== undefined ? { endDate: payload.endDate } : {}),
+      ...(payload?.durationDays !== undefined ? { durationDays: payload.durationDays } : {}),
+      ...(payload?.durationType !== undefined ? { durationType: payload.durationType } : {}),
+      ...(payload?.courseFee !== undefined ? { courseFee: Number(payload.courseFee) || 0 } : {}),
+      ...(payload?.collegeName !== undefined ? { collegeName: payload.collegeName } : {}),
+      ...(payload?.facultyId !== undefined ? { facultyId: payload.facultyId } : {}),
+      ...(payload?.facultyName !== undefined ? { facultyName: payload.facultyName } : {}),
+      ...(payload?.substituteTutors !== undefined ? { substituteTutors: payload.substituteTutors } : {}),
+      ...(payload?.doubtSupportTutor !== undefined ? { doubtSupportTutor: payload.doubtSupportTutor } : {}),
+    };
+
+    const updated = await this.prisma.courses.update({
+      where: { id },
+      data: {
+        ...(payload?.name ? { name: String(payload.name), displayName: String(payload.name) } : {}),
+        ...(payload?.code ? { code: String(payload.code).toUpperCase() } : {}),
+        ...(payload?.totalHours !== undefined && Number(payload.totalHours) > 0
+          ? { totalHours: Math.floor(Number(payload.totalHours)) }
+          : parsedTotalSessions
+            ? { totalHours: parsedTotalSessions }
+            : {}),
+        ...(payload?.teachingHours !== undefined && Number(payload.teachingHours) > 0
+          ? { teachingHours: Math.floor(Number(payload.teachingHours)) }
+          : {}),
+        description: JSON.stringify(updatedMeta),
+      },
+    });
+
+    return {
+      status: 'success',
+      data: {
+        ...updated,
+        ...updatedMeta,
+      },
+    };
+  }
+
+  @UseGuards(JwtAuthGuard)
   @Post('courses')
   async createCourse(@Req() req: any, @Body() payload: any) {
     const tenantId = await this.resolveTenantForWrite(

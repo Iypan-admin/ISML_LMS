@@ -76,6 +76,11 @@ export default function AcademicManagerCoursesPage() {
             enrolledStudents: c.enrolledStudents || 0,
             completionRate: c.completionRate || 0,
             courseFee: c.courseFee || 0,
+            totalSessions: Number(c.totalSessions ?? c.sessionsCount ?? c.totalHours ?? 0),
+            language: typeof c.language === 'object' && c.language !== null ? (c.language.name || c.language.code || null) : (c.language || null),
+            proficiencyLevel: c.proficiencyLevel || null,
+            startDate: c.startDate || null,
+            endDate: c.endDate || null,
             status: c.status || 'DRAFT',
           }));
           setCourses(liveCourses);
@@ -230,7 +235,7 @@ export default function AcademicManagerCoursesPage() {
     <div className="w-full px-3 sm:px-6 py-4 sm:py-6 overflow-x-hidden bg-[#FFFBEB] text-[#0D1B3E] rounded-2xl border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] space-y-5 font-sans">
       <div className="space-y-3">
         <Breadcrumbs items={[{ label: 'Academic Structure' }, { label: 'Courses' }]} />
-        <CollegeFilterBar className="!bg-[#FFFDF5] !border-2 !border-[#0D1B3E] !shadow-[3px_3px_0px_#0D1B3E]" />
+
       </div>
 
       {/* 1. Hero Header */}
@@ -266,31 +271,7 @@ export default function AcademicManagerCoursesPage() {
 
       {/* 2. Filter Bar */}
       <section className="bg-[#FEF9E7] border-2 border-[#0D1B3E] rounded-2xl p-3.5 sm:p-4 shadow-[3px_3px_0px_#0D1B3E] space-y-3">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          {/* Institution Type Pills */}
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-[11px] font-black text-[#0D1B3E]/70 uppercase tracking-wider mr-1">Type:</span>
-            {[
-              { id: 'ALL', label: 'All' },
-              { id: 'COLLEGE', label: 'College' },
-              { id: 'SCHOOL', label: 'School' },
-              { id: 'RETAIL', label: 'Retail (Individual)' },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setInstitutionTypeFilter(tab.id as 'ALL' | 'COLLEGE' | 'SCHOOL' | 'RETAIL')}
-                className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-extrabold transition cursor-pointer border-2 border-[#0D1B3E] ${
-                  institutionTypeFilter === tab.id
-                    ? 'bg-[#0D1B3E] text-[#FFFBEB] shadow-[2px_2px_0px_#F59E0B]'
-                    : 'bg-[#FFFDF5] text-[#0D1B3E] hover:bg-[#FEF3C7] shadow-[2px_2px_0px_#0D1B3E]'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           {/* Search Input */}
           <div className="relative w-full lg:w-72">
             <Search className="w-4 h-4 text-[#0D1B3E]/60 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -388,18 +369,16 @@ export default function AcademicManagerCoursesPage() {
                 <thead>
                   <tr className="bg-[#FEF9E7] border-b-2 border-[#0D1B3E] text-[11px] font-black uppercase tracking-wider text-[#0D1B3E]">
                     <th className="py-3 px-4">Course &amp; Code</th>
-                    <th className="py-3 px-4">Target / Campus</th>
-                    <th className="py-3 px-4">Schedule &amp; Access</th>
+                    <th className="py-3 px-4">Sessions &amp; Duration</th>
+                    <th className="py-3 px-4">Course Fee</th>
                     <th className="py-3 px-4">Status</th>
                     <th className="py-3 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#0D1B3E]/15 text-xs bg-[#FFFDF5]">
                   {displayCourses.map((row) => {
-                    const meta = retailMetaByCourse[row.id];
-                    const retail = isCourseRetail(row);
-                    const scheduleFormat = meta?.scheduleFormat || (retail ? 'Weekday' : undefined);
-                    const retailAccess = meta?.retailAccess || (retail ? 'Paid' : undefined);
+                    const sessionsCount = Number((row as any).totalSessions ?? (row as any).sessionsCount ?? 0);
+                    const feeAmount = Number((row as any).courseFee ?? 0);
                     return (
                       <tr key={row.id} className="hover:bg-[#FEF9E7]/85 transition-colors">
                         <td className="py-3.5 px-4">
@@ -411,45 +390,35 @@ export default function AcademicManagerCoursesPage() {
                               <span className="font-mono text-[10px] font-extrabold text-[#0D1B3E] bg-[#E0F2FE] px-2 py-0.5 rounded-md border border-[#0D1B3E]/40">
                                 {row.code}
                               </span>
-                              <span className="text-[10px] font-extrabold text-[#0D1B3E] bg-[#EDE9FE] px-2 py-0.5 rounded-md border border-[#0D1B3E]/40">
-                                {row.durationDays ? `${row.durationDays} Days` : (row.duration || '90 Days')}
-                              </span>
+                              {(row as any).language && (
+                                <span className="text-[10px] font-extrabold text-[#0D1B3E] bg-[#EDE9FE] px-2 py-0.5 rounded-md border border-[#0D1B3E]/40">
+                                  {(row as any).language}
+                                </span>
+                              )}
                             </div>
                           </div>
                         </td>
                         <td className="py-3.5 px-4">
-                          <div className="space-y-0.5">
-                            <p className="text-xs font-extrabold text-[#0D1B3E] line-clamp-1">
-                              {retail ? 'Retail (Individual)' : (row.collegeName || 'Universal / All Campuses')}
-                            </p>
-                            <p className="text-[11px] text-[#0D1B3E]/70 font-semibold line-clamp-1">
-                              Faculty: {row.facultyName || 'Unassigned'}
-                            </p>
+                          <div className="space-y-1">
+                            <span className="inline-flex items-center text-[11px] font-extrabold text-[#0D1B3E] bg-[#D1FAE5] px-2.5 py-0.5 rounded-md border border-[#0D1B3E]/40">
+                              {sessionsCount > 0 ? `${sessionsCount} Sessions` : 'Not Set'}
+                            </span>
+                            {(row as any).startDate && (row as any).endDate ? (
+                              <p className="text-[11px] text-[#0D1B3E]/75 font-bold whitespace-nowrap">
+                                {String((row as any).startDate).slice(0, 10)} → {String((row as any).endDate).slice(0, 10)}
+                                {row.durationDays ? ` (${row.durationDays}d)` : ''}
+                              </p>
+                            ) : (
+                              <p className="text-[11px] text-[#0D1B3E]/70 font-semibold">
+                                {row.durationDays ? `${row.durationDays} Days` : (row.duration || '—')}
+                              </p>
+                            )}
                           </div>
                         </td>
                         <td className="py-3.5 px-4">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            {scheduleFormat ? (
-                              <span className="text-[10px] font-extrabold text-[#0D1B3E] bg-[#E0F2FE] px-2 py-0.5 rounded-md border border-[#0D1B3E]/40">
-                                {scheduleFormat}
-                              </span>
-                            ) : (
-                              <span className="text-[11px] font-semibold text-[#0D1B3E]/75">
-                                {row.program || 'Standard Track'}
-                              </span>
-                            )}
-                            {retailAccess && (
-                              <span
-                                className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md border border-[#0D1B3E]/40 ${
-                                  retailAccess === '1st Course Free'
-                                    ? 'text-[#0D1B3E] bg-[#D1FAE5]'
-                                    : 'text-[#0D1B3E] bg-[#FEF3C7]'
-                                }`}
-                              >
-                                {retailAccess}
-                              </span>
-                            )}
-                          </div>
+                          <span className="inline-flex items-center text-xs font-black text-[#0D1B3E] bg-[#FEF3C7] px-2.5 py-1 rounded-md border border-[#0D1B3E]/40">
+                            {feeAmount > 0 ? `₹${feeAmount.toLocaleString('en-IN')}` : 'Free'}
+                          </span>
                         </td>
                         <td className="py-3.5 px-4">
                           <span
