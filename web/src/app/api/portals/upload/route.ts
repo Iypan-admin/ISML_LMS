@@ -17,16 +17,6 @@ export async function POST(request: Request) {
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
       process.env.SUPABASE_ANON_KEY;
 
-    if (!supabaseUrl || !supabaseKey) {
-      return NextResponse.json(
-        { status: 'error', message: 'Supabase storage credentials not configured' },
-        { status: 500 }
-      );
-    }
-
-    const bucket = process.env.SUPABASE_STORAGE_BUCKET || 'recordings';
-    const safeName = `${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
-    const objectPath = `${courseId}/${safeName}`;
     const buffer = await file.arrayBuffer();
 
     const validation = validateUploadedFile(buffer, file.name, file.type);
@@ -37,32 +27,47 @@ export async function POST(request: Request) {
       );
     }
 
-    const uploadRes = await fetch(
-      `${supabaseUrl.replace(/\/+$/, '')}/storage/v1/object/${bucket}/${objectPath}`,
-      {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${supabaseKey}`,
-          apikey: supabaseKey,
-          'Content-Type': validation.detectedType || file.type || 'application/octet-stream',
-          'x-upsert': 'true',
-        },
-        body: buffer,
-      }
-    );
+    const safeCourse = courseId.replace(/[^a-zA-Z0-9._-]/g, '_') || 'general';
+    const safeName = `${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+    const objectPath = `${safeCourse}/${safeName}`;
 
-    if (!uploadRes.ok) {
-      const errText = await uploadRes.text();
-      return NextResponse.json(
-        { status: 'error', message: `Supabase upload failed: ${errText}` },
-        { status: uploadRes.status }
-      );
+    if (supabaseUrl && supabaseKey) {
+      const bucket = process.env.SUPABASE_STORAGE_BUCKET || 'recordings';
+      const uploadRes = await fetch(
+        `${supabaseUrl.replace(/\/+$/, '')}/storage/v1/object/${bucket}/${objectPath}`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${supabaseKey}`,
+            apikey: supabaseKey,
+            'Content-Type': validation.detectedType || file.type || 'application/octet-stream',
+            'x-upsert': 'true',
+          },
+          body: buffer,
+        }
+      ).catch(() => null);
+
+      if (uploadRes && uploadRes.ok) {
+        const publicUrl = `${supabaseUrl.replace(/\/+$/, '')}/storage/v1/object/public/${bucket}/${objectPath}`;
+        return NextResponse.json({
+          status: 'success',
+          url: publicUrl,
+          fileName: file.name,
+          path: objectPath,
+        });
+      }
     }
 
-    const publicUrl = `${supabaseUrl.replace(/\/+$/, '')}/storage/v1/object/public/${bucket}/${objectPath}`;
+    // Local disk fallback when Supabase credentials are missing or bucket upload fails
+    const fs = await import('fs');
+    const path = await import('path');
+    const dir = path.join(process.cwd(), 'public', 'uploads', 'curriculum', safeCourse);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, safeName), Buffer.from(buffer));
+
     return NextResponse.json({
       status: 'success',
-      url: publicUrl,
+      url: `/uploads/curriculum/${encodeURIComponent(safeCourse)}/${encodeURIComponent(safeName)}`,
       fileName: file.name,
       path: objectPath,
     });

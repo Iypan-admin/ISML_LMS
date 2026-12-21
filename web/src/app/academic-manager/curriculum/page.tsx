@@ -29,12 +29,18 @@ import {
   UserCheck,
   XCircle,
   RefreshCw,
+  Search,
+  Pencil,
+  Library,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import JSZip from 'jszip';
 import {
   useCollege } from '@/context/CollegeContext';
 import {
   fastFetch } from '@/lib/fastCache';
+import InAppDocumentPreviewModal from '@/components/common/InAppDocumentPreviewModal';
 
 type LsrwSkillType = 'LISTENING' | 'READING' | 'WRITING' | 'SPEAKING';
 type SkillType = 'CONCEPT' | LsrwSkillType;
@@ -109,6 +115,7 @@ interface LsrwDraftItem {
   fileName: string;
   fileUrl: string;
   uploading: boolean;
+  convertingDoc?: boolean;
   assignmentLink: string;
   speakingPrompt: string;
   questions: LsrwQuestionItem[];
@@ -122,6 +129,8 @@ type ZipSlotKey = 'listening' | 'speaking' | 'reading' | 'writing' | 'student_re
 interface ZipSlotFile {
   fileName: string;
   isTxt?: boolean;
+  isDocx?: boolean;
+  isMd?: boolean;
   entry: JSZip.JSZipObject;
 }
 
@@ -187,6 +196,12 @@ const WIZARD_STEPS = [
 
 const ACCEPTED_MEDIA_DOCS =
   '.mp3,.wav,.m4a,.ogg,.mp4,.webm,.pdf,.doc,.docx,.ppt,.pptx,.png,.jpg,.jpeg,.webp';
+
+const ACCEPTED_LISTENING_FILES =
+  '.mp3,.wav,.ogg,.m4a,.aac,.webm,.docx,.txt,.md';
+
+const LISTENING_AUDIO_EXTS = new Set(['mp3', 'wav', 'ogg', 'm4a', 'aac', 'webm']);
+const LISTENING_DOC_EXTS = new Set(['docx', 'txt', 'md']);
 
 function makeLocalKey(): string {
   return `blk-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -417,25 +432,37 @@ function deserializeContentToBlocks(raw?: string | null, fallbackFileUrl?: strin
   return blocks;
 }
 
-function renderSmartFilePreview(url: string, fileName: string, onRemove?: () => void) {
+function renderSmartFilePreview(url: string, fileName: string, onRemove?: () => void, onPreview?: () => void) {
   const lower = `${url} ${fileName}`.toLowerCase();
-  const isAudio = /\.(mp3|wav|m4a|ogg)(\?|$)/.test(lower);
+  const isAudio = /\.(mp3|wav|m4a|ogg|aac)(\?|$)/.test(lower) || url.toLowerCase().startsWith('data:audio/');
   const isImage = /\.(png|jpg|jpeg|webp|gif)(\?|$)/.test(lower);
   const isVideo = /\.(mp4|webm)(\?|$)/.test(lower);
 
   return (
     <div className="space-y-2 rounded-xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-2.5">
       <div className="flex items-center justify-between gap-2">
-        <a
-          href={url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#0D1B3E] hover:underline truncate"
-        >
-          <FileText className="w-4 h-4 shrink-0" />
-          <span className="truncate">{fileName || 'Open / Download'}</span>
-          <ExternalLink className="w-3 h-3 shrink-0" />
-        </a>
+        {onPreview && !isAudio ? (
+          <button
+            type="button"
+            onClick={onPreview}
+            className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#0D1B3E] hover:underline truncate cursor-pointer text-left"
+          >
+            <FileText className="w-4 h-4 shrink-0" />
+            <span className="truncate">{fileName || 'Preview Document'}</span>
+            <Eye className="w-3.5 h-3.5 shrink-0" />
+          </button>
+        ) : (
+          <a
+            href={url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#0D1B3E] hover:underline truncate"
+          >
+            <FileText className="w-4 h-4 shrink-0" />
+            <span className="truncate">{fileName || 'Open / Download'}</span>
+            <ExternalLink className="w-3 h-3 shrink-0" />
+          </a>
+        )}
         {onRemove && (
           <button
             type="button"
@@ -457,8 +484,46 @@ export default function AcademicManagerCurriculumPage() {
   const { selectedCollegeId, isOverall } = useCollege();
 
   // Wizard step & top-level tab
-  const [activeTab, setActiveTab] = useState<'curriculum' | 'approvals'>('curriculum');
+  const [activeTab, setActiveTab] = useState<'curriculum' | 'published' | 'approvals'>('curriculum');
   const [step, setStep] = useState<number>(1);
+  const [previewDoc, setPreviewDoc] = useState<{ url: string; fileName?: string; title?: string } | null>(null);
+  const [tableLevelFilter, setTableLevelFilter] = useState<string>('ALL');
+  const [tableSearch, setTableSearch] = useState<string>('');
+  const [tablePage, setTablePage] = useState<number>(1);
+  const [deletingSessionKey, setDeletingSessionKey] = useState<string | null>(null);
+
+  const handleDeleteSavedSession = async (group: {
+    key: string;
+    cefrLevel: string;
+    sessionNumber: number;
+    sessionTitle: string;
+    rowIds: string[];
+  }) => {
+    const sBadge = `S${String(group.sessionNumber).padStart(2, '0')}`;
+    if (
+      !window.confirm(
+        `Delete ${sBadge} (${group.cefrLevel}) "${group.sessionTitle}" and all its saved materials? This cannot be undone.`
+      )
+    ) {
+      return;
+    }
+    setDeletingSessionKey(group.key);
+    try {
+      await Promise.all(
+        group.rowIds.map((id) =>
+          fetch(`/api/portals/curriculum-sessions/${encodeURIComponent(id)}`, {
+            method: 'DELETE',
+          })
+        )
+      );
+      const deletedSet = new Set(group.rowIds);
+      setSessions((prev) => prev.filter((s) => !deletedSet.has(s.id)));
+    } catch {
+      // Ignore transient errors; user can refresh if needed
+    } finally {
+      setDeletingSessionKey(null);
+    }
+  };
 
   // Retail Student Approvals
   const [retailApprovals, setRetailApprovals] = useState<Array<{
@@ -594,6 +659,7 @@ export default function AcademicManagerCurriculumPage() {
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [savedToast, setSavedToast] = useState('');
+  const [saveSuccessModal, setSaveSuccessModal] = useState<{ title: string; subtitle: string } | null>(null);
   const hydratedRef = useRef<boolean>(false);
 
   // Fetch courses
@@ -761,6 +827,126 @@ export default function AcademicManagerCurriculumPage() {
     [sessions, selectedLevel]
   );
 
+  // Grouped saved sessions & materials for Published Curriculum Library
+  const groupedSavedSessions = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        key: string;
+        cefrLevel: string;
+        sessionNumber: number;
+        sessionTitle: string;
+        rowIds: string[];
+        materials: SessionBlock[];
+        lsrw: Record<
+          LsrwSkillType,
+          Array<{
+            id: string;
+            title: string;
+            fileUrl: string;
+            fileName: string;
+            text: string;
+            questions: LsrwQuestionItem[];
+            referenceAudioUrl: string;
+            speakingPrompt: string;
+            assignmentLink: string;
+          }>
+        >;
+      }
+    >();
+
+    sessions.forEach((row) => {
+      const level = row.cefrLevel || 'A1';
+      const num = row.sessionNumber || 1;
+      const key = `${level}::${num}`;
+      if (!map.has(key)) {
+        map.set(key, {
+          key,
+          cefrLevel: level,
+          sessionNumber: num,
+          sessionTitle: row.sessionTitle || `Session ${num}`,
+          rowIds: [],
+          materials: [],
+          lsrw: {
+            LISTENING: [],
+            READING: [],
+            WRITING: [],
+            SPEAKING: [],
+          },
+        });
+      }
+      const group = map.get(key)!;
+      if (row.id) group.rowIds.push(row.id);
+      if (row.skillType === 'CONCEPT') {
+        if (row.sessionTitle) group.sessionTitle = row.sessionTitle;
+        const parsedBlocks = deserializeContentToBlocks(row.content, row.fileUrl);
+        parsedBlocks.forEach((b) => {
+          if (b.fileUrl || stripHtml(b.content) || b.videoUrl || b.assignmentLink) {
+            group.materials.push(b);
+          }
+        });
+      } else if (LSRW_KINDS.includes(row.skillType)) {
+        const parsed = deserializeLsrwContent(row.content);
+        group.lsrw[row.skillType].push({
+          id: row.id,
+          title: row.sessionTitle || '',
+          fileUrl: row.fileUrl || '',
+          fileName: row.fileUrl ? row.fileUrl.split('/').pop() || 'File' : '',
+          text: parsed.text,
+          questions: parsed.questions,
+          referenceAudioUrl: parsed.referenceAudioUrl,
+          speakingPrompt: row.speakingPrompt || '',
+          assignmentLink: row.assignmentLink || '',
+        });
+      }
+    });
+
+    const levelOrder = getCourseLevels(activeCourse);
+    return Array.from(map.values()).sort((a, b) => {
+      const idxA = levelOrder.indexOf(a.cefrLevel);
+      const idxB = levelOrder.indexOf(b.cefrLevel);
+      if (idxA !== idxB) {
+        if (idxA === -1) return 1;
+        if (idxB === -1) return -1;
+        return idxA - idxB;
+      }
+      return a.sessionNumber - b.sessionNumber;
+    });
+  }, [sessions, activeCourse]);
+
+  const savedSessionLevels = useMemo(() => {
+    const seen = new Set<string>();
+    groupedSavedSessions.forEach((g) => seen.add(g.cefrLevel));
+    return Array.from(seen);
+  }, [groupedSavedSessions]);
+
+  const filteredSavedSessions = useMemo(() => {
+    const q = tableSearch.trim().toLowerCase();
+    return groupedSavedSessions.filter((g) => {
+      if (tableLevelFilter !== 'ALL' && g.cefrLevel !== tableLevelFilter) return false;
+      if (!q) return true;
+      const sBadge = `s${String(g.sessionNumber).padStart(2, '0')}`;
+      return (
+        g.sessionTitle.toLowerCase().includes(q) ||
+        String(g.sessionNumber).includes(q) ||
+        sBadge.includes(q) ||
+        g.cefrLevel.toLowerCase().includes(q)
+      );
+    });
+  }, [groupedSavedSessions, tableLevelFilter, tableSearch]);
+
+  const SAVED_TABLE_PAGE_SIZE = 10;
+  const savedTableTotalPages = Math.max(1, Math.ceil(filteredSavedSessions.length / SAVED_TABLE_PAGE_SIZE));
+  const paginatedSavedSessions = useMemo(() => {
+    const safePage = Math.min(tablePage, savedTableTotalPages);
+    const start = (safePage - 1) * SAVED_TABLE_PAGE_SIZE;
+    return filteredSavedSessions.slice(start, start + SAVED_TABLE_PAGE_SIZE);
+  }, [filteredSavedSessions, tablePage, savedTableTotalPages]);
+
+  useEffect(() => {
+    setTablePage(1);
+  }, [selectedCourseId, tableLevelFilter, tableSearch]);
+
   // Compute available session numbers
   const sessionNumbers = useMemo(() => {
     const nums = new Set<number>();
@@ -905,27 +1091,115 @@ export default function AcademicManagerCurriculumPage() {
 
   // LSRW file upload
   const handleLsrwFileUpload = async (skill: LsrwSkillType, localKey: string, file: File) => {
+    const ext = file.name.split('.').pop()?.toLowerCase() || '';
+    const isListeningDoc = skill === 'LISTENING' && LISTENING_DOC_EXTS.has(ext);
+    const isListeningAudio = skill === 'LISTENING' && LISTENING_AUDIO_EXTS.has(ext);
+
+    if (skill === 'LISTENING' && !isListeningDoc && !isListeningAudio) {
+      setTtsStateByKey((prev) => ({
+        ...prev,
+        [localKey]: {
+          ...(prev[localKey] || { text: '', generating: false, error: null }),
+          error:
+            'Unsupported file type. Upload an audio file (.mp3, .wav, .ogg, .m4a, .aac, .webm) or a script document (.docx, .txt, .md).',
+        },
+      }));
+      return;
+    }
+
     setLsrwDrafts((prev) => ({
       ...prev,
-      [skill]: prev[skill].map((item) => (item.localKey === localKey ? { ...item, uploading: true } : item)),
+      [skill]: prev[skill].map((item) =>
+        item.localKey === localKey ? { ...item, uploading: true, convertingDoc: isListeningDoc } : item
+      ),
     }));
+
+    if (skill === 'LISTENING') {
+      setTtsStateByKey((prev) => ({
+        ...prev,
+        [localKey]: {
+          ...(prev[localKey] || { text: '', generating: false, error: null }),
+          generating: isListeningDoc ? true : Boolean(prev[localKey]?.generating),
+          error: null,
+        },
+      }));
+    }
+
     try {
+      if (isListeningDoc) {
+        const fd = new FormData();
+        fd.append('file', file);
+        fd.append('language', activeCourse?.language?.code || activeCourse?.language?.name || 'en');
+        const res = await fetch('/api/portals/tts-listening-from-file', {
+          method: 'POST',
+          body: fd,
+        });
+        const json = await res.json();
+        if (!res.ok || json.status !== 'success' || !json.url) {
+          throw new Error(json.message || 'Failed to convert document to MP3');
+        }
+
+        const baseName = file.name.replace(/\.[^.]+$/, '') || 'listening-tts';
+        const mp3FileName = json.fileName || `${baseName}.mp3`;
+        const extractedText = typeof json.extractedText === 'string' ? json.extractedText : '';
+
+        setLsrwDrafts((prev) => ({
+          ...prev,
+          LISTENING: prev.LISTENING.map((item) =>
+            item.localKey === localKey
+              ? {
+                  ...item,
+                  uploading: false,
+                  convertingDoc: false,
+                  fileUrl: json.url,
+                  fileName: mp3FileName,
+                  content: extractedText || item.content,
+                }
+              : item
+          ),
+        }));
+
+        setTtsStateByKey((prev) => ({
+          ...prev,
+          [localKey]: {
+            text: extractedText,
+            generating: false,
+            error: null,
+          },
+        }));
+        return;
+      }
+
       const uploaded = await uploadFileToPortal(file);
       if (uploaded) {
         setLsrwDrafts((prev) => ({
           ...prev,
           [skill]: prev[skill].map((item) =>
             item.localKey === localKey
-              ? { ...item, uploading: false, fileUrl: uploaded.url, fileName: uploaded.fileName }
+              ? { ...item, uploading: false, convertingDoc: false, fileUrl: uploaded.url, fileName: uploaded.fileName }
               : item
           ),
         }));
       }
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'File upload failed');
+      const errMessage = err instanceof Error ? err.message : 'File upload failed';
+      if (skill === 'LISTENING') {
+        setTtsStateByKey((prev) => ({
+          ...prev,
+          [localKey]: {
+            ...(prev[localKey] || { text: '', generating: false, error: null }),
+            generating: false,
+            error: errMessage,
+          },
+        }));
+      } else {
+        setErrorMsg(errMessage);
+      }
       setLsrwDrafts((prev) => ({
         ...prev,
-        [skill]: prev[skill].map((item) => (item.localKey === localKey ? { ...item, uploading: false } : item)),
+        [skill]: prev[skill].map((item) =>
+          item.localKey === localKey ? { ...item, uploading: false, convertingDoc: false } : item
+        ),
       }));
     }
   };
@@ -1129,6 +1403,8 @@ export default function AcademicManagerCurriculumPage() {
         list.push({
           fileName,
           isTxt: lower.endsWith('.txt'),
+          isDocx: lower.endsWith('.docx'),
+          isMd: lower.endsWith('.md'),
           entry,
         });
         existing[slot] = list;
@@ -1288,21 +1564,41 @@ export default function AcademicManagerCurriculumPage() {
           if (!slotFiles || slotFiles.length === 0) continue;
           for (const slotFile of slotFiles) {
 
-          if (slotKey === 'listening' && slotFile.isTxt) {
-            const textContent = (await slotFile.entry.async('string')).trim();
+          if (slotKey === 'listening' && (slotFile.isTxt || slotFile.isDocx || slotFile.isMd)) {
+            let textContent = '';
             let mp3Url = '';
-            if (textContent) {
-              const ttsRes = await fetch('/api/portals/tts-listening', {
+            if (slotFile.isTxt) {
+              textContent = (await slotFile.entry.async('string')).trim();
+              if (textContent) {
+                const ttsRes = await fetch('/api/portals/tts-listening', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    text: textContent,
+                    language: activeCourse?.language?.code || activeCourse?.language?.name || 'en',
+                  }),
+                });
+                const ttsJson = await ttsRes.json();
+                if (ttsRes.ok && ttsJson.status === 'success' && ttsJson.url) {
+                  mp3Url = ttsJson.url;
+                }
+              }
+            } else {
+              const blob = await slotFile.entry.async('blob');
+              const fileObj = new File([blob], slotFile.fileName);
+              const fd = new FormData();
+              fd.append('file', fileObj);
+              fd.append('language', activeCourse?.language?.code || activeCourse?.language?.name || 'en');
+              const ttsRes = await fetch('/api/portals/tts-listening-from-file', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  text: textContent,
-                  language: activeCourse?.language?.code || activeCourse?.language?.name || 'en',
-                }),
+                body: fd,
               });
               const ttsJson = await ttsRes.json();
               if (ttsRes.ok && ttsJson.status === 'success' && ttsJson.url) {
                 mp3Url = ttsJson.url;
+                if (typeof ttsJson.extractedText === 'string') {
+                  textContent = ttsJson.extractedText.trim();
+                }
               }
             }
             const skillQuestions = !savedSkillsWithQuestions.has('LISTENING')
@@ -1426,6 +1722,10 @@ export default function AcademicManagerCurriculumPage() {
 
       await fetchSessions(selectedCourseId);
       setSavedToast(`Imported ${bulkZipSessions.length} sessions from ZIP!`);
+      setSaveSuccessModal({
+        title: 'Bulk Curriculum Imported & Saved!',
+        subtitle: `${bulkZipSessions.length} session(s) for ${activeCourse?.name || activeCourse?.code || 'Course'} (${selectedLevel}) are now live for Tutors & Students.`,
+      });
       setTimeout(() => setSavedToast(''), 4000);
       setBulkZipSessions([]);
       setBulkZipFileName(null);
@@ -1447,12 +1747,6 @@ export default function AcademicManagerCurriculumPage() {
     setErrorMsg('');
 
     try {
-      // 1. Delete removed LSRW items
-      for (const id of deletedLsrwIds) {
-        await fetch(`/api/portals/curriculum-sessions/${encodeURIComponent(id)}`, { method: 'DELETE' });
-      }
-
-      // 2. Save or delete CONCEPT row
       const blocksToSave = [...blocks];
       if (activeSessionNumber === 1 && masterPlannerUrl) {
         const existingIdx = blocksToSave.findIndex((b) => b.title === 'Master Session Planner');
@@ -1474,42 +1768,68 @@ export default function AcademicManagerCurriculumPage() {
           blocksToSave.push(plannerBlock);
         }
       }
+
+      const deletedIdSet = new Set<string>(deletedLsrwIds);
+      const savedRows: CurriculumSessionItem[] = [];
+
+      const tasks: Promise<void>[] = [];
+
+      // 1. Delete removed LSRW items in parallel
+      for (const id of deletedLsrwIds) {
+        tasks.push(
+          fetch(`/api/portals/curriculum-sessions/${encodeURIComponent(id)}`, { method: 'DELETE' }).then(() => undefined)
+        );
+      }
+
+      // 2. Save or delete CONCEPT row in parallel
       const hasConcept = blocksToSave.length > 0 || sessionTitle.trim().length > 0;
       if (hasConcept) {
         const url = conceptDbId
           ? `/api/portals/curriculum-sessions/${encodeURIComponent(conceptDbId)}`
           : '/api/portals/curriculum-sessions';
         const method = conceptDbId ? 'PUT' : 'POST';
-        const res = await fetch(url, {
-          method,
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            courseId: selectedCourseId,
-            cefrLevel: selectedLevel,
-            sessionNumber: activeSessionNumber,
-            sessionTitle: sessionTitle.trim() || `Session ${activeSessionNumber}`,
-            skillType: 'CONCEPT',
-            content: serializeBlocksToContent(blocksToSave),
-          }),
-        });
-        if (!res.ok) {
-          const j = await res.json().catch(() => ({}));
-          throw new Error(j.message || 'Failed to save session resources');
-        }
+        tasks.push(
+          (async () => {
+            const res = await fetch(url, {
+              method,
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                courseId: selectedCourseId,
+                cefrLevel: selectedLevel,
+                sessionNumber: activeSessionNumber,
+                sessionTitle: sessionTitle.trim() || `Session ${activeSessionNumber}`,
+                skillType: 'CONCEPT',
+                content: serializeBlocksToContent(blocksToSave),
+              }),
+            });
+            const j = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              throw new Error(j.message || 'Failed to save session resources');
+            }
+            if (j?.data?.id) savedRows.push(j.data);
+          })()
+        );
       } else if (conceptDbId) {
-        await fetch(`/api/portals/curriculum-sessions/${encodeURIComponent(conceptDbId)}`, {
-          method: 'DELETE',
-        });
+        deletedIdSet.add(conceptDbId);
+        tasks.push(
+          fetch(`/api/portals/curriculum-sessions/${encodeURIComponent(conceptDbId)}`, {
+            method: 'DELETE',
+          }).then(() => undefined)
+        );
       }
 
-      // 3. Save LSRW items
+      // 3. Save/delete all LSRW items in parallel
       for (const skill of LSRW_KINDS) {
         for (const item of lsrwDrafts[skill]) {
           const populated = isLsrwPopulated(item);
           if (!populated && item.dbId) {
-            await fetch(`/api/portals/curriculum-sessions/${encodeURIComponent(item.dbId)}`, {
-              method: 'DELETE',
-            });
+            const delId = item.dbId;
+            deletedIdSet.add(delId);
+            tasks.push(
+              fetch(`/api/portals/curriculum-sessions/${encodeURIComponent(delId)}`, {
+                method: 'DELETE',
+              }).then(() => undefined)
+            );
             continue;
           }
           if (!populated) continue;
@@ -1518,31 +1838,63 @@ export default function AcademicManagerCurriculumPage() {
             ? `/api/portals/curriculum-sessions/${encodeURIComponent(item.dbId)}`
             : '/api/portals/curriculum-sessions';
           const method = item.dbId ? 'PUT' : 'POST';
-          const res = await fetch(url, {
-            method,
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              courseId: selectedCourseId,
-              cefrLevel: selectedLevel,
-              sessionNumber: activeSessionNumber,
-              sessionTitle: item.title.trim() || sessionTitle.trim() || `Session ${activeSessionNumber}`,
-              skillType: skill,
-              content: serializeLsrwContent(item.content, item.questions, item.referenceAudioUrl),
-              fileUrl: item.fileUrl || null,
-              assignmentLink: item.assignmentLink || null,
-              speakingPrompt: item.speakingPrompt || null,
-            }),
-          });
-          if (!res.ok) {
-            const j = await res.json().catch(() => ({}));
-            throw new Error(j.message || `Failed to save ${skill}`);
-          }
+          tasks.push(
+            (async () => {
+              const res = await fetch(url, {
+                method,
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  courseId: selectedCourseId,
+                  cefrLevel: selectedLevel,
+                  sessionNumber: activeSessionNumber,
+                  sessionTitle: item.title.trim() || sessionTitle.trim() || `Session ${activeSessionNumber}`,
+                  skillType: skill,
+                  content: serializeLsrwContent(item.content, item.questions, item.referenceAudioUrl),
+                  fileUrl: item.fileUrl || null,
+                  assignmentLink: item.assignmentLink || null,
+                  speakingPrompt: item.speakingPrompt || null,
+                }),
+              });
+              const j = await res.json().catch(() => ({}));
+              if (!res.ok) {
+                throw new Error(j.message || `Failed to save ${skill}`);
+              }
+              if (j?.data?.id) savedRows.push(j.data);
+            })()
+          );
         }
       }
 
-      await fetchSessions(selectedCourseId);
+      // Show instant 0ms feedback while persisting to DB in background
+      const publishedLabel = sessionTitle.trim() || `Session ${activeSessionNumber}`;
+      setSubmitting(false);
       setSavedToast(`Session ${activeSessionNumber} (${selectedLevel}) saved & published!`);
+      setSaveSuccessModal({
+        title: 'Session Saved & Published!',
+        subtitle: `${publishedLabel} (${selectedLevel}) is now live for Tutors & Students.`,
+      });
       setTimeout(() => setSavedToast(''), 4000);
+
+      void Promise.all(tasks)
+        .then(() => {
+          setDeletedLsrwIds([]);
+          if (savedRows.length > 0 || deletedIdSet.size > 0) {
+            setSessions((prev) => {
+              const byId = new Map<string, CurriculumSessionItem>();
+              for (const row of prev) {
+                if (!deletedIdSet.has(row.id)) byId.set(row.id, row);
+              }
+              for (const row of savedRows) {
+                byId.set(row.id, row);
+              }
+              return Array.from(byId.values());
+            });
+          }
+          void fetchSessions(selectedCourseId);
+        })
+        .catch((err) => {
+          setErrorMsg(err instanceof Error ? err.message : 'Failed to save curriculum');
+        });
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to save curriculum');
     } finally {
@@ -1552,6 +1904,89 @@ export default function AcademicManagerCurriculumPage() {
 
   const studentResourceBlock = blocks.find((b) => b.title === 'Student Resource');
   const tutorResourceBlock = blocks.find((b) => b.title === 'Tutor Deck');
+
+  const isAudioUrl = (url?: string, name?: string) =>
+    Boolean(url && (url.startsWith('data:audio') || /\.(mp3|wav|ogg|m4a|aac)(\?|$)/i.test(name || url)));
+
+  const openMaterialPreview = (b: SessionBlock, sessionLabel: string) => {
+    if (b.fileUrl) {
+      setPreviewDoc({
+        url: b.fileUrl,
+        fileName: b.fileName || b.title,
+        title: `${sessionLabel} — ${b.title || b.fileName || 'Material'}`,
+      });
+      return;
+    }
+    const textBody = stripHtml(b.content) || b.videoUrl || b.assignmentLink || '';
+    setPreviewDoc({
+      url: `data:text/plain;charset=utf-8,${encodeURIComponent(textBody || 'No preview content available.')}`,
+      fileName: `${(b.title || 'material').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.txt`,
+      title: `${sessionLabel} — ${b.title || 'Material'}`,
+    });
+  };
+
+  const openLsrwPreview = (
+    skill: LsrwSkillType,
+    items: Array<{
+      title: string;
+      fileUrl: string;
+      fileName: string;
+      text: string;
+      questions: LsrwQuestionItem[];
+      referenceAudioUrl: string;
+      speakingPrompt: string;
+      assignmentLink: string;
+    }>,
+    sessionLabel: string
+  ) => {
+    const docItem = items.find((it) => it.fileUrl && !isAudioUrl(it.fileUrl, it.fileName));
+    if (docItem) {
+      setPreviewDoc({
+        url: docItem.fileUrl,
+        fileName: docItem.fileName || `${skill.toLowerCase()}`,
+        title: `${sessionLabel} — ${LSRW_META[skill].label}`,
+      });
+      return;
+    }
+
+    const lines: string[] = [];
+    items.forEach((it, idx) => {
+      if (items.length > 1) lines.push(`=== ${LSRW_META[skill].label} #${idx + 1} ===`);
+      if (it.title) lines.push(`Title: ${it.title}`);
+      if (it.speakingPrompt) lines.push(`Speaking Prompt:\n${it.speakingPrompt}`);
+      if (it.text) lines.push(stripHtml(it.text));
+      if (it.assignmentLink) lines.push(`Assignment Link: ${it.assignmentLink}`);
+      if (it.questions.length > 0) {
+        lines.push('\nQuestions:');
+        it.questions.forEach((q, qIdx) => {
+          lines.push(`${qIdx + 1}. [${q.type}] ${q.prompt}`);
+          if (q.options && q.options.length > 0) {
+            q.options.forEach((opt, oIdx) => {
+              const mark = q.correctIndex === oIdx ? ' (Correct)' : '';
+              lines.push(`   ${String.fromCharCode(65 + oIdx)}. ${opt}${mark}`);
+            });
+          }
+        });
+      }
+      lines.push('');
+    });
+
+    const fallbackAudio = items.find((it) => it.fileUrl)?.fileUrl || items.find((it) => it.referenceAudioUrl)?.referenceAudioUrl;
+    if (lines.join('').trim() === '' && fallbackAudio) {
+      setPreviewDoc({
+        url: fallbackAudio,
+        fileName: items.find((it) => it.fileUrl)?.fileName || 'audio.mp3',
+        title: `${sessionLabel} — ${LSRW_META[skill].label}`,
+      });
+      return;
+    }
+
+    setPreviewDoc({
+      url: `data:text/plain;charset=utf-8,${encodeURIComponent(lines.join('\n').trim() || 'No content')}`,
+      fileName: `${skill.toLowerCase()}.txt`,
+      title: `${sessionLabel} — ${LSRW_META[skill].label}`,
+    });
+  };
 
   const canGoNext =
     (step === 1 && Boolean(selectedCourseId && selectedLevel)) ||
@@ -1563,6 +1998,13 @@ export default function AcademicManagerCurriculumPage() {
       {/* Compact Header */}
       <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-start gap-3 min-w-0">
+          <a
+            href="/academic-manager/dashboard"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#FFFDF5] hover:bg-[#FEF3C7] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] text-xs font-black shrink-0"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>Back</span>
+          </a>
           <div className="w-10 h-10 rounded-xl bg-[#FEF3C7] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] flex items-center justify-center shrink-0">
             <GraduationCap className="w-5 h-5 text-[#0D1B3E]" />
           </div>
@@ -1589,16 +2031,503 @@ export default function AcademicManagerCurriculumPage() {
         <button
           type="button"
           onClick={() => setActiveTab('curriculum')}
-          className={`min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold border-2 border-[#0D1B3E] transition-all cursor-pointer ${
+          className={`min-h-[40px] inline-flex items-center gap-2 px-4 py-2 rounded-xl border-2 border-[#0D1B3E] text-xs sm:text-sm font-black transition-all cursor-pointer ${
             activeTab === 'curriculum'
-              ? 'bg-[#0D1B3E] text-[#FFFDF5] shadow-[2px_2px_0px_#F59E0B]'
-              : 'bg-[#FFFDF5] text-[#0D1B3E] hover:bg-[#FEF3C7]'
+              ? 'bg-[#F59E0B] text-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E]'
+              : 'bg-[#FFFDF5] text-[#0D1B3E] hover:bg-[#FEF3C7] shadow-[2px_2px_0px_#0D1B3E]'
           }`}
         >
-          <BookOpen className="w-4 h-4" />
+          <Layers className="w-4 h-4" />
           <span>Curriculum Builder</span>
         </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('published')}
+          className={`min-h-[40px] inline-flex items-center gap-2 px-4 py-2 rounded-xl border-2 border-[#0D1B3E] text-xs sm:text-sm font-black transition-all cursor-pointer ${
+            activeTab === 'published'
+              ? 'bg-[#F59E0B] text-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E]'
+              : 'bg-[#FFFDF5] text-[#0D1B3E] hover:bg-[#FEF3C7] shadow-[2px_2px_0px_#0D1B3E]'
+          }`}
+        >
+          <Library className="w-4 h-4" />
+          <span>Saved Sessions &amp; Materials</span>
+          <span className="px-2 py-0.5 rounded-full text-[11px] font-black bg-[#FFFDF5] text-[#0D1B3E] border border-[#0D1B3E]">
+            {groupedSavedSessions.length}
+          </span>
+        </button>
       </div>
+
+      {activeTab === 'published' && (
+        <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-3.5 sm:p-6 shadow-[3px_3px_0px_#0D1B3E] space-y-4">
+          {/* Header & Toolbar */}
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+            <div>
+              <h2 className="text-base sm:text-xl font-black text-[#0D1B3E]">
+                Published Curriculum Library
+              </h2>
+              <p className="text-xs sm:text-sm text-[#0D1B3E]/75 font-medium mt-0.5">
+                View all saved sessions, preview uploaded materials in-app, and play Listening audio directly.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={selectedCourseId}
+                onChange={(e) => setSelectedCourseId(e.target.value)}
+                aria-label="Select course"
+                className="min-h-[38px] px-3 py-1.5 rounded-xl border-2 border-[#0D1B3E] bg-[#FEF9E7] text-xs sm:text-sm font-extrabold text-[#0D1B3E] focus:outline-none focus:ring-2 focus:ring-[#F59E0B]"
+              >
+                <option value="">Select a course...</option>
+                {filteredCourses.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.code} — {c.name}
+                  </option>
+                ))}
+              </select>
+
+              <button
+                type="button"
+                onClick={() => selectedCourseId && fetchSessions(selectedCourseId)}
+                disabled={!selectedCourseId || loadingSessions}
+                className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 border-[#0D1B3E] bg-[#FEF9E7] hover:bg-[#FEF3C7] shadow-[2px_2px_0px_#0D1B3E] text-xs font-extrabold text-[#0D1B3E] cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${loadingSessions ? 'animate-spin' : ''}`} />
+                Refresh
+              </button>
+            </div>
+          </div>
+
+          {/* Filters: Level Pills + Search */}
+          {selectedCourseId && (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setTableLevelFilter('ALL')}
+                  className={`px-3 py-1 rounded-full border-2 border-[#0D1B3E] text-xs font-black cursor-pointer transition-colors ${
+                    tableLevelFilter === 'ALL'
+                      ? 'bg-[#0D1B3E] text-[#FFFDF5]'
+                      : 'bg-[#FEF9E7] text-[#0D1B3E] hover:bg-[#FEF3C7]'
+                  }`}
+                >
+                  All Levels ({groupedSavedSessions.length})
+                </button>
+                {savedSessionLevels.map((lvl) => (
+                  <button
+                    key={lvl}
+                    type="button"
+                    onClick={() => setTableLevelFilter(lvl)}
+                    className={`px-3 py-1 rounded-full border-2 border-[#0D1B3E] text-xs font-black cursor-pointer transition-colors ${
+                      tableLevelFilter === lvl
+                        ? 'bg-[#F59E0B] text-[#0D1B3E]'
+                        : 'bg-[#FFFDF5] text-[#0D1B3E] hover:bg-[#FEF3C7]'
+                    }`}
+                  >
+                    {lvl}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex items-center gap-2 w-full sm:w-auto">
+                <div className="relative flex-1 sm:w-64">
+                  <Search className="w-4 h-4 text-[#0D1B3E]/60 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={tableSearch}
+                    onChange={(e) => setTableSearch(e.target.value)}
+                    placeholder="Search S01 or title..."
+                    className="w-full min-h-[38px] pl-9 pr-3 py-1.5 rounded-xl border-2 border-[#0D1B3E] bg-[#FFFDF5] text-xs sm:text-sm font-semibold text-[#0D1B3E] placeholder:text-[#0D1B3E]/45 focus:outline-none focus:ring-2 focus:ring-[#F59E0B]"
+                  />
+                </div>
+                <span className="inline-flex items-center px-3 py-1.5 rounded-xl border-2 border-[#0D1B3E] bg-[#FEF3C7] text-xs font-black text-[#0D1B3E] whitespace-nowrap shadow-[2px_2px_0px_#0D1B3E]">
+                  {filteredSavedSessions.length} {filteredSavedSessions.length === 1 ? 'session' : 'sessions'}
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* Content States */}
+          {!selectedCourseId ? (
+            <div className="rounded-xl border-2 border-dashed border-[#0D1B3E]/40 bg-[#FEF9E7] py-12 px-4 text-center space-y-2">
+              <Library className="w-8 h-8 text-[#0D1B3E]/50 mx-auto" />
+              <p className="text-sm font-black text-[#0D1B3E]">Select a course to view saved sessions</p>
+              <p className="text-xs font-medium text-[#0D1B3E]/70">
+                Choose a course from the dropdown above or in Step 1 of the Curriculum Builder.
+              </p>
+            </div>
+          ) : loadingSessions && sessions.length === 0 ? (
+            <div className="flex items-center justify-center gap-2 py-12 text-sm font-bold text-[#0D1B3E]/75">
+              <Loader2 className="w-4 h-4 animate-spin" />
+              <span>Loading saved sessions &amp; materials...</span>
+            </div>
+          ) : filteredSavedSessions.length === 0 ? (
+            <div className="rounded-xl border-2 border-dashed border-[#0D1B3E]/40 bg-[#FEF9E7] py-12 px-4 text-center space-y-2">
+              <BookOpen className="w-8 h-8 text-[#0D1B3E]/50 mx-auto" />
+              <p className="text-sm font-black text-[#0D1B3E]">
+                {groupedSavedSessions.length === 0
+                  ? 'No saved sessions yet for this course'
+                  : 'No sessions match your current filter'}
+              </p>
+              <p className="text-xs font-medium text-[#0D1B3E]/70">
+                {groupedSavedSessions.length === 0
+                  ? 'Use the Curriculum Builder to create and publish sessions, and they will appear here.'
+                  : 'Try clearing your search or switching back to All Levels.'}
+              </p>
+            </div>
+          ) : (
+            <>
+              {/* Desktop Table */}
+              <div className="hidden md:block overflow-x-auto rounded-2xl border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E]">
+                <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                  <thead>
+                    <tr className="bg-[#FEF3C7] border-b-2 border-[#0D1B3E] text-[#0D1B3E] font-black uppercase text-[11px] tracking-wider">
+                      <th className="py-3.5 px-4">Session</th>
+                      <th className="py-3.5 px-4">Session Materials</th>
+                      <th className="py-3.5 px-4">Listening Audio</th>
+                      <th className="py-3.5 px-4">R / W / S</th>
+                      <th className="py-3.5 px-4 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#0D1B3E]/15 bg-[#FFFDF5]">
+                    {paginatedSavedSessions.map((group) => {
+                      const sBadge = `S${String(group.sessionNumber).padStart(2, '0')}`;
+                      const sessionLabel = `${sBadge} (${group.cefrLevel}): ${group.sessionTitle}`;
+                      const listeningItems = group.lsrw.LISTENING;
+                      const audioUrl =
+                        listeningItems.find((it) => isAudioUrl(it.fileUrl, it.fileName))?.fileUrl ||
+                        listeningItems.find((it) => Boolean(it.referenceAudioUrl))?.referenceAudioUrl ||
+                        '';
+                      const hasListeningDocOrScript = listeningItems.some(
+                        (it) =>
+                          (it.fileUrl && !isAudioUrl(it.fileUrl, it.fileName)) ||
+                          Boolean(stripHtml(it.text)) ||
+                          it.questions.length > 0
+                      );
+                      const seenMat = new Set<string>();
+                      const uniqueMaterials = group.materials.filter((m) => {
+                        const key = `${m.title || ''}|${m.fileName || ''}|${m.fileUrl || ''}`;
+                        if (seenMat.has(key)) return false;
+                        seenMat.add(key);
+                        return true;
+                      });
+                      const isDeleting = deletingSessionKey === group.key;
+
+                      return (
+                        <tr key={group.key} className="hover:bg-[#FEF9E7]/80 transition-colors align-middle">
+                          <td className="py-4 px-4">
+                            <div className="flex items-start gap-3 min-w-[210px]">
+                              <span className="inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-[#F59E0B] border-2 border-[#0D1B3E] text-xs font-black text-[#0D1B3E] shrink-0 shadow-[1px_1px_0px_#0D1B3E]">
+                                {sBadge}
+                              </span>
+                              <div className="space-y-1 min-w-0">
+                                <div className="font-black text-[#0D1B3E] leading-snug">{group.sessionTitle}</div>
+                                <span className="inline-block px-2 py-0.5 rounded-full bg-[#E0F2FE] border border-[#0D1B3E] text-[10px] font-black text-[#0D1B3E]">
+                                  {group.cefrLevel}
+                                </span>
+                              </div>
+                            </div>
+                          </td>
+
+                          <td className="py-4 px-4">
+                            {uniqueMaterials.length > 0 ? (
+                              <div className="flex flex-wrap gap-1.5 max-w-[280px]">
+                                {uniqueMaterials.map((m) => {
+                                  const label = m.title || m.fileName || 'Material';
+                                  return (
+                                    <button
+                                      key={m.localKey}
+                                      type="button"
+                                      onClick={() => openMaterialPreview(m, sessionLabel)}
+                                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#FEF9E7] hover:bg-[#FEF3C7] border border-[#0D1B3E] text-[11px] font-extrabold text-[#0D1B3E] cursor-pointer transition-colors"
+                                    >
+                                      <Eye className="w-3 h-3 shrink-0" />
+                                      <span className="truncate max-w-[160px]">{label}</span>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            ) : (
+                              <span className="text-xs font-semibold text-[#0D1B3E]/40">—</span>
+                            )}
+                          </td>
+
+                          <td className="py-4 px-4">
+                            {audioUrl || hasListeningDocOrScript ? (
+                              <div className="flex flex-col gap-1.5">
+                                {audioUrl && <audio controls src={audioUrl} className="h-8 w-44" />}
+                                {hasListeningDocOrScript && (
+                                  <button
+                                    type="button"
+                                    onClick={() => openLsrwPreview('LISTENING', listeningItems, sessionLabel)}
+                                    className="self-start inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#EDE9FE] hover:bg-[#F59E0B] border border-[#0D1B3E] text-[11px] font-extrabold text-[#0D1B3E] cursor-pointer transition-colors"
+                                  >
+                                    <Headphones className="w-3 h-3" />
+                                    <span>Script</span>
+                                  </button>
+                                )}
+                              </div>
+                            ) : (
+                              <span className="text-xs font-semibold text-[#0D1B3E]/40">—</span>
+                            )}
+                          </td>
+
+                          <td className="py-4 px-4">
+                            <div className="flex flex-wrap gap-1.5">
+                              {(['READING', 'WRITING', 'SPEAKING'] as const).map((skill) => {
+                                const items = group.lsrw[skill];
+                                if (items.length === 0) return null;
+                                const qCount = items.reduce((sum, it) => sum + it.questions.length, 0);
+                                const Icon = LSRW_META[skill].icon;
+                                return (
+                                  <button
+                                    key={skill}
+                                    type="button"
+                                    onClick={() => openLsrwPreview(skill, items, sessionLabel)}
+                                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#FFFDF5] hover:bg-[#FEF3C7] border border-[#0D1B3E] text-[11px] font-extrabold text-[#0D1B3E] cursor-pointer transition-colors"
+                                  >
+                                    <Icon className="w-3 h-3 shrink-0" />
+                                    <span>{LSRW_META[skill].label}</span>
+                                    <span className="px-1.5 py-0.2 rounded-full bg-[#FEF3C7] border border-[#0D1B3E] text-[10px] font-black">
+                                      {qCount > 0 ? `${qCount} Q` : items.length}
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                              {group.lsrw.READING.length === 0 &&
+                                group.lsrw.WRITING.length === 0 &&
+                                group.lsrw.SPEAKING.length === 0 && (
+                                  <span className="text-xs font-semibold text-[#0D1B3E]/40">—</span>
+                                )}
+                            </div>
+                          </td>
+
+                          <td className="py-4 px-4 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedLevel(group.cefrLevel);
+                                  setActiveSessionNumber(group.sessionNumber);
+                                  setActiveTab('curriculum');
+                                  setStep(3);
+                                }}
+                                className="min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] text-xs font-black cursor-pointer"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                                Edit
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isDeleting}
+                                onClick={() => handleDeleteSavedSession(group)}
+                                aria-label={`Delete ${sBadge}`}
+                                className="min-h-[34px] inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#FEE2E2] hover:bg-[#FECACA] text-[#991B1B] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] text-xs font-black cursor-pointer disabled:opacity-50"
+                              >
+                                {isDeleting ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                )}
+                                Delete
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Mobile Cards */}
+              <div className="md:hidden space-y-3">
+                {paginatedSavedSessions.map((group) => {
+                  const sBadge = `S${String(group.sessionNumber).padStart(2, '0')}`;
+                  const sessionLabel = `${sBadge} (${group.cefrLevel}): ${group.sessionTitle}`;
+                  const listeningItems = group.lsrw.LISTENING;
+                  const audioUrl =
+                    listeningItems.find((it) => isAudioUrl(it.fileUrl, it.fileName))?.fileUrl ||
+                    listeningItems.find((it) => Boolean(it.referenceAudioUrl))?.referenceAudioUrl ||
+                    '';
+                  const hasListeningDocOrScript = listeningItems.some(
+                    (it) =>
+                      (it.fileUrl && !isAudioUrl(it.fileUrl, it.fileName)) ||
+                      Boolean(stripHtml(it.text)) ||
+                      it.questions.length > 0
+                  );
+                  const seenMat = new Set<string>();
+                  const uniqueMaterials = group.materials.filter((m) => {
+                    const key = `${m.title || ''}|${m.fileName || ''}|${m.fileUrl || ''}`;
+                    if (seenMat.has(key)) return false;
+                    seenMat.add(key);
+                    return true;
+                  });
+                  const isDeleting = deletingSessionKey === group.key;
+
+                  return (
+                    <div
+                      key={group.key}
+                      className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-4 shadow-[3px_3px_0px_#0D1B3E] space-y-3.5"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          <span className="px-2.5 py-1 rounded-lg bg-[#F59E0B] border-2 border-[#0D1B3E] text-xs font-black text-[#0D1B3E] shrink-0">
+                            {sBadge}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="text-sm font-black text-[#0D1B3E] leading-snug">
+                              {group.sessionTitle}
+                            </div>
+                            <span className="inline-block mt-1 px-2 py-0.5 rounded-full bg-[#E0F2FE] border border-[#0D1B3E] text-[10px] font-black text-[#0D1B3E]">
+                              {group.cefrLevel}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedLevel(group.cefrLevel);
+                              setActiveSessionNumber(group.sessionNumber);
+                              setActiveTab('curriculum');
+                              setStep(3);
+                            }}
+                            className="min-h-[34px] inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] text-xs font-black cursor-pointer"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isDeleting}
+                            onClick={() => handleDeleteSavedSession(group)}
+                            aria-label={`Delete ${sBadge}`}
+                            className="min-h-[34px] inline-flex items-center justify-center px-2.5 py-1 rounded-xl bg-[#FEE2E2] hover:bg-[#FECACA] text-[#991B1B] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] text-xs font-black cursor-pointer disabled:opacity-50"
+                          >
+                            {isDeleting ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <Trash2 className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                        </div>
+                      </div>
+
+                      {uniqueMaterials.length > 0 && (
+                        <div className="space-y-1.5">
+                          <div className="text-[10px] font-black uppercase tracking-wider text-[#0D1B3E]/70">
+                            Session Materials
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {uniqueMaterials.map((m) => (
+                              <button
+                                key={m.localKey}
+                                type="button"
+                                onClick={() => openMaterialPreview(m, sessionLabel)}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#FEF9E7] hover:bg-[#FEF3C7] border border-[#0D1B3E] text-[11px] font-extrabold text-[#0D1B3E] cursor-pointer"
+                              >
+                                <Eye className="w-3 h-3 shrink-0" />
+                                <span>{m.title || m.fileName || 'Material'}</span>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {(audioUrl || hasListeningDocOrScript) && (
+                        <div className="space-y-1.5">
+                          <div className="text-[10px] font-black uppercase tracking-wider text-[#0D1B3E]/70">
+                            Listening Audio
+                          </div>
+                          {audioUrl && <audio controls src={audioUrl} className="h-8 w-full max-w-xs" />}
+                          {hasListeningDocOrScript && (
+                            <button
+                              type="button"
+                              onClick={() => openLsrwPreview('LISTENING', listeningItems, sessionLabel)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#EDE9FE] hover:bg-[#F59E0B] border border-[#0D1B3E] text-[11px] font-extrabold text-[#0D1B3E] cursor-pointer"
+                            >
+                              <Headphones className="w-3 h-3" />
+                              <span>Script</span>
+                            </button>
+                          )}
+                        </div>
+                      )}
+
+                      {(group.lsrw.READING.length > 0 ||
+                        group.lsrw.WRITING.length > 0 ||
+                        group.lsrw.SPEAKING.length > 0) && (
+                        <div className="space-y-1.5">
+                          <div className="text-[10px] font-black uppercase tracking-wider text-[#0D1B3E]/70">
+                            R / W / S
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {(['READING', 'WRITING', 'SPEAKING'] as const).map((skill) => {
+                              const items = group.lsrw[skill];
+                              if (items.length === 0) return null;
+                              const qCount = items.reduce((sum, it) => sum + it.questions.length, 0);
+                              const Icon = LSRW_META[skill].icon;
+                              return (
+                                <button
+                                  key={skill}
+                                  type="button"
+                                  onClick={() => openLsrwPreview(skill, items, sessionLabel)}
+                                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#FFFDF5] hover:bg-[#FEF3C7] border border-[#0D1B3E] text-[11px] font-extrabold text-[#0D1B3E] cursor-pointer"
+                                >
+                                  <Icon className="w-3 h-3 shrink-0" />
+                                  <span>{LSRW_META[skill].label}</span>
+                                  <span className="px-1.5 py-0.2 rounded-full bg-[#FEF3C7] border border-[#0D1B3E] text-[10px] font-black">
+                                    {qCount > 0 ? `${qCount} Q` : items.length}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Pagination */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2">
+                <div className="text-xs font-bold text-[#0D1B3E]/75">
+                  Showing {(Math.min(tablePage, savedTableTotalPages) - 1) * SAVED_TABLE_PAGE_SIZE + 1}–
+                  {Math.min(Math.min(tablePage, savedTableTotalPages) * SAVED_TABLE_PAGE_SIZE, filteredSavedSessions.length)} of{' '}
+                  {filteredSavedSessions.length} saved sessions
+                </div>
+                {savedTableTotalPages > 1 && (
+                  <div className="inline-flex items-center gap-2 self-end sm:self-auto">
+                    <button
+                      type="button"
+                      disabled={tablePage <= 1}
+                      onClick={() => setTablePage((p) => Math.max(1, p - 1))}
+                      className="min-h-[34px] inline-flex items-center gap-1 px-3 py-1 rounded-xl border-2 border-[#0D1B3E] bg-[#FFFDF5] hover:bg-[#FEF3C7] text-xs font-extrabold text-[#0D1B3E] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      <ChevronLeft className="w-3.5 h-3.5" />
+                      Prev
+                    </button>
+                    <span className="text-xs font-black text-[#0D1B3E]">
+                      Page {Math.min(tablePage, savedTableTotalPages)} / {savedTableTotalPages}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={tablePage >= savedTableTotalPages}
+                      onClick={() => setTablePage((p) => Math.min(savedTableTotalPages, p + 1))}
+                      className="min-h-[34px] inline-flex items-center gap-1 px-3 py-1 rounded-xl border-2 border-[#0D1B3E] bg-[#FFFDF5] hover:bg-[#FEF3C7] text-xs font-extrabold text-[#0D1B3E] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      Next
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      )}
 
       {activeTab === 'approvals' && (
         <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-3.5 sm:p-6 shadow-[3px_3px_0px_#0D1B3E] space-y-4">
@@ -1950,10 +2879,19 @@ export default function AcademicManagerCurriculumPage() {
                     <span className="text-xs font-semibold text-[#0D1B3E]/70 mt-0.5">PDF up to 25MB</span>
                   </label>
 
-                  {syllabusPdfUrl && renderSmartFilePreview(syllabusPdfUrl, syllabusPdfName || 'Syllabus.pdf', () => {
-                    setSyllabusPdfUrl('');
-                    setSyllabusPdfName('');
-                  })}
+                  {syllabusPdfUrl && renderSmartFilePreview(
+                    syllabusPdfUrl,
+                    syllabusPdfName || 'Syllabus.pdf',
+                    () => {
+                      setSyllabusPdfUrl('');
+                      setSyllabusPdfName('');
+                    },
+                    () => setPreviewDoc({
+                      url: syllabusPdfUrl,
+                      fileName: syllabusPdfName || 'Syllabus.pdf',
+                      title: syllabusPdfName || 'Syllabus PDF',
+                    })
+                  )}
                 </div>
 
                 <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-3.5 sm:p-6 shadow-[3px_3px_0px_#0D1B3E] space-y-4">
@@ -1985,10 +2923,19 @@ export default function AcademicManagerCurriculumPage() {
                     <span className="text-xs font-semibold text-[#0D1B3E]/70 mt-0.5">PDF or XLSX up to 25MB</span>
                   </label>
 
-                  {masterPlannerUrl && renderSmartFilePreview(masterPlannerUrl, masterPlannerName || 'Master Session Planner', () => {
-                    setMasterPlannerUrl('');
-                    setMasterPlannerName('');
-                  })}
+                  {masterPlannerUrl && renderSmartFilePreview(
+                    masterPlannerUrl,
+                    masterPlannerName || 'Master Session Planner',
+                    () => {
+                      setMasterPlannerUrl('');
+                      setMasterPlannerName('');
+                    },
+                    () => setPreviewDoc({
+                      url: masterPlannerUrl,
+                      fileName: masterPlannerName || 'Master Session Planner',
+                      title: masterPlannerName || 'Master Session Planner',
+                    })
+                  )}
                 </div>
               </div>
             </div>
@@ -2262,8 +3209,15 @@ export default function AcademicManagerCurriculumPage() {
                         {studentResUploading ? 'Uploading...' : 'Upload Student PDF/PPTX'}
                       </label>
                       {studentResourceBlock?.fileUrl &&
-                        renderSmartFilePreview(studentResourceBlock.fileUrl, studentResourceBlock.fileName, () =>
-                          setBlocks((prev) => prev.filter((b) => b.localKey !== studentResourceBlock.localKey))
+                        renderSmartFilePreview(
+                          studentResourceBlock.fileUrl,
+                          studentResourceBlock.fileName,
+                          () => setBlocks((prev) => prev.filter((b) => b.localKey !== studentResourceBlock.localKey)),
+                          () => setPreviewDoc({
+                            url: studentResourceBlock.fileUrl,
+                            fileName: studentResourceBlock.fileName,
+                            title: studentResourceBlock.title || studentResourceBlock.fileName || 'Student Material',
+                          })
                         )}
                     </div>
 
@@ -2292,8 +3246,15 @@ export default function AcademicManagerCurriculumPage() {
                         {tutorResUploading ? 'Uploading...' : 'Upload Tutor PDF/PPTX'}
                       </label>
                       {tutorResourceBlock?.fileUrl &&
-                        renderSmartFilePreview(tutorResourceBlock.fileUrl, tutorResourceBlock.fileName, () =>
-                          setBlocks((prev) => prev.filter((b) => b.localKey !== tutorResourceBlock.localKey))
+                        renderSmartFilePreview(
+                          tutorResourceBlock.fileUrl,
+                          tutorResourceBlock.fileName,
+                          () => setBlocks((prev) => prev.filter((b) => b.localKey !== tutorResourceBlock.localKey)),
+                          () => setPreviewDoc({
+                            url: tutorResourceBlock.fileUrl,
+                            fileName: tutorResourceBlock.fileName,
+                            title: tutorResourceBlock.title || tutorResourceBlock.fileName || 'Tutor Deck',
+                          })
                         )}
                     </div>
                   </div>
@@ -2416,25 +3377,40 @@ export default function AcademicManagerCurriculumPage() {
                                   <label className="min-h-[40px] flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#0D1B3E] bg-[#FEF9E7] hover:bg-[#FEF3C7] p-2.5 cursor-pointer text-xs font-extrabold text-[#0D1B3E]">
                                     <input
                                       type="file"
-                                      accept={ACCEPTED_MEDIA_DOCS}
+                                      accept={skill === 'LISTENING' ? ACCEPTED_LISTENING_FILES : ACCEPTED_MEDIA_DOCS}
+                                      disabled={draft.uploading}
                                       className="hidden"
                                       onChange={(e) => {
                                         const f = e.target.files?.[0];
+                                        e.target.value = '';
                                         if (f) handleLsrwFileUpload(skill, draft.localKey, f);
                                       }}
                                     />
                                     {draft.uploading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
-                                    {draft.uploading ? 'Uploading...' : `Upload ${meta.label} File`}
+                                    {draft.uploading
+                                      ? draft.convertingDoc
+                                        ? 'Converting document to MP3 audio...'
+                                        : 'Uploading...'
+                                      : `Upload ${meta.label} File`}
                                   </label>
 
                                   {draft.fileUrl &&
-                                    renderSmartFilePreview(draft.fileUrl, draft.fileName, () =>
-                                      setLsrwDrafts((prev) => ({
-                                        ...prev,
-                                        [skill]: prev[skill].map((item) =>
-                                          item.localKey === draft.localKey ? { ...item, fileUrl: '', fileName: '' } : item
-                                        ),
-                                      }))
+                                    renderSmartFilePreview(
+                                      draft.fileUrl,
+                                      draft.fileName,
+                                      () =>
+                                        setLsrwDrafts((prev) => ({
+                                          ...prev,
+                                          [skill]: prev[skill].map((item) =>
+                                            item.localKey === draft.localKey ? { ...item, fileUrl: '', fileName: '' } : item
+                                          ),
+                                        })),
+                                      () =>
+                                        setPreviewDoc({
+                                          url: draft.fileUrl,
+                                          fileName: draft.fileName,
+                                          title: `${meta.label} — ${draft.fileName || draft.title || 'Material'}`,
+                                        })
                                     )}
 
                                   {/* Notes / Prompt */}
@@ -2771,15 +3747,20 @@ export default function AcademicManagerCurriculumPage() {
                   <div className="flex items-center justify-between gap-2 mt-1.5">
                     <span className="text-xs font-bold text-[#0D1B3E]/80">{syllabusModules.length} blueprint module(s)</span>
                     {syllabusPdfUrl && (
-                      <a
-                        href={syllabusPdfUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FFFDF5] hover:bg-[#F59E0B] text-[#0D1B3E] text-xs font-extrabold border border-[#0D1B3E]"
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPreviewDoc({
+                            url: syllabusPdfUrl,
+                            fileName: syllabusPdfName || 'Syllabus.pdf',
+                            title: syllabusPdfName || 'Syllabus PDF',
+                          })
+                        }
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FFFDF5] hover:bg-[#F59E0B] text-[#0D1B3E] text-xs font-extrabold border border-[#0D1B3E] cursor-pointer"
                       >
                         <Eye className="w-3.5 h-3.5" />
                         Preview PDF
-                      </a>
+                      </button>
                     )}
                   </div>
                 </div>
@@ -2791,15 +3772,20 @@ export default function AcademicManagerCurriculumPage() {
                       {masterPlannerUrl ? masterPlannerName || 'File Attached' : 'No file uploaded'}
                     </div>
                     {masterPlannerUrl && (
-                      <a
-                        href={masterPlannerUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FFFDF5] hover:bg-[#F59E0B] text-[#0D1B3E] text-xs font-extrabold border border-[#0D1B3E] shrink-0"
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPreviewDoc({
+                            url: masterPlannerUrl,
+                            fileName: masterPlannerName || 'Master Session Planner',
+                            title: masterPlannerName || 'Master Session Planner',
+                          })
+                        }
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FFFDF5] hover:bg-[#F59E0B] text-[#0D1B3E] text-xs font-extrabold border border-[#0D1B3E] shrink-0 cursor-pointer"
                       >
                         <Eye className="w-3.5 h-3.5" />
                         Preview
-                      </a>
+                      </button>
                     )}
                   </div>
                 </div>
@@ -2819,24 +3805,23 @@ export default function AcademicManagerCurriculumPage() {
                     <div className="space-y-1.5">
                       <div className="text-[11px] font-black uppercase tracking-wider text-[#0D1B3E]/75">Session Materials</div>
                       <div className="flex flex-wrap gap-2">
-                        {blocks.filter((b) => b.fileUrl).map((b) => {
-                          const isPpt = /\.(ppt|pptx)(\?|$)/i.test(b.fileName || b.fileUrl || '');
-                          const viewerUrl = isPpt
-                            ? `https://view.officeapps.live.com/op/view.aspx?src=${encodeURIComponent(b.fileUrl || '')}`
-                            : b.fileUrl;
-                          return (
-                            <a
-                              key={b.localKey}
-                              href={viewerUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FFFDF5] hover:bg-[#FEF3C7] text-[#0D1B3E] border-2 border-[#0D1B3E] text-xs font-extrabold"
-                            >
-                              <Eye className="w-3.5 h-3.5" />
-                              <span>{b.fileName || b.title || 'View Material'}</span>
-                            </a>
-                          );
-                        })}
+                        {blocks.filter((b) => b.fileUrl).map((b) => (
+                          <button
+                            key={b.localKey}
+                            type="button"
+                            onClick={() =>
+                              setPreviewDoc({
+                                url: b.fileUrl,
+                                fileName: b.fileName,
+                                title: b.title || b.fileName,
+                              })
+                            }
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FFFDF5] hover:bg-[#FEF3C7] text-[#0D1B3E] border-2 border-[#0D1B3E] text-xs font-extrabold cursor-pointer"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>{b.fileName || b.title || 'View Material'}</span>
+                          </button>
+                        ))}
                       </div>
                     </div>
                   )}
@@ -2863,15 +3848,20 @@ export default function AcademicManagerCurriculumPage() {
                               {item.fileUrl && (item.fileUrl.startsWith('data:audio') || /\.(mp3|wav|ogg|m4a)(\?|$)/i.test(item.fileName || item.fileUrl)) ? (
                                 <audio controls src={item.fileUrl} className="w-full h-9" />
                               ) : item.fileUrl ? (
-                                <a
-                                  href={/\.(ppt|pptx)(\?|$)/i.test(item.fileName || item.fileUrl) ? `https://view.officeapps.live.com/op/view.aspx?src=${encodeURIComponent(item.fileUrl)}` : item.fileUrl}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#FFFDF5] hover:bg-[#FEF3C7] text-[#0D1B3E] border border-[#0D1B3E] text-xs font-extrabold"
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setPreviewDoc({
+                                      url: item.fileUrl,
+                                      fileName: item.fileName,
+                                      title: `${LSRW_META[skill].label} — ${item.fileName || `File ${idx + 1}`}`,
+                                    })
+                                  }
+                                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#FFFDF5] hover:bg-[#FEF3C7] text-[#0D1B3E] border border-[#0D1B3E] text-xs font-extrabold cursor-pointer"
                                 >
                                   <Eye className="w-3.5 h-3.5" />
                                   <span>Preview {item.fileName || `File ${idx + 1}`}</span>
-                                </a>
+                                </button>
                               ) : (
                                 <p className="text-xs font-medium text-[#0D1B3E] line-clamp-2">{item.content || item.speakingPrompt || item.title}</p>
                               )}
@@ -2921,6 +3911,84 @@ export default function AcademicManagerCurriculumPage() {
             )}
           </div>
         </>
+      )}
+
+      <InAppDocumentPreviewModal
+        isOpen={Boolean(previewDoc)}
+        onClose={() => setPreviewDoc(null)}
+        fileUrl={previewDoc?.url || null}
+        fileName={previewDoc?.fileName}
+        title={previewDoc?.title}
+      />
+
+      {saveSuccessModal && (
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-[#0D1B3E]/55 backdrop-blur-[2px] p-4"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setSaveSuccessModal(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] shadow-[6px_6px_0px_#0D1B3E] p-5 sm:p-6 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="inline-flex items-center justify-center w-11 h-11 rounded-xl bg-[#D1FAE5] border-2 border-[#0D1B3E] text-[#0D1B3E] shrink-0">
+                <CheckCircle2 className="w-6 h-6 text-[#059669]" />
+              </div>
+              <button
+                type="button"
+                onClick={() => setSaveSuccessModal(null)}
+                aria-label="Close"
+                className="p-1.5 rounded-lg border-2 border-[#0D1B3E] bg-[#FEF9E7] hover:bg-[#FEF3C7] text-[#0D1B3E] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-1">
+              <h3 className="text-lg sm:text-xl font-black text-[#0D1B3E]">{saveSuccessModal.title}</h3>
+              <p className="text-xs sm:text-sm font-semibold text-[#0D1B3E]/80 leading-relaxed">
+                {saveSuccessModal.subtitle}
+              </p>
+            </div>
+
+            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setSaveSuccessModal(null)}
+                className="min-h-[40px] w-full sm:w-auto justify-center inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border-2 border-[#0D1B3E] bg-[#FFFDF5] hover:bg-[#FEF3C7] text-[#0D1B3E] text-xs sm:text-sm font-extrabold cursor-pointer"
+              >
+                Done
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSaveSuccessModal(null);
+                  setActiveTab('published');
+                }}
+                className="min-h-[40px] w-full sm:w-auto justify-center inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border-2 border-[#0D1B3E] bg-[#FEF3C7] hover:bg-[#FDE68A] text-[#0D1B3E] text-xs sm:text-sm font-extrabold cursor-pointer"
+              >
+                <Library className="w-4 h-4" />
+                View Saved Table
+              </button>
+              {activeSessionNumber < (sessionNumbers[sessionNumbers.length - 1] || 1) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSaveSuccessModal(null);
+                    const nextMax = sessionNumbers[sessionNumbers.length - 1] || 1;
+                    setActiveSessionNumber((n) => Math.min(nextMax, n + 1));
+                    setStep(3);
+                  }}
+                  className="min-h-[40px] w-full sm:w-auto justify-center inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] text-xs sm:text-sm font-extrabold cursor-pointer"
+                >
+                  Next Session ({activeSessionNumber + 1}) <ArrowRight className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

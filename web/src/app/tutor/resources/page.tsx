@@ -15,7 +15,6 @@ import {
   ChevronDown,
   ChevronUp,
   FolderOpen,
-  ExternalLink,
   CalendarDays,
   BookMarked,
   Eye,
@@ -26,10 +25,12 @@ import {
   CheckCircle2,
   Volume2,
 } from "lucide-react";
+import InAppDocumentPreviewModal from "@/components/common/InAppDocumentPreviewModal";
 
 type LsrwKey = "listening" | "speaking" | "reading" | "writing";
 type TutorTab = "planner" | "syllabus" | "materials";
-type MaterialFilter = "all" | "pdf" | "pptx" | "audio";
+type MaterialKind = "pdf" | "pptx" | "docx" | "text" | "audio";
+type MaterialFilter = "all" | MaterialKind;
 
 interface ConceptBlock {
   id?: string;
@@ -117,6 +118,8 @@ interface CurriculumMeta {
 
 interface CachedPayload {
   sessions?: CurriculumSession[];
+  data?: unknown[];
+  unlockedSessionNumber?: number;
   meta?: CurriculumMeta;
 }
 
@@ -127,13 +130,13 @@ interface MaterialItem {
   title: string;
   source: string;
   url: string;
-  kind: "pdf" | "pptx" | "audio";
+  kind: MaterialKind;
 }
 
 interface ViewerState {
   url: string;
   title: string;
-  kind: "pdf" | "pptx";
+  fileName?: string;
 }
 
 const CACHE_KEY = "isml_tutor_resources_cache";
@@ -195,40 +198,111 @@ const LSRW_CONFIG: {
   },
 ];
 
-function detectMaterialKind(url: string, mediaType?: string): "pdf" | "pptx" | "audio" | null {
+function detectMaterialKind(url: string, mediaType?: string): MaterialKind | null {
   const lowerUrl = url.toLowerCase();
   const lowerType = (mediaType || "").toLowerCase();
-  if (lowerType.includes("audio") || /\.(mp3|wav|ogg|m4a|aac)(\?|$)/i.test(lowerUrl)) {
+  if (lowerType.includes("audio") || lowerUrl.startsWith("data:audio/") || /\.(mp3|wav|ogg|m4a|aac)(\?|#|$)/i.test(lowerUrl)) {
     return "audio";
   }
-  if (lowerType.includes("ppt") || /\.(ppt|pptx)(\?|$)/i.test(lowerUrl)) {
+  if (lowerType.includes("ppt") || lowerType.includes("presentation") || /\.(ppt|pptx)(\?|#|$)/i.test(lowerUrl)) {
     return "pptx";
   }
-  if (lowerType.includes("pdf") || /\.pdf(\?|$)/i.test(lowerUrl)) {
+  if (lowerType.includes("word") || lowerType.includes("officedocument.wordprocessingml") || /\.(doc|docx)(\?|#|$)/i.test(lowerUrl)) {
+    return "docx";
+  }
+  if (lowerType.includes("pdf") || /\.pdf(\?|#|$)/i.test(lowerUrl)) {
     return "pdf";
+  }
+  if (lowerType.includes("text/plain") || lowerType.includes("text/markdown") || /\.(txt|md|csv)(\?|#|$)/i.test(lowerUrl)) {
+    return "text";
   }
   return null;
 }
 
-function getOfficeEmbedUrl(url: string): string {
-  const absoluteUrl =
-    url.startsWith("http://") || url.startsWith("https://")
-      ? url
-      : typeof window !== "undefined"
-      ? `${window.location.origin}${url.startsWith("/") ? "" : "/"}${url}`
-      : url;
-  return `https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(absoluteUrl)}`;
+function getViewButtonLabel(kind: MaterialKind | null): string {
+  switch (kind) {
+    case "pptx":
+      return "View PPTX";
+    case "docx":
+      return "View DOCX";
+    case "pdf":
+      return "View PDF";
+    case "text":
+      return "View Text";
+    default:
+      return "Preview";
+  }
 }
 
-function normalizeSessions(raw: CurriculumSession[]): CurriculumSession[] {
-  return raw
-    .map((s) => ({
-      ...s,
+function normalizeSessions(raw: unknown[]): CurriculumSession[] {
+  const bySessionNum = new Map<number, CurriculumSession>();
+
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const row = item as Record<string, unknown>;
+    const sessionNumber = Number(row.sessionNumber);
+    if (!Number.isFinite(sessionNumber)) continue;
+
+    const existing = bySessionNum.get(sessionNumber);
+    const title =
+      (typeof row.title === "string" && row.title) ||
+      (typeof row.sessionTitle === "string" && row.sessionTitle) ||
+      `Session ${sessionNumber}`;
+
+    const session: CurriculumSession = existing ?? {
+      id: typeof row.id === "string" ? row.id : `session-${sessionNumber}`,
+      sessionNumber,
+      title,
+      coreConcept: typeof row.coreConcept === "string" ? row.coreConcept : undefined,
+      subTopics: row.subTopics,
+      content: row.content,
+      grammarRules: typeof row.grammarRules === "string" ? row.grammarRules : undefined,
+      vocabulary: typeof row.vocabulary === "string" ? row.vocabulary : undefined,
+      practiceQuestions: typeof row.practiceQuestions === "string" ? row.practiceQuestions : undefined,
+      contentHtml: typeof row.contentHtml === "string" ? row.contentHtml : undefined,
+      mediaUrl: typeof row.mediaUrl === "string" ? row.mediaUrl : undefined,
+      mediaType: typeof row.mediaType === "string" ? row.mediaType : undefined,
+      downloadUrl: typeof row.downloadUrl === "string" ? row.downloadUrl : undefined,
+      downloadLabel: typeof row.downloadLabel === "string" ? row.downloadLabel : undefined,
+      conceptBlocks: Array.isArray(row.conceptBlocks) ? (row.conceptBlocks as ConceptBlock[]) : [],
       isUnlocked: true,
-      conceptBlocks: Array.isArray(s.conceptBlocks) ? s.conceptBlocks : [],
-      lsrw: s.lsrw || {},
-    }))
-    .sort((a, b) => a.sessionNumber - b.sessionNumber);
+      lsrw: (row.lsrw && typeof row.lsrw === "object" ? row.lsrw : {}) as Partial<Record<LsrwKey, LsrwSkillContent[]>>,
+    };
+
+    const skillType = typeof row.skillType === "string" ? row.skillType.toUpperCase() : "";
+    const fileUrl = typeof row.fileUrl === "string" && row.fileUrl.trim() ? row.fileUrl.trim() : undefined;
+    const contentStr = typeof row.content === "string" && row.content.trim() ? row.content.trim() : undefined;
+
+    if (skillType === "LISTENING" || skillType === "READING" || skillType === "WRITING" || skillType === "SPEAKING") {
+      const key = skillType.toLowerCase() as LsrwKey;
+      const list = session.lsrw[key] ?? [];
+      list.push({
+        title,
+        contentHtml: contentStr,
+        mediaUrl: fileUrl,
+        downloadUrl: fileUrl,
+        assignmentLink: typeof row.assignmentLink === "string" ? row.assignmentLink : undefined,
+        speakingPrompt: typeof row.speakingPrompt === "string" ? row.speakingPrompt : undefined,
+      });
+      session.lsrw[key] = list;
+    } else if (skillType === "CONCEPT" || fileUrl) {
+      if (fileUrl) {
+        session.conceptBlocks.push({
+          id: typeof row.id === "string" ? row.id : undefined,
+          title,
+          contentHtml: contentStr,
+          mediaUrl: fileUrl,
+          downloadUrl: fileUrl,
+        });
+      } else if (contentStr && !session.contentHtml) {
+        session.contentHtml = contentStr;
+      }
+    }
+
+    bySessionNum.set(sessionNumber, session);
+  }
+
+  return Array.from(bySessionNum.values()).sort((a, b) => a.sessionNumber - b.sessionNumber);
 }
 
 function extractSessionMaterials(session: CurriculumSession): MaterialItem[] {
@@ -331,7 +405,12 @@ export default function TutorResourcesPage() {
         const data: CachedPayload = await res.json();
         if (!active) return;
 
-        const normalized = normalizeSessions(Array.isArray(data.sessions) ? data.sessions : []);
+        const rawSessions = Array.isArray(data.sessions)
+          ? data.sessions
+          : Array.isArray(data.data)
+            ? data.data
+            : [];
+        const normalized = normalizeSessions(rawSessions);
         setSessions(normalized);
         if (data.meta) setMeta(data.meta);
         setError(null);
@@ -446,8 +525,8 @@ export default function TutorResourcesPage() {
     setExpandedSessions((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
-  const openViewer = (url: string, title: string, kind: "pdf" | "pptx") => {
-    setViewer({ url, title, kind });
+  const openViewer = (url: string, title: string, fileName?: string) => {
+    setViewer({ url, title, fileName: fileName || title });
   };
 
   return (
@@ -549,28 +628,54 @@ export default function TutorResourcesPage() {
                     {masterSessionPlanner.title}
                   </h2>
                 </div>
-                <a
-                  href={masterSessionPlanner.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  download
-                  className="min-h-[40px] px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 shrink-0 shadow-[3px_3px_0px_#0D1B3E] transition-colors"
-                >
-                  <Eye className="w-4 h-4" />
-                  <span>Open / Download</span>
-                </a>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => openViewer(masterSessionPlanner.url, masterSessionPlanner.title, masterSessionPlanner.title)}
+                    className="min-h-[40px] px-4 py-2 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 shadow-[2px_2px_0px_#0D1B3E] transition-colors"
+                  >
+                    <Eye className="w-4 h-4" />
+                    <span>Preview</span>
+                  </button>
+                  <a
+                    href={masterSessionPlanner.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    download
+                    className="min-h-[40px] px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 shadow-[3px_3px_0px_#0D1B3E] transition-colors"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>Download</span>
+                  </a>
+                </div>
               </div>
               <div className="w-full h-[70vh] min-h-[480px] bg-[#FFFBEB]">
-                <iframe
-                  src={
-                    /\.(xlsx|xls|ppt|pptx|doc|docx)(\?|#|$)/i.test(masterSessionPlanner.url)
-                      ? getOfficeEmbedUrl(masterSessionPlanner.url)
-                      : masterSessionPlanner.url
-                  }
-                  title={masterSessionPlanner.title}
-                  className="w-full h-full border-0"
-                  allowFullScreen
-                />
+                {/\.pdf(\?|#|$)/i.test(masterSessionPlanner.url) || masterSessionPlanner.url.startsWith("data:application/pdf") ? (
+                  <iframe
+                    src={masterSessionPlanner.url}
+                    title={masterSessionPlanner.title}
+                    className="w-full h-full border-0"
+                    allowFullScreen
+                  />
+                ) : (
+                  <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center gap-4">
+                    <FileText className="w-12 h-12 text-[#0D1B3E]/70" />
+                    <div className="space-y-1 max-w-md">
+                      <p className="text-sm font-extrabold text-[#0D1B3E]">{masterSessionPlanner.title}</p>
+                      <p className="text-xs text-[#0D1B3E]/70">
+                        Open this document in the In-App Document Previewer.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => openViewer(masterSessionPlanner.url, masterSessionPlanner.title, masterSessionPlanner.title)}
+                      className="min-h-[44px] px-5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] border-2 border-[#0D1B3E] text-[#0D1B3E] text-xs font-extrabold inline-flex items-center gap-2 shadow-[2px_2px_0px_#0D1B3E]"
+                    >
+                      <Eye className="w-4 h-4" />
+                      <span>Open Document Preview</span>
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           ) : (
@@ -592,28 +697,54 @@ export default function TutorResourcesPage() {
                     {courseSyllabus.title}
                   </h2>
                 </div>
-                <a
-                  href={courseSyllabus.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  download
-                  className="min-h-[40px] px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 shrink-0 shadow-[3px_3px_0px_#0D1B3E] transition-colors"
-                >
-                  <Eye className="w-4 h-4" />
-                  <span>Open / Download</span>
-                </a>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => openViewer(courseSyllabus.url, courseSyllabus.title, courseSyllabus.title)}
+                    className="min-h-[40px] px-4 py-2 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 shadow-[2px_2px_0px_#0D1B3E] transition-colors"
+                  >
+                    <Eye className="w-4 h-4" />
+                    <span>Preview</span>
+                  </button>
+                  <a
+                    href={courseSyllabus.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    download
+                    className="min-h-[40px] px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 shadow-[3px_3px_0px_#0D1B3E] transition-colors"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>Download</span>
+                  </a>
+                </div>
               </div>
               <div className="w-full h-[70vh] min-h-[480px] bg-[#FFFBEB]">
-                <iframe
-                  src={
-                    /\.(xlsx|xls|ppt|pptx|doc|docx)(\?|#|$)/i.test(courseSyllabus.url)
-                      ? getOfficeEmbedUrl(courseSyllabus.url)
-                      : courseSyllabus.url
-                  }
-                  title={courseSyllabus.title}
-                  className="w-full h-full border-0"
-                  allowFullScreen
-                />
+                {/\.pdf(\?|#|$)/i.test(courseSyllabus.url) || courseSyllabus.url.startsWith("data:application/pdf") ? (
+                  <iframe
+                    src={courseSyllabus.url}
+                    title={courseSyllabus.title}
+                    className="w-full h-full border-0"
+                    allowFullScreen
+                  />
+                ) : (
+                  <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center gap-4">
+                    <FileText className="w-12 h-12 text-[#0D1B3E]/70" />
+                    <div className="space-y-1 max-w-md">
+                      <p className="text-sm font-extrabold text-[#0D1B3E]">{courseSyllabus.title}</p>
+                      <p className="text-xs text-[#0D1B3E]/70">
+                        Open this document in the In-App Document Previewer.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => openViewer(courseSyllabus.url, courseSyllabus.title, courseSyllabus.title)}
+                      className="min-h-[44px] px-5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] border-2 border-[#0D1B3E] text-[#0D1B3E] text-xs font-extrabold inline-flex items-center gap-2 shadow-[2px_2px_0px_#0D1B3E]"
+                    >
+                      <Eye className="w-4 h-4" />
+                      <span>Open Document Preview</span>
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           ) : (
@@ -783,17 +914,11 @@ export default function TutorResourcesPage() {
                                 </div>
                                 <button
                                   type="button"
-                                  onClick={() =>
-                                    openViewer(
-                                      mat.url,
-                                      mat.title,
-                                      mat.kind === "pptx" ? "pptx" : "pdf"
-                                    )
-                                  }
+                                  onClick={() => openViewer(mat.url, mat.title, mat.title)}
                                   className="min-h-[44px] px-3.5 rounded-xl bg-[#FFFDF5] border-2 border-[#0D1B3E] text-[#0D1B3E]/90 hover:bg-indigo-50 hover:text-indigo-700 hover:border-indigo-200 text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors"
                                 >
                                   <Eye className="w-3.5 h-3.5" />
-                                  <span>{mat.kind === "pptx" ? "View PPTX" : "View PDF"}</span>
+                                  <span>{getViewButtonLabel(mat.kind)}</span>
                                 </button>
                               </div>
                             ))}
@@ -978,8 +1103,8 @@ export default function TutorResourcesPage() {
                                             </div>
                                           )}
 
-                                          {/* Attached PDF / PPTX */}
-                                          {fileUrl && (fileKind === "pdf" || fileKind === "pptx") && (
+                                          {/* Attached Document */}
+                                          {fileUrl && fileKind && fileKind !== "audio" && (
                                             <div className="pt-1 flex flex-wrap gap-2">
                                               <button
                                                 type="button"
@@ -987,15 +1112,13 @@ export default function TutorResourcesPage() {
                                                   openViewer(
                                                     fileUrl,
                                                     item.title || `${cfg.label} Material`,
-                                                    fileKind
+                                                    item.downloadLabel || item.title
                                                   )
                                                 }
                                                 className="min-h-[44px] px-3 rounded-lg bg-[#FEF3C7] hover:bg-slate-200 text-[#0D1B3E] text-xs font-semibold inline-flex items-center gap-1.5"
                                               >
                                                 <Eye className="w-3.5 h-3.5" />
-                                                <span>
-                                                  {fileKind === "pptx" ? "View PPTX" : "View PDF"}
-                                                </span>
+                                                <span>{getViewButtonLabel(fileKind)}</span>
                                               </button>
                                               <a
                                                 href={fileUrl}
@@ -1048,6 +1171,8 @@ export default function TutorResourcesPage() {
                   { key: "all", label: "All Files" },
                   { key: "pdf", label: "PDFs" },
                   { key: "pptx", label: "PPTX Decks" },
+                  { key: "docx", label: "Word Docs" },
+                  { key: "text", label: "Text / MD" },
                   { key: "audio", label: "Audio" },
                 ] as { key: MaterialFilter; label: string }[]
               ).map((f) => (
@@ -1112,17 +1237,11 @@ export default function TutorResourcesPage() {
                       <>
                         <button
                           type="button"
-                          onClick={() =>
-                            openViewer(
-                              mat.url,
-                              mat.title,
-                              mat.kind === "pptx" ? "pptx" : "pdf"
-                            )
-                          }
+                          onClick={() => openViewer(mat.url, mat.title, mat.title)}
                           className="min-h-[44px] px-4 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-semibold inline-flex items-center gap-1.5"
                         >
                           <Eye className="w-4 h-4" />
-                          <span>{mat.kind === "pptx" ? "View PPTX" : "View PDF"}</span>
+                          <span>{getViewButtonLabel(mat.kind)}</span>
                         </button>
                         <a
                           href={mat.url}
@@ -1144,72 +1263,14 @@ export default function TutorResourcesPage() {
         </div>
       )}
 
-      {/* In-Portal PDF & PPTX Viewer Modal */}
-      {viewer && (
-        <div
-          className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-0 sm:p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label={viewer.title}
-        >
-          <div className="bg-[#FFFDF5] w-full h-full sm:h-[90vh] sm:max-w-5xl rounded-none sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden">
-            {/* Modal Header */}
-            <div className="px-4 sm:px-6 py-3 border-b border-[#0D1B3E] flex items-center justify-between gap-3 bg-[#FFFBEB]">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <span className="px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-800 text-[11px] font-bold uppercase shrink-0">
-                  {viewer.kind}
-                </span>
-                <h3 className="text-sm sm:text-base font-bold text-[#0D1B3E] truncate">
-                  {viewer.title}
-                </h3>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <a
-                  href={viewer.url}
-                  download
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="min-h-[44px] px-3.5 rounded-xl bg-[#FFFDF5] border-2 border-[#0D1B3E] text-[#0D1B3E]/90 hover:bg-[#FEF3C7] text-xs font-semibold inline-flex items-center gap-1.5"
-                >
-                  <Download className="w-4 h-4" />
-                  <span className="hidden sm:inline">Download</span>
-                </a>
-                <a
-                  href={viewer.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="min-h-[44px] px-3 rounded-xl bg-[#FFFDF5] border-2 border-[#0D1B3E] text-[#0D1B3E]/90 hover:bg-[#FEF3C7] text-xs font-semibold inline-flex items-center gap-1.5"
-                  title="Open in new tab"
-                >
-                  <ExternalLink className="w-4 h-4" />
-                </a>
-                <button
-                  type="button"
-                  onClick={() => setViewer(null)}
-                  className="min-h-[44px] min-w-[44px] rounded-xl bg-slate-200/70 hover:bg-slate-300/70 text-[#0D1B3E] flex items-center justify-center"
-                  aria-label="Close viewer"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-            </div>
-
-            {/* Modal Body */}
-            <div className="flex-1 bg-[#FEF3C7] relative">
-              <iframe
-                src={
-                  viewer.kind === "pptx"
-                    ? getOfficeEmbedUrl(viewer.url)
-                    : viewer.url
-                }
-                title={viewer.title}
-                className="w-full h-full border-0"
-                allowFullScreen
-              />
-            </div>
-          </div>
-        </div>
-      )}
+      {/* In-App Document Preview Modal */}
+      <InAppDocumentPreviewModal
+        isOpen={Boolean(viewer)}
+        onClose={() => setViewer(null)}
+        fileUrl={viewer?.url || null}
+        fileName={viewer?.fileName}
+        title={viewer?.title}
+      />
     </div>
   );
 }

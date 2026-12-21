@@ -79,14 +79,38 @@ function detectMagicSignature(bytes: Uint8Array): DetectedSignature | null {
     return { mime: 'application/pdf', category: 'document', allowedExtensions: ['.pdf'] };
   }
 
-  // MP3: ID3 or MPEG frame sync (FF FB / FF F3 / FF F2)
+  // Office Open XML (PPTX, DOCX, XLSX) & ZIP: PK\x03\x04
+  if (startsWithBytes(bytes, [0x50, 0x4b, 0x03, 0x04])) {
+    return {
+      mime: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      category: 'document',
+      allowedExtensions: ['.pptx', '.docx', '.xlsx', '.zip'],
+    };
+  }
+
+  // Legacy Office (PPT, DOC, XLS): D0 CF 11 E0 A1 B1 1A E1
+  if (startsWithBytes(bytes, [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1])) {
+    return {
+      mime: 'application/vnd.ms-powerpoint',
+      category: 'document',
+      allowedExtensions: ['.ppt', '.doc', '.xls'],
+    };
+  }
+
+  // MP3: ID3 or MPEG frame sync (FF FB / FF FA / FF F3 / FF F2)
   if (
     startsWithAscii(bytes, 'ID3') ||
     startsWithBytes(bytes, [0xff, 0xfb]) ||
+    startsWithBytes(bytes, [0xff, 0xfa]) ||
     startsWithBytes(bytes, [0xff, 0xf3]) ||
     startsWithBytes(bytes, [0xff, 0xf2])
   ) {
     return { mime: 'audio/mpeg', category: 'audio', allowedExtensions: ['.mp3'] };
+  }
+
+  // AAC (ADTS frame sync: 12-bit 0xFFF + layer 00)
+  if (bytes.length >= 2 && bytes[0] === 0xff && (bytes[1] & 0xf6) === 0xf0) {
+    return { mime: 'audio/aac', category: 'audio', allowedExtensions: ['.aac'] };
   }
 
   // OGG: OggS
@@ -105,11 +129,44 @@ function detectMagicSignature(bytes: Uint8Array): DetectedSignature | null {
     return {
       mime: isM4a ? 'audio/mp4' : 'video/mp4',
       category: isM4a ? 'audio' : 'video',
-      allowedExtensions: isM4a ? ['.m4a', '.mp4'] : ['.mp4', '.m4v', '.m4a', '.mov'],
+      allowedExtensions: isM4a ? ['.m4a', '.mp4', '.aac'] : ['.mp4', '.m4v', '.m4a', '.mov', '.aac'],
     };
   }
 
   return null;
+}
+
+const OOXML_EXTENSION_MIME_MAP: Record<string, string> = {
+  '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  '.zip': 'application/zip',
+};
+
+const TEXT_DOCUMENT_MIME_MAP: Record<string, string> = {
+  '.txt': 'text/plain',
+  '.md': 'text/markdown',
+};
+
+function isPlainTextBuffer(bytes: Uint8Array): boolean {
+  // Allow UTF-16 LE/BE BOMs
+  if (
+    (bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0xfe) ||
+    (bytes.length >= 2 && bytes[0] === 0xfe && bytes[1] === 0xff)
+  ) {
+    return true;
+  }
+
+  for (let i = 0; i < bytes.length; i += 1) {
+    const b = bytes[i];
+    if (b === 0x00) {
+      return false;
+    }
+    if (b < 0x20 && b !== 0x09 && b !== 0x0a && b !== 0x0d && b !== 0x0c) {
+      return false;
+    }
+  }
+  return true;
 }
 
 function getFileExtension(fileName: string): string {
@@ -135,10 +192,27 @@ function isMimeCompatible(declaredMime: string | undefined, detected: DetectedSi
     return major === 'image' && normalized !== 'image/svg+xml';
   }
   if (detected.category === 'document') {
-    return normalized === 'application/pdf' || normalized === 'application/x-pdf';
+    if (detected.mime === 'application/pdf') {
+      return normalized === 'application/pdf' || normalized === 'application/x-pdf';
+    }
+    if (detected.mime === 'text/plain' || detected.mime === 'text/markdown') {
+      return (
+        normalized === 'text/plain' ||
+        normalized === 'text/markdown' ||
+        normalized === 'text/x-markdown'
+      );
+    }
+    return (
+      normalized.startsWith('application/vnd.openxmlformats-officedocument.') ||
+      normalized === 'application/vnd.ms-powerpoint' ||
+      normalized === 'application/msword' ||
+      normalized === 'application/vnd.ms-excel' ||
+      normalized === 'application/zip' ||
+      normalized === 'application/x-zip-compressed'
+    );
   }
-  // Audio and video containers (e.g. mp4, ogg, webm) can validly be declared as audio/* or video/*
-  return major === 'audio' || major === 'video';
+  // Audio and video containers (e.g. mp4, ogg, webm) can validly be declared as audio/*, video/*, or application/ogg
+  return major === 'audio' || major === 'video' || (detected.mime === 'audio/ogg' && normalized === 'application/ogg');
 }
 
 /**
@@ -172,7 +246,14 @@ export function validateUploadedFile(
     };
   }
 
-  const detected = detectMagicSignature(bytes);
+  let detected = detectMagicSignature(bytes);
+  if (!detected && ext && ext in TEXT_DOCUMENT_MIME_MAP && isPlainTextBuffer(bytes)) {
+    detected = {
+      mime: TEXT_DOCUMENT_MIME_MAP[ext],
+      category: 'document',
+      allowedExtensions: [ext],
+    };
+  }
   if (!detected) {
     return {
       ok: false,
@@ -205,5 +286,10 @@ export function validateUploadedFile(
     };
   }
 
-  return { ok: true, detectedType: detected.mime };
+  const resolvedMime =
+    ext && detected.mime === 'application/vnd.openxmlformats-officedocument.presentationml.presentation' && ext in OOXML_EXTENSION_MIME_MAP
+      ? OOXML_EXTENSION_MIME_MAP[ext]
+      : detected.mime;
+
+  return { ok: true, detectedType: resolvedMime };
 }

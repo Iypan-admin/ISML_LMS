@@ -1,4 +1,6 @@
-import { Controller, Get, Post, Put, Patch, Delete, Body, Param, Query, Sse, MessageEvent, Res, BadRequestException, ForbiddenException, InternalServerErrorException, NotFoundException, ServiceUnavailableException, UseGuards, Req, Optional, Headers } from '@nestjs/common';
+import { Controller, Get, Post, Put, Patch, Delete, Body, Param, Query, Sse, MessageEvent, Res, BadRequestException, ForbiddenException, InternalServerErrorException, NotFoundException, ServiceUnavailableException, UseGuards, UseInterceptors, UploadedFile, Req, Optional, Headers } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import * as zlib from 'zlib';
 import { randomUUID, randomBytes, createHmac, createHash, timingSafeEqual } from 'crypto';
 import * as bcrypt from 'bcrypt';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -23,6 +25,10 @@ import { RagService } from '../rag/rag.service';
 @Controller('api/portals')
 export class PortalsDataController {
   private static eventBus: RealtimeEventBusService | null = null;
+  private static ttsAudioCache = new Map<
+    string,
+    { audioUrl: string; url: string; fileName: string; voice: string; language: string; characterCount: number }
+  >();
 
   constructor(
     private prisma: PrismaService,
@@ -6168,16 +6174,20 @@ export class PortalsDataController {
         unlockedSessionNumber = 0;
       }
     } else if (userRole === 'TUTOR') {
+      const tutorUserId = req.user?.sub || req.user?.userId || req.user?.id;
+      if (!tutorUserId) {
+        return { status: 'success', unlockedSessionNumber: 999, data: [] };
+      }
       const [tutorBatches, tutorLiveClasses] = await Promise.all([
         this.prisma.batchTutors.findMany({
-          where: { tutorUserId: req.user?.sub },
+          where: { tutorUserId },
           select: { batchId: true },
         }),
         this.prisma.liveClasses.findMany({
           where: {
             OR: [
-              { mainTutorUserId: req.user?.sub },
-              { substituteTutorUserId: req.user?.sub },
+              { mainTutorUserId: tutorUserId },
+              { substituteTutorUserId: tutorUserId },
             ],
           },
           select: { batchId: true },
@@ -6299,7 +6309,8 @@ export class PortalsDataController {
         })
         .catch(() => {});
       return { status: 'success', data: created };
-    } catch {
+    } catch (err) {
+      console.error('[createCurriculumSession] error:', err);
       throw new ServiceUnavailableException('Unable to create curriculum session.');
     }
   }
@@ -6394,6 +6405,12 @@ export class PortalsDataController {
     } catch {
       throw new NotFoundException('Curriculum session not found or unable to update.');
     }
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Put('curriculum-sessions/:id')
+  async replaceCurriculumSession(@Req() req: any, @Param('id') id: string, @Body() payload: any) {
+    return this.updateCurriculumSession(req, id, payload);
   }
 
   @UseGuards(JwtAuthGuard)
@@ -8858,20 +8875,7 @@ export class PortalsDataController {
     };
   }
 
-  @UseGuards(JwtAuthGuard)
-  @Post('tts-listening')
-  async generateTtsListening(@Req() req: any, @Body() body: { text?: string; voice?: string; language?: string }) {
-    const userRole = (req.user?.role || '').toUpperCase();
-    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'TUTOR'];
-    if (!allowedRoles.includes(userRole)) {
-      throw new ForbiddenException('Insufficient permissions to generate TTS audio.');
-    }
-
-    const text = String(body?.text || '').trim();
-    if (!text) {
-      throw new BadRequestException('text is required.');
-    }
-
+  private resolveTtsVoiceAndLanguage(language?: string, voice?: string): { voice: string; language: string } {
     const languageVoiceMap: Record<string, string> = {
       english: 'en-IN-PrabhatNeural',
       en: 'en-IN-PrabhatNeural',
@@ -8886,70 +8890,547 @@ export class PortalsDataController {
       korean: 'ko-KR-InJoonNeural',
       ko: 'ko-KR-InJoonNeural',
     };
-    const langKey = String(body?.language || '').trim().toLowerCase();
-    const selectedVoice = String(body?.voice || '').trim() || languageVoiceMap[langKey] || 'en-IN-PrabhatNeural';
+    const langKey = String(language || '').trim().toLowerCase();
+    const selectedVoice = String(voice || '').trim() || languageVoiceMap[langKey] || 'en-IN-PrabhatNeural';
+    return {
+      voice: selectedVoice,
+      language: langKey || 'en',
+    };
+  }
+
+  private splitTtsTextIntoChunks(text: string, maxChunkLength = 2500): string[] {
+    const normalized = String(text || '').trim();
+    if (!normalized) return [];
+    if (normalized.length <= maxChunkLength) return [normalized];
+
+    const chunks: string[] = [];
+    let remaining = normalized;
+
+    while (remaining.length > 0) {
+      if (remaining.length <= maxChunkLength) {
+        chunks.push(remaining);
+        break;
+      }
+
+      const candidate = remaining.slice(0, maxChunkLength);
+      let splitIdx = -1;
+
+      // Prefer sentence boundaries
+      const sentenceMatches = [...candidate.matchAll(/[.!?。！？]+(?:\s|$)/g)];
+      if (sentenceMatches.length > 0) {
+        const last = sentenceMatches[sentenceMatches.length - 1];
+        if (last.index !== undefined && last.index + last[0].length > 0) {
+          splitIdx = last.index + last[0].length;
+        }
+      }
+
+      // Fall back to newline boundary
+      if (splitIdx <= 0) {
+        const nlIdx = candidate.lastIndexOf('\n');
+        if (nlIdx > 0) splitIdx = nlIdx + 1;
+      }
+
+      // Fall back to word boundary
+      if (splitIdx <= 0) {
+        const spaceIdx = candidate.lastIndexOf(' ');
+        if (spaceIdx > 0) splitIdx = spaceIdx + 1;
+      }
+
+      // Hard split if no boundary exists
+      if (splitIdx <= 0) {
+        splitIdx = maxChunkLength;
+      }
+
+      const chunk = remaining.slice(0, splitIdx).trim();
+      if (chunk) chunks.push(chunk);
+      remaining = remaining.slice(splitIdx).trim();
+    }
+
+    return chunks;
+  }
+
+  private sanitizeTextForSsml(chunk: string): string {
+    return chunk
+      .replace(/[\u200B-\u200D\uFEFF]/g, '')
+      .replace(/\u00A0/g, ' ')
+      .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, ' ')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .trim();
+  }
+
+  private async synthesizeChunkOnce(
+    MsEdgeTTS: any,
+    OUTPUT_FORMAT: any,
+    selectedVoice: string,
+    safeChunk: string,
+    idleTimeoutMs = 15000,
+    maxTotalMs = 45000,
+  ): Promise<Buffer> {
+    const tts = new MsEdgeTTS();
+    let idleTimer: ReturnType<typeof setTimeout> | null = null;
+    let hardTimer: ReturnType<typeof setTimeout> | null = null;
+    let activeStream: any = null;
+
+    try {
+      return await new Promise<Buffer>((resolve, reject) => {
+        const parts: Buffer[] = [];
+        let settled = false;
+
+        const clearTimers = () => {
+          if (idleTimer) {
+            clearTimeout(idleTimer);
+            idleTimer = null;
+          }
+          if (hardTimer) {
+            clearTimeout(hardTimer);
+            hardTimer = null;
+          }
+        };
+
+        const finish = (err?: Error) => {
+          if (settled) return;
+          settled = true;
+          clearTimers();
+          if (err) {
+            try {
+              if (activeStream && typeof activeStream.destroy === 'function') {
+                activeStream.destroy();
+              }
+            } catch {
+              // ignore stream destroy errors
+            }
+            reject(err);
+          } else {
+            resolve(Buffer.concat(parts));
+          }
+        };
+
+        const resetIdleTimer = () => {
+          if (settled) return;
+          if (idleTimer) clearTimeout(idleTimer);
+          idleTimer = setTimeout(
+            () => finish(new Error('TTS synthesis timed out for chunk')),
+            idleTimeoutMs,
+          );
+        };
+
+        hardTimer = setTimeout(
+          () => finish(new Error('TTS synthesis timed out for chunk (max duration exceeded)')),
+          maxTotalMs,
+        );
+        resetIdleTimer();
+
+        (async () => {
+          await tts.setMetadata(selectedVoice, OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);
+          if (settled) return;
+          resetIdleTimer();
+
+          const { audioStream } = tts.toStream(safeChunk, { rate: '-12%' });
+          activeStream = audioStream;
+          if (settled) {
+            if (typeof audioStream?.destroy === 'function') audioStream.destroy();
+            return;
+          }
+
+          audioStream.on('data', (part: Buffer) => {
+            resetIdleTimer();
+            parts.push(Buffer.isBuffer(part) ? part : Buffer.from(part));
+          });
+          audioStream.on('end', () => finish());
+          audioStream.on('close', () => {
+            if (parts.length > 0) finish();
+            else finish(new Error('Stream closed before receiving audio data'));
+          });
+          audioStream.on('error', (err: Error) => finish(err));
+        })().catch((err: unknown) => {
+          finish(err instanceof Error ? err : new Error(String(err)));
+        });
+      });
+    } finally {
+      if (idleTimer) clearTimeout(idleTimer);
+      if (hardTimer) clearTimeout(hardTimer);
+      try {
+        if (typeof tts.close === 'function') tts.close();
+      } catch {
+        // ignore close errors
+      }
+    }
+  }
+
+  private async synthesizeChunkWithTimeout(
+    MsEdgeTTS: any,
+    OUTPUT_FORMAT: any,
+    selectedVoice: string,
+    rawChunk: string,
+    idleTimeoutMs = 15000,
+    maxTotalMs = 45000,
+  ): Promise<Buffer> {
+    // Skip chunks that have no speakable letters or digits (Edge TTS can close stream on symbol-only input)
+    if (!/\p{L}|\p{N}/u.test(rawChunk)) {
+      return Buffer.alloc(0);
+    }
+
+    const safeChunk = this.sanitizeTextForSsml(rawChunk);
+    if (!safeChunk || !/\p{L}|\p{N}/u.test(safeChunk)) return Buffer.alloc(0);
+
+    const alnumCount = rawChunk.replace(/[^\p{L}\p{N}]/gu, '').length;
+    const isTinyFragment = alnumCount <= 3 && rawChunk.trim().length <= 16;
+
+    const attempt = async (): Promise<Buffer> => {
+      const buf = await this.synthesizeChunkOnce(
+        MsEdgeTTS,
+        OUTPUT_FORMAT,
+        selectedVoice,
+        safeChunk,
+        idleTimeoutMs,
+        maxTotalMs,
+      );
+      if (buf.length === 0) {
+        throw new Error('Stream closed with 0 bytes of audio');
+      }
+      return buf;
+    };
+
+    try {
+      return await attempt();
+    } catch (firstErr) {
+      // Retry once on transient Edge TTS WebSocket close/timeout or 0-byte response
+      try {
+        return await attempt();
+      } catch (retryErr) {
+        const msg = retryErr instanceof Error ? retryErr.message : String(firstErr);
+        if (isTinyFragment && /stream closed|0 bytes|empty/i.test(msg)) {
+          return Buffer.alloc(0);
+        }
+        throw new ServiceUnavailableException(`Audio synthesis failed: ${msg}`);
+      }
+    }
+  }
+
+  private async synthesizeTextToMp3AndUpload(
+    text: string,
+    options?: { language?: string; voice?: string },
+  ): Promise<{ audioUrl: string; url: string; fileName: string; voice: string; language: string; characterCount: number }> {
+    const { voice: selectedVoice, language: resolvedLanguage } = this.resolveTtsVoiceAndLanguage(
+      options?.language,
+      options?.voice,
+    );
+    const trimmedText = String(text || '').trim();
+    const chunks = this.splitTtsTextIntoChunks(trimmedText, 900);
+    if (chunks.length === 0) {
+      throw new BadRequestException('text is required.');
+    }
+
+    const cacheKey = createHash('sha256').update(`${selectedVoice}::${trimmedText}`).digest('hex');
+    const cached = PortalsDataController.ttsAudioCache.get(cacheKey);
+    if (cached) {
+      return cached;
+    }
 
     const { MsEdgeTTS, OUTPUT_FORMAT } = await import('msedge-tts');
-    const tts = new MsEdgeTTS();
-    await tts.setMetadata(selectedVoice, OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3);
-    const { audioStream } = tts.toStream(text, { rate: '-12%' });
+    const audioBuffers: Buffer[] = new Array(chunks.length);
+    const CONCURRENCY = 3;
 
-    const audioBuffer = await new Promise<Buffer>((resolve, reject) => {
-      const chunks: Buffer[] = [];
-      audioStream.on('data', (chunk: Buffer) => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
-      audioStream.on('end', () => resolve(Buffer.concat(chunks)));
-      audioStream.on('error', (err: Error) => reject(err));
-    });
+    for (let i = 0; i < chunks.length; i += CONCURRENCY) {
+      const batch = chunks.slice(i, i + CONCURRENCY);
+      const results = await Promise.all(
+        batch.map((chunk) =>
+          this.synthesizeChunkWithTimeout(MsEdgeTTS, OUTPUT_FORMAT, selectedVoice, chunk, 15000, 45000),
+        ),
+      );
+      for (let j = 0; j < results.length; j++) {
+        audioBuffers[i + j] = results[j];
+      }
+    }
+
+    const audioBuffer = Buffer.concat(audioBuffers.filter((b) => b && b.length > 0));
+    if (audioBuffer.length === 0) {
+      throw new ServiceUnavailableException('Generated MP3 audio was empty.');
+    }
 
     const fileName = `tts-listening/${Date.now()}.mp3`;
     const supabaseUrl = process.env.SUPABASE_URL?.replace(/\/+$/, '');
     const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+    const saveToCache = (resObj: { audioUrl: string; url: string; fileName: string; voice: string; language: string; characterCount: number }) => {
+      if (PortalsDataController.ttsAudioCache.size >= 50) {
+        const firstKey = PortalsDataController.ttsAudioCache.keys().next().value;
+        if (firstKey) PortalsDataController.ttsAudioCache.delete(firstKey);
+      }
+      PortalsDataController.ttsAudioCache.set(cacheKey, resObj);
+      return resObj;
+    };
+
     if (!supabaseUrl || !serviceKey) {
-      return {
-        status: 'success',
-        audioUrl: `data:audio/mpeg;base64,${audioBuffer.toString('base64')}`,
+      const dataUrl = `data:audio/mpeg;base64,${audioBuffer.toString('base64')}`;
+      return saveToCache({
+        audioUrl: dataUrl,
+        url: dataUrl,
         fileName,
-      };
+        voice: selectedVoice,
+        language: resolvedLanguage,
+        characterCount: trimmedText.length,
+      });
     }
 
     const bucket = process.env.SUPABASE_MATERIALS_BUCKET || 'recordings';
 
-    const uploadRes = await fetch(`${supabaseUrl}/storage/v1/object/${bucket}/${fileName}`, {
-      method: 'POST',
-      headers: {
-        apikey: serviceKey,
-        Authorization: `Bearer ${serviceKey}`,
-        'Content-Type': 'audio/mpeg',
+    const uploadRes = await fetchWithTimeout(
+      `${supabaseUrl}/storage/v1/object/${bucket}/${fileName}`,
+      {
+        method: 'POST',
+        headers: {
+          apikey: serviceKey,
+          Authorization: `Bearer ${serviceKey}`,
+          'Content-Type': 'audio/mpeg',
+        },
+        body: new Uint8Array(audioBuffer),
       },
-      body: new Uint8Array(audioBuffer),
-    });
+      15000,
+    ).catch(() => null);
 
-    if (!uploadRes.ok) {
-      throw new ServiceUnavailableException('Failed to upload TTS audio to Supabase Storage.');
+    if (!uploadRes || !uploadRes.ok) {
+      const dataUrl = `data:audio/mpeg;base64,${audioBuffer.toString('base64')}`;
+      return saveToCache({
+        audioUrl: dataUrl,
+        url: dataUrl,
+        fileName,
+        voice: selectedVoice,
+        language: resolvedLanguage,
+        characterCount: trimmedText.length,
+      });
     }
 
-    const signRes = await fetch(`${supabaseUrl}/storage/v1/object/sign/${bucket}/${fileName}`, {
-      method: 'POST',
-      headers: {
-        apikey: serviceKey,
-        Authorization: `Bearer ${serviceKey}`,
-        'Content-Type': 'application/json',
+    const signRes = await fetchWithTimeout(
+      `${supabaseUrl}/storage/v1/object/sign/${bucket}/${fileName}`,
+      {
+        method: 'POST',
+        headers: {
+          apikey: serviceKey,
+          Authorization: `Bearer ${serviceKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ expiresIn: 86400 }),
       },
-      body: JSON.stringify({ expiresIn: 86400 }),
-    });
+      8000,
+    ).catch(() => null);
 
     let audioUrl = `${supabaseUrl}/storage/v1/object/public/${bucket}/${fileName}`;
-    if (signRes.ok) {
+    if (signRes && signRes.ok) {
       const signData: any = await signRes.json();
       if (signData?.signedURL) {
         audioUrl = `${supabaseUrl}/storage/v1${signData.signedURL}`;
       }
     }
 
+    return saveToCache({
+      audioUrl,
+      url: audioUrl,
+      fileName,
+      voice: selectedVoice,
+      language: resolvedLanguage,
+      characterCount: trimmedText.length,
+    });
+  }
+
+  private decodeXmlEntities(xml: string): string {
+    return xml.replace(/&(#x[0-9a-fA-F]+|#\d+|amp|lt|gt|quot|apos);/g, (_match, entity: string) => {
+      switch (entity) {
+        case 'amp':
+          return '&';
+        case 'lt':
+          return '<';
+        case 'gt':
+          return '>';
+        case 'quot':
+          return '"';
+        case 'apos':
+          return "'";
+        default: {
+          const codePoint = entity.startsWith('#x')
+            ? parseInt(entity.slice(2), 16)
+            : parseInt(entity.slice(1), 10);
+          return Number.isFinite(codePoint) && codePoint > 0 ? String.fromCodePoint(codePoint) : '';
+        }
+      }
+    });
+  }
+
+  private extractTextFromDocxBuffer(buffer: Buffer): string {
+    if (!buffer || buffer.length < 22) {
+      throw new BadRequestException('Invalid .docx file. Please upload a valid .docx, .txt, .md, or an audio file (.mp3/.wav).');
+    }
+
+    // Locate End of Central Directory (PK\x05\x06)
+    let eocdOffset = -1;
+    const minOffset = Math.max(0, buffer.length - 65557);
+    for (let i = buffer.length - 22; i >= minOffset; i--) {
+      if (buffer.readUInt32LE(i) === 0x06054b50) {
+        eocdOffset = i;
+        break;
+      }
+    }
+
+    if (eocdOffset === -1) {
+      throw new BadRequestException('Invalid .docx archive (missing ZIP central directory). Please upload a valid .docx, .txt, .md, or an audio file (.mp3/.wav).');
+    }
+
+    const totalEntries = buffer.readUInt16LE(eocdOffset + 10);
+    const cdOffset = buffer.readUInt32LE(eocdOffset + 16);
+    let pos = cdOffset;
+    let documentXmlBuffer: Buffer | null = null;
+
+    for (let entry = 0; entry < totalEntries && pos + 46 <= buffer.length; entry++) {
+      if (buffer.readUInt32LE(pos) !== 0x02014b50) {
+        break;
+      }
+      const compressionMethod = buffer.readUInt16LE(pos + 10);
+      const compressedSize = buffer.readUInt32LE(pos + 20);
+      const fileNameLength = buffer.readUInt16LE(pos + 28);
+      const extraFieldLength = buffer.readUInt16LE(pos + 30);
+      const commentLength = buffer.readUInt16LE(pos + 32);
+      const localHeaderOffset = buffer.readUInt32LE(pos + 42);
+      const entryName = buffer.toString('utf8', pos + 46, pos + 46 + fileNameLength);
+
+      if (entryName === 'word/document.xml') {
+        if (localHeaderOffset + 30 > buffer.length || buffer.readUInt32LE(localHeaderOffset) !== 0x04034b50) {
+          throw new BadRequestException('Corrupt .docx local file header for word/document.xml.');
+        }
+        const lfNameLen = buffer.readUInt16LE(localHeaderOffset + 26);
+        const lfExtraLen = buffer.readUInt16LE(localHeaderOffset + 28);
+        const dataStart = localHeaderOffset + 30 + lfNameLen + lfExtraLen;
+        const compressedData = buffer.subarray(dataStart, dataStart + compressedSize);
+
+        if (compressionMethod === 0) {
+          documentXmlBuffer = compressedData;
+        } else if (compressionMethod === 8) {
+          documentXmlBuffer = zlib.inflateRawSync(compressedData);
+        } else {
+          throw new BadRequestException(`Unsupported .docx compression method (${compressionMethod}).`);
+        }
+        break;
+      }
+
+      pos += 46 + fileNameLength + extraFieldLength + commentLength;
+    }
+
+    if (!documentXmlBuffer) {
+      throw new BadRequestException('Could not find word/document.xml inside the uploaded .docx file.');
+    }
+
+    const xml = documentXmlBuffer.toString('utf8');
+    const paragraphs: string[] = [];
+    const pMatches = xml.matchAll(/<w:p\b[^>]*>([\s\S]*?)<\/w:p>/g);
+
+    for (const pMatch of pMatches) {
+      const pContent = pMatch[1]
+        .replace(/<w:br\b[^>]*\/>/g, '\n')
+        .replace(/<w:tab\b[^>]*\/>/g, ' ');
+      let pText = '';
+      const tMatches = pContent.matchAll(/<w:t\b[^>]*>([\s\S]*?)<\/w:t>/g);
+      for (const tMatch of tMatches) {
+        pText += this.decodeXmlEntities(tMatch[1]);
+      }
+      const trimmed = pText.trim();
+      if (trimmed) {
+        paragraphs.push(trimmed);
+      }
+    }
+
+    return paragraphs.join('\n').trim();
+  }
+
+  private extractTextFromDocumentFile(file: { originalname?: string; mimetype?: string; buffer?: Buffer }): string {
+    if (!file || !file.buffer || file.buffer.length === 0) {
+      throw new BadRequestException('Uploaded file is empty. Please upload a .docx, .txt, .md, or an audio file (.mp3/.wav).');
+    }
+
+    const fileName = String(file.originalname || '').trim().toLowerCase();
+    const ext = fileName.includes('.') ? fileName.slice(fileName.lastIndexOf('.')) : '';
+
+    if (ext === '.doc') {
+      throw new BadRequestException('Legacy binary .doc files are not supported. Please save as .docx, .txt, .md, or upload an audio file (.mp3/.wav).');
+    }
+
+    if (ext === '.txt' || ext === '.md' || ext === '.csv') {
+      const decoded = file.buffer.toString('utf8').replace(/^\uFEFF/, '').trim();
+      if (!decoded) {
+        throw new BadRequestException('The uploaded text file is empty.');
+      }
+      return decoded;
+    }
+
+    if (ext === '.docx') {
+      const extracted = this.extractTextFromDocxBuffer(file.buffer);
+      if (!extracted) {
+        throw new BadRequestException('No readable text found in the uploaded .docx file.');
+      }
+      return extracted;
+    }
+
+    throw new BadRequestException('Unsupported file type. Please upload a .docx, .txt, .md, .csv, or an audio file (.mp3/.wav).');
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('tts-listening')
+  async generateTtsListening(@Req() req: any, @Body() body: { text?: string; voice?: string; language?: string }) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'TUTOR'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to generate TTS audio.');
+    }
+
+    const text = String(body?.text || '').trim();
+    if (!text) {
+      throw new BadRequestException('text is required.');
+    }
+
+    const result = await this.synthesizeTextToMp3AndUpload(text, {
+      language: body?.language,
+      voice: body?.voice,
+    });
+
     return {
       status: 'success',
-      audioUrl,
-      fileName,
+      audioUrl: result.audioUrl,
+      url: result.url,
+      fileName: result.fileName,
+      voice: result.voice,
+      language: result.language,
+    };
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('tts-listening-from-file')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 15 * 1024 * 1024 } }))
+  async generateTtsListeningFromFile(
+    @Req() req: any,
+    @UploadedFile() file: { originalname?: string; mimetype?: string; buffer?: Buffer; size?: number },
+    @Body() body: { language?: string; voice?: string },
+  ) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'TUTOR'];
+    if (!allowedRoles.includes(userRole)) {
+      throw new ForbiddenException('Insufficient permissions to generate TTS audio.');
+    }
+
+    const extractedText = this.extractTextFromDocumentFile(file);
+    const result = await this.synthesizeTextToMp3AndUpload(extractedText, {
+      language: body?.language,
+      voice: body?.voice,
+    });
+
+    return {
+      status: 'success',
+      url: result.url,
+      audioUrl: result.audioUrl,
+      extractedText,
+      characterCount: result.characterCount,
+      fileName: result.fileName,
+      voice: result.voice,
+      language: result.language,
     };
   }
 

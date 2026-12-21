@@ -1,6 +1,29 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ForbiddenException, BadRequestException, NotFoundException } from '@nestjs/common';
+import { EventEmitter } from 'events';
+import * as zlib from 'zlib';
 process.env.FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:3000';
+
+const ttsSetMetadataMock = vi.fn().mockResolvedValue(undefined);
+const ttsToStreamMock = vi.fn((chunk: string) => {
+  const emitter = new EventEmitter();
+  queueMicrotask(() => {
+    emitter.emit('data', Buffer.from(`MP3:${chunk.slice(0, 16)}|`));
+    emitter.emit('end');
+  });
+  return { audioStream: emitter };
+});
+
+vi.mock('msedge-tts', () => ({
+  OUTPUT_FORMAT: {
+    AUDIO_24KHZ_48KBITRATE_MONO_MP3: 'audio-24khz-48kbitrate-mono-mp3',
+    AUDIO_24KHZ_96KBITRATE_MONO_MP3: 'audio-24khz-96kbitrate-mono-mp3',
+  },
+  MsEdgeTTS: class MockMsEdgeTTS {
+    setMetadata = ttsSetMetadataMock;
+    toStream = ttsToStreamMock;
+  },
+}));
 import { PortalsDataController } from './portals.controller';
 import { PortalsRealtimeController } from './realtime/portals-realtime.controller';
 import { RealtimeEventBusService } from '../common/realtime-event-bus.service';
@@ -2555,5 +2578,270 @@ describe('PortalsDataController - Batch A.1 RBAC & Tenant Isolation', () => {
       expect(postFees.data[0].paymentStatus).toBe('PAID');
       expect(postFees.data[0].outstandingBalance).toBe(0);
     });
+  });
+});
+
+function buildTestDocxBuffer(documentXml: string): Buffer {
+  const entryName = Buffer.from('word/document.xml', 'utf8');
+  const uncompressed = Buffer.from(documentXml, 'utf8');
+  const compressed = zlib.deflateRawSync(uncompressed);
+
+  // Local file header (30 bytes + name)
+  const localHeader = Buffer.alloc(30 + entryName.length);
+  localHeader.writeUInt32LE(0x04034b50, 0);
+  localHeader.writeUInt16LE(20, 4); // version needed
+  localHeader.writeUInt16LE(0, 6); // flags
+  localHeader.writeUInt16LE(8, 8); // method 8 = deflate
+  localHeader.writeUInt16LE(0, 10); // mod time
+  localHeader.writeUInt16LE(0, 12); // mod date
+  localHeader.writeUInt32LE(0, 14); // crc32 (unused by parser)
+  localHeader.writeUInt32LE(compressed.length, 18);
+  localHeader.writeUInt32LE(uncompressed.length, 22);
+  localHeader.writeUInt16LE(entryName.length, 26);
+  localHeader.writeUInt16LE(0, 28); // extra len
+  entryName.copy(localHeader, 30);
+
+  const cdOffset = localHeader.length + compressed.length;
+
+  // Central directory header (46 bytes + name)
+  const cdHeader = Buffer.alloc(46 + entryName.length);
+  cdHeader.writeUInt32LE(0x02014b50, 0);
+  cdHeader.writeUInt16LE(20, 4); // version made by
+  cdHeader.writeUInt16LE(20, 6); // version needed
+  cdHeader.writeUInt16LE(0, 8); // flags
+  cdHeader.writeUInt16LE(8, 10); // method 8 = deflate
+  cdHeader.writeUInt16LE(0, 12); // mod time
+  cdHeader.writeUInt16LE(0, 14); // mod date
+  cdHeader.writeUInt32LE(0, 16); // crc32
+  cdHeader.writeUInt32LE(compressed.length, 20);
+  cdHeader.writeUInt32LE(uncompressed.length, 24);
+  cdHeader.writeUInt16LE(entryName.length, 28);
+  cdHeader.writeUInt16LE(0, 30); // extra len
+  cdHeader.writeUInt16LE(0, 32); // comment len
+  cdHeader.writeUInt16LE(0, 34); // disk start
+  cdHeader.writeUInt16LE(0, 36); // internal attrs
+  cdHeader.writeUInt32LE(0, 38); // external attrs
+  cdHeader.writeUInt32LE(0, 42); // local header offset
+  entryName.copy(cdHeader, 46);
+
+  // End of central directory (22 bytes)
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(0, 4); // disk number
+  eocd.writeUInt16LE(0, 6); // start disk
+  eocd.writeUInt16LE(1, 8); // entries on disk
+  eocd.writeUInt16LE(1, 10); // total entries
+  eocd.writeUInt32LE(cdHeader.length, 12);
+  eocd.writeUInt32LE(cdOffset, 16);
+  eocd.writeUInt16LE(0, 20); // comment len
+
+  return Buffer.concat([localHeader, compressed, cdHeader, eocd]);
+}
+
+describe('PortalsDataController - tts listening & document-to-MP3', () => {
+  let controller: PortalsDataController;
+
+  beforeEach(() => {
+    controller = new PortalsDataController({} as any);
+    ttsSetMetadataMock.mockClear();
+    ttsToStreamMock.mockClear();
+    delete process.env.SUPABASE_URL;
+    delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+  });
+
+  it('tts-listening splits long text (>2500 chars) into chunks and synthesizes concatenated MP3', async () => {
+    const sentence = 'Bonjour tout le monde. Ceci est un test de lecture audio. ';
+    const longText = sentence.repeat(60); // > 3400 chars
+
+    const res: any = await controller.generateTtsListening(
+      { user: { role: 'TUTOR' } },
+      { text: longText, language: 'fr' },
+    );
+
+    expect(res.status).toBe('success');
+    expect(res.voice).toBe('fr-FR-HenriNeural');
+    expect(res.language).toBe('fr');
+    expect(res.audioUrl).toMatch(/^data:audio\/mpeg;base64,/);
+    expect(ttsSetMetadataMock).toHaveBeenCalledTimes(4);
+    expect(ttsSetMetadataMock).toHaveBeenCalledWith('fr-FR-HenriNeural', 'audio-24khz-48kbitrate-mono-mp3');
+    expect(ttsToStreamMock).toHaveBeenCalledTimes(4);
+  });
+
+  it('synthesizeChunkOnce resets idle timeout on data events and succeeds beyond idleTimeoutMs', async () => {
+    vi.useFakeTimers();
+    try {
+      const { MsEdgeTTS, OUTPUT_FORMAT } = await import('msedge-tts');
+      ttsToStreamMock.mockImplementationOnce(() => {
+        const emitter = new EventEmitter();
+        setTimeout(() => emitter.emit('data', Buffer.from('chunk1-')), 40);
+        setTimeout(() => emitter.emit('data', Buffer.from('chunk2-')), 80);
+        setTimeout(() => emitter.emit('data', Buffer.from('chunk3')), 120);
+        setTimeout(() => emitter.emit('end'), 130);
+        return { audioStream: emitter };
+      });
+
+      const promise = (controller as any).synthesizeChunkOnce(
+        MsEdgeTTS,
+        OUTPUT_FORMAT,
+        'en-IN-PrabhatNeural',
+        'Active streaming text',
+        60, // idleTimeoutMs < total 130ms, but > 40ms gap between data events
+        500,
+      );
+
+      await vi.advanceTimersByTimeAsync(150);
+      const buf = await promise;
+      expect(buf.toString()).toBe('chunk1-chunk2-chunk3');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('synthesizeChunkOnce times out when stream stalls without data events', async () => {
+    vi.useFakeTimers();
+    try {
+      const { MsEdgeTTS, OUTPUT_FORMAT } = await import('msedge-tts');
+      ttsToStreamMock.mockImplementationOnce(() => {
+        const emitter = new EventEmitter() as EventEmitter & { destroy?: () => void };
+        emitter.destroy = vi.fn();
+        return { audioStream: emitter };
+      });
+
+      const promise = (controller as any).synthesizeChunkOnce(
+        MsEdgeTTS,
+        OUTPUT_FORMAT,
+        'en-IN-PrabhatNeural',
+        'Stalled stream text',
+        50,
+        500,
+      );
+      const rejection = expect(promise).rejects.toThrow('TTS synthesis timed out for chunk');
+      await vi.advanceTimersByTimeAsync(60);
+      await rejection;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('synthesizeChunkWithTimeout retries once on transient failure and skips tiny fragment on Stream closed', async () => {
+    const { MsEdgeTTS, OUTPUT_FORMAT } = await import('msedge-tts');
+
+    // Transient 0-byte then success on retry
+    ttsToStreamMock
+      .mockImplementationOnce(() => {
+        const emitter = new EventEmitter();
+        queueMicrotask(() => emitter.emit('end'));
+        return { audioStream: emitter };
+      })
+      .mockImplementationOnce(() => {
+        const emitter = new EventEmitter();
+        queueMicrotask(() => {
+          emitter.emit('data', Buffer.from('RECOVERED'));
+          emitter.emit('end');
+        });
+        return { audioStream: emitter };
+      });
+
+    const recovered = await (controller as any).synthesizeChunkWithTimeout(
+      MsEdgeTTS,
+      OUTPUT_FORMAT,
+      'en-IN-PrabhatNeural',
+      'Hello world',
+    );
+    expect(recovered.toString()).toBe('RECOVERED');
+
+    // Tiny fragment failing with Stream closed on both attempts -> skipped (0 bytes)
+    ttsToStreamMock
+      .mockImplementationOnce(() => {
+        const emitter = new EventEmitter();
+        queueMicrotask(() => emitter.emit('error', new Error('Stream closed before the synthesis completed')));
+        return { audioStream: emitter };
+      })
+      .mockImplementationOnce(() => {
+        const emitter = new EventEmitter();
+        queueMicrotask(() => emitter.emit('error', new Error('Stream closed before the synthesis completed')));
+        return { audioStream: emitter };
+      });
+
+    const skipped = await (controller as any).synthesizeChunkWithTimeout(
+      MsEdgeTTS,
+      OUTPUT_FORMAT,
+      'en-IN-PrabhatNeural',
+      '— 1 —',
+    );
+    expect(skipped.length).toBe(0);
+  });
+
+  it('tts-listening-from-file extracts UTF-8 .txt (stripping BOM) and synthesizes MP3', async () => {
+    const txtBuffer = Buffer.from('\uFEFFHello learners! Welcome to listening practice.', 'utf8');
+
+    const res: any = await controller.generateTtsListeningFromFile(
+      { user: { role: 'ACADEMIC_MANAGER' } },
+      { originalname: 'script.txt', mimetype: 'text/plain', buffer: txtBuffer },
+      { language: 'en' },
+    );
+
+    expect(res.status).toBe('success');
+    expect(res.extractedText).toBe('Hello learners! Welcome to listening practice.');
+    expect(res.characterCount).toBe(46);
+    expect(res.voice).toBe('en-IN-PrabhatNeural');
+    expect(res.language).toBe('en');
+    expect(res.url).toBe(res.audioUrl);
+    expect(res.audioUrl).toMatch(/^data:audio\/mpeg;base64,/);
+    expect(res.fileName).toMatch(/^tts-listening\/\d+\.mp3$/);
+  });
+
+  it('tts-listening-from-file extracts real deflated .docx buffer with paragraphs and XML entities', async () => {
+    const xml =
+      '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' +
+      '<w:p><w:r><w:t>Guten Tag &amp; willkommen!</w:t></w:r></w:p>' +
+      '<w:p><w:r><w:t>Lektion 1: </w:t></w:r><w:r><w:t>&lt;Alltag&gt; &#39;A1&#39;</w:t></w:r></w:p>' +
+      '</w:body></w:document>';
+    const docxBuffer = buildTestDocxBuffer(xml);
+
+    const res: any = await controller.generateTtsListeningFromFile(
+      { user: { role: 'TUTOR' } },
+      {
+        originalname: 'lesson.docx',
+        mimetype: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        buffer: docxBuffer,
+      },
+      { language: 'de' },
+    );
+
+    expect(res.status).toBe('success');
+    expect(res.extractedText).toBe("Guten Tag & willkommen!\nLektion 1: <Alltag> 'A1'");
+    expect(res.voice).toBe('de-DE-ConradNeural');
+    expect(res.language).toBe('de');
+    expect(res.characterCount).toBe(res.extractedText.length);
+    expect(res.audioUrl).toMatch(/^data:audio\/mpeg;base64,/);
+    expect(ttsToStreamMock).toHaveBeenCalledWith("Guten Tag &amp; willkommen!\nLektion 1: &lt;Alltag&gt; 'A1'", { rate: '-12%' });
+  });
+
+  it('tts-listening-from-file rejects .doc, unsupported/empty files, and unauthorized roles', async () => {
+    await expect(
+      controller.generateTtsListeningFromFile(
+        { user: { role: 'STUDENT' } },
+        { originalname: 'notes.txt', buffer: Buffer.from('hi') },
+        {},
+      ),
+    ).rejects.toThrow(ForbiddenException);
+
+    await expect(
+      controller.generateTtsListeningFromFile(
+        { user: { role: 'TUTOR' } },
+        { originalname: 'legacy.doc', buffer: Buffer.from('binary') },
+        {},
+      ),
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      controller.generateTtsListeningFromFile(
+        { user: { role: 'TUTOR' } },
+        { originalname: 'empty.txt', buffer: Buffer.from('   ') },
+        {},
+      ),
+    ).rejects.toThrow(BadRequestException);
   });
 });
