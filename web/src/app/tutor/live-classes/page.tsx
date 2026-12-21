@@ -112,6 +112,8 @@ export default function TutorLiveClassesPage() {
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'LIVE_NOW' | 'TODAY' | 'UPCOMING' | 'COMPLETED'>('ALL');
+  const [sessionsPage, setSessionsPage] = useState(1);
+  const SESSIONS_PER_PAGE = 8;
   const [selectedCourseFilter, setSelectedCourseFilter] = useState<string>('ALL');
   const [selectedBatchFilter, setSelectedBatchFilter] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
@@ -137,6 +139,8 @@ export default function TutorLiveClassesPage() {
   const [recordingsList, setRecordingsList] = useState<any[]>([]);
   const [recordingsLoading, setRecordingsLoading] = useState(false);
   const [recSearch, setRecSearch] = useState('');
+  const [recBatchFilter, setRecBatchFilter] = useState('ALL');
+  const [recPage, setRecPage] = useState(1);
   const [activeRecording, setActiveRecording] = useState<{ title: string; subtitle?: string; url: string } | null>(null);
 
   // Live clock tick (every 15s) so Start/Join button enables/disables automatically at exact class time
@@ -536,8 +540,9 @@ export default function TutorLiveClassesPage() {
       const win = timeWindows[cls.id];
       const isBroadcasting = raw?.status === 'LIVE' || raw?.isBroadcastingNow === true;
       const isRawEnded = raw?.status === 'COMPLETED' || raw?.status === 'ENDED';
+      const isPastEnd = Boolean(win) && nowMs > win.endMs;
       const isWithinWindow = Boolean(win) && nowMs >= win.startMs - PRE_START_WINDOW_MS && nowMs <= win.endMs;
-      const isCompleted = !isWithinWindow && (cls.status === 'COMPLETED' || isRawEnded || (!isBroadcasting && Boolean(win) && nowMs > win.endMs));
+      const isCompleted = isPastEnd || (!isWithinWindow && (cls.status === 'COMPLETED' || isRawEnded));
       const isLive = !isCompleted && (isBroadcasting || cls.status === 'LIVE_NOW' || (Boolean(win) && nowMs >= win.startMs && nowMs <= win.endMs));
       const isPreStartWindow =
         !isCompleted &&
@@ -596,6 +601,17 @@ export default function TutorLiveClassesPage() {
       return true;
     });
   }, [myFilteredClasses, selectedCourseFilter, selectedBatchFilter]);
+
+  useEffect(() => {
+    setSessionsPage(1);
+  }, [statusFilter, selectedCourseFilter, selectedBatchFilter, searchQuery]);
+
+  const totalSessionPages = Math.max(1, Math.ceil(filteredClasses.length / SESSIONS_PER_PAGE));
+  const paginatedClasses = useMemo(() => {
+    const safePage = Math.min(sessionsPage, totalSessionPages);
+    const start = (safePage - 1) * SESSIONS_PER_PAGE;
+    return filteredClasses.slice(start, start + SESSIONS_PER_PAGE);
+  }, [filteredClasses, sessionsPage, totalSessionPages]);
 
   // Build unified calendar events strictly for this tutor from /api/live-classes, /api/portals/calendar, and /api/portals/attendance
   const eventsByDate = useMemo(() => {
@@ -1448,7 +1464,7 @@ export default function TutorLiveClassesPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-xs">
-                  {filteredClasses.map((cls) => {
+                  {paginatedClasses.map((cls) => {
                     const { isCompleted, isLive, isPreStartWindow, hasPermission, canLaunch } = getLaunchTimingState(cls);
 
                     return (
@@ -1550,7 +1566,7 @@ export default function TutorLiveClassesPage() {
 
           {/* Mobile Compact Cards View */}
           <div className="md:hidden space-y-3">
-            {filteredClasses.map((cls) => {
+            {paginatedClasses.map((cls) => {
               const { isCompleted, isLive, isPreStartWindow, hasPermission, canLaunch } = getLaunchTimingState(cls);
 
               return (
@@ -1647,6 +1663,37 @@ export default function TutorLiveClassesPage() {
               );
             })}
           </div>
+
+          {filteredClasses.length > SESSIONS_PER_PAGE && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] px-4 py-2.5 shadow-[3px_3px_0px_#0D1B3E] text-xs font-bold text-[#0D1B3E]">
+              <span>
+                Showing {(Math.min(sessionsPage, totalSessionPages) - 1) * SESSIONS_PER_PAGE + 1}–
+                {Math.min(Math.min(sessionsPage, totalSessionPages) * SESSIONS_PER_PAGE, filteredClasses.length)} of{' '}
+                {filteredClasses.length} sessions
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={sessionsPage <= 1}
+                  onClick={() => setSessionsPage((p) => Math.max(1, p - 1))}
+                  className="px-3 py-1.5 rounded-xl border-2 border-[#0D1B3E] bg-[#FFFBEB] hover:bg-[#FEF3C7] disabled:opacity-45 disabled:cursor-not-allowed font-extrabold cursor-pointer transition-colors"
+                >
+                  ← Prev
+                </button>
+                <span className="px-2.5 py-1 rounded-lg bg-[#FEF3C7] border border-[#0D1B3E] font-black">
+                  Page {Math.min(sessionsPage, totalSessionPages)} / {totalSessionPages}
+                </span>
+                <button
+                  type="button"
+                  disabled={sessionsPage >= totalSessionPages}
+                  onClick={() => setSessionsPage((p) => Math.min(totalSessionPages, p + 1))}
+                  className="px-3 py-1.5 rounded-xl border-2 border-[#0D1B3E] bg-[#F59E0B] hover:bg-[#D97706] disabled:opacity-45 disabled:cursor-not-allowed font-extrabold cursor-pointer transition-colors"
+                >
+                  Next →
+                </button>
+              </div>
+            </div>
+          )}
         </>
       )}
 
@@ -1667,15 +1714,41 @@ export default function TutorLiveClassesPage() {
           </span>
         </div>
 
-        <div className="relative sm:w-80">
-          <Search className="w-4 h-4 text-[#0D1B3E]/60 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={recSearch}
-            onChange={(e) => setRecSearch(e.target.value)}
-            placeholder="Search by session, topic, or batch..."
-            className="w-full pl-9 pr-3 py-2 rounded-xl border-2 border-[#0D1B3E] bg-[#FFFBEB] text-xs font-semibold text-[#0D1B3E] placeholder:text-[#0D1B3E]/50 focus:outline-none focus:ring-2 focus:ring-[#F59E0B]"
-          />
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+          <div className="relative sm:w-80">
+            <Search className="w-4 h-4 text-[#0D1B3E]/60 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={recSearch}
+              onChange={(e) => {
+                setRecSearch(e.target.value);
+                setRecPage(1);
+              }}
+              placeholder="Search by session, topic, or batch..."
+              className="w-full pl-9 pr-3 py-2 rounded-xl border-2 border-[#0D1B3E] bg-[#FFFBEB] text-xs font-semibold text-[#0D1B3E] placeholder:text-[#0D1B3E]/50 focus:outline-none focus:ring-2 focus:ring-[#F59E0B]"
+            />
+          </div>
+          <select
+            value={recBatchFilter}
+            onChange={(e) => {
+              setRecBatchFilter(e.target.value);
+              setRecPage(1);
+            }}
+            className="sm:w-56 px-3 py-2 rounded-xl border-2 border-[#0D1B3E] bg-[#FFFBEB] text-xs font-extrabold text-[#0D1B3E] focus:outline-none focus:ring-2 focus:ring-[#F59E0B] cursor-pointer"
+          >
+            <option value="ALL">All Batches</option>
+            {Array.from(
+              new Set(
+                filteredRecordings
+                  .map((r: any) => String(r.batchName || r.batchCode || '').trim())
+                  .filter(Boolean),
+              ),
+            ).map((b) => (
+              <option key={b} value={b}>
+                {b}
+              </option>
+            ))}
+          </select>
         </div>
 
         {recordingsLoading ? (
@@ -1696,7 +1769,7 @@ export default function TutorLiveClassesPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-xs">
-                  {filteredRecordings.map((rec, idx) => {
+                  {(recBatchFilter === 'ALL' ? filteredRecordings : filteredRecordings.filter((r: any) => String(r.batchName || r.batchCode || '').trim() === recBatchFilter)).slice((recPage - 1) * SESSIONS_PER_PAGE, recPage * SESSIONS_PER_PAGE).map((rec, idx) => {
                     const title = rec.title || rec.topic || `Recording #${idx + 1}`;
                     const subtitle = [rec.batchName, rec.courseName].filter(Boolean).join(' • ');
                     const url = rec.recordingUrl || rec.videoUrl || rec.playbackUrl || rec.storageUrl || rec.fileUrl || rec.url || rec.recordingFiles?.[0]?.fileUrl || rec.recordingFiles?.[0]?.cdnUrl || rec.recordingFiles?.[0]?.streamUrl || rec.recordingFiles?.[0]?.signedUrl || rec.recordingFiles?.[0]?.url || rec.recordingFiles?.[0]?.storageUrl || '';
@@ -1721,10 +1794,15 @@ export default function TutorLiveClassesPage() {
                             <button
                               type="button"
                               onClick={() => setActiveRecording({ title, subtitle, url })}
-                              className="px-3 py-1.5 text-xs sm:px-4 sm:py-2 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] font-bold inline-flex items-center gap-1.5 cursor-pointer transition"
+                              disabled={!url}
+                              className={`px-3 py-1.5 text-xs sm:px-4 sm:py-2 rounded-xl border-2 border-[#0D1B3E] font-bold inline-flex items-center gap-1.5 transition ${
+                                url
+                                  ? 'bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] cursor-pointer'
+                                  : 'bg-[#FFFBEB] text-[#0D1B3E]/45 opacity-60 cursor-not-allowed'
+                              }`}
                             >
                               <Video className="w-3.5 h-3.5" />
-                              View Recording
+                              {url ? 'View Recording' : 'No Recording'}
                             </button>
                             <Link
                               href="/tutor/curriculum"
@@ -1744,7 +1822,7 @@ export default function TutorLiveClassesPage() {
 
             {/* Mobile Cards */}
             <div className="md:hidden space-y-3">
-              {filteredRecordings.map((rec, idx) => {
+              {(recBatchFilter === 'ALL' ? filteredRecordings : filteredRecordings.filter((r: any) => String(r.batchName || r.batchCode || '').trim() === recBatchFilter)).slice((recPage - 1) * SESSIONS_PER_PAGE, recPage * SESSIONS_PER_PAGE).map((rec, idx) => {
                 const title = rec.title || rec.topic || `Recording #${idx + 1}`;
                 const subtitle = [rec.batchName, rec.courseName].filter(Boolean).join(' • ');
                 const url = rec.recordingUrl || rec.videoUrl || rec.playbackUrl || rec.storageUrl || rec.fileUrl || rec.url || rec.recordingFiles?.[0]?.fileUrl || rec.recordingFiles?.[0]?.cdnUrl || rec.recordingFiles?.[0]?.streamUrl || rec.recordingFiles?.[0]?.signedUrl || rec.recordingFiles?.[0]?.url || rec.recordingFiles?.[0]?.storageUrl || '';
