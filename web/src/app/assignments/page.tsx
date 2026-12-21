@@ -22,6 +22,7 @@ import {
   Layers,
   ClipboardCheck,
   Clock,
+  Eye,
   Camera,
 } from "lucide-react";
 
@@ -154,6 +155,7 @@ export default function StudentAssignmentsStudioPage() {
     Record<string, { status: string; score?: number | null; tutorFeedback?: string | null }>
   >({});
   const [previewDoc, setPreviewDoc] = useState<{ url: string; title?: string } | null>(null);
+  const [showResultsView, setShowResultsView] = useState(false);
   const [toast, setToast] = useState<{ type: "success" | "error"; message: string } | null>(
     null
   );
@@ -240,21 +242,26 @@ export default function StudentAssignmentsStudioPage() {
           let v2Questions: AssessmentQuestion[] = [];
           let v2AudioUrl = "";
           const lsrwMarker = "<!--ISML_LSRW_V2-->";
-          if (typeof rawContent === "string" && rawContent.includes(lsrwMarker)) {
-            try {
-              const jsonPart = rawContent
-                .slice(rawContent.indexOf(lsrwMarker) + lsrwMarker.length)
-                .trim();
-              const parsedV2 = JSON.parse(jsonPart);
-              if (parsedV2 && typeof parsedV2 === "object") {
-                if (typeof parsedV2.text === "string") displayContent = parsedV2.text;
-                if (Array.isArray(parsedV2.questions)) v2Questions = parsedV2.questions;
-                if (typeof parsedV2.referenceAudioUrl === "string") {
-                  v2AudioUrl = parsedV2.referenceAudioUrl;
+          if (typeof rawContent === "string") {
+            const trimmedRaw = rawContent.trim();
+            const jsonCandidate = trimmedRaw.includes(lsrwMarker)
+              ? trimmedRaw.slice(trimmedRaw.indexOf(lsrwMarker) + lsrwMarker.length).trim()
+              : trimmedRaw.startsWith("{") && trimmedRaw.includes('"questions"')
+                ? trimmedRaw
+                : "";
+            if (jsonCandidate) {
+              try {
+                const parsedV2 = JSON.parse(jsonCandidate);
+                if (parsedV2 && typeof parsedV2 === "object") {
+                  if (typeof parsedV2.text === "string") displayContent = parsedV2.text;
+                  if (Array.isArray(parsedV2.questions)) v2Questions = parsedV2.questions;
+                  if (typeof parsedV2.referenceAudioUrl === "string") {
+                    v2AudioUrl = parsedV2.referenceAudioUrl;
+                  }
                 }
+              } catch {
+                // ignore malformed V2 JSON
               }
-            } catch {
-              // ignore malformed V2 JSON
             }
           }
 
@@ -350,14 +357,64 @@ export default function StudentAssignmentsStudioPage() {
         }
       };
 
+    const ASSIGNMENTS_CACHE_KEY = "isml_student_assignments_cache_v1";
+
+    const stripHugeDataUrls = (val: any): any => {
+      if (typeof val === "string") {
+        return val.startsWith("data:") && val.length > 100000 ? "" : val;
+      }
+      if (Array.isArray(val)) return val.map(stripHugeDataUrls);
+      if (val && typeof val === "object") {
+        const out: Record<string, any> = {};
+        for (const k of Object.keys(val)) {
+          out[k] = stripHugeDataUrls(val[k]);
+        }
+        return out;
+      }
+      return val;
+    };
+
+    const saveCache = (sJson: any, subJson: any) => {
+      try {
+        if (typeof window !== "undefined" && sJson) {
+          window.localStorage.setItem(
+            ASSIGNMENTS_CACHE_KEY,
+            JSON.stringify({
+              sJson: stripHugeDataUrls(sJson),
+              subJson: subJson ? stripHugeDataUrls(subJson) : null,
+            })
+          );
+        }
+      } catch {
+        // ignore storage quota errors
+      }
+    };
+
+    try {
+      const rawCache =
+        typeof window !== "undefined" ? window.localStorage.getItem(ASSIGNMENTS_CACHE_KEY) : null;
+      if (rawCache) {
+        const parsed = JSON.parse(rawCache);
+        if (parsed?.sJson) {
+          latestSessionsJson = parsed.sJson;
+          latestSubJson = parsed.subJson ?? null;
+          applyPayload(latestSessionsJson, latestSubJson);
+        }
+      }
+    } catch {
+      // ignore invalid cache
+    }
+
     fastFetch("/api/portals/curriculum-sessions", (json) => {
       latestSessionsJson = json;
+      saveCache(latestSessionsJson, latestSubJson);
       applyPayload(latestSessionsJson, latestSubJson);
     });
 
     fastFetch("/api/portals/assignments", (subJson) => {
       latestSubJson = subJson;
       if (latestSessionsJson) {
+        saveCache(latestSessionsJson, latestSubJson);
         applyPayload(latestSessionsJson, latestSubJson);
       }
     });
@@ -442,6 +499,20 @@ export default function StudentAssignmentsStudioPage() {
     const selectedMcqs = mcqAnswers[key] ?? {};
     const mcqEntries = Object.entries(selectedMcqs);
 
+    // Require ALL MCQs in this lab to be answered before submitting
+    const labItems = activeItems;
+    const totalMcqCount = labItems
+      .flatMap((it) => it.questions ?? [])
+      .filter((q) => q.type === "MCQ" && Array.isArray(q.options)).length;
+    if (totalMcqCount > 0 && mcqEntries.length < totalMcqCount) {
+      const remaining = totalMcqCount - mcqEntries.length;
+      setToast({
+        type: "error",
+        message: `Please answer all ${totalMcqCount} MCQ question${totalMcqCount > 1 ? "s" : ""} before submitting (${remaining} remaining).`,
+      });
+      return;
+    }
+
     const answerText =
       rawAnswerText.trim() || mcqEntries.length > 0
         ? [
@@ -491,18 +562,43 @@ export default function StudentAssignmentsStudioPage() {
       }
 
       const resData = await res.json().catch(() => ({}));
+      const subData = resData?.data ?? {};
+      const evalData = resData?.evaluation ?? null;
+      const finalStatus = String(
+        subData?.submissionStatus ?? resData?.status ?? "SUBMITTED"
+      );
+      const finalScore =
+        evalData?.score ??
+        subData?.obtainedMarks ??
+        resData?.score ??
+        null;
+      const finalMax =
+        evalData?.maxScore ??
+        (finalScore !== null ? 100 : null);
+      const finalPct =
+        evalData?.percentage ??
+        (finalScore !== null && finalMax && finalMax > 0
+          ? Math.round((Number(finalScore) / Number(finalMax)) * 100)
+          : null);
+      const finalFeedback = String(
+        evalData?.summary ??
+        subData?.tutorFeedback ??
+        resData?.tutorFeedback ??
+        "Your response has been saved and sent to your tutor for review."
+      );
+
       setSubmittedKeys((prev) => ({ ...prev, [key]: true }));
       setSubmissionsMeta((prev) => ({
         ...prev,
         [key]: {
-          status: String(resData?.status ?? "Submitted"),
-          score: resData?.score ?? null,
-          tutorFeedback: resData?.tutorFeedback ?? null,
+          status: finalStatus,
+          score: finalScore !== null ? Number(finalScore) : null,
+          tutorFeedback: finalFeedback,
         },
       }));
       setToast({
         type: "success",
-        message: `Session ${activeSession.sessionNumber} ${skill.toUpperCase()} lab submitted!`,
+        message: `Session ${activeSession.sessionNumber} ${skill.toUpperCase()} submitted!${finalScore !== null ? ` Score: ${finalScore}${finalMax ? ` / ${finalMax}` : ""}.` : ""} Open View Results to check all marks.`,
       });
     } catch (err: any) {
       setToast({
@@ -599,6 +695,21 @@ export default function StudentAssignmentsStudioPage() {
                   </button>
                 );
               })}
+              <button
+                type="button"
+                onClick={() => {
+                  setShowResultsView((v) => !v);
+                  setToast(null);
+                }}
+                className={`ml-auto inline-flex h-9 sm:h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border-2 border-[#0D1B3E] px-3.5 py-1 text-[11px] sm:text-xs font-extrabold transition-colors shadow-[2px_2px_0px_#0D1B3E] ${
+                  showResultsView
+                    ? "bg-[#0D1B3E] text-[#FFFDF5]"
+                    : "bg-[#D1FAE5] text-[#065F46] hover:bg-[#A7F3D0]"
+                }`}
+              >
+                <Eye className="h-3.5 w-3.5" />
+                <span>{showResultsView ? "Back to Labs" : "View Results"}</span>
+              </button>
             </div>
           )}
         </div>
@@ -622,6 +733,144 @@ export default function StudentAssignmentsStudioPage() {
           </div>
         )}
 
+        {showResultsView && (
+          <div className="space-y-6">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-5 shadow-[4px_4px_0px_#0D1B3E]">
+              <div>
+                <h2 className="text-xl sm:text-2xl font-black text-[#0D1B3E]">
+                  Your Marks &amp; Results
+                </h2>
+                <p className="text-xs sm:text-sm font-semibold text-[#0D1B3E]/70 mt-0.5">
+                  Session-by-session LSRW score summary.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowResultsView(false)}
+                className="inline-flex min-h-[40px] w-full sm:w-auto cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-[#0D1B3E] bg-[#F59E0B] px-4 py-2 text-sm font-extrabold text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] hover:bg-[#D97706]"
+              >
+                <span>Back to Practice Studio</span>
+              </button>
+            </div>
+
+            {(() => {
+              const skillOrder: LsrwKey[] = ["listening", "reading", "writing", "speaking"];
+              const skillLabels: Record<LsrwKey, string> = {
+                listening: "Listening",
+                reading: "Reading",
+                writing: "Writing",
+                speaking: "Speaking",
+              };
+              const unlockedSessions = sessions.filter((s) => s.isUnlocked);
+              let completedTotal = 0;
+              const totalLabs = unlockedSessions.length * 4;
+              const scores: number[] = [];
+
+              for (const s of unlockedSessions) {
+                for (const sk of skillOrder) {
+                  const k = `${s.id}:${sk}`;
+                  if (submittedKeys[k]) completedTotal += 1;
+                  const sc = submissionsMeta[k]?.score;
+                  if (typeof sc === "number" && Number.isFinite(sc)) {
+                    scores.push(sc);
+                  }
+                }
+              }
+              const avgScore =
+                scores.length > 0
+                  ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length)
+                  : null;
+
+              return (
+                <>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FEF3C7] p-5 shadow-[3px_3px_0px_#0D1B3E]">
+                      <div className="text-[11px] font-black uppercase tracking-wider text-[#0D1B3E]/70">
+                        Sessions Available
+                      </div>
+                      <div className="mt-1 text-3xl font-black text-[#0D1B3E]">
+                        {unlockedSessions.length}
+                      </div>
+                    </div>
+                    <div className="rounded-2xl border-2 border-[#0D1B3E] bg-[#E0F2FE] p-5 shadow-[3px_3px_0px_#0D1B3E]">
+                      <div className="text-[11px] font-black uppercase tracking-wider text-[#0D1B3E]/70">
+                        Completed Labs
+                      </div>
+                      <div className="mt-1 text-3xl font-black text-[#0D1B3E]">
+                        {completedTotal} / {totalLabs}
+                      </div>
+                    </div>
+                    <div className="rounded-2xl border-2 border-[#0D1B3E] bg-[#D1FAE5] p-5 shadow-[3px_3px_0px_#0D1B3E]">
+                      <div className="text-[11px] font-black uppercase tracking-wider text-[#065F46]/80">
+                        Average Score
+                      </div>
+                      <div className="mt-1 text-3xl font-black text-[#065F46]">
+                        {avgScore !== null ? `${avgScore}%` : "—"}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-4">
+                    {unlockedSessions.map((s) => (
+                      <div
+                        key={s.id}
+                        className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] space-y-4"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#0D1B3E]/15 pb-3">
+                          <div className="flex items-center gap-2.5">
+                            <span className="inline-flex items-center justify-center rounded-lg border-2 border-[#0D1B3E] bg-[#F59E0B] px-2.5 py-1 text-xs font-black text-[#0D1B3E]">
+                              Session {s.sessionNumber}
+                            </span>
+                            <h3 className="text-base sm:text-lg font-black text-[#0D1B3E]">
+                              {s.title}
+                            </h3>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                          {skillOrder.map((sk) => {
+                            const k = `${s.id}:${sk}`;
+                            const isDone = Boolean(submittedKeys[k]);
+                            const metaRow = submissionsMeta[k];
+                            const sc = metaRow?.score ?? null;
+                            return (
+                              <div
+                                key={sk}
+                                className={`rounded-xl border-2 border-[#0D1B3E] p-4 space-y-2 ${
+                                  isDone ? "bg-[#D1FAE5]/60" : "bg-[#FEF9E7]"
+                                }`}
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-xs font-black uppercase tracking-wider text-[#0D1B3E]">
+                                    {skillLabels[sk]}
+                                  </span>
+                                  <span
+                                    className={`rounded-full border border-[#0D1B3E] px-2 py-0.5 text-[10px] font-black uppercase ${
+                                      isDone
+                                        ? "bg-[#D1FAE5] text-[#065F46]"
+                                        : "bg-[#FFFDF5] text-[#0D1B3E]/60"
+                                    }`}
+                                  >
+                                    {isDone ? "Done" : "Pending"}
+                                  </span>
+                                </div>
+                                <div className="text-2xl font-black text-[#0D1B3E]">
+                                  {sc !== null ? `${sc}%` : "—"}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              );
+            })()}
+          </div>
+        )}
+
+        <div className={showResultsView ? "hidden" : ""}>
         {loading && (
           <div className="min-h-screen bg-[#FFFBEB] p-4 sm:p-6 space-y-5 animate-pulse rounded-2xl">
             <div className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] space-y-3">
@@ -728,6 +977,7 @@ export default function StudentAssignmentsStudioPage() {
                       const isAudio =
                         item.mediaType === "audio" ||
                         activeLab === "listening" ||
+                        lower.startsWith("data:audio/") ||
                         /\.(mp3|wav|ogg|m4a|aac)(\?|$)/.test(lower);
                       const isImage =
                         item.mediaType === "image" ||
@@ -741,7 +991,30 @@ export default function StudentAssignmentsStudioPage() {
                           {item.title && (
                             <h3 className="text-sm font-extrabold text-[#0D1B3E]">{item.title}</h3>
                           )}
-                          {(item.instructions || item.description) && (
+                          {url && isAudio ? (
+                            <div className="rounded-xl border-2 border-[#0D1B3E] bg-[#E0F2FE] p-3 shadow-[2px_2px_0px_#0D1B3E]">
+                              <div className="mb-1.5 text-[11px] font-black uppercase tracking-wider text-[#0D1B3E]/75">
+                                Audio Player — Press Play to Listen
+                              </div>
+                              <audio
+                                controls
+                                preload="metadata"
+                                controlsList="nodownload"
+                                onContextMenu={(e) => e.preventDefault()}
+                                className="w-full"
+                                src={url}
+                              />
+                            </div>
+                          ) : activeLab === "listening" ? (
+                            <div className="rounded-xl border-2 border-[#0D1B3E]/40 bg-[#E0F2FE]/60 p-3.5 animate-pulse">
+                              <div className="flex items-center gap-2.5 text-xs font-extrabold text-[#0D1B3E]/75">
+                                <Loader2 className="h-4 w-4 animate-spin text-[#0D1B3E]" />
+                                <span>Loading audio player...</span>
+                              </div>
+                              <div className="mt-2 h-8 w-full rounded-lg bg-[#0D1B3E]/10" />
+                            </div>
+                          ) : null}
+                          {activeLab !== "listening" && (item.instructions || item.description) && (
                             <div
                               className="prose prose-sm max-w-none text-[#0D1B3E]/90 [&_strong]:font-bold [&_strong]:text-[#0D1B3E] [&_ul]:list-disc [&_ul]:pl-5"
                               dangerouslySetInnerHTML={{
@@ -755,7 +1028,7 @@ export default function StudentAssignmentsStudioPage() {
                               {item.speakingPrompt}
                             </div>
                           )}
-                          {item.contentHtml && (() => {
+                          {activeLab !== "listening" && item.contentHtml && (() => {
                             const raw = String(item.contentHtml).trim();
                             if (raw.startsWith("{")) {
                               try {
@@ -792,19 +1065,9 @@ export default function StudentAssignmentsStudioPage() {
                               />
                             );
                           })()}
-                          {url && (
+                          {url && !isAudio && (
                             <div className="pt-1">
-                              {isAudio ? (
-                                <div className="rounded-xl border border-[#0D1B3E] bg-[#E0F2FE] p-3">
-                                  <audio
-                                    controls
-                                    controlsList="nodownload"
-                                    onContextMenu={(e) => e.preventDefault()}
-                                    className="w-full"
-                                    src={url}
-                                  />
-                                </div>
-                              ) : isImage ? (
+                              {isImage ? (
                                 <img
                                   src={url}
                                   alt={item.title || "Lab visual"}
@@ -921,12 +1184,16 @@ export default function StudentAssignmentsStudioPage() {
                         activeItems[0]?.fileUrl ||
                         null
                       }
+                      onTranscriptChange={(transcript) => {
+                        setAnswers((prev) => ({
+                          ...prev,
+                          [labKey]: transcript,
+                        }));
+                      }}
                       onResultReady={(summary, recordedAudioUrl) => {
                         setAnswers((prev) => ({
                           ...prev,
-                          [labKey]: prev[labKey]?.trim()
-                            ? `${prev[labKey]}\n\n${summary}`
-                            : summary,
+                          [labKey]: prev[labKey]?.trim() ? prev[labKey] : summary,
                         }));
                         if (recordedAudioUrl) {
                           setUploadedFiles((prev) => ({
@@ -954,9 +1221,9 @@ export default function StudentAssignmentsStudioPage() {
                           <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#0D1B3E]">
                             Assessment Questions ({allQuestions.length})
                           </h3>
-                          {mcqQuestions.length > 0 && answeredMcqCount > 0 && (
+                          {mcqQuestions.length > 0 && (
                             <span className="rounded-full border border-[#0D1B3E] bg-[#EDE9FE] px-2.5 py-0.5 text-xs font-bold text-[#0D1B3E]">
-                              MCQ Score: {correctMcqCount} / {mcqQuestions.length}
+                              Answered: {answeredMcqCount} / {mcqQuestions.length}
                             </span>
                           )}
                         </div>
@@ -973,37 +1240,35 @@ export default function StudentAssignmentsStudioPage() {
                                     {qIdx + 1}. {q.prompt}
                                   </p>
                                   <div className="space-y-1.5">
-                                    {q.options.map((opt, optIdx) => {
-                                      const isSelected = chosen === optIdx;
-                                      const showCorrect = isAnswered && optIdx === q.correctIndex;
-                                      const showWrong = isSelected && !isCorrect;
-                                      return (
-                                        <button
-                                          key={optIdx}
-                                          type="button"
-                                          disabled={submittedKeys[labKey]}
-                                          onClick={() =>
-                                            setMcqAnswers((prev) => ({
-                                              ...prev,
-                                              [labKey]: { ...(prev[labKey] ?? {}), [mcqIdx]: optIdx },
-                                            }))
-                                          }
-                                          className={`flex min-h-[44px] w-full items-center justify-between rounded-lg border-2 px-3 py-2 text-left text-xs font-bold transition ${
-                                            showCorrect
-                                              ? "border-[#0D1B3E] bg-[#D1FAE5] text-[#0D1B3E]"
-                                              : showWrong
-                                              ? "border-[#0D1B3E] bg-[#FCE7F3] text-[#0D1B3E]"
-                                              : isSelected
-                                              ? "border-[#0D1B3E] bg-[#E0F2FE] text-[#0D1B3E]"
-                                              : "border-[#0D1B3E]/25 bg-[#FFFDF5] text-[#0D1B3E] hover:bg-[#FEF3C7]"
-                                          }`}
-                                        >
-                                          <span>{opt}</span>
-                                          {showCorrect && <CheckCircle2 className="h-4 w-4 text-[#0D1B3E]" />}
-                                          {showWrong && <AlertCircle className="h-4 w-4 text-[#0D1B3E]" />}
-                                        </button>
-                                      );
-                                    })}
+                                      {q.options.map((opt, optIdx) => {
+                                        const isSelected = chosen === optIdx;
+                                        return (
+                                          <button
+                                            key={optIdx}
+                                            type="button"
+                                            disabled={submittedKeys[labKey]}
+                                            onClick={() =>
+                                              setMcqAnswers((prev) => {
+                                                const current = { ...(prev[labKey] ?? {}) };
+                                                if (current[mcqIdx] === optIdx) {
+                                                  delete current[mcqIdx];
+                                                } else {
+                                                  current[mcqIdx] = optIdx;
+                                                }
+                                                return { ...prev, [labKey]: current };
+                                              })
+                                            }
+                                            className={`flex min-h-[44px] w-full items-center justify-between rounded-lg border-2 px-3 py-2 text-left text-xs font-bold transition ${
+                                              isSelected
+                                                ? "border-[#0D1B3E] bg-[#FEF3C7] text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]"
+                                                : "border-[#0D1B3E]/25 bg-[#FFFDF5] text-[#0D1B3E] hover:bg-[#FEF3C7]/60"
+                                            }`}
+                                          >
+                                            <span>{opt}</span>
+                                            {isSelected && <CheckCircle2 className="h-4 w-4 text-[#0D1B3E]" />}
+                                          </button>
+                                        );
+                                      })}
                                   </div>
                                 </div>
                               );
@@ -1057,73 +1322,7 @@ export default function StudentAssignmentsStudioPage() {
                       }
                       className="mt-2 w-full rounded-xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-3.5 text-sm leading-relaxed text-[#0D1B3E] placeholder:text-[#0D1B3E]/45 focus:border-[#0D1B3E] focus:outline-none focus:ring-2 focus:ring-[#F59E0B]/40"
                     />
-                    {activeLab === "writing" && (
-                      <VirtualLanguageKeyboard
-                        courseLanguage={meta.language}
-                        onInsert={(text) =>
-                          setAnswers((prev) => ({
-                            ...prev,
-                            [labKey]: (prev[labKey] ?? "") + text,
-                          }))
-                        }
-                        onBackspace={() =>
-                          setAnswers((prev) => ({
-                            ...prev,
-                            [labKey]: (prev[labKey] ?? "").slice(0, -1),
-                          }))
-                        }
-                      />
-                    )}
                   </div>
-
-                  {/* Drag-and-Drop File Upload + Take Photo (Camera) — Writing only */}
-                  {activeLab === "writing" && (
-                    <div className="flex flex-col gap-3 sm:flex-row sm:items-stretch">
-                      <label
-                        onDragOver={(e) => e.preventDefault()}
-                        onDrop={(e) => {
-                          e.preventDefault();
-                          const file = e.dataTransfer.files?.[0];
-                          if (file) uploadFile(file, activeLab);
-                        }}
-                        className="flex min-h-[44px] flex-1 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-[#0D1B3E] bg-[#FEF9E7] p-4 text-center transition-colors hover:bg-[#E0F2FE]"
-                      >
-                        {uploadingKey === labKey ? (
-                          <Loader2 className="h-5 w-5 animate-spin text-[#0D1B3E]" />
-                        ) : (
-                          <Upload className="h-5 w-5 text-[#0D1B3E]" />
-                        )}
-                        <span className="text-xs font-bold text-[#0D1B3E]">
-                          {uploadingKey === labKey
-                            ? "Uploading..."
-                            : "Drag & drop or click to upload Answer File"}
-                        </span>
-                        <input
-                          type="file"
-                          className="hidden"
-                          disabled={uploadingKey === labKey}
-                          onChange={(e) => handleFileInput(e, activeLab)}
-                        />
-                      </label>
-
-                      {activeLab === "writing" && (
-                        <label className="flex min-h-[44px] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-[#0D1B3E] bg-[#FEF3C7] px-5 py-4 text-center transition-colors hover:bg-[#F59E0B]/30">
-                          <Camera className="h-5 w-5 text-[#0D1B3E]" />
-                          <span className="text-xs font-bold text-[#0D1B3E]">
-                            Take Photo (Camera)
-                          </span>
-                          <input
-                            type="file"
-                            accept="image/*"
-                            capture="environment"
-                            className="hidden"
-                            disabled={uploadingKey === labKey}
-                            onChange={(e) => handleFileInput(e, activeLab)}
-                          />
-                        </label>
-                      )}
-                    </div>
-                  )}
 
                   {uploadedFiles[labKey] && (
                     <div className="space-y-2">
@@ -1169,6 +1368,7 @@ export default function StudentAssignmentsStudioPage() {
             </div>
           </div>
         )}
+        </div>
       </main>
       <InAppDocumentPreviewModal
         isOpen={Boolean(previewDoc)}

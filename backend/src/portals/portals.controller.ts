@@ -882,15 +882,18 @@ export class PortalsDataController {
       throw new ForbiddenException('Missing tenant context.');
     }
 
+    const cacheKey = `institutions_list:${userRole}:${isGlobalRole ? 'global' : jwtTenantId || 'none'}`;
     try {
-      const dbInstitutions = await this.prisma.institutions.findMany({
-        where: {
-          status: 'ACTIVE',
-          ...(!isGlobalRole ? { id: jwtTenantId } : {}),
-        },
-        orderBy: { name: 'asc' },
+      return await BackendCacheService.getOrFetch(cacheKey, async () => {
+        const dbInstitutions = await this.prisma.institutions.findMany({
+          where: {
+            status: 'ACTIVE',
+            ...(!isGlobalRole ? { id: jwtTenantId } : {}),
+          },
+          orderBy: { name: 'asc' },
+        });
+        return { status: 'success', total: dbInstitutions.length, data: dbInstitutions };
       });
-      return { status: 'success', total: dbInstitutions.length, data: dbInstitutions };
     } catch {
       throw new ServiceUnavailableException('Unable to load institutions.');
     }
@@ -974,9 +977,9 @@ export class PortalsDataController {
         const rawMetaSessions = meta.totalSessions ?? meta.sessionsCount;
         const metaSessions =
           rawMetaSessions !== undefined &&
-          rawMetaSessions !== null &&
-          Number.isFinite(Number(rawMetaSessions)) &&
-          Number(rawMetaSessions) > 0
+            rawMetaSessions !== null &&
+            Number.isFinite(Number(rawMetaSessions)) &&
+            Number(rawMetaSessions) > 0
             ? Math.floor(Number(rawMetaSessions))
             : null;
         const resolvedTotalSessions =
@@ -1853,8 +1856,8 @@ export class PortalsDataController {
     const existingFeeTxn =
       gatewayTxnId && typeof tx?.feePaymentTransactions?.findFirst === 'function'
         ? await tx.feePaymentTransactions.findFirst({
-            where: { paymentGatewayTxnId: gatewayTxnId },
-          })
+          where: { paymentGatewayTxnId: gatewayTxnId },
+        })
         : null;
 
     if (!existingFeeTxn && gatewayTxnId && typeof tx?.feePaymentTransactions?.create === 'function') {
@@ -1995,24 +1998,24 @@ export class PortalsDataController {
 
     const dbOrder = existingOrder
       ? await tx.paymentOrders.update({
-          where: { id: existingOrder.id },
-          data: {
-            status: 'SUCCESS',
-            metadata: mergedMeta,
-          },
-        })
+        where: { id: existingOrder.id },
+        data: {
+          status: 'SUCCESS',
+          metadata: mergedMeta,
+        },
+      })
       : await tx.paymentOrders.create({
-          data: {
-            tenantId: params.tenantId || null,
-            providerId: provider.id,
-            orderNumber: `ORD-${Date.now()}-${randomBytes(3).toString('hex').toUpperCase()}`,
-            amount: params.verifiedAmount,
-            currency: params.currency,
-            status: 'SUCCESS',
-            razorpayOrderId: params.razorpayOrderId,
-            metadata: mergedMeta,
-          },
-        });
+        data: {
+          tenantId: params.tenantId || null,
+          providerId: provider.id,
+          orderNumber: `ORD-${Date.now()}-${randomBytes(3).toString('hex').toUpperCase()}`,
+          amount: params.verifiedAmount,
+          currency: params.currency,
+          status: 'SUCCESS',
+          razorpayOrderId: params.razorpayOrderId,
+          metadata: mergedMeta,
+        },
+      });
 
     const txnRef = `RZP-TXN-${Date.now()}-${params.razorpayPaymentId.slice(-6)}-${randomBytes(2).toString('hex').toUpperCase()}`;
     const receiptNo = `RCP-${Date.now().toString().slice(-6)}-${randomBytes(2).toString('hex').toUpperCase()}`;
@@ -2144,12 +2147,12 @@ export class PortalsDataController {
       dbOrder = existingOrder.status === 'SUCCESS'
         ? existingOrder
         : await tx.paymentOrders.update({
-            where: { id: existingOrder.id },
-            data: {
-              status: 'FAILED',
-              metadata: updatedMeta,
-            },
-          });
+          where: { id: existingOrder.id },
+          data: {
+            status: 'FAILED',
+            metadata: updatedMeta,
+          },
+        });
     } else {
       dbOrder = await tx.paymentOrders.create({
         data: {
@@ -2424,8 +2427,8 @@ export class PortalsDataController {
         const badSigOrder =
           typeof this.prisma.paymentOrders?.findUnique === 'function'
             ? await this.prisma.paymentOrders
-                .findUnique({ where: { razorpayOrderId: body.razorpay_order_id } })
-                .catch(() => null)
+              .findUnique({ where: { razorpayOrderId: body.razorpay_order_id } })
+              .catch(() => null)
             : null;
         await this.recordOrderAttempt(this.prisma, {
           orderId: badSigOrder?.id,
@@ -2604,8 +2607,8 @@ export class PortalsDataController {
     if (requestedLedgerId) {
       const existingFeeTxn = this.prisma.feePaymentTransactions?.findFirst
         ? await this.prisma.feePaymentTransactions.findFirst({
-            where: { paymentGatewayTxnId: body.razorpay_payment_id },
-          })
+          where: { paymentGatewayTxnId: body.razorpay_payment_id },
+        })
         : null;
 
       if (existingFeeTxn && existingFeeTxn.paymentStatus === 'SUCCESS') {
@@ -2954,23 +2957,23 @@ export class PortalsDataController {
         recovered,
         latestTransaction: latestTxn
           ? {
-              id: latestTxn.id,
-              transactionNumber: latestTxn.transactionNumber,
-              razorpayPaymentId: latestTxn.razorpayPaymentId,
-              paymentMethod: latestTxn.paymentMethod,
-              amount: Number(latestTxn.amount),
-              status: latestTxn.status,
-              failureReason: latestTxn.failureReason,
-              paidAt: latestTxn.paidAt,
-            }
+            id: latestTxn.id,
+            transactionNumber: latestTxn.transactionNumber,
+            razorpayPaymentId: latestTxn.razorpayPaymentId,
+            paymentMethod: latestTxn.paymentMethod,
+            amount: Number(latestTxn.amount),
+            status: latestTxn.status,
+            failureReason: latestTxn.failureReason,
+            paidAt: latestTxn.paidAt,
+          }
           : null,
         receipt: receipt
           ? {
-              id: receipt.id,
-              receiptNumber: receipt.receiptNumber,
-              pdfUrl: receipt.pdfUrl,
-              issuedAt: receipt.issuedAt,
-            }
+            id: receipt.id,
+            receiptNumber: receipt.receiptNumber,
+            pdfUrl: receipt.pdfUrl,
+            issuedAt: receipt.issuedAt,
+          }
           : null,
       },
     };
@@ -3162,7 +3165,7 @@ export class PortalsDataController {
           where: { eventId },
           data: { processedStatus: 'FAILED', processedAt: new Date() },
         })
-        .catch(() => {});
+        .catch(() => { });
       throw new ServiceUnavailableException('Failed to process Razorpay webhook.');
     }
 
@@ -4134,17 +4137,17 @@ export class PortalsDataController {
     const rawSessions = payload?.totalSessions ?? payload?.sessionsCount;
     const parsedTotalSessions =
       rawSessions !== undefined &&
-      rawSessions !== null &&
-      Number.isFinite(Number(rawSessions)) &&
-      Number(rawSessions) > 0
+        rawSessions !== null &&
+        Number.isFinite(Number(rawSessions)) &&
+        Number(rawSessions) > 0
         ? Math.floor(Number(rawSessions))
         : null;
     const rawTotalHours = payload?.totalHours;
     const parsedTotalHours =
       rawTotalHours !== undefined &&
-      rawTotalHours !== null &&
-      Number.isFinite(Number(rawTotalHours)) &&
-      Number(rawTotalHours) > 0
+        rawTotalHours !== null &&
+        Number.isFinite(Number(rawTotalHours)) &&
+        Number(rawTotalHours) > 0
         ? Math.floor(Number(rawTotalHours))
         : (parsedTotalSessions ?? 100);
 
@@ -4495,44 +4498,44 @@ export class PortalsDataController {
           : Promise.resolve([]),
         batchIds.length > 0 && typeof this.prisma.studentBatchEnrollments?.findMany === 'function'
           ? this.prisma.studentBatchEnrollments
-              .findMany({
-                where: {
-                  batchId: { in: batchIds },
-                  status: 'ACTIVE',
-                },
-                select: {
-                  batchId: true,
-                  studentUserId: true,
-                  enrollmentNumber: true,
-                },
-              })
-              .catch(() => [])
+            .findMany({
+              where: {
+                batchId: { in: batchIds },
+                status: 'ACTIVE',
+              },
+              select: {
+                batchId: true,
+                studentUserId: true,
+                enrollmentNumber: true,
+              },
+            })
+            .catch(() => [])
           : Promise.resolve([]),
         batchIds.length > 0 && typeof this.prisma.batchSchedules?.findMany === 'function'
           ? this.prisma.batchSchedules
-              .findMany({
-                where: { batchId: { in: batchIds } },
-                select: {
-                  batchId: true,
-                  dayOfWeekNumber: true,
-                  startTime: true,
-                  endTime: true,
-                },
-                orderBy: { dayOfWeekNumber: 'asc' },
-              })
-              .catch(() => [])
+            .findMany({
+              where: { batchId: { in: batchIds } },
+              select: {
+                batchId: true,
+                dayOfWeekNumber: true,
+                startTime: true,
+                endTime: true,
+              },
+              orderBy: { dayOfWeekNumber: 'asc' },
+            })
+            .catch(() => [])
           : Promise.resolve([]),
         batchIds.length > 0 && typeof this.prisma.batchTutors?.findMany === 'function'
           ? this.prisma.batchTutors
-              .findMany({
-                where: { batchId: { in: batchIds } },
-                select: {
-                  batchId: true,
-                  tutorUserId: true,
-                  tutorRole: true,
-                },
-              })
-              .catch(() => [])
+            .findMany({
+              where: { batchId: { in: batchIds } },
+              select: {
+                batchId: true,
+                tutorUserId: true,
+                tutorRole: true,
+              },
+            })
+            .catch(() => [])
           : Promise.resolve([]),
       ]);
 
@@ -4546,11 +4549,11 @@ export class PortalsDataController {
       const extraTutors =
         extraTutorIds.length > 0
           ? await this.prisma.users
-              .findMany({
-                where: { id: { in: extraTutorIds } },
-                select: { id: true, firstName: true, lastName: true },
-              })
-              .catch(() => [])
+            .findMany({
+              where: { id: { in: extraTutorIds } },
+              select: { id: true, firstName: true, lastName: true },
+            })
+            .catch(() => [])
           : [];
       const allTutorRows = [...(Array.isArray(tutors) ? tutors : []), ...(Array.isArray(extraTutors) ? extraTutors : [])];
 
@@ -4770,9 +4773,9 @@ export class PortalsDataController {
     const rawBodySessions = payload?.totalSessions ?? payload?.sessionsCount;
     const bodyTotalSessions =
       rawBodySessions !== undefined &&
-      rawBodySessions !== null &&
-      Number.isFinite(Number(rawBodySessions)) &&
-      Number(rawBodySessions) > 0
+        rawBodySessions !== null &&
+        Number.isFinite(Number(rawBodySessions)) &&
+        Number(rawBodySessions) > 0
         ? Math.floor(Number(rawBodySessions))
         : null;
     const targetSessions =
@@ -5249,17 +5252,17 @@ export class PortalsDataController {
     const hasSelectedDatesArray = Array.isArray(payload?.selectedClassDates);
     const rawSelectedDates: string[] = hasSelectedDatesArray
       ? payload.selectedClassDates
-          .map((d: any) => {
-            const m = String(d || '').trim().match(/^(\d{4}-\d{2}-\d{2})/);
-            if (!m) return null;
-            const [y, mo, day] = m[1].split('-').map((n) => parseInt(n, 10));
-            const check = new Date(y, mo - 1, day);
-            if (check.getFullYear() !== y || check.getMonth() !== mo - 1 || check.getDate() !== day) {
-              return null;
-            }
-            return m[1];
-          })
-          .filter((d: string | null): d is string => Boolean(d))
+        .map((d: any) => {
+          const m = String(d || '').trim().match(/^(\d{4}-\d{2}-\d{2})/);
+          if (!m) return null;
+          const [y, mo, day] = m[1].split('-').map((n) => parseInt(n, 10));
+          const check = new Date(y, mo - 1, day);
+          if (check.getFullYear() !== y || check.getMonth() !== mo - 1 || check.getDate() !== day) {
+            return null;
+          }
+          return m[1];
+        })
+        .filter((d: string | null): d is string => Boolean(d))
       : [];
     if (hasSelectedDatesArray && payload.selectedClassDates.length > 0 && rawSelectedDates.length === 0) {
       throw new BadRequestException('Invalid selectedClassDates provided. Expected YYYY-MM-DD dates.');
@@ -5405,9 +5408,9 @@ export class PortalsDataController {
         if ((!effectiveStart || !effectiveEnd) && (hasScheduleDays || rawSelectedDates.length > 0)) {
           const existingSchedule = typeof tx.batchSchedules?.findFirst === 'function'
             ? await tx.batchSchedules.findFirst({
-                where: { batchId: id },
-                select: { startTime: true, endTime: true },
-              })
+              where: { batchId: id },
+              select: { startTime: true, endTime: true },
+            })
             : null;
           if (existingSchedule) {
             effectiveStart = effectiveStart || this.parseBatchTimeString(existingSchedule.startTime);
@@ -5417,18 +5420,18 @@ export class PortalsDataController {
 
         const existingLiveClass =
           ((!effectiveStart || !effectiveEnd) && (hasScheduleDays || rawSelectedDates.length > 0)) ||
-          (!validatedTutorId && rawSelectedDates.length > 0)
+            (!validatedTutorId && rawSelectedDates.length > 0)
             ? (typeof tx.liveClasses?.findFirst === 'function'
-                ? await tx.liveClasses.findFirst({
-                    where: { batchId: id },
-                    orderBy: { scheduledStartTime: 'asc' },
-                    select: {
-                      scheduledStartTime: true,
-                      scheduledEndTime: true,
-                      mainTutorUserId: true,
-                    },
-                  })
-                : null)
+              ? await tx.liveClasses.findFirst({
+                where: { batchId: id },
+                orderBy: { scheduledStartTime: 'asc' },
+                select: {
+                  scheduledStartTime: true,
+                  scheduledEndTime: true,
+                  mainTutorUserId: true,
+                },
+              })
+              : null)
             : null;
 
         if ((!effectiveStart || !effectiveEnd) && existingLiveClass) {
@@ -5494,9 +5497,9 @@ export class PortalsDataController {
 
           const batchTutor = !validatedTutorId && typeof tx.batchTutors?.findFirst === 'function'
             ? await tx.batchTutors.findFirst({
-                where: { batchId: id },
-                select: { tutorUserId: true },
-              })
+              where: { batchId: id },
+              select: { tutorUserId: true },
+            })
             : null;
           const mainTutorUserId =
             validatedTutorId ||
@@ -5510,9 +5513,9 @@ export class PortalsDataController {
           const existingBatchClasses =
             typeof tx.liveClasses?.findMany === 'function'
               ? (await tx.liveClasses.findMany({
-                  where: { batchId: id },
-                  select: { id: true, status: true, scheduledStartTime: true },
-                })) || []
+                where: { batchId: id },
+                select: { id: true, status: true, scheduledStartTime: true },
+              })) || []
               : [];
 
           const oldIds = existingBatchClasses
@@ -5532,11 +5535,11 @@ export class PortalsDataController {
           const hasOldRecordings =
             oldIds.length > 0 && typeof tx.recordings?.findMany === 'function'
               ? (
-                  (await tx.recordings.findMany({
-                    where: { liveClassId: { in: oldIds } },
-                    select: { id: true },
-                  })) || []
-                ).length > 0
+                (await tx.recordings.findMany({
+                  where: { liveClassId: { in: oldIds } },
+                  select: { id: true },
+                })) || []
+              ).length > 0
               : false;
 
           if (sortedDates.length > 0) {
@@ -5562,10 +5565,10 @@ export class PortalsDataController {
               const targetNewClass =
                 (sortedDates.length > 0 && typeof tx.liveClasses?.findFirst === 'function'
                   ? await tx.liveClasses.findFirst({
-                      where: { batchId: id, id: { notIn: oldIds } },
-                      orderBy: { scheduledStartTime: 'asc' },
-                      select: { id: true },
-                    })
+                    where: { batchId: id, id: { notIn: oldIds } },
+                    orderBy: { scheduledStartTime: 'asc' },
+                    select: { id: true },
+                  })
                   : null) || (activeLiveClasses[0]?.id ? { id: activeLiveClasses[0].id } : null);
 
               if (targetNewClass?.id) {
@@ -5817,9 +5820,9 @@ export class PortalsDataController {
           }).catch(() => []),
           userId
             ? this.prisma.calendarEvents.findMany({
-                where: { userId },
-                orderBy: { eventDate: 'asc' },
-              }).catch(() => [])
+              where: { userId },
+              orderBy: { eventDate: 'asc' },
+            }).catch(() => [])
             : Promise.resolve([]),
         ]);
         const classItems = (classes || []).map((lc: any) => ({
@@ -5864,12 +5867,12 @@ export class PortalsDataController {
         ? undefined
         : userRole === 'TUTOR'
           ? {
-              OR: [
-                { mainTutorUserId: userId },
-                { substituteTutorUserId: userId },
-                { batch: { batchTutors: { some: { tutorUserId: userId } } } },
-              ],
-            }
+            OR: [
+              { mainTutorUserId: userId },
+              { substituteTutorUserId: userId },
+              { batch: { batchTutors: { some: { tutorUserId: userId } } } },
+            ],
+          }
           : { tenantId: jwtTenantId };
       const [classes, personalEvents] = await Promise.all([
         this.prisma.liveClasses.findMany({
@@ -5879,9 +5882,9 @@ export class PortalsDataController {
         }).catch(() => []),
         userId
           ? this.prisma.calendarEvents.findMany({
-              where: { userId },
-              orderBy: { eventDate: 'asc' },
-            }).catch(() => [])
+            where: { userId },
+            orderBy: { eventDate: 'asc' },
+          }).catch(() => [])
           : Promise.resolve([]),
       ]);
       const classItems = (classes || []).map((lc: any) => ({
@@ -5970,9 +5973,9 @@ export class PortalsDataController {
           recordedAt: dt,
           recordingFiles: Array.isArray(rec.recordingFiles)
             ? rec.recordingFiles.map((f: any) => ({
-                ...f,
-                fileSizeBytes: f.fileSizeBytes !== null && f.fileSizeBytes !== undefined ? Number(f.fileSizeBytes) : null,
-              }))
+              ...f,
+              fileSizeBytes: f.fileSizeBytes !== null && f.fileSizeBytes !== undefined ? Number(f.fileSizeBytes) : null,
+            }))
             : [],
         };
       });
@@ -6316,7 +6319,7 @@ export class PortalsDataController {
             curriculumSessionId: created.id,
           },
         })
-        .catch(() => {});
+        .catch(() => { });
       BackendCacheService.invalidate('curriculum_sessions');
       return { status: 'success', data: created };
     } catch (err) {
@@ -6409,7 +6412,7 @@ export class PortalsDataController {
               curriculumSessionId: updated.id,
             },
           })
-          .catch(() => {});
+          .catch(() => { });
       }
       BackendCacheService.invalidate('curriculum_sessions');
       return { status: 'success', data: updated };
@@ -6458,9 +6461,9 @@ export class PortalsDataController {
     const mimeType = String(payload?.mimeType || 'audio/webm').trim();
     const aiContext = req?.user
       ? {
-          tenantId: req.user?.campusId || req.user?.tenantId,
-          userId: req.user?.sub || req.user?.id,
-        }
+        tenantId: req.user?.campusId || req.user?.tenantId,
+        userId: req.user?.sub || req.user?.id,
+      }
       : undefined;
 
     const deepgramUrl = 'https://api.deepgram.com/v1/listen?model=nova-2&smart_format=true&detect_language=true';
@@ -6532,7 +6535,7 @@ export class PortalsDataController {
               referenceText = refJson?.results?.channels?.[0]?.alternatives?.[0]?.transcript?.trim() || '';
               if (referenceText) {
                 provider = 'deepgram';
-                await BackendCacheService.setDistributed(refCacheKey, referenceText, 86400).catch(() => {});
+                await BackendCacheService.setDistributed(refCacheKey, referenceText, 86400).catch(() => { });
               }
             } else {
               this.logger?.warn(
@@ -6758,105 +6761,108 @@ export class PortalsDataController {
     const userId = req.user?.sub || req.user?.id || req.user?.userId;
     const tenantId = req.user?.tenantId;
 
-    const where: any = {};
-    if (isStudent) {
-      const enrolledBatchIds = await this.getStudentEnrolledBatchIds(req.user);
-      if (enrolledBatchIds.length === 0) {
-        return { status: 'success', total: 0, data: [] };
-      }
-      where.studentUserId = userId;
-      where.assignment = { batchId: { in: enrolledBatchIds } };
-    } else if (userRole === 'TUTOR') {
-      const [tutorBatches, liveTutorClasses] = await Promise.all([
-        this.prisma.batchTutors.findMany({ where: { tutorUserId: userId }, select: { batchId: true } }),
-        this.prisma.liveClasses.findMany({ where: { mainTutorUserId: userId }, select: { batchId: true } }),
-      ]);
-      const batchIds = Array.from(
-        new Set([...tutorBatches.map((b) => b.batchId), ...liveTutorClasses.map((l) => l.batchId)].filter(Boolean)),
-      );
-      if (batchIds.length > 0) {
-        where.assignment = { batchId: { in: batchIds } };
-      } else if (tenantId) {
-        where.tenantId = tenantId;
-      } else {
-        return { status: 'success', data: [] };
-      }
-    } else if (tenantId && userRole !== 'SUPER_ADMIN') {
-      where.tenantId = tenantId;
+    const cacheKey = `assignments_list:${userRole}:${userId || 'anon'}:${tenantId || 'global'}`;
+    return BackendCacheService.getOrFetch(cacheKey, async () => {
+        const where: any = {};
+        if (isStudent) {
+          const enrolledBatchIds = await this.getStudentEnrolledBatchIds(req.user);
+          if (enrolledBatchIds.length === 0) {
+            return { status: 'success', total: 0, data: [] };
+          }
+          where.studentUserId = userId;
+          where.assignment = { batchId: { in: enrolledBatchIds } };
+        } else if (userRole === 'TUTOR') {
+          const [tutorBatches, liveTutorClasses] = await Promise.all([
+            this.prisma.batchTutors.findMany({ where: { tutorUserId: userId }, select: { batchId: true } }),
+            this.prisma.liveClasses.findMany({ where: { mainTutorUserId: userId }, select: { batchId: true } }),
+          ]);
+          const batchIds = Array.from(
+            new Set([...tutorBatches.map((b) => b.batchId), ...liveTutorClasses.map((l) => l.batchId)].filter(Boolean)),
+          );
+          if (batchIds.length > 0) {
+            where.assignment = { batchId: { in: batchIds } };
+          } else if (tenantId) {
+            where.tenantId = tenantId;
+          } else {
+            return { status: 'success', data: [] };
+          }
+        } else if (tenantId && userRole !== 'SUPER_ADMIN') {
+          where.tenantId = tenantId;
+        }
+
+        const submissions = await this.prisma.assignmentSubmissions.findMany({
+          where,
+          include: {
+            assignment: { select: { id: true, title: true, description: true, batchId: true, totalMarks: true } },
+            files: { orderBy: { createdAt: 'desc' } },
+          },
+          orderBy: { createdAt: 'desc' },
+        });
+
+        const studentIds = Array.from(new Set(submissions.map((s) => s.studentUserId).filter(Boolean)));
+        const students = studentIds.length > 0
+          ? await this.prisma.users.findMany({
+            where: { id: { in: studentIds } },
+            select: { id: true, firstName: true, lastName: true, email: true },
+          })
+          : [];
+        const studentMap = new Map(
+          students.map((u) => [u.id, { name: `${u.firstName || ''} ${u.lastName || ''}`.trim() || u.email, email: u.email }]),
+        );
+
+        const data = submissions.map((s) => {
+          const stu = studentMap.get(s.studentUserId);
+          const titleParts = (s.assignment?.title || '').split('::');
+          const sessionNumMatch = (s.assignment?.title || '').match(/Session\s+(\d+)/i);
+          const skillMatch = (s.assignment?.title || '').match(/(LISTENING|READING|WRITING|SPEAKING)/i);
+          return {
+            id: s.id,
+            assignmentId: s.assignmentId,
+            batchId: s.assignment?.batchId || null,
+            studentId: s.studentUserId,
+            studentName: stu?.name || 'Student',
+            studentEmail: stu?.email || '',
+            title: titleParts[0] || s.assignment?.title || 'LSRW Lab',
+            sessionNumber: sessionNumMatch ? Number(sessionNumMatch[1]) : 1,
+            skillType: skillMatch ? skillMatch[1].toUpperCase() : 'WRITING',
+            answerText: s.submittedText || '',
+            submittedText: s.submittedText || '',
+            fileUrl: s.files?.[0]?.r2Key || null,
+            files: (s.files || []).map((f) => ({ id: f.id, fileName: f.fileName, url: f.r2Key, mimeType: f.mimeType })),
+            status: s.submissionStatus,
+            score: Number(s.obtainedMarks || 0),
+            obtainedMarks: Number(s.obtainedMarks || 0),
+            maxScore: Number(s.assignment?.totalMarks || 100),
+            totalMarks: Number(s.assignment?.totalMarks || 100),
+            feedback: s.tutorFeedback || '',
+            createdAt: s.createdAt,
+            submittedAt: s.createdAt,
+          };
+        });
+
+        return { status: 'success', total: data.length, data };
+      });
     }
 
-    const submissions = await this.prisma.assignmentSubmissions.findMany({
-      where,
-      include: {
-        assignment: { select: { id: true, title: true, description: true, batchId: true, totalMarks: true } },
-        files: { orderBy: { createdAt: 'desc' } },
-      },
-      orderBy: { createdAt: 'desc' },
-    });
-
-    const studentIds = Array.from(new Set(submissions.map((s) => s.studentUserId).filter(Boolean)));
-    const students = studentIds.length > 0
-      ? await this.prisma.users.findMany({
-          where: { id: { in: studentIds } },
-          select: { id: true, firstName: true, lastName: true, email: true },
-        })
-      : [];
-    const studentMap = new Map(
-      students.map((u) => [u.id, { name: `${u.firstName || ''} ${u.lastName || ''}`.trim() || u.email, email: u.email }]),
-    );
-
-    const data = submissions.map((s) => {
-      const stu = studentMap.get(s.studentUserId);
-      const titleParts = (s.assignment?.title || '').split('::');
-      const sessionNumMatch = (s.assignment?.title || '').match(/Session\s+(\d+)/i);
-      const skillMatch = (s.assignment?.title || '').match(/(LISTENING|READING|WRITING|SPEAKING)/i);
-      return {
-        id: s.id,
-        assignmentId: s.assignmentId,
-        batchId: s.assignment?.batchId || null,
-        studentId: s.studentUserId,
-        studentName: stu?.name || 'Student',
-        studentEmail: stu?.email || '',
-        title: titleParts[0] || s.assignment?.title || 'LSRW Lab',
-        sessionNumber: sessionNumMatch ? Number(sessionNumMatch[1]) : 1,
-        skillType: skillMatch ? skillMatch[1].toUpperCase() : 'WRITING',
-        answerText: s.submittedText || '',
-        submittedText: s.submittedText || '',
-        fileUrl: s.files?.[0]?.r2Key || null,
-        files: (s.files || []).map((f) => ({ id: f.id, fileName: f.fileName, url: f.r2Key, mimeType: f.mimeType })),
-        status: s.submissionStatus,
-        score: Number(s.obtainedMarks || 0),
-        obtainedMarks: Number(s.obtainedMarks || 0),
-        maxScore: Number(s.assignment?.totalMarks || 100),
-        totalMarks: Number(s.assignment?.totalMarks || 100),
-        feedback: s.tutorFeedback || '',
-        createdAt: s.createdAt,
-        submittedAt: s.createdAt,
-      };
-    });
-
-    return { status: 'success', total: data.length, data };
-  }
-
   @UseGuards(JwtAuthGuard)
-  @Post('assignments')
-  async submitLsrwAssignment(@Req() req: any, @Body() payload: any) {
-    const userId = req.user?.sub;
-    const tenantId = req.user?.tenantId;
-    const sessionId = payload?.sessionId ? String(payload.sessionId).trim() : null;
-    const sessionNumber = Number(payload?.sessionNumber) || 1;
-    const skillType = String(payload?.skillType || 'WRITING').toUpperCase();
-    const answerText = String(payload?.answerText || payload?.submittedText || payload?.responseText || '').trim();
-    const fileUrl = payload?.fileUrl ? String(payload.fileUrl).trim() : null;
-    const mcqAnswers = payload?.mcqAnswers && typeof payload.mcqAnswers === 'object' ? payload.mcqAnswers : null;
-    const hasMcqAnswers = Boolean(
-      mcqAnswers && (Array.isArray(mcqAnswers) ? mcqAnswers.length > 0 : Object.keys(mcqAnswers).length > 0),
-    );
-    const maxScore = payload?.maxScore !== undefined && payload?.maxScore !== null && !Number.isNaN(Number(payload.maxScore))
-      ? Number(payload.maxScore)
-      : undefined;
+      @Post('assignments')
+      async submitLsrwAssignment(@Req() req: any, @Body() payload: any) {
+        const userId = req.user?.sub;
+        const tenantId = req.user?.tenantId;
+        const sessionId = payload?.sessionId ? String(payload.sessionId).trim() : null;
+        const sessionNumber = Number(payload?.sessionNumber) || 1;
+        const skillType = String(payload?.skillType || 'WRITING').toUpperCase();
+        const answerText = String(payload?.answerText || payload?.submittedText || payload?.responseText || '').trim();
+        const fileUrl = payload?.fileUrl ? String(payload.fileUrl).trim() : null;
+        const mcqAnswers = payload?.mcqAnswers && typeof payload.mcqAnswers === 'object' ? payload.mcqAnswers : null;
+        const hasMcqAnswers = Boolean(
+          mcqAnswers && (Array.isArray(mcqAnswers) ? mcqAnswers.length > 0 : Object.keys(mcqAnswers).length > 0),
+        );
+        const maxScore = payload?.maxScore !== undefined && payload?.maxScore !== null && !Number.isNaN(Number(payload.maxScore))
+          ? Number(payload.maxScore)
+          : undefined;
 
-    if (!answerText && !fileUrl && !hasMcqAnswers) {
+        if(!answerText && !fileUrl && !hasMcqAnswers) {
       throw new BadRequestException('Please provide an answer, MCQ responses, or upload a file.');
     }
 
@@ -6903,923 +6909,1216 @@ export class PortalsDataController {
     let submissionStatus: any = 'SUBMITTED';
     let obtainedMarks: number | undefined = undefined;
     let gradedAt: Date | undefined = undefined;
+    let tutorFeedback: string | undefined = undefined;
+    let evaluation: {
+      mode: 'AUTO_MCQ' | 'AUTO_WRITING' | 'AUTO_SPEAKING';
+      score: number;
+      maxScore: number;
+      percentage: number;
+      summary: string;
+    } | null = null;
 
-    if (sessionId && hasMcqAnswers) {
-      const session = await this.prisma.curriculumSessions.findUnique({
-        where: { id: sessionId },
-        select: { content: true },
-      });
-      const rawContent = session?.content || '';
-      const marker = '<!--ISML_LSRW_V2-->';
-      const markerIdx = rawContent.indexOf(marker);
-      if (markerIdx !== -1) {
-        try {
-          const parsed = JSON.parse(rawContent.slice(markerIdx + marker.length).trim());
-          const questions: any[] = Array.isArray(parsed?.questions) ? parsed.questions : [];
-          let autoScore = 0;
-          let hasWritten = false;
+    if (hasMcqAnswers) {
+      let jsonCandidate = '';
+        const pickQuestionsJson = (raw?: string | null) => {
+          const rawContent = (raw || '').trim();
+          if (!rawContent) return '';
+          const marker = '<!--ISML_LSRW_V2-->';
+          const markerIdx = rawContent.indexOf(marker);
+          return markerIdx !== -1
+            ? rawContent.slice(markerIdx + marker.length).trim()
+            : rawContent.startsWith('{') && rawContent.includes('"questions"')
+              ? rawContent
+              : '';
+        };
 
-          questions.forEach((q: any, idx: number) => {
-            const qType = String(q?.type || 'MCQ').toUpperCase();
-            if (qType === 'WRITTEN') {
-              hasWritten = true;
-              return;
+        if (sessionId) {
+          const session = await this.prisma.curriculumSessions
+            .findUnique({ where: { id: sessionId }, select: { content: true } })
+            .catch(() => null);
+          jsonCandidate = pickQuestionsJson(session?.content);
+        }
+
+        if (!jsonCandidate) {
+          const batchCourse = await this.prisma.batches
+            .findUnique({ where: { id: batch.id }, select: { courseId: true } })
+            .catch(() => null);
+          const candidates = await this.prisma.curriculumSessions
+            .findMany({
+              where: {
+                ...(batchCourse?.courseId ? { courseId: batchCourse.courseId } : {}),
+                sessionNumber,
+                skillType: skillType as any,
+                isActive: true,
+              },
+              select: { content: true },
+            })
+            .catch(() => []);
+          for (const row of candidates) {
+            const found = pickQuestionsJson(row.content);
+            if (found) {
+              jsonCandidate = found;
+              break;
             }
-            if (qType === 'MCQ' && q?.correctIndex !== undefined && q?.correctIndex !== null) {
-              const selected = Array.isArray(mcqAnswers)
-                ? mcqAnswers[idx]
-                : (mcqAnswers[q.id] ?? mcqAnswers[String(idx)]);
-              if (selected !== undefined && selected !== null && Number(selected) === Number(q.correctIndex)) {
-                autoScore += Number(q?.points ?? q?.marks ?? 1);
+          }
+        }
+
+        if (jsonCandidate) {
+          try {
+            const parsed = JSON.parse(jsonCandidate);
+            const questions: any[] = Array.isArray(parsed?.questions) ? parsed.questions : [];
+            let autoScore = 0;
+            let mcqMax = 0;
+            let hasWritten = false;
+
+            questions.forEach((q: any, idx: number) => {
+              const qType = String(q?.type || 'MCQ').toUpperCase();
+              if (qType === 'WRITTEN') {
+                hasWritten = true;
+                return;
+              }
+              if (qType === 'MCQ' && q?.correctIndex !== undefined && q?.correctIndex !== null) {
+                const pts = Number(q?.points ?? q?.marks ?? 1);
+                mcqMax += pts;
+                const selected = Array.isArray(mcqAnswers)
+                  ? mcqAnswers[idx]
+                  : (mcqAnswers[q.id] ?? mcqAnswers[String(idx)]);
+                if (selected !== undefined && selected !== null && Number(selected) === Number(q.correctIndex)) {
+                  autoScore += pts;
+                }
+              }
+            });
+
+            if (mcqMax > 0) {
+              const pct = Math.round((autoScore / mcqMax) * 100);
+              obtainedMarks = pct;
+              tutorFeedback =
+                pct === 100
+                  ? `Auto-Evaluated (MCQ): ${autoScore}/${mcqMax} (${pct}%) — Excellent! All answers correct.`
+                  : `Auto-Evaluated (MCQ): ${autoScore}/${mcqMax} (${pct}%) — Review the highlighted answers.`;
+              evaluation = {
+                mode: 'AUTO_MCQ',
+                score: pct,
+                maxScore: 100,
+                percentage: pct,
+                summary: tutorFeedback,
+              };
+            }
+
+            if (!hasWritten) {
+              submissionStatus = 'GRADED';
+              gradedAt = new Date();
+            } else {
+              submissionStatus = 'SUBMITTED';
+            }
+          } catch {
+            // Ignore malformed LSRW JSON and fall back to standard SUBMITTED status
+          }
+        }
+      }
+
+        // Zero-cost Expected Answer / Paragraph comparison for Writing and Speaking when no MCQ evaluation ran
+        if (!evaluation && (skillType === 'WRITING' || skillType === 'SPEAKING') && answerText) {
+          const isSpeaking = skillType === 'SPEAKING';
+          const evalMode: 'AUTO_WRITING' | 'AUTO_SPEAKING' = isSpeaking ? 'AUTO_SPEAKING' : 'AUTO_WRITING';
+          const evalLabel = isSpeaking ? 'Speaking' : 'Writing';
+          let expectedAnswer = '';
+          const extractExpected = (raw?: string | null) => {
+            const rawContent = (raw || '').trim();
+            if (!rawContent) return '';
+            const marker = '<!--ISML_LSRW_V2-->';
+            const markerIdx = rawContent.indexOf(marker);
+            const jsonCandidate =
+              markerIdx !== -1
+                ? rawContent.slice(markerIdx + marker.length).trim()
+                : rawContent.startsWith('{')
+                  ? rawContent
+                  : '';
+            if (!jsonCandidate) return '';
+            try {
+              const parsed = JSON.parse(jsonCandidate);
+              const questions: any[] = Array.isArray(parsed?.questions) ? parsed.questions : [];
+              const writtenExpected = questions
+                .filter((q: any) => String(q?.type || '').toUpperCase() === 'WRITTEN' && typeof q?.expectedAnswer === 'string' && q.expectedAnswer.trim())
+                .map((q: any) => q.expectedAnswer.trim());
+              return writtenExpected.join(' ') || (typeof parsed?.expectedAnswer === 'string' ? parsed.expectedAnswer.trim() : '');
+            } catch {
+              return '';
+            }
+          };
+
+          if (sessionId) {
+            const session = await this.prisma.curriculumSessions
+              .findUnique({ where: { id: sessionId }, select: { content: true } })
+              .catch(() => null);
+            expectedAnswer = extractExpected(session?.content);
+          }
+
+          // Fallback: look up ALL CurriculumSessions rows for this batch's course + sessionNumber + skillType
+          if (!expectedAnswer) {
+            const batchCourse = await this.prisma.batches
+              .findUnique({ where: { id: batch.id }, select: { courseId: true } })
+              .catch(() => null);
+            const candidates = await this.prisma.curriculumSessions
+              .findMany({
+                where: {
+                  ...(batchCourse?.courseId ? { courseId: batchCourse.courseId } : {}),
+                  sessionNumber,
+                  skillType: skillType as any,
+                  isActive: true,
+                },
+                select: { content: true },
+              })
+              .catch(() => []);
+            for (const row of candidates) {
+              const found = extractExpected(row.content);
+              if (found) {
+                expectedAnswer = found;
+                break;
               }
             }
-          });
-
-          obtainedMarks = autoScore;
-          if (!hasWritten) {
-            submissionStatus = 'GRADED';
-            gradedAt = new Date();
-          } else {
-            submissionStatus = 'SUBMITTED';
           }
-        } catch {
-          // Ignore malformed LSRW_V2 JSON and fall back to standard SUBMITTED status
+
+          const normalize = (s: string) =>
+            s
+              .toLowerCase()
+              .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+              .replace(/\s+/g, ' ')
+              .trim();
+
+          if (expectedAnswer) {
+            const normStudent = normalize(answerText);
+            const normExpected = normalize(expectedAnswer);
+            if (normStudent === normExpected) {
+              obtainedMarks = 100;
+              tutorFeedback = `Auto-Evaluated (${evalLabel}): 100/100 — Exact match with the expected answer!`;
+              evaluation = {
+                mode: evalMode,
+                score: 100,
+                maxScore: 100,
+                percentage: 100,
+                summary: tutorFeedback,
+              };
+            } else {
+              const expectedTokens = Array.from(new Set(normExpected.split(' ').filter(Boolean)));
+              const studentTokenSet = new Set(normStudent.split(' ').filter(Boolean));
+              let matchScore = 0;
+              let detailMsg = '';
+
+              if (expectedTokens.length === 1) {
+                // Single-word / alphabet string: use character-level overlap similarity
+                const s = normStudent.replace(/\s+/g, '');
+                const e = normExpected.replace(/\s+/g, '');
+                let matchedChars = 0;
+                const maxLen = Math.max(s.length, e.length, 1);
+                for (let i = 0; i < Math.min(s.length, e.length); i++) {
+                  if (s[i] === e[i]) matchedChars += 1;
+                }
+                matchScore = Math.round((matchedChars / maxLen) * 100);
+                detailMsg = `Matched ${matchedChars}/${e.length} characters with the expected answer.`;
+              } else {
+                const matchedTokens = expectedTokens.filter((t) => studentTokenSet.has(t));
+                const missingTokens = expectedTokens.filter((t) => !studentTokenSet.has(t));
+                matchScore =
+                  expectedTokens.length > 0 ? Math.round((matchedTokens.length / expectedTokens.length) * 100) : 0;
+                const missingPreview = missingTokens.slice(0, 6).join(', ');
+                detailMsg = `Matched ${matchedTokens.length}/${expectedTokens.length} key words with expected answer.${missingPreview ? ` Missing: ${missingPreview}${missingTokens.length > 6 ? '...' : ''}.` : ''}`;
+              }
+
+              obtainedMarks = matchScore;
+              tutorFeedback = `Auto-Evaluated (${evalLabel}): ${matchScore}/100 — ${detailMsg}`;
+              evaluation = {
+                mode: evalMode,
+                score: matchScore,
+                maxScore: 100,
+                percentage: matchScore,
+                summary: tutorFeedback,
+              };
+            }
+          } else {
+            const words = answerText.trim().split(/\s+/).filter(Boolean);
+            const wordCount = words.length;
+            const sentenceCount = answerText.split(/[.!?。！？]+/).map((s) => s.trim()).filter(Boolean).length;
+            obtainedMarks = undefined;
+            tutorFeedback = `Submitted (${wordCount} word${wordCount === 1 ? '' : 's'}, ${sentenceCount} sentence${sentenceCount === 1 ? '' : 's'}) — No expected answer configured; pending tutor review.`;
+            evaluation = {
+              mode: evalMode,
+              score: 0,
+              maxScore: 100,
+              percentage: 0,
+              summary: tutorFeedback,
+            };
+          }
+          // Keep SUBMITTED so tutor can review/override anytime
+          submissionStatus = 'SUBMITTED';
         }
-      }
-    }
 
-    const storedText = hasMcqAnswers
-      ? answerText
-        ? `${answerText}\n\n[MCQ_ANSWERS]: ${JSON.stringify(mcqAnswers)}`
-        : JSON.stringify(mcqAnswers)
-      : answerText || null;
+        const storedText = hasMcqAnswers
+          ? answerText
+            ? `${answerText}\n\n[MCQ_ANSWERS]: ${JSON.stringify(mcqAnswers)}`
+            : JSON.stringify(mcqAnswers)
+          : answerText || null;
 
-    const submission = await this.prisma.assignmentSubmissions.create({
-      data: {
-        tenantId: effectiveTenantId,
-        assignmentId: assignment.id,
-        studentUserId: userId,
-        submittedText: storedText,
-        submissionStatus,
-        obtainedMarks,
-        gradedAt,
-      },
-    });
-    if (fileUrl) {
-      await this.prisma.submissionFiles.deleteMany({
-        where: { r2Key: fileUrl },
-      });
-      await this.prisma.submissionFiles.create({
-        data: {
-          submissionId: submission.id,
-          fileName: fileUrl.split('/').pop()?.split('?')[0] || 'submission-file',
-          r2Key: fileUrl,
-          fileSizeBytes: BigInt(0),
-          mimeType: /\.(png|jpe?g|gif|webp|bmp|avif)$/i.test(fileUrl)
-            ? 'image/jpeg'
-            : /\.(mp3|wav|ogg|m4a|webm)$/i.test(fileUrl)
-            ? 'audio/webm'
-            : /\.pdf$/i.test(fileUrl)
-            ? 'application/pdf'
-            : 'application/octet-stream',
-        },
-      });
-    }
-
-    PortalsDataController.broadcastEvent('ASSIGNMENTS_UPDATED', { submissionId: submission.id, sessionNumber, skillType });
-    return { status: 'success', data: submission };
-  }
-
-  @UseGuards(JwtAuthGuard)
-  @Patch('assignments')
-  async gradeLsrwAssignment(@Req() req: any, @Body() payload: any) {
-    const userRole = (req.user?.role || '').toUpperCase();
-    if (!['TUTOR', 'SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'].includes(userRole)) {
-      throw new ForbiddenException('Insufficient permissions to grade assignments.');
-    }
-    const id = String(payload?.id || payload?.submissionId || '').trim();
-    if (!id) throw new BadRequestException('Submission ID is required.');
-
-    const rawScore = payload?.score ?? payload?.obtainedMarks ?? payload?.grade;
-    const numericScore =
-      rawScore !== undefined && rawScore !== null && String(rawScore).trim() !== ''
-        ? parseFloat(String(rawScore))
-        : NaN;
-
-    const updated = await this.prisma.assignmentSubmissions.update({
-      where: { id },
-      data: {
-        obtainedMarks: !Number.isNaN(numericScore) ? numericScore : undefined,
-        tutorFeedback: payload?.feedback !== undefined ? String(payload.feedback) : undefined,
-        submissionStatus: 'GRADED' as any,
-        gradedByUserId: req.user?.sub,
-        gradedAt: new Date(),
-      },
-    });
-    PortalsDataController.broadcastEvent('ASSIGNMENTS_UPDATED', { submissionId: updated.id });
-    return { status: 'success', data: updated };
-  }
-
-  // 13. Dynamic Courses Engine (Academic Manager, Super Admin, Tutors, Students)
-
-  // ==========================================================================
-  // FACULTY & TUTORS CONTROLLERS (Academic Manager Master Hub)
-  // ==========================================================================
-  @UseGuards(JwtAuthGuard)
-  @Get('faculty')
-  async getFaculty(@Req() req: any, @Query('collegeId') collegeId?: string) {
-    const userRole = (req.user?.role || '').toUpperCase();
-    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN', 'TUTOR'];
-    if (!allowedRoles.includes(userRole)) {
-      throw new ForbiddenException('Insufficient permissions to view faculty.');
-    }
-    const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
-    const jwtTenantId = req.user?.campusId || req.user?.tenantId;
-    if (!isGlobalRole && userRole !== 'TUTOR' && !jwtTenantId) {
-      throw new ForbiddenException('Missing tenant context.');
-    }
-
-    const effectiveTenantId = isGlobalRole ? (collegeId && collegeId !== 'ALL' ? collegeId : undefined) : jwtTenantId;
-
-    try {
-      const dbUsers = await this.prisma.users.findMany({
-        where: {
-          userType: 'TUTOR',
-          ...(effectiveTenantId ? { tenantId: effectiveTenantId } : {}),
-        },
-        include: {
-          tutorProfile: true,
-          tenant: true,
-        },
-        orderBy: { createdAt: 'desc' },
-      });
-
-      const faculty = dbUsers.map((u: any) => ({
-        id: u.id,
-        name: `${u.firstName || ''} ${u.lastName || ''}`.trim() || u.email,
-        designation: u.tutorProfile?.qualification || null,
-        email: u.email,
-        mobile: u.phone || null,
-        avatarUrl: null,
-        primaryLanguage: (u.tutorProfile?.specialization as any) || null,
-        qualification: u.tutorProfile?.qualification || null,
-        experienceYears: null,
-        nativeCountry: null,
-        status: u.status || null,
-        activeBatchesCount: 0,
-        assignedRoles: [],
-        weeklyHoursLimit: null,
-        allocatedHours: 0,
-        assignedCourses: [],
-      }));
-
-      const [dbLiveClasses, dbBatchTutors] = await Promise.all([
-        this.prisma.liveClasses.findMany({
-          where: userRole === 'TUTOR'
-            ? { OR: [{ mainTutorUserId: req.user?.id }, { substituteTutorUserId: req.user?.id }] }
-            : effectiveTenantId
-              ? { batch: { tenantId: effectiveTenantId } }
-              : undefined,
-          include: { batch: true },
-        }),
-        this.prisma.batchTutors.findMany({
-          where: userRole === 'TUTOR'
-            ? { tutorUserId: req.user?.id }
-            : effectiveTenantId
-              ? { batch: { tenantId: effectiveTenantId } }
-              : undefined,
-          include: { batch: true },
-        }),
-      ]);
-
-      const courseIds = Array.from(
-        new Set([
-          ...(dbLiveClasses || []).map((lc: any) => lc.batch?.courseId),
-          ...(dbBatchTutors || []).map((bt: any) => bt.batch?.courseId),
-        ].filter(Boolean)),
-      );
-      const dbCourses = courseIds.length > 0
-        ? await this.prisma.courses.findMany({
-          where: { id: { in: courseIds } },
-          select: { id: true, name: true, displayName: true },
-        })
-        : [];
-      const courseMap = new Map<string, string>(dbCourses.map((c: any) => [c.id, c.displayName || c.name]));
-      const facMap = new Map<string, any>(faculty.map((f: any) => [f.id, f]));
-
-      const allocations: any[] = [];
-      const pushAllocation = (batch: any, facultyId: string, tutorRole: string, createdAt?: any) => {
-        if (!batch || !facultyId) return;
-        const matchedFac = facMap.get(facultyId);
-        if (!matchedFac) return;
-        const cName = courseMap.get(batch.courseId) || batch.name;
-        const exists = allocations.some(
-          (a) => a.batchId === batch.id && a.facultyId === facultyId,
-        );
-        if (!exists) {
-          allocations.push({
-            id: `alloc-db-${batch.id}-${facultyId}`,
-            facultyId,
-            facultyName: matchedFac.name,
-            avatarUrl: null,
-            tutorRole,
-            courseId: batch.courseId,
-            courseName: cName,
-            batchId: batch.id,
-            batchName: batch.name,
-            batchCode: batch.code,
-            status: 'ACTIVE',
-            assignedAt: createdAt?.toISOString?.() || null,
-          });
-        }
-      };
-
-      (dbBatchTutors || []).forEach((bt: any) => {
-        const roleMap: Record<string, string> = {
-          MAIN_TUTOR: 'LEAD_TRAINER',
-          SUBSTITUTE_TUTOR: 'SUBSTITUTE_TUTOR',
-          DOUBT_SOLVING_TUTOR: 'DOUBT_SOLVING_TUTOR',
-          ASSISTANT_TUTOR: 'ASSISTANT_TUTOR',
-        };
-        pushAllocation(bt.batch, bt.tutorUserId, roleMap[bt.tutorRole] || 'LEAD_TRAINER', bt.createdAt);
-      });
-
-      (dbLiveClasses || []).forEach((lc: any) => {
-        if (lc.mainTutorUserId) {
-          pushAllocation(lc.batch, lc.mainTutorUserId, 'LEAD_TRAINER', lc.createdAt);
-        }
-        if (lc.substituteTutorUserId) {
-          pushAllocation(lc.batch, lc.substituteTutorUserId, 'SUBSTITUTE_TUTOR', lc.createdAt);
-        }
-      });
-
-      return {
-        status: 'success',
-        data: faculty,
-        allocations,
-      };
-    } catch (error) {
-      if (error instanceof ForbiddenException || error instanceof NotFoundException) {
-        throw error;
-      }
-      throw new ServiceUnavailableException('Unable to load faculty.');
-    }
-  }
-
-  @UseGuards(JwtAuthGuard)
-  @Post('faculty/:id/delete')
-  async deleteFaculty(@Req() req: any, @Param('id') id: string) {
-    const userRole = (req.user?.role || '').toUpperCase();
-    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'];
-    if (!allowedRoles.includes(userRole)) {
-      throw new ForbiddenException('Insufficient permissions to delete faculty.');
-    }
-    const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
-    const jwtTenantId = req.user?.campusId || req.user?.tenantId;
-    if (!isGlobalRole && userRole !== 'TUTOR' && !jwtTenantId) {
-      throw new ForbiddenException('Missing tenant context.');
-    }
-
-    try {
-      const target = await this.prisma.users.findUnique({ where: { id } });
-      if (!target || target.userType !== 'TUTOR') {
-        throw new NotFoundException('Tutor not found.');
-      }
-      if (!isGlobalRole && target.tenantId !== jwtTenantId) {
-        throw new ForbiddenException('Cannot delete tutor for another tenant.');
-      }
-
-      await this.prisma.users.update({
-        where: { id },
-        data: {
-          status: 'INACTIVE',
-          deletedAt: new Date(),
-        },
-      });
-      return { status: 'success', message: 'Tutor deactivated successfully' };
-    } catch (error) {
-      if (error instanceof ForbiddenException || error instanceof NotFoundException) {
-        throw error;
-      }
-      throw new ServiceUnavailableException('Unable to delete tutor.');
-    }
-  }
-
-  @UseGuards(JwtAuthGuard)
-  @Post('faculty')
-  async createFaculty(@Req() req: any, @Body() payload: any) {
-    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'];
-    const tenantId = await this.resolveTenantForWrite(
-      req,
-      payload?.institutionId || payload?.tenantId,
-      allowedRoles,
-    );
-
-    const email = (payload.email || '').trim().toLowerCase();
-    if (!email) {
-      throw new BadRequestException('Email address is required.');
-    }
-
-    const existingTutorDb = await this.prisma.users.findFirst?.({
-      where: {
-        email: { equals: email, mode: 'insensitive' },
-        userType: 'TUTOR',
-      },
-    });
-    if (existingTutorDb) {
-      throw new BadRequestException(`Tutor with email "${email}" already exists.`);
-    }
-
-    const rawDigits = (payload.mobile || '').replace(/\D/g, '');
-    if (rawDigits.length < 10) {
-      throw new BadRequestException('Please provide a valid 10-digit mobile number.');
-    }
-
-    const nodeCrypto = require('crypto');
-    const tutorId = payload.id || `fac-${nodeCrypto.randomUUID().slice(0, 8)}`;
-    const name = payload.name || email;
-    const nameParts = name.split(' ');
-    const firstName = nameParts[0] || 'Tutor';
-    const lastName = nameParts.slice(1).join(' ') || '';
-
-    const newFaculty = {
-      id: tutorId,
-      name,
-      designation: payload.designation || null,
-      email,
-      mobile: payload.mobile,
-      avatarUrl: null,
-      primaryLanguage: payload.primaryLanguage || null,
-      qualification: payload.qualification || null,
-      experienceYears: payload.experienceYears ? Number(payload.experienceYears) : null,
-      nativeCountry: payload.nativeCountry || null,
-      status: 'PENDING_APPROVAL',
-      approvalStatus: 'SUBMITTED',
-      activeBatchesCount: 0,
-      assignedRoles: payload.assignedRoles || ['LEAD_TRAINER'],
-      weeklyHoursLimit: payload.weeklyHoursLimit ? Number(payload.weeklyHoursLimit) : null,
-      allocatedHours: 0,
-      assignedCourses: payload.assignedCourses || (payload.courseName ? [payload.courseName] : []),
-      credentialsSent: false,
-      createdAt: new Date().toISOString(),
-    };
-
-    const tutorApprovalRequest = {
-      id: `appr-tut-${nodeCrypto.randomUUID().slice(0, 8)}`,
-      requestType: 'TUTOR_ONBOARDING',
-      title: `Tutor Onboarding: ${name} <${email}>`,
-      description: `New faculty profile (${name}) submitted for authorization.`,
-      entityType: 'TUTOR',
-      entityId: tutorId,
-      requestedByUserId: req.user?.sub || 'UNKNOWN',
-      priority: 'HIGH',
-      institutionId: tenantId,
-      currentStatus: 'PENDING',
-      createdAt: new Date().toISOString(),
-      submittedPayload: {
-        id: tutorId,
-        name,
-        email,
-        mobile: payload.mobile,
-        primaryLanguage: payload.primaryLanguage || null,
-        designation: payload.designation || null,
-        qualification: payload.qualification || null,
-        experienceYears: payload.experienceYears ? Number(payload.experienceYears) : null,
-        nativeCountry: payload.nativeCountry || null,
-        assignedRoles: payload.assignedRoles || ['LEAD_TRAINER'],
-        assignedCourse: payload.courseName || '',
-        assignedBatch: payload.batchName || '',
-        category: 'ACADEMIC_FACULTY',
-        urgency: 'HIGH',
-      },
-    };
-
-    try {
-      const tempSecretHash = await bcrypt.hash(nodeCrypto.randomBytes(16).toString('hex'), 10);
-      await this.prisma.$transaction(async (tx: any) => {
-        await tx.approvalRequests.create({
+        const submission = await this.prisma.assignmentSubmissions.create({
           data: {
-            id: tutorApprovalRequest.id,
-            requestType: 'TUTOR_ASSIGNMENT' as any,
-            title: tutorApprovalRequest.title,
-            description: tutorApprovalRequest.description,
-            entityType: 'TUTOR',
-            entityId: tutorId,
-            requestedByUserId: req.user?.sub || 'UNKNOWN',
-            priority: 'HIGH',
-            institutionId: tenantId,
-            currentStatus: 'PENDING',
-            submittedPayload: tutorApprovalRequest.submittedPayload,
+            tenantId: effectiveTenantId,
+            assignmentId: assignment.id,
+            studentUserId: userId,
+            submittedText: storedText,
+            submissionStatus,
+            obtainedMarks,
+            tutorFeedback,
+            gradedAt,
           },
         });
+        if (fileUrl) {
+          await this.prisma.submissionFiles.deleteMany({
+            where: { r2Key: fileUrl },
+          });
+          await this.prisma.submissionFiles.create({
+            data: {
+              submissionId: submission.id,
+              fileName: fileUrl.split('/').pop()?.split('?')[0] || 'submission-file',
+              r2Key: fileUrl,
+              fileSizeBytes: BigInt(0),
+              mimeType: /\.(png|jpe?g|gif|webp|bmp|avif)$/i.test(fileUrl)
+                ? 'image/jpeg'
+                : /\.(mp3|wav|ogg|m4a|webm)$/i.test(fileUrl)
+                  ? 'audio/webm'
+                  : /\.pdf$/i.test(fileUrl)
+                    ? 'application/pdf'
+                    : 'application/octet-stream',
+            },
+          });
+        }
 
-        await tx.users.upsert({
+        BackendCacheService.invalidate('assignments_list');
+        PortalsDataController.broadcastEvent('ASSIGNMENTS_UPDATED', { submissionId: submission.id, sessionNumber, skillType });
+        return { status: 'success', data: submission, evaluation };
+      }
+
+      @UseGuards(JwtAuthGuard)
+      @Patch('assignments')
+      async gradeLsrwAssignment(@Req() req: any, @Body() payload: any) {
+        const userRole = (req.user?.role || '').toUpperCase();
+        if (!['TUTOR', 'SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'].includes(userRole)) {
+          throw new ForbiddenException('Insufficient permissions to grade assignments.');
+        }
+        const id = String(payload?.id || payload?.submissionId || '').trim();
+        if (!id) throw new BadRequestException('Submission ID is required.');
+
+        const rawScore = payload?.score ?? payload?.obtainedMarks ?? payload?.grade;
+        const numericScore =
+          rawScore !== undefined && rawScore !== null && String(rawScore).trim() !== ''
+            ? parseFloat(String(rawScore))
+            : NaN;
+
+        const updated = await this.prisma.assignmentSubmissions.update({
+          where: { id },
+          data: {
+            obtainedMarks: !Number.isNaN(numericScore) ? numericScore : undefined,
+            tutorFeedback: payload?.feedback !== undefined ? String(payload.feedback) : undefined,
+            submissionStatus: 'GRADED' as any,
+            gradedByUserId: req.user?.sub,
+            gradedAt: new Date(),
+          },
+        });
+        BackendCacheService.invalidate('assignments_list');
+        PortalsDataController.broadcastEvent('ASSIGNMENTS_UPDATED', { submissionId: updated.id });
+        return { status: 'success', data: updated };
+      }
+
+      // 13. Dynamic Courses Engine (Academic Manager, Super Admin, Tutors, Students)
+
+      // ==========================================================================
+      // FACULTY & TUTORS CONTROLLERS (Academic Manager Master Hub)
+      // ==========================================================================
+      @UseGuards(JwtAuthGuard)
+      @Get('faculty')
+      async getFaculty(@Req() req: any, @Query('collegeId') collegeId ?: string) {
+        const userRole = (req.user?.role || '').toUpperCase();
+        const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN', 'TUTOR'];
+        if (!allowedRoles.includes(userRole)) {
+          throw new ForbiddenException('Insufficient permissions to view faculty.');
+        }
+        const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
+        const jwtTenantId = req.user?.campusId || req.user?.tenantId;
+        if (!isGlobalRole && userRole !== 'TUTOR' && !jwtTenantId) {
+          throw new ForbiddenException('Missing tenant context.');
+        }
+
+        const effectiveTenantId = isGlobalRole ? (collegeId && collegeId !== 'ALL' ? collegeId : undefined) : jwtTenantId;
+
+        try {
+          const dbUsers = await this.prisma.users.findMany({
+            where: {
+              userType: 'TUTOR',
+              ...(effectiveTenantId ? { tenantId: effectiveTenantId } : {}),
+            },
+            include: {
+              tutorProfile: true,
+              tenant: true,
+            },
+            orderBy: { createdAt: 'desc' },
+          });
+
+          const faculty = dbUsers.map((u: any) => ({
+            id: u.id,
+            name: `${u.firstName || ''} ${u.lastName || ''}`.trim() || u.email,
+            designation: u.tutorProfile?.qualification || null,
+            email: u.email,
+            mobile: u.phone || null,
+            avatarUrl: null,
+            primaryLanguage: (u.tutorProfile?.specialization as any) || null,
+            qualification: u.tutorProfile?.qualification || null,
+            experienceYears: null,
+            nativeCountry: null,
+            status: u.status || null,
+            activeBatchesCount: 0,
+            assignedRoles: [],
+            weeklyHoursLimit: null,
+            allocatedHours: 0,
+            assignedCourses: [],
+          }));
+
+          const [dbLiveClasses, dbBatchTutors] = await Promise.all([
+            this.prisma.liveClasses.findMany({
+              where: userRole === 'TUTOR'
+                ? { OR: [{ mainTutorUserId: req.user?.id }, { substituteTutorUserId: req.user?.id }] }
+                : effectiveTenantId
+                  ? { batch: { tenantId: effectiveTenantId } }
+                  : undefined,
+              include: { batch: true },
+            }),
+            this.prisma.batchTutors.findMany({
+              where: userRole === 'TUTOR'
+                ? { tutorUserId: req.user?.id }
+                : effectiveTenantId
+                  ? { batch: { tenantId: effectiveTenantId } }
+                  : undefined,
+              include: { batch: true },
+            }),
+          ]);
+
+          const courseIds = Array.from(
+            new Set([
+              ...(dbLiveClasses || []).map((lc: any) => lc.batch?.courseId),
+              ...(dbBatchTutors || []).map((bt: any) => bt.batch?.courseId),
+            ].filter(Boolean)),
+          );
+          const dbCourses = courseIds.length > 0
+            ? await this.prisma.courses.findMany({
+              where: { id: { in: courseIds } },
+              select: { id: true, name: true, displayName: true },
+            })
+            : [];
+          const courseMap = new Map<string, string>(dbCourses.map((c: any) => [c.id, c.displayName || c.name]));
+          const facMap = new Map<string, any>(faculty.map((f: any) => [f.id, f]));
+
+          const allocations: any[] = [];
+          const pushAllocation = (batch: any, facultyId: string, tutorRole: string, createdAt?: any) => {
+            if (!batch || !facultyId) return;
+            const matchedFac = facMap.get(facultyId);
+            if (!matchedFac) return;
+            const cName = courseMap.get(batch.courseId) || batch.name;
+            const exists = allocations.some(
+              (a) => a.batchId === batch.id && a.facultyId === facultyId,
+            );
+            if (!exists) {
+              allocations.push({
+                id: `alloc-db-${batch.id}-${facultyId}`,
+                facultyId,
+                facultyName: matchedFac.name,
+                avatarUrl: null,
+                tutorRole,
+                courseId: batch.courseId,
+                courseName: cName,
+                batchId: batch.id,
+                batchName: batch.name,
+                batchCode: batch.code,
+                status: 'ACTIVE',
+                assignedAt: createdAt?.toISOString?.() || null,
+              });
+            }
+          };
+
+          (dbBatchTutors || []).forEach((bt: any) => {
+            const roleMap: Record<string, string> = {
+              MAIN_TUTOR: 'LEAD_TRAINER',
+              SUBSTITUTE_TUTOR: 'SUBSTITUTE_TUTOR',
+              DOUBT_SOLVING_TUTOR: 'DOUBT_SOLVING_TUTOR',
+              ASSISTANT_TUTOR: 'ASSISTANT_TUTOR',
+            };
+            pushAllocation(bt.batch, bt.tutorUserId, roleMap[bt.tutorRole] || 'LEAD_TRAINER', bt.createdAt);
+          });
+
+          (dbLiveClasses || []).forEach((lc: any) => {
+            if (lc.mainTutorUserId) {
+              pushAllocation(lc.batch, lc.mainTutorUserId, 'LEAD_TRAINER', lc.createdAt);
+            }
+            if (lc.substituteTutorUserId) {
+              pushAllocation(lc.batch, lc.substituteTutorUserId, 'SUBSTITUTE_TUTOR', lc.createdAt);
+            }
+          });
+
+          return {
+            status: 'success',
+            data: faculty,
+            allocations,
+          };
+        } catch (error) {
+          if (error instanceof ForbiddenException || error instanceof NotFoundException) {
+            throw error;
+          }
+          throw new ServiceUnavailableException('Unable to load faculty.');
+        }
+      }
+
+      @UseGuards(JwtAuthGuard)
+      @Post('faculty/:id/delete')
+      async deleteFaculty(@Req() req: any, @Param('id') id: string) {
+        const userRole = (req.user?.role || '').toUpperCase();
+        const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'];
+        if (!allowedRoles.includes(userRole)) {
+          throw new ForbiddenException('Insufficient permissions to delete faculty.');
+        }
+        const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
+        const jwtTenantId = req.user?.campusId || req.user?.tenantId;
+        if (!isGlobalRole && userRole !== 'TUTOR' && !jwtTenantId) {
+          throw new ForbiddenException('Missing tenant context.');
+        }
+
+        try {
+          const target = await this.prisma.users.findUnique({ where: { id } });
+          if (!target || target.userType !== 'TUTOR') {
+            throw new NotFoundException('Tutor not found.');
+          }
+          if (!isGlobalRole && target.tenantId !== jwtTenantId) {
+            throw new ForbiddenException('Cannot delete tutor for another tenant.');
+          }
+
+          await this.prisma.users.update({
+            where: { id },
+            data: {
+              status: 'INACTIVE',
+              deletedAt: new Date(),
+            },
+          });
+          return { status: 'success', message: 'Tutor deactivated successfully' };
+        } catch (error) {
+          if (error instanceof ForbiddenException || error instanceof NotFoundException) {
+            throw error;
+          }
+          throw new ServiceUnavailableException('Unable to delete tutor.');
+        }
+      }
+
+      @UseGuards(JwtAuthGuard)
+      @Post('faculty')
+      async createFaculty(@Req() req: any, @Body() payload: any) {
+        const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'];
+        const tenantId = await this.resolveTenantForWrite(
+          req,
+          payload?.institutionId || payload?.tenantId,
+          allowedRoles,
+        );
+
+        const email = (payload.email || '').trim().toLowerCase();
+        if (!email) {
+          throw new BadRequestException('Email address is required.');
+        }
+
+        const existingTutorDb = await this.prisma.users.findFirst?.({
           where: {
-            tenantId_email: {
-              tenantId,
-              email,
+            email: { equals: email, mode: 'insensitive' },
+            userType: 'TUTOR',
+          },
+        });
+        if (existingTutorDb) {
+          throw new BadRequestException(`Tutor with email "${email}" already exists.`);
+        }
+
+        const rawDigits = (payload.mobile || '').replace(/\D/g, '');
+        if (rawDigits.length < 10) {
+          throw new BadRequestException('Please provide a valid 10-digit mobile number.');
+        }
+
+        const nodeCrypto = require('crypto');
+        const tutorId = payload.id || `fac-${nodeCrypto.randomUUID().slice(0, 8)}`;
+        const name = payload.name || email;
+        const nameParts = name.split(' ');
+        const firstName = nameParts[0] || 'Tutor';
+        const lastName = nameParts.slice(1).join(' ') || '';
+
+        const newFaculty = {
+          id: tutorId,
+          name,
+          designation: payload.designation || null,
+          email,
+          mobile: payload.mobile,
+          avatarUrl: null,
+          primaryLanguage: payload.primaryLanguage || null,
+          qualification: payload.qualification || null,
+          experienceYears: payload.experienceYears ? Number(payload.experienceYears) : null,
+          nativeCountry: payload.nativeCountry || null,
+          status: 'PENDING_APPROVAL',
+          approvalStatus: 'SUBMITTED',
+          activeBatchesCount: 0,
+          assignedRoles: payload.assignedRoles || ['LEAD_TRAINER'],
+          weeklyHoursLimit: payload.weeklyHoursLimit ? Number(payload.weeklyHoursLimit) : null,
+          allocatedHours: 0,
+          assignedCourses: payload.assignedCourses || (payload.courseName ? [payload.courseName] : []),
+          credentialsSent: false,
+          createdAt: new Date().toISOString(),
+        };
+
+        const tutorApprovalRequest = {
+          id: `appr-tut-${nodeCrypto.randomUUID().slice(0, 8)}`,
+          requestType: 'TUTOR_ONBOARDING',
+          title: `Tutor Onboarding: ${name} <${email}>`,
+          description: `New faculty profile (${name}) submitted for authorization.`,
+          entityType: 'TUTOR',
+          entityId: tutorId,
+          requestedByUserId: req.user?.sub || 'UNKNOWN',
+          priority: 'HIGH',
+          institutionId: tenantId,
+          currentStatus: 'PENDING',
+          createdAt: new Date().toISOString(),
+          submittedPayload: {
+            id: tutorId,
+            name,
+            email,
+            mobile: payload.mobile,
+            primaryLanguage: payload.primaryLanguage || null,
+            designation: payload.designation || null,
+            qualification: payload.qualification || null,
+            experienceYears: payload.experienceYears ? Number(payload.experienceYears) : null,
+            nativeCountry: payload.nativeCountry || null,
+            assignedRoles: payload.assignedRoles || ['LEAD_TRAINER'],
+            assignedCourse: payload.courseName || '',
+            assignedBatch: payload.batchName || '',
+            category: 'ACADEMIC_FACULTY',
+            urgency: 'HIGH',
+          },
+        };
+
+        try {
+          const tempSecretHash = await bcrypt.hash(nodeCrypto.randomBytes(16).toString('hex'), 10);
+          await this.prisma.$transaction(async (tx: any) => {
+            await tx.approvalRequests.create({
+              data: {
+                id: tutorApprovalRequest.id,
+                requestType: 'TUTOR_ASSIGNMENT' as any,
+                title: tutorApprovalRequest.title,
+                description: tutorApprovalRequest.description,
+                entityType: 'TUTOR',
+                entityId: tutorId,
+                requestedByUserId: req.user?.sub || 'UNKNOWN',
+                priority: 'HIGH',
+                institutionId: tenantId,
+                currentStatus: 'PENDING',
+                submittedPayload: tutorApprovalRequest.submittedPayload,
+              },
+            });
+
+            await tx.users.upsert({
+              where: {
+                tenantId_email: {
+                  tenantId,
+                  email,
+                },
+              },
+              update: {
+                firstName,
+                lastName,
+                userType: 'TUTOR',
+                passwordHash: tempSecretHash,
+                phone: payload.mobile,
+                status: 'PENDING',
+              },
+              create: {
+                id: tutorId,
+                tenantId,
+                email,
+                firstName,
+                lastName,
+                userType: 'TUTOR',
+                passwordHash: tempSecretHash,
+                phone: payload.mobile,
+                status: 'PENDING',
+              },
+            });
+
+            await tx.tutorProfiles.upsert({
+              where: { userId: tutorId },
+              update: {
+                qualification: newFaculty.qualification,
+                specialization: newFaculty.primaryLanguage,
+                isMainTutor: true,
+              },
+              create: {
+                userId: tutorId,
+                tenantId,
+                tutorCode: `TUT-${Date.now().toString().slice(-4)}`,
+                qualification: newFaculty.qualification,
+                specialization: newFaculty.primaryLanguage,
+                isMainTutor: true,
+              },
+            });
+          });
+        } catch {
+          throw new ServiceUnavailableException('Unable to submit tutor onboarding request.');
+        }
+
+        // Broadcast APPROVAL_SUBMITTED only after transaction commits
+        PortalsDataController.broadcastEvent('APPROVAL_SUBMITTED', tutorApprovalRequest);
+
+        return {
+          status: 'success',
+          message: 'Tutor onboarded and submitted to Super Admin for Approval! Credentials will be dispatched upon executive approval.',
+          data: newFaculty,
+          approvalId: tutorApprovalRequest.id,
+          credentialsStatus: 'AWAITING_SUPER_ADMIN_APPROVAL',
+          credentials: {
+            email,
+            portalRoute: '/tutor/dashboard',
+            loginUrl: `${this.getLoginUrl()}`,
+            name,
+            role: 'TUTOR',
+          },
+        };
+      }
+
+      @UseGuards(JwtAuthGuard)
+      @Post('faculty/assign')
+      async assignFaculty(@Req() req: any, @Body() payload: any) {
+        const tenantId = await this.resolveTenantForWrite(
+          req,
+          payload?.tenantId || payload?.collegeId || payload?.institutionId,
+          ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'],
+        );
+        const { facultyId, courseId, batchId, tutorRole } = payload || {};
+        if (!facultyId || !batchId) {
+          throw new BadRequestException('facultyId and batchId are required.');
+        }
+
+        const [faculty, batch, course] = await Promise.all([
+          this.prisma.users.findUnique({ where: { id: facultyId }, select: { id: true, tenantId: true, firstName: true, lastName: true } }),
+          this.prisma.batches.findUnique({ where: { id: batchId }, select: { id: true, tenantId: true, name: true, courseId: true } }),
+          courseId
+            ? this.prisma.courses.findUnique({ where: { id: courseId }, select: { id: true, tenantId: true, name: true } })
+            : Promise.resolve(null),
+        ]);
+
+        if (!faculty) throw new NotFoundException('Faculty member not found.');
+        if (faculty.tenantId && faculty.tenantId !== tenantId) {
+          throw new ForbiddenException('Cannot assign faculty from another tenant.');
+        }
+        if (!batch) throw new NotFoundException('Batch not found.');
+        if (batch.tenantId && batch.tenantId !== tenantId) {
+          throw new ForbiddenException('Cannot assign faculty to a batch from another tenant.');
+        }
+        if (courseId) {
+          if (!course) throw new NotFoundException('Course not found.');
+          if (course.tenantId && course.tenantId !== tenantId) {
+            throw new ForbiddenException('Cannot assign faculty to a course from another tenant.');
+          }
+          if (batch.courseId && batch.courseId !== courseId) {
+            throw new BadRequestException('Selected course does not belong to the requested batch.');
+          }
+        }
+
+        const mappedRole = (tutorRole === 'SUBSTITUTE' || tutorRole === 'DOUBT_SUPPORT' || tutorRole === 'MAIN_TUTOR')
+          ? tutorRole
+          : 'MAIN_TUTOR';
+
+        const saved = await this.prisma.batchTutors.upsert({
+          where: {
+            batchId_tutorUserId_tutorRole: {
+              batchId: batch.id,
+              tutorUserId: faculty.id,
+              tutorRole: mappedRole as any,
             },
           },
-          update: {
-            firstName,
-            lastName,
-            userType: 'TUTOR',
-            passwordHash: tempSecretHash,
-            phone: payload.mobile,
-            status: 'PENDING',
-          },
+          update: { institutionId: tenantId },
           create: {
-            id: tutorId,
-            tenantId,
-            email,
-            firstName,
-            lastName,
-            userType: 'TUTOR',
-            passwordHash: tempSecretHash,
-            phone: payload.mobile,
-            status: 'PENDING',
+            batchId: batch.id,
+            tutorUserId: faculty.id,
+            tutorRole: mappedRole as any,
+            institutionId: tenantId,
           },
         });
 
-        await tx.tutorProfiles.upsert({
-          where: { userId: tutorId },
-          update: {
-            qualification: newFaculty.qualification,
-            specialization: newFaculty.primaryLanguage,
-            isMainTutor: true,
-          },
-          create: {
-            userId: tutorId,
+        PortalsDataController.broadcastEvent('FACULTY_ASSIGNED', { id: saved.id, batchId: batch.id });
+        PortalsDataController.broadcastEvent('COURSES_UPDATED');
+        PortalsDataController.broadcastEvent('BATCHES_UPDATED');
+
+        return {
+          status: 'success',
+          message: 'Faculty assigned and persisted to PostgreSQL.',
+          data: {
+            ...saved,
             tenantId,
-            tutorCode: `TUT-${Date.now().toString().slice(-4)}`,
-            qualification: newFaculty.qualification,
-            specialization: newFaculty.primaryLanguage,
-            isMainTutor: true,
+            facultyName: `${faculty.firstName || ''} ${faculty.lastName || ''}`.trim(),
+            batchName: batch.name,
           },
-        });
-      });
-    } catch {
-      throw new ServiceUnavailableException('Unable to submit tutor onboarding request.');
-    }
-
-    // Broadcast APPROVAL_SUBMITTED only after transaction commits
-    PortalsDataController.broadcastEvent('APPROVAL_SUBMITTED', tutorApprovalRequest);
-
-    return {
-      status: 'success',
-      message: 'Tutor onboarded and submitted to Super Admin for Approval! Credentials will be dispatched upon executive approval.',
-      data: newFaculty,
-      approvalId: tutorApprovalRequest.id,
-      credentialsStatus: 'AWAITING_SUPER_ADMIN_APPROVAL',
-      credentials: {
-        email,
-        portalRoute: '/tutor/dashboard',
-        loginUrl: `${this.getLoginUrl()}`,
-        name,
-        role: 'TUTOR',
-      },
-    };
-  }
-
-  @UseGuards(JwtAuthGuard)
-  @Post('faculty/assign')
-  async assignFaculty(@Req() req: any, @Body() payload: any) {
-    const tenantId = await this.resolveTenantForWrite(
-      req,
-      payload?.tenantId || payload?.collegeId || payload?.institutionId,
-      ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'],
-    );
-    const { facultyId, courseId, batchId, tutorRole } = payload || {};
-    if (!facultyId || !batchId) {
-      throw new BadRequestException('facultyId and batchId are required.');
-    }
-
-    const [faculty, batch, course] = await Promise.all([
-      this.prisma.users.findUnique({ where: { id: facultyId }, select: { id: true, tenantId: true, firstName: true, lastName: true } }),
-      this.prisma.batches.findUnique({ where: { id: batchId }, select: { id: true, tenantId: true, name: true, courseId: true } }),
-      courseId
-        ? this.prisma.courses.findUnique({ where: { id: courseId }, select: { id: true, tenantId: true, name: true } })
-        : Promise.resolve(null),
-    ]);
-
-    if (!faculty) throw new NotFoundException('Faculty member not found.');
-    if (faculty.tenantId && faculty.tenantId !== tenantId) {
-      throw new ForbiddenException('Cannot assign faculty from another tenant.');
-    }
-    if (!batch) throw new NotFoundException('Batch not found.');
-    if (batch.tenantId && batch.tenantId !== tenantId) {
-      throw new ForbiddenException('Cannot assign faculty to a batch from another tenant.');
-    }
-    if (courseId) {
-      if (!course) throw new NotFoundException('Course not found.');
-      if (course.tenantId && course.tenantId !== tenantId) {
-        throw new ForbiddenException('Cannot assign faculty to a course from another tenant.');
+        };
       }
-      if (batch.courseId && batch.courseId !== courseId) {
-        throw new BadRequestException('Selected course does not belong to the requested batch.');
-      }
-    }
 
-    const mappedRole = (tutorRole === 'SUBSTITUTE' || tutorRole === 'DOUBT_SUPPORT' || tutorRole === 'MAIN_TUTOR')
-      ? tutorRole
-      : 'MAIN_TUTOR';
+      // 15. Student Active Learning & Enrolled Courses
+      @UseGuards(JwtAuthGuard)
+      @Get('student/learning')
+      async getStudentLearning(@Req() req: any) {
+        const userRole = (req.user?.role || '').toUpperCase();
+        const allowedRoles = ['STUDENT', 'SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'];
+        if (!allowedRoles.includes(userRole)) {
+          throw new ForbiddenException('Insufficient permissions.');
+        }
 
-    const saved = await this.prisma.batchTutors.upsert({
-      where: {
-        batchId_tutorUserId_tutorRole: {
-          batchId: batch.id,
-          tutorUserId: faculty.id,
-          tutorRole: mappedRole as any,
-        },
-      },
-      update: { institutionId: tenantId },
-      create: {
-        batchId: batch.id,
-        tutorUserId: faculty.id,
-        tutorRole: mappedRole as any,
-        institutionId: tenantId,
-      },
-    });
+        let activeBatches: any[] = [];
+        let activeCourses: any[] = [];
 
-    PortalsDataController.broadcastEvent('FACULTY_ASSIGNED', { id: saved.id, batchId: batch.id });
-    PortalsDataController.broadcastEvent('COURSES_UPDATED');
-    PortalsDataController.broadcastEvent('BATCHES_UPDATED');
+        if (userRole === 'STUDENT') {
+          if (!req.user?.sub) {
+            throw new ForbiddenException('Missing student identity.');
+          }
+          const enrollments = await this.prisma.studentBatchEnrollments.findMany({
+            where: { studentUserId: req.user.sub, status: 'ACTIVE' },
+            include: { batch: { include: { batchInstitutions: true } } },
+          });
+          activeBatches = enrollments.map((e: any) => e.batch).filter(Boolean);
+          const courseMap = new Map<string, any>();
+          activeBatches.forEach((b: any) => {
+            const c = b.courses || b.course;
+            if (c) courseMap.set(c.id, c);
+          });
+          activeCourses = Array.from(courseMap.values());
+          return {
+            status: 'success',
+            data: {
+              enrolledCourses: activeCourses,
+              assignedBatches: activeBatches,
+              currentCourse: activeCourses[0] || null,
+              currentBatch: activeBatches[0] || null,
+            },
+          };
+        }
 
-    return {
-      status: 'success',
-      message: 'Faculty assigned and persisted to PostgreSQL.',
-      data: {
-        ...saved,
-        tenantId,
-        facultyName: `${faculty.firstName || ''} ${faculty.lastName || ''}`.trim(),
-        batchName: batch.name,
-      },
-    };
-  }
-
-  // 15. Student Active Learning & Enrolled Courses
-  @UseGuards(JwtAuthGuard)
-  @Get('student/learning')
-  async getStudentLearning(@Req() req: any) {
-    const userRole = (req.user?.role || '').toUpperCase();
-    const allowedRoles = ['STUDENT', 'SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'];
-    if (!allowedRoles.includes(userRole)) {
-      throw new ForbiddenException('Insufficient permissions.');
-    }
-
-    let activeBatches: any[] = [];
-    let activeCourses: any[] = [];
-
-    if (userRole === 'STUDENT') {
-      if (!req.user?.sub) {
-        throw new ForbiddenException('Missing student identity.');
-      }
-      const enrollments = await this.prisma.studentBatchEnrollments.findMany({
-        where: { studentUserId: req.user.sub, status: 'ACTIVE' },
-        include: { batch: { include: { batchInstitutions: true } } },
-      });
-      activeBatches = enrollments.map((e: any) => e.batch).filter(Boolean);
-      const courseMap = new Map<string, any>();
-      activeBatches.forEach((b: any) => {
-        const c = b.courses || b.course;
-        if (c) courseMap.set(c.id, c);
-      });
-      activeCourses = Array.from(courseMap.values());
-      return {
-        status: 'success',
-        data: {
-          enrolledCourses: activeCourses,
-          assignedBatches: activeBatches,
-          currentCourse: activeCourses[0] || null,
-          currentBatch: activeBatches[0] || null,
-        },
-      };
-    }
-
-    const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
-    const trustedTenantId = req.user?.campusId || req.user?.tenantId;
-    if (!isGlobalRole && !trustedTenantId) {
-      throw new ForbiddenException('Missing tenant context.');
-    }
-
-    try {
-      const dbBatches = await this.prisma.batches.findMany({
-        where: {
-          ...(isGlobalRole ? {} : { tenantId: trustedTenantId }),
-          OR: [
-            { status: 'ONGOING' },
-            { status: 'UPCOMING' },
-            { status: 'ACTIVE' as any }
-          ]
-        },
-        include: { batchInstitutions: true },
-      });
-      if (dbBatches && dbBatches.length > 0) activeBatches = dbBatches;
-    } catch { }
-
-    try {
-      const dbCourses = await this.prisma.courses.findMany({
-        where: {
-          ...(isGlobalRole ? {} : { tenantId: trustedTenantId }),
-          OR: [
-            { status: 'PUBLISHED' },
-            { status: 'DRAFT' }
-          ]
-        },
-      });
-      if (dbCourses && dbCourses.length > 0) activeCourses = dbCourses;
-    } catch { }
-
-    return {
-      status: 'success',
-      data: {
-        enrolledCourses: activeCourses,
-        assignedBatches: activeBatches,
-        currentCourse: activeCourses[0] || null,
-        currentBatch: activeBatches[0] || null,
-      },
-    };
-  }
-
-  // 15B. Student Profile (Real PostgreSQL Users & StudentProfiles)
-  @UseGuards(JwtAuthGuard)
-  @Get('student/profile')
-  async getStudentProfile(@Req() req: any, @Query('email') email?: string, @Query('id') id?: string) {
-    const userRole = (req.user?.role || '').toUpperCase();
-    const allowedRoles = ['STUDENT', 'SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'];
-    if (!allowedRoles.includes(userRole)) {
-      throw new ForbiddenException('Insufficient permissions.');
-    }
-
-    try {
-      const where: any = {};
-      if (userRole === 'STUDENT') {
-        if (!req.user?.sub) throw new ForbiddenException('Missing student identity.');
-        where.id = req.user.sub;
-      } else {
         const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
         const trustedTenantId = req.user?.campusId || req.user?.tenantId;
-        if (!isGlobalRole) {
-          if (!trustedTenantId) throw new ForbiddenException('Missing tenant context.');
-          where.tenantId = trustedTenantId;
+        if (!isGlobalRole && !trustedTenantId) {
+          throw new ForbiddenException('Missing tenant context.');
         }
-        if (email) where.email = email.toLowerCase().trim();
-        else if (id) where.id = id;
-        else where.userType = 'STUDENT';
-      }
 
-      const user = await this.prisma.users.findFirst({
-        where,
-        include: {
-          tenant: true,
-          studentProfile: true,
-        },
-      });
+        try {
+          const dbBatches = await this.prisma.batches.findMany({
+            where: {
+              ...(isGlobalRole ? {} : { tenantId: trustedTenantId }),
+              OR: [
+                { status: 'ONGOING' },
+                { status: 'UPCOMING' },
+                { status: 'ACTIVE' as any }
+              ]
+            },
+            include: { batchInstitutions: true },
+          });
+          if (dbBatches && dbBatches.length > 0) activeBatches = dbBatches;
+        } catch { }
 
-      if (user) {
+        try {
+          const dbCourses = await this.prisma.courses.findMany({
+            where: {
+              ...(isGlobalRole ? {} : { tenantId: trustedTenantId }),
+              OR: [
+                { status: 'PUBLISHED' },
+                { status: 'DRAFT' }
+              ]
+            },
+          });
+          if (dbCourses && dbCourses.length > 0) activeCourses = dbCourses;
+        } catch { }
+
         return {
           status: 'success',
           data: {
-            id: user.id,
-            name: `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email,
-            email: user.email,
-            mobile: user.phone || null,
-            rollNo: user.studentProfile?.studentCode || null,
-            avatarUrl: null,
-            collegeName: user.tenant?.name || null,
-            academicYear: null,
-            enrolledCourse: null,
-            subLevel: null,
-            mainTutor: null,
+            enrolledCourses: activeCourses,
+            assignedBatches: activeBatches,
+            currentCourse: activeCourses[0] || null,
+            currentBatch: activeBatches[0] || null,
           },
         };
       }
-      throw new NotFoundException('Student profile not found.');
-    } catch (error) {
-      if (error instanceof NotFoundException) throw error;
-      throw new ServiceUnavailableException('Unable to load student profile.');
-    }
-  }
 
-  // 16. Batch Enrolled Students (Roster)
-  @UseGuards(JwtAuthGuard)
-  @Get('batch-students')
-  async getBatchStudents(@Req() req: any, @Query('batchId') batchId?: string) {
-    const userRole = (req.user?.role || '').toUpperCase();
-    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN', 'TUTOR'];
-    if (!allowedRoles.includes(userRole)) {
-      throw new ForbiddenException('Insufficient permissions to view batch roster.');
-    }
-    if (!batchId) {
-      return { status: 'success', total: 0, data: [] };
-    }
+      // 15B. Student Profile (Real PostgreSQL Users & StudentProfiles)
+      @UseGuards(JwtAuthGuard)
+      @Get('student/profile')
+      async getStudentProfile(@Req() req: any, @Query('email') email ?: string, @Query('id') id ?: string) {
+        const userRole = (req.user?.role || '').toUpperCase();
+        const allowedRoles = ['STUDENT', 'SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN'];
+        if (!allowedRoles.includes(userRole)) {
+          throw new ForbiddenException('Insufficient permissions.');
+        }
 
-    const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
-    const trustedTenantId = req.user?.campusId || req.user?.tenantId;
-    if (!isGlobalRole && !trustedTenantId) {
-      throw new ForbiddenException('Missing tenant context.');
-    }
-
-    try {
-      const batch = await this.prisma.batches.findUnique({
-        where: { id: batchId },
-        select: { id: true, tenantId: true },
-      });
-      if (!batch) {
-        throw new NotFoundException('Batch not found.');
-      }
-      if (!isGlobalRole && (!batch.tenantId || batch.tenantId !== trustedTenantId)) {
-        throw new ForbiddenException('Cannot access batch roster for another tenant.');
-      }
-
-      const enrollments = await this.prisma.studentBatchEnrollments.findMany({
-        where: {
-          batchId,
-          status: 'ACTIVE',
-        },
-        include: {
-          batch: true,
-        },
-      });
-
-      const list: any[] = [];
-      if (enrollments && enrollments.length > 0) {
-        const userIds = enrollments.map((e) => e.studentUserId);
-        const users = await this.prisma.users.findMany({
-          where: { id: { in: userIds } },
-          include: { studentProfile: true, tenant: true },
-        });
-
-        users.forEach((u: any) => {
-          if (!list.some((s) => s.id === u.id)) {
-            list.push({
-              id: u.id,
-              name: `${u.firstName || ''} ${u.lastName || ''}`.trim() || u.email,
-              rollNo: u.studentProfile?.studentCode || null,
-              email: u.email,
-              mobile: u.phone || null,
-              avatarUrl: null,
-              collegeName: u.tenant?.name || null,
-            });
+        try {
+          const where: any = {};
+          if (userRole === 'STUDENT') {
+            if (!req.user?.sub) throw new ForbiddenException('Missing student identity.');
+            where.id = req.user.sub;
+          } else {
+            const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
+            const trustedTenantId = req.user?.campusId || req.user?.tenantId;
+            if (!isGlobalRole) {
+              if (!trustedTenantId) throw new ForbiddenException('Missing tenant context.');
+              where.tenantId = trustedTenantId;
+            }
+            if (email) where.email = email.toLowerCase().trim();
+            else if (id) where.id = id;
+            else where.userType = 'STUDENT';
           }
-        });
-      }
 
-      return {
-        status: 'success',
-        batchId,
-        total: list.length,
-        data: list,
-      };
-    } catch (error) {
-      if (error instanceof ForbiddenException || error instanceof NotFoundException) {
-        throw error;
-      }
-      throw new ServiceUnavailableException('Unable to load batch students.');
-    }
-  }
-
-  // 17. College-Wise Real Database Students (Filtered by Course/Batch, College or Institution)
-  @UseGuards(JwtAuthGuard)
-  @Get('students')
-  async getStudents(
-    @Req() req: any,
-    @Query('courseId') courseId?: string,
-    @Query('courseCode') courseCode?: string,
-    @Query('collegeId') collegeId?: string,
-    @Query('collegeName') collegeName?: string,
-    @Query('batchId') batchId?: string,
-    @Query('search') search?: string,
-    @Query('page') page?: string,
-    @Query('limit') limit?: string,
-    @Query('cursor') cursor?: string,
-    @Query('studentType') studentType?: string,
-  ) {
-    const userRole = (req.user?.role || '').toUpperCase();
-    const allowedStudentsRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'FINANCE', 'SALES', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN', 'TUTOR'];
-    if (!allowedStudentsRoles.includes(userRole)) {
-      throw new ForbiddenException('Insufficient permissions to view students.');
-    }
-    const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'FINANCE', 'SALES'].includes(userRole);
-    const trustedTenantId = req.user?.campusId || req.user?.tenantId;
-    if (!isGlobalRole) {
-      if (!trustedTenantId) {
-        throw new ForbiddenException('Missing tenant context.');
-      }
-      collegeId = trustedTenantId;
-    }
-    const pg = this.parsePagination(page, limit, cursor);
-    try {
-      const where: any = {
-        userType: 'STUDENT',
-      };
-
-      const conditions: any[] = [];
-      const normalizedTypeQuery = (studentType || '').trim().toUpperCase();
-      const effectiveStudentType =
-        normalizedTypeQuery === 'RETAIL' || normalizedTypeQuery === 'INSTITUTION'
-          ? normalizedTypeQuery
-          : isGlobalRole && (collegeId || '').trim().toUpperCase() === 'RETAIL'
-            ? 'RETAIL'
-            : null;
-
-      // Valid tenant ID / Code / Name filter
-      if (collegeId && collegeId !== 'ALL' && collegeId.toUpperCase() !== 'RETAIL') {
-        const matched = await this.prisma.institutions.findFirst({
-          where: {
-            OR: [
-              { id: collegeId },
-              { code: { equals: collegeId, mode: 'insensitive' } },
-              { name: { contains: collegeId, mode: 'insensitive' } },
-            ],
-          },
-        });
-
-        if (matched) {
-          where.tenantId = matched.id;
-        } else {
-          where.tenantId = collegeId;
-        }
-      } else if (collegeName && collegeName !== 'ALL' && collegeName !== 'Affiliated Institution' && collegeName !== 'Affiliated Campus' && collegeName !== 'Campus') {
-        const cleanWords = collegeName.replace(/[^a-zA-Z0-9\s]/g, '').trim().split(/\s+/).filter((w) => w.length > 2);
-        for (const word of cleanWords) {
-          conditions.push({
-            tenant: {
-              name: {
-                contains: word,
-                mode: 'insensitive',
-              },
+          const user = await this.prisma.users.findFirst({
+            where,
+            include: {
+              tenant: true,
+              studentProfile: true,
             },
           });
-        }
-        if (conditions.length > 0) {
-          where.OR = conditions;
-        }
-      }
 
-      if (effectiveStudentType) {
-        const [retailApprovalRows, retEnrollmentRows] = await Promise.all([
-          typeof this.prisma.approvalRequests?.findMany === 'function'
-            ? this.prisma.approvalRequests
-                .findMany({
-                  where: { entityType: 'RETAIL_STUDENT', entityId: { not: null } },
-                  select: { entityId: true },
-                })
-                .catch(() => [])
-            : Promise.resolve([]),
-          typeof this.prisma.studentBatchEnrollments?.findMany === 'function'
-            ? this.prisma.studentBatchEnrollments
-                .findMany({
-                  where: { enrollmentNumber: { startsWith: 'RET-' } },
-                  select: { studentUserId: true },
-                })
-                .catch(() => [])
-            : Promise.resolve([]),
-        ]);
-
-        const retailKnownIds = Array.from(
-          new Set([
-            ...retailApprovalRows.map((r: any) => r.entityId).filter(Boolean),
-            ...retEnrollmentRows.map((e: any) => e.studentUserId).filter(Boolean),
-          ]),
-        );
-
-        const retailFilterCondition = {
-          OR: [
-            ...(retailKnownIds.length > 0 ? [{ id: { in: retailKnownIds } }] : []),
-            { studentProfile: { is: { studentCode: { startsWith: 'RET-' } } } },
-            {
-              tenant: {
-                OR: [
-                  { name: { contains: 'AiYpan', mode: 'insensitive' } },
-                  { name: { contains: 'Retail', mode: 'insensitive' } },
-                  { name: { contains: 'Individual', mode: 'insensitive' } },
-                  { code: { contains: 'AIYPAN', mode: 'insensitive' } },
-                  { code: { contains: 'RETAIL', mode: 'insensitive' } },
-                ],
-              },
-            },
-          ],
-        };
-
-        where.AND = [
-          ...(where.AND || []),
-          effectiveStudentType === 'RETAIL' ? retailFilterCondition : { NOT: retailFilterCondition },
-        ];
-      }
-
-      if (batchId || courseId || courseCode) {
-        let matchedCourseIds: string[] | undefined;
-        if (courseCode) {
-          const matchingCourses = await this.prisma.courses.findMany({
-            where: { code: courseCode },
-            select: { id: true },
-          });
-          matchedCourseIds = matchingCourses.map((c: any) => c.id);
-          if (matchedCourseIds.length === 0) {
+          if (user) {
             return {
               status: 'success',
-              total: 0,
+              data: {
+                id: user.id,
+                name: `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email,
+                email: user.email,
+                mobile: user.phone || null,
+                rollNo: user.studentProfile?.studentCode || null,
+                avatarUrl: null,
+                collegeName: user.tenant?.name || null,
+                academicYear: null,
+                enrolledCourse: null,
+                subLevel: null,
+                mainTutor: null,
+              },
+            };
+          }
+          throw new NotFoundException('Student profile not found.');
+        } catch (error) {
+          if (error instanceof NotFoundException) throw error;
+          throw new ServiceUnavailableException('Unable to load student profile.');
+        }
+      }
+
+      // 16. Batch Enrolled Students (Roster)
+      @UseGuards(JwtAuthGuard)
+      @Get('batch-students')
+      async getBatchStudents(@Req() req: any, @Query('batchId') batchId ?: string) {
+        const userRole = (req.user?.role || '').toUpperCase();
+        const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN', 'TUTOR'];
+        if (!allowedRoles.includes(userRole)) {
+          throw new ForbiddenException('Insufficient permissions to view batch roster.');
+        }
+        if (!batchId) {
+          return { status: 'success', total: 0, data: [] };
+        }
+
+        const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
+        const trustedTenantId = req.user?.campusId || req.user?.tenantId;
+        if (!isGlobalRole && !trustedTenantId) {
+          throw new ForbiddenException('Missing tenant context.');
+        }
+
+        try {
+          const batch = await this.prisma.batches.findUnique({
+            where: { id: batchId },
+            select: { id: true, tenantId: true },
+          });
+          if (!batch) {
+            throw new NotFoundException('Batch not found.');
+          }
+          if (!isGlobalRole && (!batch.tenantId || batch.tenantId !== trustedTenantId)) {
+            throw new ForbiddenException('Cannot access batch roster for another tenant.');
+          }
+
+          const enrollments = await this.prisma.studentBatchEnrollments.findMany({
+            where: {
+              batchId,
+              status: 'ACTIVE',
+            },
+            include: {
+              batch: true,
+            },
+          });
+
+          const list: any[] = [];
+          if (enrollments && enrollments.length > 0) {
+            const userIds = enrollments.map((e) => e.studentUserId);
+            const users = await this.prisma.users.findMany({
+              where: { id: { in: userIds } },
+              include: { studentProfile: true, tenant: true },
+            });
+
+            users.forEach((u: any) => {
+              if (!list.some((s) => s.id === u.id)) {
+                list.push({
+                  id: u.id,
+                  name: `${u.firstName || ''} ${u.lastName || ''}`.trim() || u.email,
+                  rollNo: u.studentProfile?.studentCode || null,
+                  email: u.email,
+                  mobile: u.phone || null,
+                  avatarUrl: null,
+                  collegeName: u.tenant?.name || null,
+                });
+              }
+            });
+          }
+
+          return {
+            status: 'success',
+            batchId,
+            total: list.length,
+            data: list,
+          };
+        } catch (error) {
+          if (error instanceof ForbiddenException || error instanceof NotFoundException) {
+            throw error;
+          }
+          throw new ServiceUnavailableException('Unable to load batch students.');
+        }
+      }
+
+      // 17. College-Wise Real Database Students (Filtered by Course/Batch, College or Institution)
+      @UseGuards(JwtAuthGuard)
+      @Get('students')
+      async getStudents(
+        @Req() req: any,
+        @Query('courseId') courseId ?: string,
+        @Query('courseCode') courseCode ?: string,
+        @Query('collegeId') collegeId ?: string,
+        @Query('collegeName') collegeName ?: string,
+        @Query('batchId') batchId ?: string,
+        @Query('search') search ?: string,
+        @Query('page') page ?: string,
+        @Query('limit') limit ?: string,
+        @Query('cursor') cursor ?: string,
+        @Query('studentType') studentType ?: string,
+      ) {
+        const userRole = (req.user?.role || '').toUpperCase();
+        const allowedStudentsRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'FINANCE', 'SALES', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN', 'TUTOR'];
+        if (!allowedStudentsRoles.includes(userRole)) {
+          throw new ForbiddenException('Insufficient permissions to view students.');
+        }
+        const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'FINANCE', 'SALES'].includes(userRole);
+        const trustedTenantId = req.user?.campusId || req.user?.tenantId;
+        if (!isGlobalRole) {
+          if (!trustedTenantId) {
+            throw new ForbiddenException('Missing tenant context.');
+          }
+          collegeId = trustedTenantId;
+        }
+        const pg = this.parsePagination(page, limit, cursor);
+        try {
+          const where: any = {
+            userType: 'STUDENT',
+          };
+
+          const conditions: any[] = [];
+          const normalizedTypeQuery = (studentType || '').trim().toUpperCase();
+          const effectiveStudentType =
+            normalizedTypeQuery === 'RETAIL' || normalizedTypeQuery === 'INSTITUTION'
+              ? normalizedTypeQuery
+              : isGlobalRole && (collegeId || '').trim().toUpperCase() === 'RETAIL'
+                ? 'RETAIL'
+                : null;
+
+          // Valid tenant ID / Code / Name filter
+          if (collegeId && collegeId !== 'ALL' && collegeId.toUpperCase() !== 'RETAIL') {
+            const matched = await this.prisma.institutions.findFirst({
+              where: {
+                OR: [
+                  { id: collegeId },
+                  { code: { equals: collegeId, mode: 'insensitive' } },
+                  { name: { contains: collegeId, mode: 'insensitive' } },
+                ],
+              },
+            });
+
+            if (matched) {
+              where.tenantId = matched.id;
+            } else {
+              where.tenantId = collegeId;
+            }
+          } else if (collegeName && collegeName !== 'ALL' && collegeName !== 'Affiliated Institution' && collegeName !== 'Affiliated Campus' && collegeName !== 'Campus') {
+            const cleanWords = collegeName.replace(/[^a-zA-Z0-9\s]/g, '').trim().split(/\s+/).filter((w) => w.length > 2);
+            for (const word of cleanWords) {
+              conditions.push({
+                tenant: {
+                  name: {
+                    contains: word,
+                    mode: 'insensitive',
+                  },
+                },
+              });
+            }
+            if (conditions.length > 0) {
+              where.OR = conditions;
+            }
+          }
+
+          if (effectiveStudentType) {
+            const [retailApprovalRows, retEnrollmentRows] = await Promise.all([
+              typeof this.prisma.approvalRequests?.findMany === 'function'
+                ? this.prisma.approvalRequests
+                  .findMany({
+                    where: { entityType: 'RETAIL_STUDENT', entityId: { not: null } },
+                    select: { entityId: true },
+                  })
+                  .catch(() => [])
+                : Promise.resolve([]),
+              typeof this.prisma.studentBatchEnrollments?.findMany === 'function'
+                ? this.prisma.studentBatchEnrollments
+                  .findMany({
+                    where: { enrollmentNumber: { startsWith: 'RET-' } },
+                    select: { studentUserId: true },
+                  })
+                  .catch(() => [])
+                : Promise.resolve([]),
+            ]);
+
+            const retailKnownIds = Array.from(
+              new Set([
+                ...retailApprovalRows.map((r: any) => r.entityId).filter(Boolean),
+                ...retEnrollmentRows.map((e: any) => e.studentUserId).filter(Boolean),
+              ]),
+            );
+
+            const retailFilterCondition = {
+              OR: [
+                ...(retailKnownIds.length > 0 ? [{ id: { in: retailKnownIds } }] : []),
+                { studentProfile: { is: { studentCode: { startsWith: 'RET-' } } } },
+                {
+                  tenant: {
+                    OR: [
+                      { name: { contains: 'AiYpan', mode: 'insensitive' } },
+                      { name: { contains: 'Retail', mode: 'insensitive' } },
+                      { name: { contains: 'Individual', mode: 'insensitive' } },
+                      { code: { contains: 'AIYPAN', mode: 'insensitive' } },
+                      { code: { contains: 'RETAIL', mode: 'insensitive' } },
+                    ],
+                  },
+                },
+              ],
+            };
+
+            where.AND = [
+              ...(where.AND || []),
+              effectiveStudentType === 'RETAIL' ? retailFilterCondition : { NOT: retailFilterCondition },
+            ];
+          }
+
+          if (batchId || courseId || courseCode) {
+            let matchedCourseIds: string[] | undefined;
+            if (courseCode) {
+              const matchingCourses = await this.prisma.courses.findMany({
+                where: { code: courseCode },
+                select: { id: true },
+              });
+              matchedCourseIds = matchingCourses.map((c: any) => c.id);
+              if (matchedCourseIds.length === 0) {
+                return {
+                  status: 'success',
+                  total: 0,
+                  page: pg.page,
+                  limit: pg.limit,
+                  hasMore: false,
+                  nextCursor: null,
+                  data: [],
+                };
+              }
+            }
+
+            const matchingBatches = await this.prisma.batches.findMany({
+              where: {
+                ...(batchId ? { id: batchId } : {}),
+                ...(courseId ? { courseId } : {}),
+                ...(matchedCourseIds ? { courseId: { in: matchedCourseIds } } : {}),
+                ...(where.tenantId ? { tenantId: where.tenantId } : {}),
+              },
+              select: { id: true },
+            });
+            const verifiedBatchIds = matchingBatches.map((b: any) => b.id);
+            if (verifiedBatchIds.length === 0) {
+              return {
+                status: 'success',
+                total: 0,
+                page: pg.page,
+                limit: pg.limit,
+                hasMore: false,
+                nextCursor: null,
+                data: [],
+              };
+            }
+
+            const matchingEnrollments = await this.prisma.studentBatchEnrollments.findMany({
+              where: {
+                batchId: { in: verifiedBatchIds },
+                status: 'ACTIVE',
+                ...(where.tenantId ? { tenantId: where.tenantId } : {}),
+              },
+              select: { studentUserId: true },
+            });
+            const enrolledStudentIds = Array.from(new Set(matchingEnrollments.map((e: any) => e.studentUserId)));
+            if (enrolledStudentIds.length === 0) {
+              return {
+                status: 'success',
+                total: 0,
+                page: pg.page,
+                limit: pg.limit,
+                hasMore: false,
+                nextCursor: null,
+                data: [],
+              };
+            }
+            where.id = { in: enrolledStudentIds };
+          }
+
+          if (search && search.trim()) {
+            const term = search.trim();
+            where.AND = [
+              ...(where.AND || []),
+              {
+                OR: [
+                  { firstName: { contains: term, mode: 'insensitive' } },
+                  { lastName: { contains: term, mode: 'insensitive' } },
+                  { email: { contains: term, mode: 'insensitive' } },
+                ],
+              },
+            ];
+          }
+
+          const [rawUsers, totalUsers] = await Promise.all([
+            this.prisma.users.findMany({
+              where,
+              include: {
+                tenant: true,
+                studentProfile: true,
+              },
+              orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+              take: pg.limit + 1,
+              skip: pg.skip,
+              ...(pg.cursor ? { cursor: { id: pg.cursor } } : {}),
+            }),
+            this.prisma.users.count({ where }),
+          ]);
+
+          const hasMore = rawUsers.length > pg.limit;
+          const users = hasMore ? rawUsers.slice(0, pg.limit) : rawUsers;
+          const nextCursor = hasMore && users.length > 0 ? users[users.length - 1].id : null;
+
+          if (!users || users.length === 0) {
+            return {
+              status: 'success',
+              total: totalUsers,
               page: pg.page,
               limit: pg.limit,
               hasMore: false,
@@ -7827,391 +8126,300 @@ export class PortalsDataController {
               data: [],
             };
           }
-        }
 
-        const matchingBatches = await this.prisma.batches.findMany({
-          where: {
-            ...(batchId ? { id: batchId } : {}),
-            ...(courseId ? { courseId } : {}),
-            ...(matchedCourseIds ? { courseId: { in: matchedCourseIds } } : {}),
-            ...(where.tenantId ? { tenantId: where.tenantId } : {}),
-          },
-          select: { id: true },
-        });
-        const verifiedBatchIds = matchingBatches.map((b: any) => b.id);
-        if (verifiedBatchIds.length === 0) {
+          const userIds = users.map((u: any) => u.id);
+          const [enrollments, retailApprovals] = await Promise.all([
+            this.prisma.studentBatchEnrollments.findMany({
+              where: {
+                studentUserId: { in: userIds },
+                status: 'ACTIVE',
+                ...(where.tenantId ? { tenantId: where.tenantId } : {}),
+              },
+              select: { studentUserId: true, batchId: true, tenantId: true, enrollmentNumber: true },
+            }),
+            typeof this.prisma.approvalRequests?.findMany === 'function'
+              ? this.prisma.approvalRequests
+                .findMany({
+                  where: {
+                    entityId: { in: userIds },
+                    entityType: 'RETAIL_STUDENT',
+                  },
+                  select: { entityId: true, submittedPayload: true },
+                })
+                .catch(() => [])
+              : Promise.resolve([]),
+          ]);
+
+          const retailApprovalMap = new Map<string, any>();
+          retailApprovals.forEach((a: any) => {
+            if (a?.entityId) {
+              retailApprovalMap.set(a.entityId, a.submittedPayload || {});
+            }
+          });
+
+          const batchIds = Array.from(new Set(enrollments.map((e: any) => e.batchId)));
+          const batches = batchIds.length > 0
+            ? await this.prisma.batches.findMany({
+              where: {
+                id: { in: batchIds },
+                ...(where.tenantId ? { tenantId: where.tenantId } : {}),
+              },
+              select: { id: true, name: true, courseId: true, tenantId: true },
+            })
+            : [];
+
+          const courseIds = Array.from(new Set(batches.map((b: any) => b.courseId).filter(Boolean)));
+          const courses = courseIds.length > 0
+            ? await this.prisma.courses.findMany({
+              where: { id: { in: courseIds } },
+              select: { id: true, name: true, code: true },
+            })
+            : [];
+
+          const batchMap = new Map<string, any>(batches.map((b: any) => [b.id, b]));
+          const courseMap = new Map<string, any>(courses.map((c: any) => [c.id, c]));
+          const enrollmentsByUser = new Map<string, any[]>();
+          enrollments.forEach((e: any) => {
+            if (!batchMap.has(e.batchId)) return;
+            const list = enrollmentsByUser.get(e.studentUserId) || [];
+            list.push(e);
+            enrollmentsByUser.set(e.studentUserId, list);
+          });
+
+          const mapped = users.map((u: any) => {
+            const activeEnrollments = enrollmentsByUser.get(u.id) || [];
+            const primaryEnrollment = activeEnrollments[0] || null;
+            const matchedBatch = primaryEnrollment ? batchMap.get(primaryEnrollment.batchId) || null : null;
+            const matchedCourse = matchedBatch?.courseId ? courseMap.get(matchedBatch.courseId) || null : null;
+
+            const hasRetEnrollment = activeEnrollments.some((e: any) =>
+              String(e?.enrollmentNumber || '').toUpperCase().startsWith('RET-'),
+            );
+            const hasRetStudentCode = String(u.studentProfile?.studentCode || '')
+              .toUpperCase()
+              .startsWith('RET-');
+            const retailApprovalPayload = retailApprovalMap.get(u.id) || null;
+            const hasRetailApproval = Boolean(retailApprovalPayload);
+            const tenantNameLower = String(u.tenant?.name || '').toLowerCase();
+            const tenantCodeLower = String(u.tenant?.code || '').toLowerCase();
+            const isRetailTenant =
+              !u.tenantId ||
+              tenantNameLower.includes('aiypan') ||
+              tenantNameLower.includes('retail') ||
+              tenantNameLower.includes('individual') ||
+              tenantCodeLower.includes('aiypan') ||
+              tenantCodeLower.includes('retail') ||
+              tenantCodeLower === 'ind' ||
+              tenantCodeLower === 'individual';
+
+            const isRetail = hasRetEnrollment || hasRetStudentCode || hasRetailApproval || isRetailTenant;
+            const resolvedStudentType: 'RETAIL' | 'INSTITUTION' = isRetail ? 'RETAIL' : 'INSTITUTION';
+
+            return {
+              id: u.id,
+              studentId: u.studentProfile?.studentCode || primaryEnrollment?.enrollmentNumber || null,
+              enrollmentNumber: primaryEnrollment?.enrollmentNumber || null,
+              isRetail,
+              studentType: resolvedStudentType,
+              name: `${u.firstName || ''} ${u.lastName || ''}`.trim() || u.email,
+              firstName: u.firstName || '',
+              lastName: u.lastName || '',
+              email: u.email,
+              mobile: u.phone || null,
+              avatarUrl: null,
+              collegeId: u.tenantId || null,
+              collegeName: u.tenant?.name || null,
+              departmentId: null,
+              departmentName: null,
+              programId: matchedCourse?.id || retailApprovalPayload?.courseId || null,
+              programName: matchedCourse?.name || retailApprovalPayload?.courseName || retailApprovalPayload?.language || null,
+              batchId: matchedBatch?.id || retailApprovalPayload?.batchId || null,
+              batchName: matchedBatch?.name || retailApprovalPayload?.batchName || null,
+              semesterNumber: null,
+              gender: null,
+              admissionYear: null,
+              academicYear: null,
+              status: u.status || null,
+              attendancePercentage: null,
+              enrolledCoursesCount: activeEnrollments.length,
+              completedAssessmentsCount: null,
+              activeDoubtsCount: null,
+              createdDate: u.createdAt?.toISOString() || null,
+              credentialsDelivered: null,
+            };
+          });
+
           return {
             status: 'success',
-            total: 0,
+            total: totalUsers,
             page: pg.page,
             limit: pg.limit,
-            hasMore: false,
-            nextCursor: null,
-            data: [],
+            hasMore,
+            nextCursor,
+            data: mapped,
           };
+        } catch (error) {
+          if (error instanceof ForbiddenException || error instanceof NotFoundException) {
+            throw error;
+          }
+          throw new ServiceUnavailableException('Unable to load students.');
         }
-
-        const matchingEnrollments = await this.prisma.studentBatchEnrollments.findMany({
-          where: {
-            batchId: { in: verifiedBatchIds },
-            status: 'ACTIVE',
-            ...(where.tenantId ? { tenantId: where.tenantId } : {}),
-          },
-          select: { studentUserId: true },
-        });
-        const enrolledStudentIds = Array.from(new Set(matchingEnrollments.map((e: any) => e.studentUserId)));
-        if (enrolledStudentIds.length === 0) {
-          return {
-            status: 'success',
-            total: 0,
-            page: pg.page,
-            limit: pg.limit,
-            hasMore: false,
-            nextCursor: null,
-            data: [],
-          };
-        }
-        where.id = { in: enrolledStudentIds };
       }
 
-      if (search && search.trim()) {
-        const term = search.trim();
-        where.AND = [
-          ...(where.AND || []),
-          {
-            OR: [
-              { firstName: { contains: term, mode: 'insensitive' } },
-              { lastName: { contains: term, mode: 'insensitive' } },
-              { email: { contains: term, mode: 'insensitive' } },
-            ],
-          },
-        ];
-      }
 
-      const [rawUsers, totalUsers] = await Promise.all([
-        this.prisma.users.findMany({
-          where,
-          include: {
-            tenant: true,
-            studentProfile: true,
-          },
-          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-          take: pg.limit + 1,
-          skip: pg.skip,
-          ...(pg.cursor ? { cursor: { id: pg.cursor } } : {}),
-        }),
-        this.prisma.users.count({ where }),
-      ]);
 
-      const hasMore = rawUsers.length > pg.limit;
-      const users = hasMore ? rawUsers.slice(0, pg.limit) : rawUsers;
-      const nextCursor = hasMore && users.length > 0 ? users[users.length - 1].id : null;
-
-      if (!users || users.length === 0) {
-        return {
-          status: 'success',
-          total: totalUsers,
-          page: pg.page,
-          limit: pg.limit,
-          hasMore: false,
-          nextCursor: null,
-          data: [],
-        };
-      }
-
-      const userIds = users.map((u: any) => u.id);
-      const [enrollments, retailApprovals] = await Promise.all([
-        this.prisma.studentBatchEnrollments.findMany({
-          where: {
-            studentUserId: { in: userIds },
-            status: 'ACTIVE',
-            ...(where.tenantId ? { tenantId: where.tenantId } : {}),
-          },
-          select: { studentUserId: true, batchId: true, tenantId: true, enrollmentNumber: true },
-        }),
-        typeof this.prisma.approvalRequests?.findMany === 'function'
-          ? this.prisma.approvalRequests
-              .findMany({
-                where: {
-                  entityId: { in: userIds },
-                  entityType: 'RETAIL_STUDENT',
-                },
-                select: { entityId: true, submittedPayload: true },
-              })
-              .catch(() => [])
-          : Promise.resolve([]),
-      ]);
-
-      const retailApprovalMap = new Map<string, any>();
-      retailApprovals.forEach((a: any) => {
-        if (a?.entityId) {
-          retailApprovalMap.set(a.entityId, a.submittedPayload || {});
+      @UseGuards(JwtAuthGuard)
+      @Get('attendance')
+      async getAttendance(@Req() req: any) {
+        const userRole = (req.user?.role || '').toUpperCase();
+        const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN', 'TUTOR', 'STUDENT'];
+        if (!allowedRoles.includes(userRole)) {
+          throw new ForbiddenException('Insufficient permissions to view attendance.');
         }
-      });
+        const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
+        const trustedTenantId = req.user?.campusId || req.user?.tenantId;
+        const isStudent = userRole === 'STUDENT';
+        if (!isGlobalRole && !isStudent && !trustedTenantId) {
+          throw new ForbiddenException('Missing tenant context.');
+        }
+        if (isStudent && !req.user?.sub) {
+          throw new ForbiddenException('Missing student identity.');
+        }
+        const records: any[] = [];
 
-      const batchIds = Array.from(new Set(enrollments.map((e: any) => e.batchId)));
-      const batches = batchIds.length > 0
-        ? await this.prisma.batches.findMany({
-          where: {
-            id: { in: batchIds },
-            ...(where.tenantId ? { tenantId: where.tenantId } : {}),
-          },
-          select: { id: true, name: true, courseId: true, tenantId: true },
-        })
-        : [];
 
-      const courseIds = Array.from(new Set(batches.map((b: any) => b.courseId).filter(Boolean)));
-      const courses = courseIds.length > 0
-        ? await this.prisma.courses.findMany({
-          where: { id: { in: courseIds } },
-          select: { id: true, name: true, code: true },
-        })
-        : [];
 
-      const batchMap = new Map<string, any>(batches.map((b: any) => [b.id, b]));
-      const courseMap = new Map<string, any>(courses.map((c: any) => [c.id, c]));
-      const enrollmentsByUser = new Map<string, any[]>();
-      enrollments.forEach((e: any) => {
-        if (!batchMap.has(e.batchId)) return;
-        const list = enrollmentsByUser.get(e.studentUserId) || [];
-        list.push(e);
-        enrollmentsByUser.set(e.studentUserId, list);
-      });
 
-      const mapped = users.map((u: any) => {
-        const activeEnrollments = enrollmentsByUser.get(u.id) || [];
-        const primaryEnrollment = activeEnrollments[0] || null;
-        const matchedBatch = primaryEnrollment ? batchMap.get(primaryEnrollment.batchId) || null : null;
-        const matchedCourse = matchedBatch?.courseId ? courseMap.get(matchedBatch.courseId) || null : null;
 
-        const hasRetEnrollment = activeEnrollments.some((e: any) =>
-          String(e?.enrollmentNumber || '').toUpperCase().startsWith('RET-'),
+        const dbWhere: any = isStudent
+          ? { studentUserId: req.user.sub }
+          : isGlobalRole
+            ? {}
+            : { liveClass: { batch: { tenantId: trustedTenantId } } };
+
+        try {
+          const dbAtt: any[] = await (this.prisma as any).attendanceSessions.findMany({
+            where: dbWhere,
+            include: { liveClass: { include: { batch: true } } },
+            orderBy: { createdAt: 'desc' },
+          });
+          const studentIds = dbAtt.map((a) => a.studentUserId).filter(Boolean);
+          const users = studentIds.length > 0
+            ? await this.prisma.users.findMany({ where: { id: { in: studentIds } }, select: { id: true, firstName: true, lastName: true, email: true } })
+            : [];
+          const userMap = new Map<string, any>(users.map((u: any) => [u.id, u]));
+          dbAtt.forEach((a: any) => {
+            if (!records.some((r) => r.classId === a.liveClassId && r.studentId === a.studentUserId)) {
+              const u = userMap.get(a.studentUserId);
+              records.push({
+                id: a.id,
+                classId: a.liveClassId,
+                studentId: a.studentUserId,
+                studentName: u ? `${u.firstName || ''} ${u.lastName || ''}`.trim() : 'Student',
+                studentRollNo: u?.email || a.studentUserId,
+                batchName: a.liveClass?.batch?.name || '',
+                status: a.attendanceStatus || 'PRESENT',
+                stayMins: a.watchDurationMins || 1,
+                durationMins: a.watchDurationMins || 1,
+                date: a.createdAt?.toISOString?.() || new Date().toISOString(),
+              });
+            }
+          });
+        } catch { }
+        return { status: 'success', total: records.length, data: records };
+      }
+
+      @UseGuards(JwtAuthGuard)
+      @Post('attendance')
+      async saveAttendance(@Req() req: any, @Body() payload: any) {
+        const tenantId = await this.resolveTenantForWrite(
+          req,
+          payload?.institutionId || payload?.tenantId,
+          ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN', 'TUTOR'],
         );
-        const hasRetStudentCode = String(u.studentProfile?.studentCode || '')
-          .toUpperCase()
-          .startsWith('RET-');
-        const retailApprovalPayload = retailApprovalMap.get(u.id) || null;
-        const hasRetailApproval = Boolean(retailApprovalPayload);
-        const tenantNameLower = String(u.tenant?.name || '').toLowerCase();
-        const tenantCodeLower = String(u.tenant?.code || '').toLowerCase();
-        const isRetailTenant =
-          !u.tenantId ||
-          tenantNameLower.includes('aiypan') ||
-          tenantNameLower.includes('retail') ||
-          tenantNameLower.includes('individual') ||
-          tenantCodeLower.includes('aiypan') ||
-          tenantCodeLower.includes('retail') ||
-          tenantCodeLower === 'ind' ||
-          tenantCodeLower === 'individual';
+        const entries = Array.isArray(payload?.records) ? payload.records : [payload];
+        if (entries.length === 0) {
+          throw new BadRequestException('At least one attendance record is required.');
+        }
 
-        const isRetail = hasRetEnrollment || hasRetStudentCode || hasRetailApproval || isRetailTenant;
-        const resolvedStudentType: 'RETAIL' | 'INSTITUTION' = isRetail ? 'RETAIL' : 'INSTITUTION';
+        const validStatuses = ['PRESENT', 'ABSENT', 'LATE', 'EXCUSED'];
+        const prepared: Array<{
+          liveClassId: string;
+          studentUserId: string;
+          batchId: string;
+          attendanceStatus: any;
+          watchDurationMins: number;
+        }> = [];
 
-        return {
-          id: u.id,
-          studentId: u.studentProfile?.studentCode || primaryEnrollment?.enrollmentNumber || null,
-          enrollmentNumber: primaryEnrollment?.enrollmentNumber || null,
-          isRetail,
-          studentType: resolvedStudentType,
-          name: `${u.firstName || ''} ${u.lastName || ''}`.trim() || u.email,
-          firstName: u.firstName || '',
-          lastName: u.lastName || '',
-          email: u.email,
-          mobile: u.phone || null,
-          avatarUrl: null,
-          collegeId: u.tenantId || null,
-          collegeName: u.tenant?.name || null,
-          departmentId: null,
-          departmentName: null,
-          programId: matchedCourse?.id || retailApprovalPayload?.courseId || null,
-          programName: matchedCourse?.name || retailApprovalPayload?.courseName || retailApprovalPayload?.language || null,
-          batchId: matchedBatch?.id || retailApprovalPayload?.batchId || null,
-          batchName: matchedBatch?.name || retailApprovalPayload?.batchName || null,
-          semesterNumber: null,
-          gender: null,
-          admissionYear: null,
-          academicYear: null,
-          status: u.status || null,
-          attendancePercentage: null,
-          enrolledCoursesCount: activeEnrollments.length,
-          completedAssessmentsCount: null,
-          activeDoubtsCount: null,
-          createdDate: u.createdAt?.toISOString() || null,
-          credentialsDelivered: null,
-        };
-      });
+        for (const rec of entries) {
+          const studentUserId = rec?.studentUserId || rec?.studentId;
+          const liveClassId = rec?.liveClassId || rec?.classId;
+          const status = String(rec?.status || 'PRESENT').toUpperCase();
 
-      return {
-        status: 'success',
-        total: totalUsers,
-        page: pg.page,
-        limit: pg.limit,
-        hasMore,
-        nextCursor,
-        data: mapped,
-      };
-    } catch (error) {
-      if (error instanceof ForbiddenException || error instanceof NotFoundException) {
-        throw error;
-      }
-      throw new ServiceUnavailableException('Unable to load students.');
-    }
-  }
+          if (!studentUserId || !liveClassId) {
+            throw new BadRequestException('studentId and classId (liveClassId) are required.');
+          }
+          if (!validStatuses.includes(status)) {
+            throw new BadRequestException(`Invalid attendance status: ${status}`);
+          }
 
+          const [student, liveClass] = await Promise.all([
+            this.prisma.users.findUnique({ where: { id: studentUserId }, select: { id: true, tenantId: true } }),
+            this.prisma.liveClasses.findUnique({
+              where: { id: liveClassId },
+              include: { batch: { select: { id: true, tenantId: true } } },
+            }),
+          ]);
 
+          if (!student) {
+            throw new NotFoundException(`Student ${studentUserId} not found.`);
+          }
+          if (student.tenantId && student.tenantId !== tenantId) {
+            throw new ForbiddenException('Cannot record attendance for a student from another tenant.');
+          }
+          if (!liveClass || !liveClass.batch) {
+            throw new NotFoundException(`Live class ${liveClassId} not found.`);
+          }
+          if (liveClass.batch.tenantId && liveClass.batch.tenantId !== tenantId) {
+            throw new ForbiddenException('Cannot record attendance for a batch from another tenant.');
+          }
 
-  @UseGuards(JwtAuthGuard)
-  @Get('attendance')
-  async getAttendance(@Req() req: any) {
-    const userRole = (req.user?.role || '').toUpperCase();
-    const allowedRoles = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN', 'TUTOR', 'STUDENT'];
-    if (!allowedRoles.includes(userRole)) {
-      throw new ForbiddenException('Insufficient permissions to view attendance.');
-    }
-    const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER'].includes(userRole);
-    const trustedTenantId = req.user?.campusId || req.user?.tenantId;
-    const isStudent = userRole === 'STUDENT';
-    if (!isGlobalRole && !isStudent && !trustedTenantId) {
-      throw new ForbiddenException('Missing tenant context.');
-    }
-    if (isStudent && !req.user?.sub) {
-      throw new ForbiddenException('Missing student identity.');
-    }
-    const records: any[] = [];
-
-
-
-
-
-    const dbWhere: any = isStudent
-      ? { studentUserId: req.user.sub }
-      : isGlobalRole
-        ? {}
-        : { liveClass: { batch: { tenantId: trustedTenantId } } };
-
-    try {
-      const dbAtt: any[] = await (this.prisma as any).attendanceSessions.findMany({
-        where: dbWhere,
-        include: { liveClass: { include: { batch: true } } },
-        orderBy: { createdAt: 'desc' },
-      });
-      const studentIds = dbAtt.map((a) => a.studentUserId).filter(Boolean);
-      const users = studentIds.length > 0
-        ? await this.prisma.users.findMany({ where: { id: { in: studentIds } }, select: { id: true, firstName: true, lastName: true, email: true } })
-        : [];
-      const userMap = new Map<string, any>(users.map((u: any) => [u.id, u]));
-      dbAtt.forEach((a: any) => {
-        if (!records.some((r) => r.classId === a.liveClassId && r.studentId === a.studentUserId)) {
-          const u = userMap.get(a.studentUserId);
-          records.push({
-            id: a.id,
-            classId: a.liveClassId,
-            studentId: a.studentUserId,
-            studentName: u ? `${u.firstName || ''} ${u.lastName || ''}`.trim() : 'Student',
-            studentRollNo: u?.email || a.studentUserId,
-            batchName: a.liveClass?.batch?.name || '',
-            status: a.attendanceStatus || 'PRESENT',
-            stayMins: a.watchDurationMins || 1,
-            durationMins: a.watchDurationMins || 1,
-            date: a.createdAt?.toISOString?.() || new Date().toISOString(),
+          prepared.push({
+            liveClassId,
+            studentUserId,
+            batchId: liveClass.batch.id,
+            attendanceStatus: status,
+            watchDurationMins: Number(rec?.stayMins || rec?.durationMins || 0),
           });
         }
-      });
-    } catch { }
-    return { status: 'success', total: records.length, data: records };
-  }
 
-  @UseGuards(JwtAuthGuard)
-  @Post('attendance')
-  async saveAttendance(@Req() req: any, @Body() payload: any) {
-    const tenantId = await this.resolveTenantForWrite(
-      req,
-      payload?.institutionId || payload?.tenantId,
-      ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'COLLEGE_ADMIN', 'SCHOOL_ADMIN', 'TUTOR'],
-    );
-    const entries = Array.isArray(payload?.records) ? payload.records : [payload];
-    if (entries.length === 0) {
-      throw new BadRequestException('At least one attendance record is required.');
-    }
+        const saved = await this.prisma.$transaction(
+          prepared.map((item) =>
+            (this.prisma as any).attendanceSessions.upsert({
+              where: {
+                liveClassId_studentUserId: {
+                  liveClassId: item.liveClassId,
+                  studentUserId: item.studentUserId,
+                },
+              },
+              update: {
+                attendanceStatus: item.attendanceStatus,
+                watchDurationMins: item.watchDurationMins,
+              },
+              create: {
+                tenantId,
+                liveClassId: item.liveClassId,
+                studentUserId: item.studentUserId,
+                batchId: item.batchId,
+                attendanceStatus: item.attendanceStatus,
+                watchDurationMins: item.watchDurationMins,
+              },
+            }),
+          ),
+        );
 
-    const validStatuses = ['PRESENT', 'ABSENT', 'LATE', 'EXCUSED'];
-    const prepared: Array<{
-      liveClassId: string;
-      studentUserId: string;
-      batchId: string;
-      attendanceStatus: any;
-      watchDurationMins: number;
-    }> = [];
-
-    for (const rec of entries) {
-      const studentUserId = rec?.studentUserId || rec?.studentId;
-      const liveClassId = rec?.liveClassId || rec?.classId;
-      const status = String(rec?.status || 'PRESENT').toUpperCase();
-
-      if (!studentUserId || !liveClassId) {
-        throw new BadRequestException('studentId and classId (liveClassId) are required.');
+        return { status: 'success', message: 'Attendance saved', total: saved.length, data: saved };
       }
-      if (!validStatuses.includes(status)) {
-        throw new BadRequestException(`Invalid attendance status: ${status}`);
-      }
-
-      const [student, liveClass] = await Promise.all([
-        this.prisma.users.findUnique({ where: { id: studentUserId }, select: { id: true, tenantId: true } }),
-        this.prisma.liveClasses.findUnique({
-          where: { id: liveClassId },
-          include: { batch: { select: { id: true, tenantId: true } } },
-        }),
-      ]);
-
-      if (!student) {
-        throw new NotFoundException(`Student ${studentUserId} not found.`);
-      }
-      if (student.tenantId && student.tenantId !== tenantId) {
-        throw new ForbiddenException('Cannot record attendance for a student from another tenant.');
-      }
-      if (!liveClass || !liveClass.batch) {
-        throw new NotFoundException(`Live class ${liveClassId} not found.`);
-      }
-      if (liveClass.batch.tenantId && liveClass.batch.tenantId !== tenantId) {
-        throw new ForbiddenException('Cannot record attendance for a batch from another tenant.');
-      }
-
-      prepared.push({
-        liveClassId,
-        studentUserId,
-        batchId: liveClass.batch.id,
-        attendanceStatus: status,
-        watchDurationMins: Number(rec?.stayMins || rec?.durationMins || 0),
-      });
-    }
-
-    const saved = await this.prisma.$transaction(
-      prepared.map((item) =>
-        (this.prisma as any).attendanceSessions.upsert({
-          where: {
-            liveClassId_studentUserId: {
-              liveClassId: item.liveClassId,
-              studentUserId: item.studentUserId,
-            },
-          },
-          update: {
-            attendanceStatus: item.attendanceStatus,
-            watchDurationMins: item.watchDurationMins,
-          },
-          create: {
-            tenantId,
-            liveClassId: item.liveClassId,
-            studentUserId: item.studentUserId,
-            batchId: item.batchId,
-            attendanceStatus: item.attendanceStatus,
-            watchDurationMins: item.watchDurationMins,
-          },
-        }),
-      ),
-    );
-
-    return { status: 'success', message: 'Attendance saved', total: saved.length, data: saved };
-  }
 
   // ── CAREER PORTAL ENDPOINTS (PostgreSQL Persisted) ──
   private static careerTablesReady = false;
@@ -9917,219 +10125,222 @@ export class PortalsDataController {
     }
 
     const clientIp = this.extractClientIp(req);
+    const cacheKey = `retail_status:${userId}`;
+    return BackendCacheService.getOrFetch(cacheKey, async () => {
 
-    const usedEnrollmentFallback = typeof this.prisma.studentBatchEnrollments?.findMany !== 'function';
-    const [
-      user,
-      profile,
-      emergencyContact,
-      feeLedgers,
-      retailApproval,
-      activeEnrollments,
-      paidFeeTxn,
-      studentOrders,
-    ] = await Promise.all([
-      this.prisma.users
-        .findUnique({
-          where: { id: userId },
-          select: { firstName: true, lastName: true, phone: true, email: true, tenantId: true },
-        })
-        .catch(() => null),
-      this.prisma.studentProfiles.findUnique({ where: { userId } }).catch(() => null),
-      this.prisma.emergencyContacts.findFirst({ where: { userId } }).catch(() => null),
-      typeof this.prisma.studentFeeLedgers?.findMany === 'function'
-        ? this.prisma.studentFeeLedgers
-            .findMany({ where: { studentUserId: userId }, orderBy: { updatedAt: 'desc' }, take: 5 })
-            .catch(() => [])
-        : typeof this.prisma.studentFeeLedgers?.findFirst === 'function'
-          ? this.prisma.studentFeeLedgers
-              .findFirst({ where: { studentUserId: userId, status: 'PAID' as any } })
-              .then((r: any) => (r ? [r] : []))
-              .catch(() => [])
-          : Promise.resolve([]),
-      this.prisma.approvalRequests
-        .findFirst({ where: { entityId: userId, entityType: 'RETAIL_STUDENT' } })
-        .catch(() => null),
-      !usedEnrollmentFallback
-        ? this.prisma.studentBatchEnrollments
-            .findMany({
-              where: { studentUserId: userId, status: 'ACTIVE' },
-              include: { batch: { select: { id: true, name: true, code: true, courseId: true } } },
-              orderBy: { joinedAt: 'desc' },
+        const usedEnrollmentFallback = typeof this.prisma.studentBatchEnrollments?.findMany !== 'function';
+        const [
+          user,
+          profile,
+          emergencyContact,
+          feeLedgers,
+          retailApproval,
+          activeEnrollments,
+          paidFeeTxn,
+          studentOrders,
+        ] = await Promise.all([
+          this.prisma.users
+            .findUnique({
+              where: { id: userId },
+              select: { firstName: true, lastName: true, phone: true, email: true, tenantId: true },
             })
-            .catch(() => [])
-        : typeof this.prisma.studentBatchEnrollments?.findFirst === 'function'
-          ? this.prisma.studentBatchEnrollments
-              .findFirst({
-                where: { studentUserId: userId, enrollmentNumber: { startsWith: 'RET-' } },
+            .catch(() => null),
+          this.prisma.studentProfiles.findUnique({ where: { userId } }).catch(() => null),
+          this.prisma.emergencyContacts.findFirst({ where: { userId } }).catch(() => null),
+          typeof this.prisma.studentFeeLedgers?.findMany === 'function'
+            ? this.prisma.studentFeeLedgers
+              .findMany({ where: { studentUserId: userId }, orderBy: { updatedAt: 'desc' }, take: 5 })
+              .catch(() => [])
+            : typeof this.prisma.studentFeeLedgers?.findFirst === 'function'
+              ? this.prisma.studentFeeLedgers
+                .findFirst({ where: { studentUserId: userId, status: 'PAID' as any } })
+                .then((r: any) => (r ? [r] : []))
+                .catch(() => [])
+              : Promise.resolve([]),
+          this.prisma.approvalRequests
+            .findFirst({ where: { entityId: userId, entityType: 'RETAIL_STUDENT' } })
+            .catch(() => null),
+          !usedEnrollmentFallback
+            ? this.prisma.studentBatchEnrollments
+              .findMany({
+                where: { studentUserId: userId, status: 'ACTIVE' },
                 include: { batch: { select: { id: true, name: true, code: true, courseId: true } } },
+                orderBy: { joinedAt: 'desc' },
               })
-              .then((r: any) => (r ? [r] : []))
               .catch(() => [])
-          : Promise.resolve([]),
-      typeof this.prisma.feePaymentTransactions?.findFirst === 'function'
-        ? this.prisma.feePaymentTransactions
-            .findFirst({ where: { studentUserId: userId, paymentStatus: 'SUCCESS' }, orderBy: { paidAt: 'desc' } })
-            .catch(() => null)
-        : Promise.resolve(null),
-      typeof this.prisma.paymentOrders?.findMany === 'function'
-        ? this.prisma.paymentOrders
-            .findMany({
-              where: { metadata: { path: ['studentId'], equals: userId } },
-              orderBy: { createdAt: 'desc' },
-              take: 5,
-              include: {
-                transactions: { orderBy: { paidAt: 'desc' }, take: 3, include: { receipt: true } },
-              },
-            })
-            .catch(() => [])
-        : Promise.resolve([]),
-    ]);
+            : typeof this.prisma.studentBatchEnrollments?.findFirst === 'function'
+              ? this.prisma.studentBatchEnrollments
+                .findFirst({
+                  where: { studentUserId: userId, enrollmentNumber: { startsWith: 'RET-' } },
+                  include: { batch: { select: { id: true, name: true, code: true, courseId: true } } },
+                })
+                .then((r: any) => (r ? [r] : []))
+                .catch(() => [])
+              : Promise.resolve([]),
+          typeof this.prisma.feePaymentTransactions?.findFirst === 'function'
+            ? this.prisma.feePaymentTransactions
+              .findFirst({ where: { studentUserId: userId, paymentStatus: 'SUCCESS' }, orderBy: { paidAt: 'desc' } })
+              .catch(() => null)
+            : Promise.resolve(null),
+          typeof this.prisma.paymentOrders?.findMany === 'function'
+            ? this.prisma.paymentOrders
+              .findMany({
+                where: { metadata: { path: ['studentId'], equals: userId } },
+                orderBy: { createdAt: 'desc' },
+                take: 5,
+                include: {
+                  transactions: { orderBy: { paidAt: 'desc' }, take: 3, include: { receipt: true } },
+                },
+              })
+              .catch(() => [])
+            : Promise.resolve([]),
+        ]);
 
-    const enrollmentList = Array.isArray(activeEnrollments) ? activeEnrollments : [];
-    const retEnrollment = usedEnrollmentFallback
-      ? enrollmentList[0] || null
-      : enrollmentList.find((e: any) => String(e?.enrollmentNumber || '').toUpperCase().startsWith('RET-')) || null;
-    const isRetail = Boolean(retailApproval || retEnrollment);
-    const retailEnrollment = retEnrollment || (isRetail ? enrollmentList[0] || null : null);
-    const enrolledBatchesMap = new Map<string, any>();
-    for (const enr of enrollmentList) {
-      const b = (enr as any)?.batch;
-      if (b?.id && !enrolledBatchesMap.has(b.id)) {
-        enrolledBatchesMap.set(b.id, b);
-      }
-    }
-    const enrolledBatches = Array.from(enrolledBatchesMap.values());
-    const enrolledBatch = (retailEnrollment as any)?.batch || enrolledBatches[0] || null;
-    const approvalPayload: any = retailApproval?.submittedPayload || {};
-    let targetCourseId = approvalPayload.courseId || (retailEnrollment as any)?.batch?.courseId || null;
+        const enrollmentList = Array.isArray(activeEnrollments) ? activeEnrollments : [];
+        const retEnrollment = usedEnrollmentFallback
+          ? enrollmentList[0] || null
+          : enrollmentList.find((e: any) => String(e?.enrollmentNumber || '').toUpperCase().startsWith('RET-')) || null;
+        const isRetail = Boolean(retailApproval || retEnrollment);
+        const retailEnrollment = retEnrollment || (isRetail ? enrollmentList[0] || null : null);
+        const enrolledBatchesMap = new Map<string, any>();
+        for (const enr of enrollmentList) {
+          const b = (enr as any)?.batch;
+          if (b?.id && !enrolledBatchesMap.has(b.id)) {
+            enrolledBatchesMap.set(b.id, b);
+          }
+        }
+        const enrolledBatches = Array.from(enrolledBatchesMap.values());
+        const enrolledBatch = (retailEnrollment as any)?.batch || enrolledBatches[0] || null;
+        const approvalPayload: any = retailApproval?.submittedPayload || {};
+        let targetCourseId = approvalPayload.courseId || (retailEnrollment as any)?.batch?.courseId || null;
 
-    if (isRetail && !targetCourseId && retailEnrollment?.batchId && typeof this.prisma.batches?.findUnique === 'function') {
-      const batch = await this.prisma.batches
-        .findUnique({ where: { id: retailEnrollment.batchId }, select: { courseId: true } })
-        .catch(() => null);
-      targetCourseId = batch?.courseId || null;
-    }
+        if (isRetail && !targetCourseId && retailEnrollment?.batchId && typeof this.prisma.batches?.findUnique === 'function') {
+          const batch = await this.prisma.batches
+            .findUnique({ where: { id: retailEnrollment.batchId }, select: { courseId: true } })
+            .catch(() => null);
+          targetCourseId = batch?.courseId || null;
+        }
 
-    const [courseMeta, reconResult] = await Promise.all([
-      isRetail && targetCourseId
-        ? Promise.all([
-            this.prisma.courses
-              .findUnique({ where: { id: targetCourseId }, select: { id: true, name: true } })
-              .catch(() => null),
-            this.prisma
-              .$queryRawUnsafe<any[]>('SELECT "courseFee" FROM "Courses" WHERE id = $1 LIMIT 1', targetCourseId)
-              .catch(() => [] as any[]),
-          ])
-        : Promise.resolve([null, [] as any[]] as const),
-      this.autoReconcileStudentPayments({
-        userId,
-        tenantId: user?.tenantId || req.user?.tenantId || req.user?.campusId || null,
-        feeLedgers,
-        paidFeeTxn,
-        studentOrders,
-        ipAddress: clientIp,
-      }),
-    ]);
+        const [courseMeta, reconResult] = await Promise.all([
+          isRetail && targetCourseId
+            ? Promise.all([
+              this.prisma.courses
+                .findUnique({ where: { id: targetCourseId }, select: { id: true, name: true } })
+                .catch(() => null),
+              this.prisma
+                .$queryRawUnsafe<any[]>('SELECT "courseFee" FROM "Courses" WHERE id = $1 LIMIT 1', targetCourseId)
+                .catch(() => [] as any[]),
+            ])
+            : Promise.resolve([null, [] as any[]] as const),
+          this.autoReconcileStudentPayments({
+            userId,
+            tenantId: user?.tenantId || req.user?.tenantId || req.user?.campusId || null,
+            feeLedgers,
+            paidFeeTxn,
+            studentOrders,
+            ipAddress: clientIp,
+          }),
+        ]);
 
-    let enrolledCourse: { id: string; name: string; courseFee: number } | null = null;
-    if (isRetail) {
-      const [course, feeRows] = courseMeta;
-      if (course) {
-        const dbFee = Number(feeRows?.[0]?.courseFee || 0);
-        const fee = dbFee || Number(approvalPayload.courseFee || 0);
-        enrolledCourse = {
-          id: course.id,
-          name: course.name,
-          courseFee: fee,
+        let enrolledCourse: { id: string; name: string; courseFee: number } | null = null;
+        if (isRetail) {
+          const [course, feeRows] = courseMeta;
+          if (course) {
+            const dbFee = Number(feeRows?.[0]?.courseFee || 0);
+            const fee = dbFee || Number(approvalPayload.courseFee || 0);
+            enrolledCourse = {
+              id: course.id,
+              name: course.name,
+              courseFee: fee,
+            };
+          } else if (targetCourseId && (approvalPayload.courseName || approvalPayload.courseFee)) {
+            enrolledCourse = {
+              id: targetCourseId,
+              name: approvalPayload.courseName || 'Enrolled Course',
+              courseFee: Number(approvalPayload.courseFee || 0),
+            };
+          } else if (approvalPayload.courseName || approvalPayload.courseFee) {
+            enrolledCourse = {
+              id: 'retail-course',
+              name: approvalPayload.courseName || 'Enrolled Course',
+              courseFee: Number(approvalPayload.courseFee || 0),
+            };
+          }
+        }
+
+        const profileCompletionPct = profile ? Number(profile.profileCompletionPct || 0) : 0;
+        const completedFreeClass = Boolean((profile as any)?.academicStatus === 'ACTIVE' && profileCompletionPct >= 50);
+        const feePaid = reconResult.feePaid;
+
+        return {
+          status: 'success',
+          data: {
+            isRetail,
+            enrolledCourse,
+            enrolledBatch,
+            enrolledBatches,
+            profileCompletionPct,
+            completedFreeClass,
+            feePaid,
+            retailFeePaid: feePaid,
+            paymentStatus: feePaid ? 'PAID' : 'UNPAID',
+            autoReconciled: reconResult.autoReconciled,
+            profile: profile
+              ? {
+                ...profile,
+                firstName: user?.firstName || '',
+                lastName: user?.lastName || '',
+                phone: user?.phone || '',
+                email: user?.email || '',
+              }
+              : null,
+            user: user || null,
+            emergencyContact: emergencyContact || null,
+          },
         };
-      } else if (targetCourseId && (approvalPayload.courseName || approvalPayload.courseFee)) {
-        enrolledCourse = {
-          id: targetCourseId,
-          name: approvalPayload.courseName || 'Enrolled Course',
-          courseFee: Number(approvalPayload.courseFee || 0),
-        };
-      } else if (approvalPayload.courseName || approvalPayload.courseFee) {
-        enrolledCourse = {
-          id: 'retail-course',
-          name: approvalPayload.courseName || 'Enrolled Course',
-          courseFee: Number(approvalPayload.courseFee || 0),
-        };
-      }
+      });
     }
-
-    const profileCompletionPct = profile ? Number(profile.profileCompletionPct || 0) : 0;
-    const completedFreeClass = Boolean((profile as any)?.academicStatus === 'ACTIVE' && profileCompletionPct >= 50);
-    const feePaid = reconResult.feePaid;
-
-    return {
-      status: 'success',
-      data: {
-        isRetail,
-        enrolledCourse,
-        enrolledBatch,
-        enrolledBatches,
-        profileCompletionPct,
-        completedFreeClass,
-        feePaid,
-        retailFeePaid: feePaid,
-        paymentStatus: feePaid ? 'PAID' : 'UNPAID',
-        autoReconciled: reconResult.autoReconciled,
-        profile: profile
-          ? {
-              ...profile,
-              firstName: user?.firstName || '',
-              lastName: user?.lastName || '',
-              phone: user?.phone || '',
-              email: user?.email || '',
-            }
-          : null,
-        user: user || null,
-        emergencyContact: emergencyContact || null,
-      },
-    };
-  }
 
   @UseGuards(JwtAuthGuard)
-  @Post('retail-profile')
-  async saveRetailProfile(
-    @Req() req: any,
-    @Body()
+      @Post('retail-profile')
+      async saveRetailProfile(
+        @Req() req: any,
+        @Body()
     body: {
-      fullName?: string;
-      firstName?: string;
-      lastName?: string;
-      dateOfBirth?: string;
-      gender?: string;
-      bloodGroup?: string;
-      nationality?: string;
-      educationLevel?: string;
-      learningGoal?: string;
-      phone?: string;
-      address?: string;
-      addressLine?: string;
-      city?: string;
-      state?: string;
-      pincode?: string;
-      parentName?: string;
-      parentPhone?: string;
-      parentEmail?: string;
-      parentRelation?: string;
-      emergencyContact?: string;
-      avatarUrl?: string;
-    },
-  ) {
-    const userId = req.user?.userId || req.user?.id || req.user?.sub;
-    if (!userId) {
-      throw new ForbiddenException('Authentication required.');
-    }
+        fullName?: string;
+        firstName?: string;
+        lastName?: string;
+        dateOfBirth?: string;
+        gender?: string;
+        bloodGroup?: string;
+        nationality?: string;
+        educationLevel?: string;
+        learningGoal?: string;
+        phone?: string;
+        address?: string;
+        addressLine?: string;
+        city?: string;
+        state?: string;
+        pincode?: string;
+        parentName?: string;
+        parentPhone?: string;
+        parentEmail?: string;
+        parentRelation?: string;
+        emergencyContact?: string;
+        avatarUrl?: string;
+      },
+      ) {
+      const userId = req.user?.userId || req.user?.id || req.user?.sub;
+      if(!userId) {
+        throw new ForbiddenException('Authentication required.');
+      }
     let tenantId = req.user?.tenantId;
-    if (!tenantId) {
-      const dbUser = await this.prisma.users
-        .findUnique({ where: { id: userId }, select: { tenantId: true } })
-        .catch(() => null);
-      tenantId = dbUser?.tenantId;
-    }
+      if(!tenantId) {
+        const dbUser = await this.prisma.users
+          .findUnique({ where: { id: userId }, select: { tenantId: true } })
+          .catch(() => null);
+        tenantId = dbUser?.tenantId;
+      }
 
     const userUpdateData: { phone?: string; firstName?: string; lastName?: string } = {};
     if (body?.phone !== undefined && String(body.phone).trim()) {
@@ -10293,7 +10504,7 @@ export class PortalsDataController {
           .findMany({
             where: { studentUserId: studentId },
             include: {
-                            feeStructure: { select: { id: true, structureName: true, courseId: true } },
+              feeStructure: { select: { id: true, structureName: true, courseId: true } },
               ...(typeof this.prisma.feePaymentTransactions?.findMany === 'function'
                 ? { payments: { orderBy: { paidAt: 'desc' }, take: 5 } }
                 : {}),
@@ -10303,32 +10514,32 @@ export class PortalsDataController {
           .catch(() => []),
         typeof this.prisma.studentBatchEnrollments?.findMany === 'function'
           ? this.prisma.studentBatchEnrollments
-              .findMany({
-                where: { studentUserId: studentId, status: 'ACTIVE' },
-                include: { batch: { select: { id: true, name: true, courseId: true } } },
-                take: 10,
-              })
-              .catch(() => [])
+            .findMany({
+              where: { studentUserId: studentId, status: 'ACTIVE' },
+              include: { batch: { select: { id: true, name: true, courseId: true } } },
+              take: 10,
+            })
+            .catch(() => [])
           : Promise.resolve([]),
         typeof this.prisma.approvalRequests?.findFirst === 'function'
           ? this.prisma.approvalRequests
-              .findFirst({ where: { entityId: studentId, entityType: 'RETAIL_STUDENT' } })
-              .catch(() => null)
+            .findFirst({ where: { entityId: studentId, entityType: 'RETAIL_STUDENT' } })
+            .catch(() => null)
           : Promise.resolve(null),
         typeof this.prisma.feePaymentTransactions?.findFirst === 'function'
           ? this.prisma.feePaymentTransactions
-              .findFirst({ where: { studentUserId: studentId, paymentStatus: 'SUCCESS' }, orderBy: { paidAt: 'desc' } })
-              .catch(() => null)
+            .findFirst({ where: { studentUserId: studentId, paymentStatus: 'SUCCESS' }, orderBy: { paidAt: 'desc' } })
+            .catch(() => null)
           : Promise.resolve(null),
         typeof this.prisma.paymentOrders?.findMany === 'function'
           ? this.prisma.paymentOrders
-              .findMany({
-                where: { metadata: { path: ['studentId'], equals: studentId } },
-                orderBy: { createdAt: 'desc' },
-                take: 5,
-                include: { transactions: { orderBy: { paidAt: 'desc' }, take: 3, include: { receipt: true } } },
-              })
-              .catch(() => [])
+            .findMany({
+              where: { metadata: { path: ['studentId'], equals: studentId } },
+              orderBy: { createdAt: 'desc' },
+              take: 5,
+              include: { transactions: { orderBy: { paidAt: 'desc' }, take: 3, include: { receipt: true } } },
+            })
+            .catch(() => [])
           : Promise.resolve([]),
       ]);
 
@@ -10354,17 +10565,17 @@ export class PortalsDataController {
         }),
         courseIds.length > 0
           ? Promise.all([
-              typeof this.prisma.courses?.findMany === 'function'
-                ? this.prisma.courses
-                    .findMany({ where: { id: { in: courseIds } }, select: { id: true, name: true } })
-                    .catch(() => [])
-                : Promise.resolve([]),
-              typeof this.prisma.$queryRawUnsafe === 'function'
-                ? this.prisma
-                    .$queryRawUnsafe<any[]>('SELECT id, "courseFee" FROM "Courses" WHERE id = ANY($1)', courseIds)
-                    .catch(() => [])
-                : Promise.resolve([]),
-            ])
+            typeof this.prisma.courses?.findMany === 'function'
+              ? this.prisma.courses
+                .findMany({ where: { id: { in: courseIds } }, select: { id: true, name: true } })
+                .catch(() => [])
+              : Promise.resolve([]),
+            typeof this.prisma.$queryRawUnsafe === 'function'
+              ? this.prisma
+                .$queryRawUnsafe<any[]>('SELECT id, "courseFee" FROM "Courses" WHERE id = ANY($1)', courseIds)
+                .catch(() => [])
+              : Promise.resolve([]),
+          ])
           : Promise.resolve([[], []] as const),
       ]);
 
@@ -10498,7 +10709,7 @@ export class PortalsDataController {
       .findMany({
         where: ledgerWhere,
         include: {
-                        feeStructure: { select: { id: true, structureName: true, courseId: true } },
+          feeStructure: { select: { id: true, structureName: true, courseId: true } },
         },
         orderBy: { updatedAt: 'desc' },
         take: 500,
@@ -10509,26 +10720,26 @@ export class PortalsDataController {
     const [usersList, enrollmentsList] = await Promise.all([
       studentIds.length > 0 && typeof this.prisma.users?.findMany === 'function'
         ? this.prisma.users
-            .findMany({
-              where: { id: { in: studentIds } },
-              select: {
-                id: true,
-                firstName: true,
-                lastName: true,
-                email: true,
-                tenantId: true,
-                studentProfile: { select: { studentCode: true } },
-              },
-            })
-            .catch(() => [])
+          .findMany({
+            where: { id: { in: studentIds } },
+            select: {
+              id: true,
+              firstName: true,
+              lastName: true,
+              email: true,
+              tenantId: true,
+              studentProfile: { select: { studentCode: true } },
+            },
+          })
+          .catch(() => [])
         : Promise.resolve([]),
       studentIds.length > 0 && typeof this.prisma.studentBatchEnrollments?.findMany === 'function'
         ? this.prisma.studentBatchEnrollments
-            .findMany({
-              where: { studentUserId: { in: studentIds }, status: 'ACTIVE' },
-              include: { batch: { select: { id: true, name: true, courseId: true } } },
-            })
-            .catch(() => [])
+          .findMany({
+            where: { studentUserId: { in: studentIds }, status: 'ACTIVE' },
+            include: { batch: { select: { id: true, name: true, courseId: true } } },
+          })
+          .catch(() => [])
         : Promise.resolve([]),
     ]);
 
@@ -10690,28 +10901,28 @@ export class PortalsDataController {
       });
       const rec = existing
         ? await tx.studentFeeLedgers.update({
-            where: { id: existing.id },
-            data: {
-              totalFeeDue: totalDue > 0 ? totalDue : existing.totalFeeDue,
-              netPayable: totalDue > 0 ? totalDue : existing.netPayable,
-              totalPaid: amountPaid > 0 ? amountPaid : existing.totalPaid,
-              balanceDue: totalDue > 0 ? balanceDue : existing.balanceDue,
-              status: existing.status === 'PAID' ? 'PAID' : status,
-            },
-          })
+          where: { id: existing.id },
+          data: {
+            totalFeeDue: totalDue > 0 ? totalDue : existing.totalFeeDue,
+            netPayable: totalDue > 0 ? totalDue : existing.netPayable,
+            totalPaid: amountPaid > 0 ? amountPaid : existing.totalPaid,
+            balanceDue: totalDue > 0 ? balanceDue : existing.balanceDue,
+            status: existing.status === 'PAID' ? 'PAID' : status,
+          },
+        })
         : await tx.studentFeeLedgers.create({
-            data: {
-              tenantId,
-              institutionId: tenantId,
-              studentUserId: resolvedStudentId,
-              totalFeeDue: totalDue,
-              scholarshipAmount: 0,
-              netPayable: totalDue,
-              totalPaid: amountPaid,
-              balanceDue,
-              status,
-            },
-          });
+          data: {
+            tenantId,
+            institutionId: tenantId,
+            studentUserId: resolvedStudentId,
+            totalFeeDue: totalDue,
+            scholarshipAmount: 0,
+            netPayable: totalDue,
+            totalPaid: amountPaid,
+            balanceDue,
+            status,
+          },
+        });
 
       await this.recordPaymentAuditLog(tx, {
         tenantId,
@@ -10756,8 +10967,8 @@ export class PortalsDataController {
     const [feeRows, userRow] = await Promise.all([
       amount <= 0 && body?.courseId && typeof this.prisma.$queryRawUnsafe === 'function'
         ? this.prisma
-            .$queryRawUnsafe<any[]>('SELECT "courseFee" FROM "Courses" WHERE id = $1 LIMIT 1', body.courseId)
-            .catch(() => [] as any[])
+          .$queryRawUnsafe<any[]>('SELECT "courseFee" FROM "Courses" WHERE id = $1 LIMIT 1', body.courseId)
+          .catch(() => [] as any[])
         : Promise.resolve([] as any[]),
       !jwtTenantId && typeof this.prisma.users?.findUnique === 'function'
         ? this.prisma.users.findUnique({ where: { id: userId }, select: { tenantId: true } }).catch(() => null)

@@ -105,6 +105,7 @@ interface LsrwQuestionItem {
   prompt: string;
   options?: string[];
   correctIndex?: number;
+  expectedAnswer?: string;
 }
 
 interface LsrwDraftItem {
@@ -271,6 +272,7 @@ function deserializeLsrwContent(raw?: string | null): {
                   ? item.options.map((o) => (typeof o === 'string' ? o : ''))
                   : undefined,
                 correctIndex: typeof item.correctIndex === 'number' ? item.correctIndex : undefined,
+                expectedAnswer: typeof item.expectedAnswer === 'string' ? item.expectedAnswer : undefined,
               };
             })
           : [];
@@ -660,6 +662,18 @@ export default function AcademicManagerCurriculumPage() {
   const [errorMsg, setErrorMsg] = useState('');
   const [savedToast, setSavedToast] = useState('');
   const [saveSuccessModal, setSaveSuccessModal] = useState<{ title: string; subtitle: string } | null>(null);
+  const [assessmentPreviewModal, setAssessmentPreviewModal] = useState<{
+    title: string;
+    sessionBadge: string;
+    items: Array<{
+      skill: LsrwSkillType;
+      type: 'MCQ' | 'WRITTEN';
+      prompt: string;
+      options?: string[];
+      correctIndex?: number;
+      expectedAnswer?: string;
+    }>;
+  } | null>(null);
   const hydratedRef = useRef<boolean>(false);
 
   // Fetch courses
@@ -1885,36 +1899,40 @@ export default function AcademicManagerCurriculumPage() {
         }
       }
 
-      // Show instant 0ms feedback while persisting to DB in background
+      await Promise.all(tasks);
+      setDeletedLsrwIds([]);
+      if (savedRows.length > 0 || deletedIdSet.size > 0) {
+        setSessions((prev) => {
+          const byId = new Map<string, CurriculumSessionItem>();
+          for (const row of prev) {
+            if (!deletedIdSet.has(row.id)) byId.set(row.id, row);
+          }
+          for (const row of savedRows) {
+            byId.set(row.id, row);
+          }
+          const next = Array.from(byId.values());
+          try {
+            if (typeof window !== 'undefined') {
+              window.localStorage.setItem(
+                `isml_am_curriculum_sessions_${selectedCourseId}`,
+                JSON.stringify(next)
+              );
+            }
+          } catch {
+            // ignore storage quota errors
+          }
+          return next;
+        });
+      }
+      void fetchSessions(selectedCourseId);
+
       const publishedLabel = sessionTitle.trim() || `Session ${activeSessionNumber}`;
-      setSubmitting(false);
       setSavedToast(`Session ${activeSessionNumber} (${selectedLevel}) saved & published!`);
       setSaveSuccessModal({
         title: 'Session Saved & Published!',
         subtitle: `${publishedLabel} (${selectedLevel}) is now live for Tutors & Students.`,
       });
       setTimeout(() => setSavedToast(''), 4000);
-
-      void Promise.all(tasks)
-        .then(() => {
-          setDeletedLsrwIds([]);
-          if (savedRows.length > 0 || deletedIdSet.size > 0) {
-            setSessions((prev) => {
-              const byId = new Map<string, CurriculumSessionItem>();
-              for (const row of prev) {
-                if (!deletedIdSet.has(row.id)) byId.set(row.id, row);
-              }
-              for (const row of savedRows) {
-                byId.set(row.id, row);
-              }
-              return Array.from(byId.values());
-            });
-          }
-          void fetchSessions(selectedCourseId);
-        })
-        .catch((err) => {
-          setErrorMsg(err instanceof Error ? err.message : 'Failed to save curriculum');
-        });
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to save curriculum');
     } finally {
@@ -2206,6 +2224,7 @@ export default function AcademicManagerCurriculumPage() {
                       <th className="py-3.5 px-4">Session Materials</th>
                       <th className="py-3.5 px-4">Listening Audio</th>
                       <th className="py-3.5 px-4">R / W / S</th>
+                      <th className="py-3.5 px-4">Assessments</th>
                       <th className="py-3.5 px-4 text-right">Actions</th>
                     </tr>
                   </thead>
@@ -2320,6 +2339,70 @@ export default function AcademicManagerCurriculumPage() {
                                   <span className="text-xs font-semibold text-[#0D1B3E]/40">—</span>
                                 )}
                             </div>
+                          </td>
+
+                          <td className="py-4 px-4">
+                            {(() => {
+                              const allSkills: LsrwSkillType[] = ['LISTENING', 'READING', 'WRITING', 'SPEAKING'];
+                              const modalItems: Array<{
+                                skill: LsrwSkillType;
+                                type: 'MCQ' | 'WRITTEN';
+                                prompt: string;
+                                options?: string[];
+                                correctIndex?: number;
+                                expectedAnswer?: string;
+                              }> = [];
+                              let mcqCount = 0;
+                              let writtenCount = 0;
+                              for (const sk of allSkills) {
+                                for (const it of group.lsrw[sk]) {
+                                  for (const q of it.questions) {
+                                    if (q.type === 'MCQ') {
+                                      mcqCount += 1;
+                                      modalItems.push({
+                                        skill: sk,
+                                        type: 'MCQ',
+                                        prompt: q.prompt,
+                                        options: q.options || [],
+                                        correctIndex: q.correctIndex,
+                                      });
+                                    } else {
+                                      writtenCount += 1;
+                                      modalItems.push({
+                                        skill: sk,
+                                        type: 'WRITTEN',
+                                        prompt: q.prompt,
+                                        expectedAnswer: q.expectedAnswer,
+                                      });
+                                    }
+                                  }
+                                }
+                              }
+                              const totalQ = mcqCount + writtenCount;
+                              if (totalQ === 0) {
+                                return <span className="text-xs font-semibold text-[#0D1B3E]/40">—</span>;
+                              }
+                              return (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setAssessmentPreviewModal({
+                                      title: sessionLabel,
+                                      sessionBadge: sBadge,
+                                      items: modalItems,
+                                    })
+                                  }
+                                  className="inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#D1FAE5] hover:bg-[#A7F3D0] border border-[#0D1B3E] text-[11px] font-black text-[#0D1B3E] cursor-pointer transition-colors"
+                                >
+                                  <CheckCircle2 className="w-3.5 h-3.5 text-[#059669] shrink-0" />
+                                  <span>
+                                    {mcqCount > 0 ? `${mcqCount} MCQ${mcqCount > 1 ? 's' : ''}` : ''}
+                                    {mcqCount > 0 && writtenCount > 0 ? ' • ' : ''}
+                                    {writtenCount > 0 ? `${writtenCount} Written` : ''}
+                                  </span>
+                                </button>
+                              );
+                            })()}
                           </td>
 
                           <td className="py-4 px-4 text-right whitespace-nowrap">
@@ -3659,6 +3742,36 @@ export default function AcademicManagerCurriculumPage() {
                                           className="w-full rounded-lg border-2 border-[#0D1B3E]/40 bg-[#FEF9E7] px-2.5 py-1.5 text-xs font-medium text-[#0D1B3E] focus:outline-none focus:ring-2 focus:ring-[#F59E0B]"
                                         />
 
+                                        {q.type === 'WRITTEN' && (
+                                          <div className="space-y-1">
+                                            <label className="block text-[10px] font-black uppercase tracking-wider text-[#0D1B3E]/70">
+                                              Expected / Model Answer Paragraph (Auto-Evaluation)
+                                            </label>
+                                            <textarea
+                                              rows={3}
+                                              value={q.expectedAnswer || ''}
+                                              onChange={(e) => {
+                                                const val = e.target.value;
+                                                setLsrwDrafts((prev) => ({
+                                                  ...prev,
+                                                  [skill]: prev[skill].map((item) =>
+                                                    item.localKey === draft.localKey
+                                                      ? {
+                                                          ...item,
+                                                          questions: item.questions.map((x) =>
+                                                            x.id === q.id ? { ...x, expectedAnswer: val } : x
+                                                          ),
+                                                        }
+                                                      : item
+                                                  ),
+                                                }));
+                                              }}
+                                              placeholder="Enter the exact/expected answer paragraph to compare against student's submission..."
+                                              className="w-full rounded-lg border-2 border-[#0D1B3E]/30 bg-[#D1FAE5]/40 px-2.5 py-1.5 text-xs font-medium text-[#0D1B3E] focus:outline-none focus:ring-2 focus:ring-[#059669]"
+                                            />
+                                          </div>
+                                        )}
+
                                         {q.type === 'MCQ' && (
                                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                                             {(['A', 'B', 'C', 'D'] as const).map((letter, optIdx) => {
@@ -3885,6 +3998,63 @@ export default function AcademicManagerCurriculumPage() {
                               ) : (
                                 <p className="text-xs font-medium text-[#0D1B3E] line-clamp-2">{item.content || item.speakingPrompt || item.title}</p>
                               )}
+
+                              {item.questions && item.questions.length > 0 && (
+                                <div className="mt-2 pt-2 border-t border-[#0D1B3E]/15 space-y-1.5">
+                                  <div className="text-[11px] font-black text-[#0D1B3E]">
+                                    Assessments &amp; Activities ({item.questions.length})
+                                  </div>
+                                  <div className="space-y-1.5">
+                                    {item.questions.map((q, qIdx) => (
+                                      <div
+                                        key={q.id || `preview-q-${qIdx}`}
+                                        className="rounded-lg bg-[#FFFDF5] border border-[#0D1B3E]/25 p-2 space-y-1.5"
+                                      >
+                                        <div className="flex flex-wrap items-start gap-1.5">
+                                          <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-[#0D1B3E] text-[#FFFDF5] shrink-0">
+                                            Q{qIdx + 1}
+                                          </span>
+                                          <span
+                                            className={`text-[10px] font-black px-1.5 py-0.5 rounded border border-[#0D1B3E] shrink-0 ${
+                                              q.type === 'MCQ'
+                                                ? 'bg-[#FEF3C7] text-[#0D1B3E]'
+                                                : 'bg-[#E0F2FE] text-[#0D1B3E]'
+                                            }`}
+                                          >
+                                            {q.type === 'MCQ' ? '[MCQ]' : '[Written]'}
+                                          </span>
+                                          <p className="text-xs font-semibold text-[#0D1B3E] flex-1 min-w-[140px] leading-snug">
+                                            {q.prompt}
+                                          </p>
+                                        </div>
+
+                                        {q.type === 'MCQ' && q.options && q.options.length > 0 && (
+                                          <div className="flex flex-wrap gap-1 pt-0.5">
+                                            {q.options.map((opt, optIdx) => {
+                                              const isCorrect = q.correctIndex === optIdx;
+                                              const letter = String.fromCharCode(65 + optIdx);
+                                              return (
+                                                <span
+                                                  key={optIdx}
+                                                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-bold ${
+                                                    isCorrect
+                                                      ? 'bg-[#D1FAE5] border-[#0D1B3E] text-[#0D1B3E]'
+                                                      : 'bg-[#FFFDF5] border-[#0D1B3E]/25 text-[#0D1B3E]/80'
+                                                  }`}
+                                                >
+                                                  <span>{letter}.</span>
+                                                  <span>{opt}</span>
+                                                  {isCorrect && <Check className="w-3 h-3 text-[#065F46] shrink-0" />}
+                                                </span>
+                                              );
+                                            })}
+                                          </div>
+                                        )}
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
                             </div>
                           ))}
                         </div>
@@ -3940,6 +4110,117 @@ export default function AcademicManagerCurriculumPage() {
         fileName={previewDoc?.fileName}
         title={previewDoc?.title}
       />
+
+      {assessmentPreviewModal && (
+        <div
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-[#0D1B3E]/60 backdrop-blur-[2px] p-4"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setAssessmentPreviewModal(null)}
+        >
+          <div
+            className="w-full max-w-2xl max-h-[85vh] flex flex-col rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFBEB] shadow-[6px_6px_0px_#0D1B3E] overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3 px-5 py-4 bg-[#FEF3C7] border-b-2 border-[#0D1B3E]">
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-[#F59E0B] border-2 border-[#0D1B3E] text-xs font-black text-[#0D1B3E] shrink-0 shadow-[1px_1px_0px_#0D1B3E]">
+                  {assessmentPreviewModal.sessionBadge}
+                </span>
+                <div className="min-w-0">
+                  <h3 className="text-sm sm:text-base font-black text-[#0D1B3E] truncate">
+                    {assessmentPreviewModal.title}
+                  </h3>
+                  <p className="text-[11px] font-bold text-[#0D1B3E]/70">
+                    {assessmentPreviewModal.items.length} Assessment Question{assessmentPreviewModal.items.length > 1 ? 's' : ''}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAssessmentPreviewModal(null)}
+                aria-label="Close"
+                className="p-1.5 rounded-lg border-2 border-[#0D1B3E] bg-[#FFFDF5] hover:bg-[#F59E0B]/30 text-[#0D1B3E] cursor-pointer shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5">
+              {assessmentPreviewModal.items.map((item, idx) => (
+                <div
+                  key={`${item.skill}-${idx}`}
+                  className="rounded-xl border-2 border-[#0D1B3E] bg-[#FFFDF5] shadow-[3px_3px_0px_#0D1B3E] p-4 space-y-3"
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="px-2 py-0.5 rounded-md bg-[#F59E0B] border border-[#0D1B3E] text-[11px] font-black text-[#0D1B3E]">
+                      Q{idx + 1}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-[#E0F2FE] border border-[#0D1B3E] text-[10px] font-black uppercase text-[#0D1B3E]">
+                      {item.skill}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-[#EDE9FE] border border-[#0D1B3E] text-[10px] font-black uppercase text-[#0D1B3E]">
+                      {item.type === 'MCQ' ? 'MCQ' : 'Written Activity'}
+                    </span>
+                  </div>
+
+                  <p className="text-sm font-black text-[#0D1B3E] leading-snug">
+                    {item.prompt || '(No question text)'}
+                  </p>
+
+                  {item.type === 'WRITTEN' && (
+                    <div className={`rounded-lg border px-3 py-2.5 text-xs ${item.expectedAnswer ? 'bg-[#D1FAE5]/60 border-2 border-[#059669] text-[#065F46]' : 'bg-[#FEF9E7] border-[#0D1B3E]/20 text-[#0D1B3E]/70'}`}>
+                      <div className="text-[10px] font-black uppercase tracking-wider mb-1">
+                        {item.expectedAnswer ? 'Expected / Model Answer' : 'No Expected Answer Configured'}
+                      </div>
+                      <p className="whitespace-pre-wrap font-semibold leading-relaxed">
+                        {item.expectedAnswer || 'Tutor will review and grade manually.'}
+                      </p>
+                    </div>
+                  )}
+
+                  {item.type === 'MCQ' && item.options && item.options.length > 0 && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {item.options.map((opt, oi) => {
+                        const isCorrect = item.correctIndex === oi;
+                        return (
+                          <div
+                            key={oi}
+                            className={`flex items-center justify-between gap-2 px-3 py-2 rounded-lg border text-xs font-bold ${
+                              isCorrect
+                                ? 'bg-[#D1FAE5] border-2 border-[#059669] text-[#065F46]'
+                                : 'bg-white border-[#0D1B3E]/25 text-[#0D1B3E]'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span
+                                className={`inline-flex items-center justify-center w-5 h-5 rounded-full border text-[10px] font-black shrink-0 ${
+                                  isCorrect
+                                    ? 'bg-[#059669] border-[#065F46] text-white'
+                                    : 'bg-[#FEF9E7] border-[#0D1B3E]/40 text-[#0D1B3E]'
+                                }`}
+                              >
+                                {String.fromCharCode(65 + oi)}
+                              </span>
+                              <span className="break-words">{opt}</span>
+                            </div>
+                            {isCorrect && (
+                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-[#059669] text-white text-[9px] font-black uppercase shrink-0">
+                                <CheckCircle2 className="w-2.5 h-2.5" />
+                                Correct
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {saveSuccessModal && (
         <div
