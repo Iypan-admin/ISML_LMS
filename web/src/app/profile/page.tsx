@@ -14,7 +14,10 @@ import {
   LogOut,
   AlertTriangle,
   Sparkles,
+  KeyRound,
+  ArrowRight,
 } from 'lucide-react';
+import Link from 'next/link';
 import { getTabToken, performSecureLogout } from '@/lib/tabSession';
 
 interface ProfileState {
@@ -789,6 +792,37 @@ export default function ProfilePage() {
             </div>
           </dl>
         </div>
+      </div>
+
+      {/* Highlighted Security & Change Password Card */}
+      <div className="rounded-2xl border-2 border-[#0D1B3E] dark:border-[#F59E0B]/60 bg-[#FEF3C7] dark:bg-[#131C31] p-5 sm:p-6 shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[4px_4px_0px_#020617] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div className="flex items-start gap-3.5 min-w-0">
+          <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-[#F59E0B] border-2 border-[#0D1B3E] text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] shrink-0">
+            <KeyRound className="w-5 h-5" />
+          </div>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-base sm:text-lg font-black text-[#0D1B3E] dark:text-slate-100">
+                Change Password
+              </h3>
+              <span className="px-2 py-0.5 rounded-full bg-[#FFFDF5] dark:bg-[#1E293B] border border-[#0D1B3E] dark:border-[#334155] text-[10px] font-black uppercase tracking-wider text-[#0D1B3E] dark:text-amber-300">
+                Security
+              </span>
+            </div>
+            <p className="text-xs sm:text-sm font-semibold text-[#0D1B3E]/75 dark:text-slate-300 mt-0.5">
+              Keep your account safe by updating your password regularly.
+            </p>
+          </div>
+        </div>
+
+        <Link
+          href="/student/change-password"
+          className="inline-flex min-h-[44px] w-full sm:w-auto items-center justify-center gap-2 rounded-xl border-2 border-[#0D1B3E] bg-[#F59E0B] hover:bg-[#D97706] px-5 py-2.5 text-sm font-black text-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] transition-colors shrink-0"
+        >
+          <KeyRound className="w-4 h-4" />
+          <span>Change Password</span>
+          <ArrowRight className="w-4 h-4" />
+        </Link>
       </div>
     </div>
   );

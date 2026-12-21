@@ -186,12 +186,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     <CollegeProvider>
       <ToastProvider>
         <div className="min-h-screen bg-[#FFFBEB] text-slate-900 font-sans antialiased w-full max-w-full overflow-x-hidden relative">
-          {/* Desktop Navy Sidebar — Fixed to Left Viewport */}
-          <Sidebar />
-
-          {/* Main Student Portal Content — Offset by Sidebar Width (lg:pl-72) */}
-          <div className={`flex-1 flex flex-col min-w-0 w-full max-w-full overflow-x-hidden pt-[53px] lg:pt-0 ${
-            pathname === '/doubts' ? 'h-screen pb-16 lg:pb-0 lg:pl-64 overflow-hidden' : 'min-h-screen pb-20 lg:pb-0 lg:pl-64'
+          {/* Main Student Portal Content — Full Width (No Left Sidebar) */}
+          <div className={`flex-1 flex flex-col min-w-0 w-full max-w-full overflow-x-hidden pt-[57px] lg:pt-0 ${
+            pathname === '/doubts' ? 'h-screen pb-16 lg:pb-0 overflow-hidden' : 'min-h-screen pb-20 lg:pb-0'
           }`}>
             <Header />
             <main className={`flex-1 w-full min-w-0 flex flex-col bg-[#FFFBEB] ${

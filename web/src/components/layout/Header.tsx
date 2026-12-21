@@ -27,11 +27,13 @@ import {
   LogOut,
   AlertTriangle,
   Sun,
-  Moon
+  Moon,
+  Mic,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { performSecureLogout } from '@/lib/tabSession';
+import { getTabUser, performSecureLogout } from '@/lib/tabSession';
 import { useLiveClassCount } from '@/hooks/useLiveClassCount';
+import { ChevronDown, CreditCard, KeyRound } from 'lucide-react';
 const currentStudent = {
   name: 'Student',
   rollNo: '',
@@ -63,6 +65,18 @@ export default function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [showSignOutModal, setShowSignOutModal] = useState(false);
   const [showAccountMenu, setShowAccountMenu] = useState(false);
+  const [studentInfo, setStudentInfo] = useState<{
+    name: string;
+    email: string;
+    initials: string;
+    avatarUrl: string;
+  }>({
+    name: 'Student',
+    email: '',
+    initials: 'ST',
+    avatarUrl: '',
+  });
+  const accountMenuRef = React.useRef<HTMLDivElement>(null);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [passwordSaved, setPasswordSaved] = useState(false);
@@ -75,7 +89,52 @@ export default function Header() {
     const saved = localStorage.getItem('aiypan_theme') === 'dark' ? 'dark' : 'light';
     setTheme(saved);
     document.documentElement.classList.toggle('dark', saved === 'dark');
+
+    try {
+      const u = getTabUser();
+      if (u) {
+        const name = String(
+          u.fullName || [u.firstName, u.lastName].filter(Boolean).join(' ') || u.name || 'Student'
+        ).trim();
+        const email = String(u.email || '').trim();
+        const parts = name.split(/\s+/).filter(Boolean);
+        const initials =
+          parts.length >= 2
+            ? `${parts[0][0]}${parts[1][0]}`.toUpperCase()
+            : name.slice(0, 2).toUpperCase() || 'ST';
+        let avatarUrl = String(u.avatarUrl || u.avatar || '').trim();
+        if (!avatarUrl) {
+          try {
+            const cRaw = localStorage.getItem('isml_retail_profile_cache');
+            if (cRaw) {
+              const c = JSON.parse(cRaw);
+              avatarUrl = String(c?.profile?.avatarUrl || c?.avatarUrl || '').trim();
+            }
+          } catch {
+            // ignore cache parse errors
+          }
+        }
+        setStudentInfo({ name, email, initials, avatarUrl });
+      }
+    } catch {
+      // ignore storage errors
+    }
   }, []);
+
+  useEffect(() => {
+    setShowAccountMenu(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!showAccountMenu) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (accountMenuRef.current && !accountMenuRef.current.contains(e.target as Node)) {
+        setShowAccountMenu(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [showAccountMenu]);
 
   const toggleTheme = () => {
     const next = theme === 'dark' ? 'light' : 'dark';
@@ -89,15 +148,15 @@ export default function Header() {
   return (
     <>
       <header className="fixed lg:sticky top-0 left-0 right-0 lg:left-auto lg:right-auto z-50 bg-[#FFFDF5] dark:bg-[#0B1221] border-b-2 border-[#0D1B3E] dark:border-[#334155] dark:text-slate-100 px-3 sm:px-4 py-2 sm:py-2.5 flex items-center justify-between gap-2 w-full transition-all">
-        {/* Left: Mobile Brand Logo & Search */}
-        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-          <Link href="/dashboard" className="flex items-center gap-2 lg:hidden min-h-[44px] shrink-0">
+        {/* Left: Brand Logo & Search */}
+        <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
+          <Link href="/dashboard" className="flex items-center gap-2 min-h-[40px] shrink-0">
             <div className="relative w-8 h-8 shrink-0">
               <Image src="/brand/aiypan-icon.png" unoptimized alt="AiYpan Logo" fill sizes="32px" className="object-contain" priority />
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
-              <span className="font-extrabold text-sm text-[#0D1B3E] dark:text-slate-100 tracking-tight">AiYpan</span>
-              <span className="hidden sm:inline-block px-1.5 py-0.5 rounded-md border border-[#0D1B3E] dark:border-[#334155] text-[9px] font-black bg-[#FEF3C7] dark:bg-[#1E293B] text-[#0D1B3E] dark:text-slate-100 tracking-wider">
+              <span className="font-black text-sm sm:text-base text-[#0D1B3E] dark:text-slate-100 tracking-tight">AiYpan</span>
+              <span className="hidden sm:inline-block px-1.5 py-0.5 rounded-md border border-[#0D1B3E] dark:border-[#334155] text-[9px] font-black bg-[#FEF3C7] dark:bg-[#1E293B] text-[#0D1B3E] dark:text-amber-300 tracking-wider">
                 STUDENT
               </span>
             </div>
@@ -117,39 +176,8 @@ export default function Header() {
           </div>
         </div>
 
-        {/* Right: Live Badge, Notifications, Theme Toggle, Profile */}
+        {/* Right: Theme Toggle, Profile Dropdown */}
         <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
-          {/* Live Class Indicator */}
-          <Link
-            href="/live-classes"
-            className="flex items-center gap-1.5 px-2.5 sm:px-3 h-9 sm:h-10 rounded-full bg-[#FCE7F3] dark:bg-[#1E293B] border-2 border-[#0D1B3E] dark:border-[#334155] text-[#0D1B3E] dark:text-slate-100 text-xs font-bold hover:bg-[#FBCFE8] dark:hover:bg-[#334155] hover:shadow-[2px_2px_0px_#0D1B3E] dark:hover:shadow-[2px_2px_0px_#334155] transition-all"
-          >
-            <span className="relative flex h-2 w-2 shrink-0">
-              {hasLiveClass && (
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
-              )}
-              <span className={`relative inline-flex rounded-full h-2 w-2 ${hasLiveClass ? 'bg-rose-600' : 'bg-slate-400'}`}></span>
-            </span>
-            <Video className="w-3.5 h-3.5 shrink-0" />
-            <span className="hidden xs:inline whitespace-nowrap">
-              {hasLiveClass ? `${liveClassCount} ${liveClassCount === 1 ? 'Class' : 'Classes'} Live` : 'Live Classes'}
-            </span>
-          </Link>
-
-          {/* Notifications Bell */}
-          <Link
-            href="/notifications"
-            className="relative w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center bg-[#EDE9FE] dark:bg-[#1E293B] border-2 border-[#0D1B3E] dark:border-[#334155] text-[#0D1B3E] dark:text-slate-100 hover:bg-[#DDD6FE] dark:hover:bg-[#334155] hover:shadow-[2px_2px_0px_#0D1B3E] dark:hover:shadow-[2px_2px_0px_#334155] rounded-xl transition-all"
-            title="Notifications"
-          >
-            <Bell className="w-5 h-5" />
-            {unreadCount > 0 && (
-              <span className="absolute -top-1 -right-1 w-4 h-4 bg-[#FEF3C7] text-[#0D1B3E] text-[10px] font-black rounded-full flex items-center justify-center border-2 border-[#0D1B3E]">
-                {unreadCount}
-              </span>
-            )}
-          </Link>
-
           {/* Dark Mode Toggle */}
           <button
             type="button"
@@ -161,10 +189,154 @@ export default function Header() {
             {theme === 'dark' ? <Sun className="w-4 h-4 sm:w-5 sm:h-5" /> : <Moon className="w-4 h-4 sm:w-5 sm:h-5" />}
           </button>
 
-          {/* College Tag on Header */}
-          <div className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 min-h-[44px] bg-[#FEF3C7] dark:bg-[#1E293B] border-2 border-[#0D1B3E] dark:border-[#334155] rounded-xl text-xs font-bold text-[#0D1B3E] dark:text-slate-100">
-            <ShieldCheck className="w-3.5 h-3.5 text-[#0D1B3E] dark:text-slate-100 shrink-0" />
-            <span>{currentStudent.collegeName}</span>
+          {/* Account & Extras Dropdown */}
+          <div className="relative" ref={accountMenuRef}>
+            <button
+              type="button"
+              onClick={() => setShowAccountMenu((v) => !v)}
+              aria-expanded={showAccountMenu}
+              aria-label="Open account menu"
+              className="flex items-center gap-2 pl-1.5 pr-2.5 py-1 min-h-[40px] rounded-xl bg-[#FFFDF5] dark:bg-[#1E293B] border-2 border-[#0D1B3E] dark:border-[#334155] hover:bg-[#FEF3C7] dark:hover:bg-[#334155] hover:shadow-[2px_2px_0px_#0D1B3E] transition-all cursor-pointer"
+            >
+              {studentInfo.avatarUrl ? (
+                <img
+                  src={studentInfo.avatarUrl}
+                  alt={studentInfo.name}
+                  className="h-7 w-7 rounded-lg border border-[#0D1B3E] object-cover shrink-0"
+                />
+              ) : (
+                <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#F59E0B] border border-[#0D1B3E] text-[11px] font-black text-[#0D1B3E] shrink-0">
+                  {studentInfo.initials}
+                </span>
+              )}
+              <ChevronDown className={`w-3.5 h-3.5 text-[#0D1B3E] dark:text-slate-300 transition-transform ${showAccountMenu ? 'rotate-180' : ''}`} />
+            </button>
+
+            {showAccountMenu && (
+              <div className="absolute right-0 mt-2 w-64 rounded-2xl border-2 border-[#0D1B3E] dark:border-[#334155] bg-[#FFFDF5] dark:bg-[#131C31] shadow-[5px_5px_0px_#0D1B3E] dark:shadow-[4px_4px_0px_#020617] overflow-hidden z-[60]">
+                <Link
+                  href="/profile"
+                  onClick={() => setShowAccountMenu(false)}
+                  className="flex items-center gap-3 px-4 py-3 bg-[#FEF3C7] dark:bg-[#1E293B] hover:bg-[#FDE68A] dark:hover:bg-[#334155] border-b-2 border-[#0D1B3E] dark:border-[#334155] transition-colors cursor-pointer"
+                >
+                  {studentInfo.avatarUrl ? (
+                    <img
+                      src={studentInfo.avatarUrl}
+                      alt={studentInfo.name}
+                      className="h-9 w-9 rounded-xl border-2 border-[#0D1B3E] object-cover shrink-0 shadow-[1px_1px_0px_#0D1B3E]"
+                    />
+                  ) : (
+                    <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#F59E0B] border-2 border-[#0D1B3E] text-xs font-black text-[#0D1B3E] shrink-0 shadow-[1px_1px_0px_#0D1B3E]">
+                      {studentInfo.initials}
+                    </span>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-black text-[#0D1B3E] dark:text-slate-100 truncate">
+                      {studentInfo.name}
+                    </p>
+                    {studentInfo.email && (
+                      <p className="text-[11px] font-semibold text-[#0D1B3E]/70 dark:text-slate-400 truncate mt-0.5">
+                        {studentInfo.email}
+                      </p>
+                    )}
+                  </div>
+                </Link>
+
+                <div className="p-2 space-y-0.5">
+                  <Link
+                    href="/dashboard"
+                    onClick={() => setShowAccountMenu(false)}
+                    className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-[#0D1B3E] dark:text-slate-100 hover:bg-[#FEF3C7] dark:hover:bg-[#1E293B] transition-colors"
+                  >
+                    <LayoutDashboard className="w-4 h-4 shrink-0" />
+                    <span>Dashboard</span>
+                  </Link>
+                  <Link
+                    href="/live-classes"
+                    onClick={() => setShowAccountMenu(false)}
+                    className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-[#0D1B3E] dark:text-slate-100 hover:bg-[#FEF3C7] dark:hover:bg-[#1E293B] transition-colors"
+                  >
+                    <Video className="w-4 h-4 shrink-0" />
+                    <span>Live Classes &amp; Recordings</span>
+                  </Link>
+                  <Link
+                    href="/assignments"
+                    onClick={() => setShowAccountMenu(false)}
+                    className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-[#0D1B3E] dark:text-slate-100 hover:bg-[#FEF3C7] dark:hover:bg-[#1E293B] transition-colors"
+                  >
+                    <FileCheck2 className="w-4 h-4 shrink-0" />
+                    <span>LSRW &amp; Assignments</span>
+                  </Link>
+                  <Link
+                    href="/speaking-practice"
+                    onClick={() => setShowAccountMenu(false)}
+                    className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-[#0D1B3E] dark:text-slate-100 hover:bg-[#FEF3C7] dark:hover:bg-[#1E293B] transition-colors"
+                  >
+                    <Mic className="w-4 h-4 shrink-0" />
+                    <span>Speaking Agent</span>
+                  </Link>
+                  <Link
+                    href="/doubts"
+                    onClick={() => setShowAccountMenu(false)}
+                    className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-[#0D1B3E] dark:text-slate-100 hover:bg-[#FEF3C7] dark:hover:bg-[#1E293B] transition-colors"
+                  >
+                    <MessageSquare className="w-4 h-4 shrink-0" />
+                    <span>Doubt Support</span>
+                  </Link>
+                  <Link
+                    href="/certificate"
+                    onClick={() => setShowAccountMenu(false)}
+                    className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-[#0D1B3E] dark:text-slate-100 hover:bg-[#FEF3C7] dark:hover:bg-[#1E293B] transition-colors"
+                  >
+                    <Award className="w-4 h-4 shrink-0" />
+                    <span>Certificate</span>
+                  </Link>
+                  <Link
+                    href="/student/career"
+                    onClick={() => setShowAccountMenu(false)}
+                    className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-bold text-[#0D1B3E] dark:text-slate-100 hover:bg-[#FEF3C7] dark:hover:bg-[#1E293B] transition-colors"
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <Briefcase className="w-4 h-4 shrink-0" />
+                      <span>Career Portal</span>
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded-full bg-[#D1FAE5] border border-[#0D1B3E] text-[9px] font-black text-[#065F46]">
+                      FREE
+                    </span>
+                  </Link>
+                  <Link
+                    href="/student/fees"
+                    onClick={() => setShowAccountMenu(false)}
+                    className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-[#0D1B3E] dark:text-slate-100 hover:bg-[#FEF3C7] dark:hover:bg-[#1E293B] transition-colors"
+                  >
+                    <CreditCard className="w-4 h-4 shrink-0" />
+                    <span>Fees &amp; Plan</span>
+                  </Link>
+                  <Link
+                    href="/profile"
+                    onClick={() => setShowAccountMenu(false)}
+                    className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-[#0D1B3E] dark:text-slate-100 hover:bg-[#FEF3C7] dark:hover:bg-[#1E293B] transition-colors"
+                  >
+                    <User className="w-4 h-4 shrink-0" />
+                    <span>My Profile</span>
+                  </Link>
+                </div>
+
+                <div className="p-2 border-t-2 border-[#0D1B3E]/15 dark:border-[#334155]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowAccountMenu(false);
+                      setShowSignOutModal(true);
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-black bg-[#FEE2E2] hover:bg-[#FECACA] text-[#991B1B] border border-[#991B1B]/30 transition-colors cursor-pointer"
+                  >
+                    <LogOut className="w-4 h-4 shrink-0" />
+                    <span>Logout</span>
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
         </div>
@@ -284,6 +456,57 @@ export default function Header() {
                   </div>
                 </div>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Global Confirm Sign Out Modal (works on desktop & mobile) */}
+      {showSignOutModal && (
+        <div
+          className="fixed inset-0 z-[90] flex items-center justify-center bg-[#0D1B3E]/60 backdrop-blur-[2px] p-4"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setShowSignOutModal(false)}
+        >
+          <div
+            className="w-full max-w-sm rounded-2xl border-2 border-[#0D1B3E] dark:border-[#334155] bg-[#FFFDF5] dark:bg-[#131C31] shadow-[6px_6px_0px_#0D1B3E] dark:shadow-[4px_4px_0px_#020617] p-5 sm:p-6 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3">
+              <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#FEE2E2] border-2 border-[#0D1B3E] text-[#991B1B] shrink-0">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-base font-black text-[#0D1B3E] dark:text-slate-100">
+                  Confirm Sign Out
+                </h3>
+                <p className="text-xs font-semibold text-[#0D1B3E]/75 dark:text-slate-400 mt-0.5">
+                  Are you sure you want to log out of your account?
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-col-reverse sm:flex-row gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setShowSignOutModal(false)}
+                className="flex-1 min-h-[40px] px-4 py-2 rounded-xl border-2 border-[#0D1B3E] dark:border-[#334155] bg-[#FFFDF5] dark:bg-[#1E293B] hover:bg-[#FEF3C7] text-xs font-extrabold text-[#0D1B3E] dark:text-slate-100 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setShowSignOutModal(false);
+                  void performSecureLogout();
+                }}
+                className="flex-1 min-h-[40px] px-4 py-2 rounded-xl border-2 border-[#0D1B3E] bg-[#DC2626] hover:bg-[#B91C1C] text-xs font-black text-white shadow-[2px_2px_0px_#0D1B3E] inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <LogOut className="w-4 h-4" />
+                <span>Sign Out</span>
+              </button>
             </div>
           </div>
         </div>

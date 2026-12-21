@@ -86,11 +86,10 @@ export default function AttendancePage() {
   const loadPortalData = async () => {
     try {
       setLoading(true);
-      const [attRes, asmtRes, assignRes, profileRes] = await Promise.all([
+      const [attRes, asmtRes, assignRes] = await Promise.all([
         fetch('/api/portals/attendance').catch(() => null),
         fetch('/api/portals/assessments').catch(() => null),
         fetch('/api/portals/assignments').catch(() => null),
-        fetch('/api/portals/student/profile').catch(() => null),
       ]);
 
       let currentName = studentInfo.name;
@@ -103,24 +102,6 @@ export default function AttendancePage() {
           if (u?.rollNo || u?.studentId || u?.id) currentRoll = u.rollNo || u.studentId || u.id;
         }
       } catch { }
-
-      if (profileRes && profileRes.ok) {
-        const pJson = await profileRes.json();
-        const p = pJson?.data || pJson;
-        if (p && (p.name || p.studentName || p.rollNo || p.courseName)) {
-          const resolvedName = p.name || p.studentName || currentName;
-          const resolvedRoll = p.rollNo || p.registrationNumber || p.studentId || currentRoll;
-          currentName = resolvedName;
-          currentRoll = resolvedRoll;
-          setStudentInfo((prev) => ({
-            name: resolvedName || prev.name,
-            rollNo: resolvedRoll || prev.rollNo,
-            college: p.collegeName || p.campusName || p.tenantName || prev.college,
-            course: p.courseName || p.enrolledCourse || prev.course,
-            batch: p.batchName || prev.batch,
-          }));
-        }
-      }
 
       if (attRes && attRes.ok) {
         const json = await attRes.json();
@@ -239,7 +220,7 @@ export default function AttendancePage() {
   const CIRCUMFERENCE = 263.89;
 
   return (
-    <div className="space-y-5 sm:space-y-6 pb-8 font-sans text-[#0D1B3E] dark:text-slate-100 max-w-7xl mx-auto overflow-x-hidden">
+    <div className="w-full space-y-5 sm:space-y-6 pb-8 font-sans text-[#0D1B3E] dark:text-slate-100 overflow-x-hidden">
       {/* TOP HEADER BANNER */}
       <div className="relative overflow-hidden bg-[#FFFDF7] dark:bg-[#131C31] border-2 border-[#0D1B3E] dark:border-[#334155] p-4 sm:p-7 rounded-2xl shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[4px_4px_0px_#020617] space-y-4 sm:space-y-5">
         <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4">

@@ -267,57 +267,7 @@ export default function DashboardPage() {
       }
     }, { cache: 'no-store' });
 
-    fastFetch('/api/portals/student/profile', (json) => {
-      const profile = json?.data || json?.user || json;
-      if (profile && (profile.name || profile.studentId || profile.id)) {
-        setStudentInfo((prev) => ({
-          ...prev,
-          id: profile.studentId || profile.id || prev.id,
-          name: profile.name || prev.name,
-          collegeName: profile.tenantName || profile.collegeName || prev.collegeName,
-          courseName: profile.enrolledCourseName || profile.programName || profile.courseName || prev.courseName,
-          batchName: profile.batchName || prev.batchName,
-          currentLevel: profile.currentLevel || profile.subLevel || prev.currentLevel,
-          avatarUrl: profile.avatarUrl || prev.avatarUrl,
-          gender: profile.gender || prev.gender,
-        }));
-      }
-    });
 
-    // 2. Fetch all real students from DB to get verified live KPI metrics
-    fastFetch('/api/portals/students', (json) => {
-      const list = json?.data || [];
-      const matched = list.find(
-        (s: any) =>
-          (studentIdentifier && s.studentId?.toLowerCase() === studentIdentifier.toLowerCase()) ||
-          (studentIdentifier && s.id?.toLowerCase() === studentIdentifier.toLowerCase()) ||
-          (studentIdentifier && s.rollNo?.toLowerCase() === studentIdentifier.toLowerCase()) ||
-          (studentName && s.name?.toLowerCase().trim() === studentName.toLowerCase().trim())
-      );
-
-      if (matched) {
-        const attendance = matched.attendancePercentage !== undefined ? Math.round(matched.attendancePercentage) : 100;
-        const progress = Math.min(100, Math.round(attendance * 0.78));
-        const avgScore = matched.cgpa ? Math.round(matched.cgpa * 10) : 90;
-        const certLevel = matched.enrolledCourseCode?.includes('101') ? 'A1 In Progress' : `${matched.currentLevel || 'A1'} In Progress`;
-        const admissionYear = matched.academicYear ? matched.academicYear.split('–')[1] || '2027' : '2026';
-
-        setStudentInfo((prev) => ({
-          ...prev,
-          id: matched.studentId || matched.id,
-          name: matched.name || studentName,
-          collegeName: matched.tenantName || matched.collegeName || prev.collegeName,
-          courseName: matched.enrolledCourseName || matched.programName || prev.courseName,
-          batchName: matched.batchName || prev.batchName,
-          avatarUrl: matched.avatarUrl || prev.avatarUrl,
-          overallAttendance: attendance,
-          overallProgress: progress,
-          averageScore: avgScore,
-          certificateStatus: certLevel,
-          targetCompletion: `Nov ${admissionYear}`
-        }));
-      }
-    });
 
     // 3. Fetch real attendance records to calculate EXACT live webinar minutes attended
     fastFetch('/api/portals/attendance', (json) => {
@@ -504,10 +454,6 @@ export default function DashboardPage() {
       const pending = list.filter((a: any) => !['COMPLETED', 'GRADED', 'SUBMITTED'].includes(String(a.status || '').toUpperCase()));
       setExamsCount(pending.length);
     }, { cache: 'no-store' });
-    fastFetch('/api/portals/certificates', (json) => {
-      const list = Array.isArray(json?.data) ? json.data : (Array.isArray(json) ? json : []);
-      setCertificatesCount(list.length);
-    }, { cache: 'no-store' });
 
     return () => {
       window.removeEventListener('isml-realtime-event', handleRealtime);
@@ -565,7 +511,7 @@ export default function DashboardPage() {
   if (isLoading) {
     return (
       <div className="min-h-screen bg-[#FFFBEB] dark:bg-[#0B1221] p-4 sm:p-6 space-y-5 animate-pulse">
-        <div className="w-full max-w-7xl mx-auto space-y-5">
+        <div className="w-full space-y-5">
           {/* Hero Banner Skeleton */}
           <div className="rounded-2xl border-2 border-[#0D1B3E] dark:border-[#334155] bg-[#FFFDF5] dark:bg-[#131C31] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-4">
@@ -608,7 +554,7 @@ export default function DashboardPage() {
 
   return (
     <div className="-m-4 sm:-m-6 min-h-[calc(100dvh-4rem)] bg-[#FFFBEB] dark:bg-[#0B1221] text-[#0D1B3E] dark:text-slate-100 px-3 sm:px-6 py-4 sm:py-5 pb-24 font-sans overflow-x-hidden">
-      <div className="w-full max-w-7xl mx-auto space-y-5">
+      <div className="w-full space-y-5">
         {/* ─── 2. NEO-BRUTALIST PASTEL HERO BANNER ─── */}
         <div className="rounded-2xl bg-[#FEF3C7] dark:bg-[#131C31] border border-[#0D1B3E]/15 dark:border-[#334155] dark:shadow-[3px_3px_0px_#020617] text-[#0D1B3E] dark:text-slate-100 px-4 py-4 sm:px-6 sm:py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
