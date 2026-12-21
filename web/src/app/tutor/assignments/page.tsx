@@ -9,19 +9,12 @@ import {
   Mic,
   CheckCircle2,
   Clock,
-  Loader2,
   AlertCircle,
-  Send,
   User,
   Filter,
   Image as ImageIcon,
   Maximize2,
-  ZoomIn,
-  ZoomOut,
-  RotateCcw,
-  X,
 } from "lucide-react";
-import { useToast } from "@/context/ToastContext";
 import InAppDocumentPreviewModal from "@/components/common/InAppDocumentPreviewModal";
 
 type SkillFilter = "ALL" | "LISTENING" | "READING" | "WRITING" | "SPEAKING";
@@ -49,6 +42,92 @@ interface BatchStudent {
   name: string;
   email?: string;
   batchName?: string;
+}
+
+interface CurriculumQuestion {
+  id?: string;
+  type?: string;
+  prompt?: string;
+  options?: string[];
+  correctIndex?: number;
+  expectedAnswer?: string;
+}
+
+function parseCurriculumQuestions(raw: any): CurriculumQuestion[] {
+  if (!raw || typeof raw !== "object") return [];
+  if (Array.isArray(raw.questions) && raw.questions.length > 0) {
+    return raw.questions;
+  }
+  const candidates = [
+    raw.description,
+    raw.instructions,
+    raw.content,
+    raw.prompt,
+    raw.body,
+    raw.assignmentText,
+    typeof raw.lsrwConfig === "string" ? raw.lsrwConfig : undefined,
+  ];
+  for (const text of candidates) {
+    if (typeof text !== "string" || !text.trim()) continue;
+    const marker = "<!--ISML_LSRW_V2-->";
+    let jsonStr = "";
+    const markerIdx = text.indexOf(marker);
+    if (markerIdx !== -1) {
+      jsonStr = text.slice(markerIdx + marker.length).trim();
+    } else if (text.includes('"questions"')) {
+      const start = text.indexOf("{");
+      const end = text.lastIndexOf("}");
+      if (start !== -1 && end > start) {
+        jsonStr = text.slice(start, end + 1);
+      }
+    }
+    if (!jsonStr) continue;
+    try {
+      const parsed = JSON.parse(jsonStr);
+      if (Array.isArray(parsed?.questions) && parsed.questions.length > 0) {
+        return parsed.questions;
+      }
+    } catch {
+      // ignore malformed JSON
+    }
+  }
+  return [];
+}
+
+function parseMcqAnswers(textResponse?: string): Record<string, number> | null {
+  if (!textResponse) return null;
+  const match = textResponse.match(/\[MCQ_ANSWERS\]:\s*(\{[\s\S]*?\})/);
+  if (!match) return null;
+  try {
+    const parsed = JSON.parse(match[1]);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      const out: Record<string, number> = {};
+      Object.entries(parsed).forEach(([k, v]) => {
+        const num = Number(v);
+        if (!Number.isNaN(num)) out[k] = num;
+      });
+      return out;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function stripMcqTag(textResponse?: string): string {
+  if (!textResponse) return "";
+  return textResponse
+    .replace(/\n*\[MCQ_ANSWERS\]:\s*\{[\s\S]*?\}/g, "")
+    .trim();
+}
+
+function formatScorePct(raw?: string | number | null): string | null {
+  if (raw === undefined || raw === null) return null;
+  const cleaned = String(raw).replace(/%/g, "").trim();
+  if (!cleaned) return null;
+  const num = Number(cleaned);
+  if (Number.isNaN(num)) return `${cleaned}%`;
+  return `${Number.isInteger(num) ? num : Math.round(num)}%`;
 }
 
 const SKILL_TABS: { key: SkillFilter; label: string }[] = [
@@ -220,10 +299,10 @@ function renderInlineAttachment(
 }
 
 export default function TutorAssignmentsPage() {
-  const { showSuccess, showInfo } = useToast();
   const [submissions, setSubmissions] = useState<SubmissionItem[]>([]);
   const [students, setStudents] = useState<BatchStudent[]>([]);
   const [curriculumSessions, setCurriculumSessions] = useState<number[]>([1]);
+  const [curriculumMap, setCurriculumMap] = useState<Record<string, CurriculumQuestion[]>>({});
   const [selectedStudent, setSelectedStudent] = useState<string>("ALL");
   const [hubStudent, setHubStudent] = useState<BatchStudent | null>(null);
   const [hubSessionNum, setHubSessionNum] = useState<number>(1);
@@ -234,15 +313,11 @@ export default function TutorAssignmentsPage() {
   const [skillFilter, setSkillFilter] = useState<SkillFilter>("ALL");
   const [sessionFilter, setSessionFilter] = useState<string>("ALL");
 
-  const [draftGrades, setDraftGrades] = useState<Record<string, string>>({});
-  const [draftFeedback, setDraftFeedback] = useState<Record<string, string>>({});
-  const [savingId, setSavingId] = useState<string | null>(null);
   const [lightboxAttachment, setLightboxAttachment] = useState<{
     url: string;
     kind: "image" | "pdf";
     title?: string;
   } | null>(null);
-  const [imageZoom, setImageZoom] = useState<number>(1);
 
   useEffect(() => {
     if (!lightboxAttachment) return;
@@ -258,7 +333,6 @@ export default function TutorAssignmentsPage() {
     kind: "image" | "pdf";
     title?: string;
   }) => {
-    setImageZoom(1);
     setLightboxAttachment(att);
   };
 
@@ -356,14 +430,6 @@ export default function TutorAssignmentsPage() {
         }));
 
         setSubmissions(normalized);
-        const gradesInit: Record<string, string> = {};
-        const fbInit: Record<string, string> = {};
-        normalized.forEach((s) => {
-          gradesInit[s.id] = s.grade || "";
-          fbInit[s.id] = s.feedback || "";
-        });
-        setDraftGrades(gradesInit);
-        setDraftFeedback(fbInit);
 
         // Extract actual individual students (never batch objects)
         const studentMap = new Map<string, BatchStudent>();
@@ -468,14 +534,26 @@ export default function TutorAssignmentsPage() {
 
         setStudents(Array.from(studentMap.values()));
 
-        // Extract session numbers from /api/portals/curriculum-sessions
-        const rawCurr = Array.isArray(cData?.data)
-          ? cData.data
-          : Array.isArray(cData?.sessions)
+        // Extract session numbers & questions map from /api/portals/curriculum-sessions
+        const rawCurr = Array.isArray(cData?.sessions)
           ? cData.sessions
+          : Array.isArray(cData?.data)
+          ? cData.data
           : Array.isArray(cData)
           ? cData
           : [];
+        const qMap: Record<string, CurriculumQuestion[]> = {};
+        rawCurr.forEach((r: any) => {
+          const sNum = Number(r?.sessionNumber ?? r?.session_number ?? 0);
+          const sk = String(r?.skillType ?? r?.skill ?? r?.type ?? "").toUpperCase();
+          if (sNum > 0 && sk) {
+            const qs = parseCurriculumQuestions(r);
+            if (qs.length > 0) {
+              qMap[`${sNum}:${sk}`] = qs;
+            }
+          }
+        });
+        setCurriculumMap(qMap);
         const currNums = Array.from(
           new Set(
             rawCurr
@@ -549,50 +627,6 @@ export default function TutorAssignmentsPage() {
     return Array.from(groups.entries()).sort((a, b) => a[0] - b[0]);
   }, [filtered]);
 
-  const handleSaveGrade = async (sub: SubmissionItem) => {
-    const grade = (draftGrades[sub.id] || "").trim();
-    const feedback = (draftFeedback[sub.id] || "").trim();
-    if (!grade && !feedback) {
-      showInfo("Please enter a score/grade or feedback before saving.");
-      return;
-    }
-
-    const previousSubmissions = submissions;
-    // Optimistic UI update
-    setSubmissions((prev) =>
-      prev.map((item) =>
-        item.id === sub.id
-          ? { ...item, grade, feedback, status: "GRADED" }
-          : item
-      )
-    );
-    setSavingId(sub.id);
-    try {
-      const res = await fetch("/api/portals/assignments", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id: sub.id,
-          obtainedMarks: grade,
-          score: grade,
-          grade,
-          tutorFeedback: feedback,
-          feedback,
-          status: "GRADED",
-        }),
-      });
-      if (!res.ok) {
-        throw new Error(`Failed to save grade (${res.status})`);
-      }
-      showSuccess(`Saved grade & feedback for ${sub.studentName}.`);
-    } catch (err: any) {
-      setSubmissions(previousSubmissions);
-      showInfo(err?.message || "Could not save grade.");
-    } finally {
-      setSavingId(null);
-    }
-  };
-
   if (loading) {
     return (
       <div className="min-h-[calc(100dvh-4rem)] bg-[#FFFBEB] p-4 sm:p-6 space-y-4">
@@ -643,13 +677,18 @@ export default function TutorAssignmentsPage() {
     const pendingCount = 4 - submittedCount;
     const completionPct = Math.round((submittedCount / 4) * 100);
     const numericGrades = studentAllSubs
-      .map((s) => parseFloat(String(s.grade || "")))
+      .map((s) => {
+        const raw = s.mcqScore !== undefined && s.mcqScore !== null && String(s.mcqScore).trim() !== ""
+          ? s.mcqScore
+          : s.grade;
+        return parseFloat(String(raw ?? "").replace(/%/g, ""));
+      })
       .filter((n) => !Number.isNaN(n));
     const avgScore =
       numericGrades.length > 0
-        ? (
+        ? `${Math.round(
             numericGrades.reduce((a, b) => a + b, 0) / numericGrades.length
-          ).toFixed(1)
+          )}%`
         : "—";
 
     const availableSessions = Array.from(
@@ -657,15 +696,15 @@ export default function TutorAssignmentsPage() {
     ).sort((a, b) => a - b);
 
     return (
-      <div className="-m-4 sm:-m-6 lg:-m-8 min-h-[calc(100dvh-4rem)] bg-[#F7F6FB] text-[#0D1B3E] p-0 w-[calc(100%+2rem)] sm:w-[calc(100%+3rem)] lg:w-[calc(100%+4rem)] overflow-x-hidden">
-        <div className="w-full space-y-4">
+      <div className="-m-4 sm:-m-6 lg:-m-8 min-h-[calc(100dvh-4rem)] bg-[#FEF9E7] text-[#0D1B3E] p-4 sm:p-6 w-[calc(100%+2rem)] sm:w-[calc(100%+3rem)] lg:w-[calc(100%+4rem)] overflow-x-hidden">
+        <div className="max-w-7xl mx-auto space-y-5">
           {/* Back + Analytics Header */}
-          <div className="bg-[#FFFDF5] rounded-none border-x-0 border-y border-[#0D1B3E] p-4 sm:p-6 shadow-2xs space-y-4">
+          <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-4 sm:p-6 shadow-[4px_4px_0px_#0D1B3E] space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <button
                 type="button"
                 onClick={() => setHubStudent(null)}
-                className="px-3.5 py-1.5 rounded-xl bg-[#FEF3C7] hover:bg-slate-200 text-xs font-bold text-[#0D1B3E]/90 cursor-pointer"
+                className="px-3.5 py-1.5 rounded-xl bg-[#FEF9E7] hover:bg-[#F59E0B] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] text-xs font-extrabold text-[#0D1B3E] transition cursor-pointer"
               >
                 ← Back to Student Roster
               </button>
@@ -675,10 +714,10 @@ export default function TutorAssignmentsPage() {
                     key={num}
                     type="button"
                     onClick={() => setHubSessionNum(num)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                    className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border-2 border-[#0D1B3E] transition cursor-pointer ${
                       hubSessionNum === num
-                        ? "bg-[#F59E0B] text-[#0D1B3E] border-2 border-[#0D1B3E] font-bold shadow-[2px_2px_0px_#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]"
-                        : "bg-[#FEF3C7] text-[#0D1B3E]/75 hover:bg-slate-200"
+                        ? "bg-[#F59E0B] text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]"
+                        : "bg-[#FFFDF5] text-[#0D1B3E]/75 hover:bg-[#FEF9E7]"
                     }`}
                   >
                     Session {num}
@@ -687,41 +726,41 @@ export default function TutorAssignmentsPage() {
               </div>
             </div>
 
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pt-2 border-t border-[#0D1B3E]/20">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pt-3 border-t-2 border-[#0D1B3E]/15">
               <div className="flex items-center gap-3">
-                <div className="w-11 h-11 rounded-2xl bg-[#F59E0B] text-[#0D1B3E] border-2 border-[#0D1B3E] font-bold shadow-[2px_2px_0px_#0D1B3E] flex items-center justify-center shrink-0">
+                <div className="w-12 h-12 rounded-2xl bg-[#F59E0B] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] flex items-center justify-center shrink-0">
                   <User className="w-5 h-5" />
                 </div>
                 <div>
-                  <h1 className="text-lg font-black text-[#0D1B3E]">
+                  <h1 className="text-lg sm:text-xl font-black text-[#0D1B3E]">
                     {hubStudent.name}
                   </h1>
-                  <p className="text-xs text-[#0D1B3E]/65">
+                  <p className="text-xs font-semibold text-[#0D1B3E]/65">
                     {hubStudent.email || "No email"}
                   </p>
                 </div>
               </div>
 
               <div className="grid grid-cols-3 gap-3 text-center">
-                <div className="px-3 py-2 rounded-xl bg-indigo-50 border border-indigo-100">
-                  <p className="text-[10px] font-bold text-indigo-700 uppercase">
+                <div className="px-4 py-2.5 rounded-xl bg-[#FEF9E7] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]">
+                  <p className="text-[10px] font-black text-[#0D1B3E]/70 uppercase tracking-wider">
                     Completion
                   </p>
-                  <p className="text-sm font-black text-[#0D1B3E]">
+                  <p className="text-base font-black text-[#0D1B3E]">
                     {completionPct}%
                   </p>
                 </div>
-                <div className="px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-100">
-                  <p className="text-[10px] font-bold text-emerald-700 uppercase">
+                <div className="px-4 py-2.5 rounded-xl bg-[#D1FAE5] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]">
+                  <p className="text-[10px] font-black text-[#065F46] uppercase tracking-wider">
                     Avg Score
                   </p>
-                  <p className="text-sm font-black text-[#0D1B3E]">{avgScore}</p>
+                  <p className="text-base font-black text-[#0D1B3E]">{avgScore}</p>
                 </div>
-                <div className="px-3 py-2 rounded-xl bg-amber-50 border border-amber-100">
-                  <p className="text-[10px] font-bold text-amber-700 uppercase">
+                <div className="px-4 py-2.5 rounded-xl bg-[#F59E0B]/25 border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]">
+                  <p className="text-[10px] font-black text-[#0D1B3E]/80 uppercase tracking-wider">
                     Sub / Pend
                   </p>
-                  <p className="text-sm font-black text-[#0D1B3E]">
+                  <p className="text-base font-black text-[#0D1B3E]">
                     {submittedCount} / {pendingCount}
                   </p>
                 </div>
@@ -729,29 +768,54 @@ export default function TutorAssignmentsPage() {
             </div>
           </div>
 
-          {/* 4 Separate LSRW Skill Sections */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 px-0">
+          {/* 4 Separate LSRW Skill Cards (2x2 Grid, Read-Only Auto-Evaluated) */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             {(["LISTENING", "READING", "WRITING", "SPEAKING"] as const).map(
               (sk) => {
                 const sub = sessionSubs.find((s) => s.skillType === sk);
                 const badge = getSkillBadge(sk);
                 const SkillIcon = badge.Icon;
+                const scoreLabel = sub
+                  ? formatScorePct(
+                      sub.mcqScore !== undefined &&
+                        sub.mcqScore !== null &&
+                        String(sub.mcqScore).trim() !== ""
+                        ? sub.mcqScore
+                        : sub.grade
+                    )
+                  : null;
+                const currQuestions = curriculumMap[`${hubSessionNum}:${sk}`] || [];
+                const mcqAnswers = parseMcqAnswers(sub?.textResponse);
+                const cleanText = stripMcqTag(sub?.textResponse);
+                const isMcqSkill = sk === "LISTENING" || sk === "READING";
+                const mcqQuestions = currQuestions.filter(
+                  (q) =>
+                    String(q.type || "").toUpperCase() === "MCQ" ||
+                    (Array.isArray(q.options) && q.options.length > 0)
+                );
+                const writtenQuestions = currQuestions.filter(
+                  (q) =>
+                    String(q.type || "").toUpperCase() === "WRITTEN" ||
+                    Boolean(q.expectedAnswer)
+                );
+                const isGraded = sub?.status === "GRADED";
 
                 return (
                   <div
                     key={sk}
-                    className="bg-[#FFFDF5] rounded-none border-x-0 lg:border-x border-y border-[#0D1B3E] p-5 shadow-2xs space-y-4"
+                    className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-5 shadow-[4px_4px_0px_#0D1B3E] space-y-4 flex flex-col"
                   >
-                    <div className="flex items-center justify-between border-b border-[#0D1B3E]/20 pb-3">
+                    {/* Card Header */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[#0D1B3E]/15 pb-3">
                       <span
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border ${badge.cls}`}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-black border-2 border-[#0D1B3E] shadow-[1px_1px_0px_#0D1B3E] ${badge.cls}`}
                       >
                         <SkillIcon className="w-3.5 h-3.5" />
                         {sk}
                       </span>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         {sub?.submittedAt && (
-                          <span className="text-[11px] text-slate-400 font-medium">
+                          <span className="text-[11px] text-[#0D1B3E]/60 font-bold">
                             {new Date(sub.submittedAt).toLocaleString("en-US", {
                               month: "short",
                               day: "numeric",
@@ -760,23 +824,23 @@ export default function TutorAssignmentsPage() {
                             })}
                           </span>
                         )}
-                        {sub?.grade && (
-                          <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
-                            Score: {sub.grade}
+                        {scoreLabel && (
+                          <span className="text-[11px] font-black px-2.5 py-0.5 rounded-lg bg-[#D1FAE5] text-[#065F46] border-2 border-[#0D1B3E] shadow-[1px_1px_0px_#0D1B3E]">
+                            Score: {scoreLabel}
                           </span>
                         )}
                         <span
-                          className={`text-[11px] font-bold px-2.5 py-0.5 rounded-md ${
+                          className={`text-[11px] font-black px-2.5 py-0.5 rounded-lg border-2 border-[#0D1B3E] ${
                             !sub
-                              ? "bg-[#FEF3C7] text-[#0D1B3E]/65"
-                              : sub.status === "GRADED"
-                              ? "bg-emerald-50 text-emerald-700"
-                              : "bg-indigo-50 text-indigo-700"
+                              ? "bg-[#FEF9E7] text-[#0D1B3E]/70"
+                              : isGraded
+                              ? "bg-[#D1FAE5] text-[#065F46]"
+                              : "bg-[#F59E0B]/30 text-[#0D1B3E]"
                           }`}
                         >
                           {!sub
                             ? "Pending"
-                            : sub.status === "GRADED"
+                            : isGraded
                             ? "Graded"
                             : "Submitted"}
                         </span>
@@ -784,79 +848,185 @@ export default function TutorAssignmentsPage() {
                     </div>
 
                     {!sub ? (
-                      <p className="text-xs text-slate-400 py-6 text-center">
-                        No submission uploaded for {sk} in Session {hubSessionNum}.
-                      </p>
+                      <div className="py-10 text-center rounded-xl bg-[#FEF9E7] border-2 border-dashed border-[#0D1B3E]/25">
+                        <p className="text-xs font-bold text-[#0D1B3E]/55">
+                          No submission uploaded for {sk} in Session {hubSessionNum}.
+                        </p>
+                      </div>
                     ) : (
-                      <>
-                        {sub.textResponse && (
-                          <div className="p-3.5 rounded-2xl bg-[#FFFBEB] border-2 border-[#0D1B3E] space-y-1.5">
-                            <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#0D1B3E]/65">
-                              {getSkillResponseLabel(sk)}
+                      <div className="space-y-4">
+                        {/* MCQ Questions Breakdown (LISTENING / READING) */}
+                        {isMcqSkill && mcqQuestions.length > 0 && (
+                          <div className="space-y-3">
+                            {mcqQuestions.map((q, qIdx) => {
+                              const qKey = q.id || `q${qIdx + 1}`;
+                              const selectedIdx =
+                                mcqAnswers && qKey in mcqAnswers
+                                  ? mcqAnswers[qKey]
+                                  : mcqAnswers && String(qIdx) in mcqAnswers
+                                  ? mcqAnswers[String(qIdx)]
+                                  : mcqAnswers && `q${qIdx}` in mcqAnswers
+                                  ? mcqAnswers[`q${qIdx}`]
+                                  : undefined;
+                              const correctIdx =
+                                typeof q.correctIndex === "number"
+                                  ? q.correctIndex
+                                  : -1;
+                              const options = Array.isArray(q.options)
+                                ? q.options
+                                : [];
+
+                              return (
+                                <div
+                                  key={qKey}
+                                  className="p-3.5 rounded-xl bg-[#FEF9E7] border-2 border-[#0D1B3E] space-y-2.5"
+                                >
+                                  <div className="flex items-start gap-2">
+                                    <span className="shrink-0 px-2 py-0.5 rounded-md bg-[#0D1B3E] text-[#FFFDF5] text-[10px] font-black">
+                                      Q{qIdx + 1}
+                                    </span>
+                                    <p className="text-xs font-extrabold text-[#0D1B3E] leading-snug">
+                                      {q.prompt || `Question ${qIdx + 1}`}
+                                    </p>
+                                  </div>
+                                  <div className="space-y-1.5">
+                                    {options.map((opt, optIdx) => {
+                                      const letter = String.fromCharCode(65 + optIdx);
+                                      const isSelected = selectedIdx === optIdx;
+                                      const isCorrect = correctIdx === optIdx;
+
+                                      let rowCls =
+                                        "bg-[#FFFDF5] border-[#0D1B3E]/20 text-[#0D1B3E]/85";
+                                      let badgeEl: React.ReactNode = null;
+
+                                      if (isSelected && isCorrect) {
+                                        rowCls =
+                                          "bg-[#D1FAE5] border-[#059669] text-[#065F46]";
+                                        badgeEl = (
+                                          <span className="shrink-0 text-[10px] font-black px-2 py-0.5 rounded-md bg-[#059669] text-white">
+                                            ✓ Selected (Correct)
+                                          </span>
+                                        );
+                                      } else if (isSelected && !isCorrect) {
+                                        rowCls =
+                                          "bg-[#FEE2E2] border-[#DC2626] text-[#991B1B]";
+                                        badgeEl = (
+                                          <span className="shrink-0 text-[10px] font-black px-2 py-0.5 rounded-md bg-[#DC2626] text-white">
+                                            ✗ Selected (Wrong)
+                                          </span>
+                                        );
+                                      } else if (!isSelected && isCorrect) {
+                                        rowCls =
+                                          "bg-[#D1FAE5]/50 border-[#059669] text-[#065F46]";
+                                        badgeEl = (
+                                          <span className="shrink-0 text-[10px] font-black px-2 py-0.5 rounded-md bg-[#D1FAE5] text-[#065F46] border border-[#059669]">
+                                            ✓ Correct Answer
+                                          </span>
+                                        );
+                                      }
+
+                                      return (
+                                        <div
+                                          key={optIdx}
+                                          className={`flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg border-2 text-xs font-bold ${rowCls}`}
+                                        >
+                                          <span className="flex items-center gap-2">
+                                            <span className="w-5 h-5 rounded-md border border-current flex items-center justify-center text-[10px] font-black shrink-0">
+                                              {letter}
+                                            </span>
+                                            <span>{opt}</span>
+                                          </span>
+                                          {badgeEl}
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+
+                        {/* Fallback if MCQ answers exist without curriculum definitions */}
+                        {isMcqSkill &&
+                          mcqQuestions.length === 0 &&
+                          mcqAnswers &&
+                          Object.keys(mcqAnswers).length > 0 && (
+                            <div className="p-3.5 rounded-xl bg-[#FEF9E7] border-2 border-[#0D1B3E] space-y-2">
+                              <p className="text-[10px] font-black uppercase tracking-wider text-[#0D1B3E]/70">
+                                Selected MCQ Answers
+                              </p>
+                              <div className="flex flex-wrap gap-2">
+                                {Object.entries(mcqAnswers).map(([k, v], i) => (
+                                  <span
+                                    key={k}
+                                    className="px-2.5 py-1 rounded-lg bg-[#FFFDF5] border-2 border-[#0D1B3E] text-xs font-extrabold text-[#0D1B3E]"
+                                  >
+                                    Q{i + 1}: Option {String.fromCharCode(65 + Number(v))}
+                                  </span>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+
+                        {/* Clean Student Answer / Spoken Transcript (never raw JSON) */}
+                        {cleanText && (
+                          <div className="p-3.5 rounded-xl bg-[#FEF9E7] border-2 border-[#0D1B3E] space-y-1.5">
+                            <p className="text-[10px] font-black uppercase tracking-wider text-[#0D1B3E]/70">
+                              {sk === "SPEAKING"
+                                ? "Spoken Transcript"
+                                : sk === "WRITING"
+                                ? "Student Answer"
+                                : getSkillResponseLabel(sk)}
                             </p>
-                            <p className="text-xs text-[#0D1B3E] whitespace-pre-line leading-relaxed">
-                              {sub.textResponse}
+                            <p className="text-xs font-semibold text-[#0D1B3E] whitespace-pre-line leading-relaxed">
+                              {cleanText}
                             </p>
                           </div>
                         )}
+
+                        {/* Expected / Model Answer for WRITING & SPEAKING */}
+                        {(sk === "WRITING" || sk === "SPEAKING") &&
+                          writtenQuestions.some((q) => q.expectedAnswer) && (
+                            <div className="p-3.5 rounded-xl bg-[#D1FAE5]/40 border-2 border-[#059669] space-y-2">
+                              <p className="text-[10px] font-black uppercase tracking-wider text-[#065F46]">
+                                Expected / Model Answer
+                              </p>
+                              {writtenQuestions
+                                .filter((q) => q.expectedAnswer)
+                                .map((q, idx) => (
+                                  <div key={q.id || idx} className="space-y-1">
+                                    {q.prompt && (
+                                      <p className="text-[11px] font-extrabold text-[#0D1B3E]">
+                                        {q.prompt}
+                                      </p>
+                                    )}
+                                    <p className="text-xs font-semibold text-[#065F46] whitespace-pre-line leading-relaxed">
+                                      {q.expectedAnswer}
+                                    </p>
+                                  </div>
+                                ))}
+                            </div>
+                          )}
+
                         {renderInlineAttachment(
                           sub.fileUrl,
                           `${hubStudent.name} — ${sk} (Session ${hubSessionNum})`,
                           openLightbox
                         )}
 
-                        <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end pt-2 border-t border-[#0D1B3E]/20">
-                          <div className="sm:col-span-4 space-y-1">
-                            <label className="text-[10px] font-bold text-[#0D1B3E]/75">
-                              Score / Grade
-                            </label>
-                            <input
-                              type="text"
-                              placeholder="e.g. 9"
-                              value={draftGrades[sub.id] || ""}
-                              onChange={(e) =>
-                                setDraftGrades((prev) => ({
-                                  ...prev,
-                                  [sub.id]: e.target.value,
-                                }))
-                              }
-                              className="w-full px-2.5 py-1.5 rounded-xl border-2 border-[#0D1B3E] text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                            />
+                        {/* Evaluation Result Summary */}
+                        {sub.feedback && (
+                          <div className="p-3.5 rounded-xl bg-[#D1FAE5] border-2 border-[#0D1B3E] space-y-1">
+                            <p className="text-[10px] font-black text-[#065F46] uppercase tracking-wider">
+                              Evaluation Result
+                            </p>
+                            <p className="text-xs font-bold text-[#065F46] leading-relaxed">
+                              {sub.feedback}
+                            </p>
                           </div>
-                          <div className="sm:col-span-5 space-y-1">
-                            <label className="text-[10px] font-bold text-[#0D1B3E]/75">
-                              Feedback
-                            </label>
-                            <input
-                              type="text"
-                              placeholder="Write feedback..."
-                              value={draftFeedback[sub.id] || ""}
-                              onChange={(e) =>
-                                setDraftFeedback((prev) => ({
-                                  ...prev,
-                                  [sub.id]: e.target.value,
-                                }))
-                              }
-                              className="w-full px-2.5 py-1.5 rounded-xl border-2 border-[#0D1B3E] text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                            />
-                          </div>
-                          <div className="sm:col-span-3">
-                            <button
-                              type="button"
-                              disabled={savingId === sub.id}
-                              onClick={() => handleSaveGrade(sub)}
-                              className="w-full px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-bold flex items-center justify-center gap-1 cursor-pointer"
-                            >
-                              {savingId === sub.id ? (
-                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                              ) : (
-                                <Send className="w-3.5 h-3.5" />
-                              )}
-                              Save Grade
-                            </button>
-                          </div>
-                        </div>
-                      </>
+                        )}
+                      </div>
                     )}
                   </div>
                 );
@@ -1155,16 +1325,15 @@ export default function TutorAssignmentsPage() {
                                 {sub.skillType}
                               </span>
                               {hasMcqScore && (
-                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
-                                  MCQ Auto-Score: {sub.mcqScore}
-                                  {sub.maxScore ? `/${sub.maxScore}` : ""}
+                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-black bg-[#E0F2FE] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[1px_1px_0px_#0D1B3E]">
+                                  Score: {sub.mcqScore}%
                                 </span>
                               )}
                               <span
-                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold ${
+                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-black border-2 border-[#0D1B3E] ${
                                   isGraded
-                                    ? "bg-emerald-50 text-emerald-700"
-                                    : "bg-amber-50 text-amber-700"
+                                    ? "bg-[#D1FAE5] text-[#065F46]"
+                                    : "bg-[#FEF3C7] text-[#0D1B3E]"
                                 }`}
                               >
                                 {isGraded ? (
@@ -1188,8 +1357,8 @@ export default function TutorAssignmentsPage() {
                               <p className="text-[11px] font-bold text-[#0D1B3E]/70 uppercase tracking-wide">
                                 {getSkillResponseLabel(sub.skillType)}
                               </p>
-                              <div className="text-xs text-[#0D1B3E]/90 whitespace-pre-line">
-                                {sub.textResponse}
+                              <div className="text-xs font-semibold text-[#0D1B3E] whitespace-pre-line">
+                                {sub.textResponse.replace(/\n*\[MCQ_ANSWERS\]:\s*\{[\s\S]*?\}/g, "").trim() || sub.textResponse}
                               </div>
                             </div>
                           )}
@@ -1200,58 +1369,17 @@ export default function TutorAssignmentsPage() {
                     openLightbox
                   )}
 
-                  {/* Grading Controls */}
-                  <div className="pt-2 border-t border-[#0D1B3E]/20 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
-                    <div className="sm:col-span-3 space-y-1">
-                      <label className="text-[11px] font-bold text-[#0D1B3E]/75">
-                        Score / Grade
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="e.g. 9/10 or A"
-                        value={draftGrades[sub.id] || ""}
-                        onChange={(e) =>
-                          setDraftGrades((prev) => ({
-                            ...prev,
-                            [sub.id]: e.target.value,
-                          }))
-                        }
-                        className="w-full px-3 py-2 rounded-xl border-2 border-[#0D1B3E] text-xs font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                      />
+                  {/* Read-Only Auto-Evaluation Result Summary */}
+                  {sub.feedback && (
+                    <div className="p-3.5 rounded-2xl bg-[#D1FAE5]/60 border-2 border-[#0D1B3E] space-y-1">
+                      <p className="text-[10px] font-black text-[#065F46] uppercase tracking-wider">
+                        Evaluation Result
+                      </p>
+                      <p className="text-xs font-bold text-[#065F46]">
+                        {sub.feedback}
+                      </p>
                     </div>
-                    <div className="sm:col-span-7 space-y-1">
-                      <label className="text-[11px] font-bold text-[#0D1B3E]/75">
-                        Tutor Feedback
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="Write constructive feedback..."
-                        value={draftFeedback[sub.id] || ""}
-                        onChange={(e) =>
-                          setDraftFeedback((prev) => ({
-                            ...prev,
-                            [sub.id]: e.target.value,
-                          }))
-                        }
-                        className="w-full px-3 py-2 rounded-xl border-2 border-[#0D1B3E] text-xs font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                      />
-                    </div>
-                    <div className="sm:col-span-2">
-                      <button
-                        type="button"
-                        disabled={savingId === sub.id}
-                        onClick={() => handleSaveGrade(sub)}
-                        className="w-full px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer"
-                      >
-                        {savingId === sub.id ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        ) : (
-                          <Send className="w-3.5 h-3.5" />
-                        )}
-                        Save
-                      </button>
-                    </div>
-                  </div>
+                  )}
                 </div>
               );
             })}

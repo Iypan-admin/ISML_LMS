@@ -461,7 +461,24 @@ export default function TutorResourcesPage() {
         }
 
         try {
-          const serialized = JSON.stringify({ sessions: normalized, meta: data.meta || {} });
+          const stripHugeData = (val: unknown): unknown => {
+            if (typeof val === "string") {
+              return val.startsWith("data:") && val.length > 100000 ? "" : val;
+            }
+            if (Array.isArray(val)) return val.map(stripHugeData);
+            if (val && typeof val === "object") {
+              const out: Record<string, unknown> = {};
+              for (const k of Object.keys(val as Record<string, unknown>)) {
+                out[k] = stripHugeData((val as Record<string, unknown>)[k]);
+              }
+              return out;
+            }
+            return val;
+          };
+          const serialized = JSON.stringify({
+            sessions: stripHugeData(normalized),
+            meta: data.meta || {},
+          });
           sessionStorage.setItem(CACHE_KEY, serialized);
           localStorage.setItem(CACHE_KEY, serialized);
         } catch {
