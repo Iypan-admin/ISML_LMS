@@ -6136,98 +6136,107 @@ export class PortalsDataController {
       }
       where.sessionNumber = Math.floor(parsed);
     }
-    let unlockedSessionNumber = 999;
+    const userId = req.user?.sub || req.user?.userId || req.user?.id || 'anon';
+    const cacheKey = `curriculum_sessions:${userRole}:${userId}:${courseId || ''}:${cefrLevel?.toUpperCase() || ''}:${skillType?.toUpperCase() || ''}:${where.sessionNumber ?? ''}`;
 
-    if (isStudent) {
-      const enrolledBatchIds = await this.getStudentEnrolledBatchIds(req.user);
-      if (enrolledBatchIds.length === 0) {
-        return { status: 'success', unlockedSessionNumber: 0, data: [] };
-      }
-      const enrolledBatches = await this.prisma.batches.findMany({
-        where: { id: { in: enrolledBatchIds } },
-        select: { courseId: true },
-      });
-      const enrolledCourseIds = Array.from(
-        new Set(enrolledBatches.map((b) => b.courseId).filter(Boolean)),
-      );
-      if (enrolledCourseIds.length === 0) {
-        return { status: 'success', unlockedSessionNumber: 0, data: [] };
-      }
-      if (courseId && !enrolledCourseIds.includes(courseId)) {
-        return { status: 'success', unlockedSessionNumber: 0, data: [] };
-      }
-      if (!courseId) {
-        where.courseId = { in: enrolledCourseIds };
-      }
-      if (enrolledBatchIds.length > 0) {
-        const now = new Date();
-        unlockedSessionNumber = await this.prisma.liveClasses.count({
-          where: {
-            batchId: { in: enrolledBatchIds },
-            OR: [
-              { status: { in: ['LIVE', 'ENDED'] as any } },
-              { scheduledStartTime: { lte: now } },
-            ],
-          },
-        });
-      } else {
-        unlockedSessionNumber = 0;
-      }
-    } else if (userRole === 'TUTOR') {
-      const tutorUserId = req.user?.sub || req.user?.userId || req.user?.id;
-      if (!tutorUserId) {
-        return { status: 'success', unlockedSessionNumber: 999, data: [] };
-      }
-      const [tutorBatches, tutorLiveClasses] = await Promise.all([
-        this.prisma.batchTutors.findMany({
-          where: { tutorUserId },
-          select: { batchId: true },
-        }),
-        this.prisma.liveClasses.findMany({
-          where: {
-            OR: [
-              { mainTutorUserId: tutorUserId },
-              { substituteTutorUserId: tutorUserId },
-            ],
-          },
-          select: { batchId: true },
-        }),
-      ]);
-      const tutorBatchIds = Array.from(
-        new Set([
-          ...tutorBatches.map((bt) => bt.batchId),
-          ...tutorLiveClasses.map((lc) => lc.batchId),
-        ].filter(Boolean)),
-      );
-      const assignedBatches = tutorBatchIds.length > 0
-        ? await this.prisma.batches.findMany({
-          where: { id: { in: tutorBatchIds } },
-          select: { courseId: true },
-        })
-        : [];
-      const assignedCourseIds = Array.from(
-        new Set(assignedBatches.map((b) => b.courseId).filter(Boolean)),
-      );
-      if (assignedCourseIds.length === 0) {
-        return { status: 'success', unlockedSessionNumber: 999, data: [] };
-      }
-      if (courseId && !assignedCourseIds.includes(courseId)) {
-        return { status: 'success', unlockedSessionNumber: 999, data: [] };
-      }
-      if (!courseId) {
-        where.courseId = { in: assignedCourseIds };
-      }
-    }
+    return BackendCacheService.getOrFetch(
+      cacheKey,
+      async () => {
+        let unlockedSessionNumber = 999;
 
-    try {
-      const rows = await (this.prisma as any).curriculumSessions.findMany({
-        where,
-        orderBy: [{ cefrLevel: 'asc' }, { sessionNumber: 'asc' }, { createdAt: 'asc' }],
-      });
-      return { status: 'success', unlockedSessionNumber, data: rows };
-    } catch {
-      throw new ServiceUnavailableException('Unable to load curriculum sessions.');
-    }
+        if (isStudent) {
+          const enrolledBatchIds = await this.getStudentEnrolledBatchIds(req.user);
+          if (enrolledBatchIds.length === 0) {
+            return { status: 'success', unlockedSessionNumber: 0, data: [] };
+          }
+          const now = new Date();
+          const [enrolledBatches, unlockedCount] = await Promise.all([
+            this.prisma.batches.findMany({
+              where: { id: { in: enrolledBatchIds } },
+              select: { courseId: true },
+            }),
+            this.prisma.liveClasses.count({
+              where: {
+                batchId: { in: enrolledBatchIds },
+                OR: [
+                  { status: { in: ['LIVE', 'ENDED'] as any } },
+                  { scheduledStartTime: { lte: now } },
+                ],
+              },
+            }),
+          ]);
+          const enrolledCourseIds = Array.from(
+            new Set(enrolledBatches.map((b) => b.courseId).filter(Boolean)),
+          );
+          if (enrolledCourseIds.length === 0) {
+            return { status: 'success', unlockedSessionNumber: 0, data: [] };
+          }
+          if (courseId && !enrolledCourseIds.includes(courseId)) {
+            return { status: 'success', unlockedSessionNumber: 0, data: [] };
+          }
+          if (!courseId) {
+            where.courseId = { in: enrolledCourseIds };
+          }
+          unlockedSessionNumber = unlockedCount;
+        } else if (userRole === 'TUTOR') {
+          const tutorUserId = req.user?.sub || req.user?.userId || req.user?.id;
+          if (!tutorUserId) {
+            return { status: 'success', unlockedSessionNumber: 999, data: [] };
+          }
+          const [tutorBatches, tutorLiveClasses] = await Promise.all([
+            this.prisma.batchTutors.findMany({
+              where: { tutorUserId },
+              select: { batchId: true },
+            }),
+            this.prisma.liveClasses.findMany({
+              where: {
+                OR: [
+                  { mainTutorUserId: tutorUserId },
+                  { substituteTutorUserId: tutorUserId },
+                ],
+              },
+              select: { batchId: true },
+            }),
+          ]);
+          const tutorBatchIds = Array.from(
+            new Set([
+              ...tutorBatches.map((bt) => bt.batchId),
+              ...tutorLiveClasses.map((lc) => lc.batchId),
+            ].filter(Boolean)),
+          );
+          const assignedBatches = tutorBatchIds.length > 0
+            ? await this.prisma.batches.findMany({
+              where: { id: { in: tutorBatchIds } },
+              select: { courseId: true },
+            })
+            : [];
+          const assignedCourseIds = Array.from(
+            new Set(assignedBatches.map((b) => b.courseId).filter(Boolean)),
+          );
+          if (assignedCourseIds.length === 0) {
+            return { status: 'success', unlockedSessionNumber: 999, data: [] };
+          }
+          if (courseId && !assignedCourseIds.includes(courseId)) {
+            return { status: 'success', unlockedSessionNumber: 999, data: [] };
+          }
+          if (!courseId) {
+            where.courseId = { in: assignedCourseIds };
+          }
+        }
+
+        try {
+          const rows = await (this.prisma as any).curriculumSessions.findMany({
+            where,
+            orderBy: [{ cefrLevel: 'asc' }, { sessionNumber: 'asc' }, { createdAt: 'asc' }],
+          });
+          return { status: 'success', unlockedSessionNumber, data: rows };
+        } catch {
+          throw new ServiceUnavailableException('Unable to load curriculum sessions.');
+        }
+      },
+      undefined,
+      60_000,
+    );
   }
 
   @UseGuards(JwtAuthGuard)
@@ -6308,6 +6317,7 @@ export class PortalsDataController {
           },
         })
         .catch(() => {});
+      BackendCacheService.invalidate('curriculum_sessions');
       return { status: 'success', data: created };
     } catch (err) {
       console.error('[createCurriculumSession] error:', err);
@@ -6401,6 +6411,7 @@ export class PortalsDataController {
           })
           .catch(() => {});
       }
+      BackendCacheService.invalidate('curriculum_sessions');
       return { status: 'success', data: updated };
     } catch {
       throw new NotFoundException('Curriculum session not found or unable to update.');
@@ -6426,6 +6437,7 @@ export class PortalsDataController {
         where: { id },
         data: { isActive: false },
       });
+      BackendCacheService.invalidate('curriculum_sessions');
       return { status: 'success', id };
     } catch {
       throw new NotFoundException('Curriculum session not found.');

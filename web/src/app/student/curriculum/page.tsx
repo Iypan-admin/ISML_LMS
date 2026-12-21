@@ -121,6 +121,7 @@ interface CachedPayload {
   sessions?: CurriculumSession[];
   meta?: CurriculumMeta;
   unlockedSessionNumber?: number;
+  courses?: unknown[];
 }
 
 interface MaterialItem {
@@ -139,7 +140,7 @@ interface ViewerState {
   fileName?: string;
 }
 
-const CACHE_KEY = "isml_student_curriculum_sessions_cache";
+const CACHE_KEY = "isml_student_curriculum_cache_v1";
 
 const LSRW_CONFIG: {
   key: LsrwKey;
@@ -239,15 +240,75 @@ function getRestrictedPdfUrl(url: string): string {
   return url.includes("#") ? `${url}&toolbar=0&navpanes=0` : `${url}#toolbar=0&navpanes=0`;
 }
 
-function normalizeSessions(raw: CurriculumSession[], unlockedUpTo: number): CurriculumSession[] {
-  return raw
-    .map((s) => ({
-      ...s,
-      isUnlocked: typeof s.isUnlocked === "boolean" ? s.isUnlocked : s.sessionNumber <= unlockedUpTo,
-      conceptBlocks: Array.isArray(s.conceptBlocks) ? s.conceptBlocks : [],
-      lsrw: s.lsrw || {},
-    }))
-    .sort((a, b) => a.sessionNumber - b.sessionNumber);
+function normalizeSessions(raw: unknown[], unlockedUpTo: number): CurriculumSession[] {
+  const bySessionNum = new Map<number, CurriculumSession>();
+
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const row = item as Record<string, unknown>;
+    const sessionNumber = Number(row.sessionNumber);
+    if (!Number.isFinite(sessionNumber)) continue;
+
+    const existing = bySessionNum.get(sessionNumber);
+    const title =
+      (typeof row.title === "string" && row.title) ||
+      (typeof row.sessionTitle === "string" && row.sessionTitle) ||
+      `Session ${sessionNumber}`;
+
+    const session: CurriculumSession = existing ?? {
+      id: typeof row.id === "string" ? row.id : `session-${sessionNumber}`,
+      sessionNumber,
+      title,
+      coreConcept: typeof row.coreConcept === "string" ? row.coreConcept : undefined,
+      subTopics: row.subTopics as CurriculumSession["subTopics"],
+      content: row.content as CurriculumSession["content"],
+      grammarRules: typeof row.grammarRules === "string" ? row.grammarRules : undefined,
+      vocabulary: typeof row.vocabulary === "string" ? row.vocabulary : undefined,
+      practiceQuestions: typeof row.practiceQuestions === "string" ? row.practiceQuestions : undefined,
+      contentHtml: typeof row.contentHtml === "string" ? row.contentHtml : undefined,
+      mediaUrl: typeof row.mediaUrl === "string" ? row.mediaUrl : undefined,
+      mediaType: typeof row.mediaType === "string" ? row.mediaType : undefined,
+      downloadUrl: typeof row.downloadUrl === "string" ? row.downloadUrl : undefined,
+      downloadLabel: typeof row.downloadLabel === "string" ? row.downloadLabel : undefined,
+      conceptBlocks: Array.isArray(row.conceptBlocks) ? (row.conceptBlocks as ConceptBlock[]) : [],
+      isUnlocked: typeof row.isUnlocked === "boolean" ? row.isUnlocked : sessionNumber <= unlockedUpTo,
+      lsrw: (row.lsrw && typeof row.lsrw === "object" ? row.lsrw : {}) as Partial<Record<LsrwKey, LsrwSkillContent[]>>,
+    };
+
+    const skillType = typeof row.skillType === "string" ? row.skillType.toUpperCase() : "";
+    const fileUrl = typeof row.fileUrl === "string" && row.fileUrl.trim() ? row.fileUrl.trim() : undefined;
+    const contentStr = typeof row.content === "string" && row.content.trim() ? row.content.trim() : undefined;
+
+    if (skillType === "LISTENING" || skillType === "READING" || skillType === "WRITING" || skillType === "SPEAKING") {
+      const key = skillType.toLowerCase() as LsrwKey;
+      const list = session.lsrw[key] ?? [];
+      list.push({
+        title,
+        contentHtml: contentStr,
+        mediaUrl: fileUrl,
+        downloadUrl: fileUrl,
+        assignmentLink: typeof row.assignmentLink === "string" ? row.assignmentLink : undefined,
+        speakingPrompt: typeof row.speakingPrompt === "string" ? row.speakingPrompt : undefined,
+      });
+      session.lsrw[key] = list;
+    } else if (skillType === "CONCEPT" || fileUrl) {
+      if (fileUrl) {
+        session.conceptBlocks.push({
+          id: typeof row.id === "string" ? row.id : undefined,
+          title,
+          contentHtml: contentStr,
+          mediaUrl: fileUrl,
+          downloadUrl: fileUrl,
+        });
+      } else if (contentStr && !session.contentHtml) {
+        session.contentHtml = contentStr;
+      }
+    }
+
+    bySessionNum.set(sessionNumber, session);
+  }
+
+  return Array.from(bySessionNum.values()).sort((a, b) => a.sessionNumber - b.sessionNumber);
 }
 
 function extractSessionMaterials(session: CurriculumSession): MaterialItem[] {
@@ -306,8 +367,10 @@ function extractSessionMaterials(session: CurriculumSession): MaterialItem[] {
 
 export default function StudentCurriculumPage() {
   const [sessions, setSessions] = useState<CurriculumSession[]>([]);
+  const [unlockedSessionNumber, setUnlockedSessionNumber] = useState<number>(1);
+  const [courses, setCourses] = useState<unknown[]>([]);
   const [meta, setMeta] = useState<CurriculumMeta>({});
-  const [loading, setLoading] = useState<boolean>(false);
+  const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<StudentTab>("syllabus");
@@ -333,6 +396,8 @@ export default function StudentCurriculumPage() {
           );
           const normalized = normalizeSessions(parsed.sessions, unlockedUpTo);
           setSessions(normalized);
+          setUnlockedSessionNumber(unlockedUpTo);
+          if (Array.isArray(parsed.courses)) setCourses(parsed.courses);
           if (parsed.meta) setMeta(parsed.meta);
           const firstUnlocked = normalized.find((s) => s.isUnlocked) ?? normalized[0];
           setSelectedSessionNum(firstUnlocked.sessionNumber);
@@ -356,18 +421,23 @@ export default function StudentCurriculumPage() {
         if (!res.ok) {
           throw new Error(`Failed to load curriculum sessions (${res.status})`);
         }
-        const data: CachedPayload = await res.json();
+        const data: CachedPayload & { data?: unknown[] } = await res.json();
         if (!active) return;
 
         const unlockedUpTo = Math.max(
           1,
           Number(data.unlockedSessionNumber ?? data.meta?.unlockedUpTo ?? 1)
         );
-        const normalized = normalizeSessions(
-          Array.isArray(data.sessions) ? data.sessions : [],
-          unlockedUpTo
-        );
+        const rawSessions = Array.isArray(data.sessions)
+          ? data.sessions
+          : Array.isArray(data.data)
+            ? data.data
+            : [];
+        const normalized = normalizeSessions(rawSessions, unlockedUpTo);
+        const nextCourses = Array.isArray(data.courses) ? data.courses : [];
         setSessions(normalized);
+        setUnlockedSessionNumber(unlockedUpTo);
+        setCourses(nextCourses);
         if (data.meta) setMeta(data.meta);
         setError(null);
 
@@ -388,6 +458,7 @@ export default function StudentCurriculumPage() {
               sessions: normalized,
               meta: data.meta || {},
               unlockedSessionNumber: unlockedUpTo,
+              courses: nextCourses,
             })
           );
         } catch {
