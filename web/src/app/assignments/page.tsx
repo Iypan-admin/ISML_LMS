@@ -330,6 +330,7 @@ export default function StudentAssignmentsStudioPage() {
         if (existingSubs.length > 0) {
           const nextSubmitted: Record<string, boolean> = {};
           const nextAnswers: Record<string, string> = {};
+          const nextMcqAnswers: Record<string, Record<number, number>> = {};
           const nextFiles: Record<string, string> = {};
           const nextMeta: Record<string, { status: string; score?: number | null; tutorFeedback?: string | null }> = {};
           existingSubs.forEach((s: any) => {
@@ -343,8 +344,32 @@ export default function StudentAssignmentsStudioPage() {
               score: s.score ?? null,
               tutorFeedback: s.tutorFeedback ?? null,
             };
-            if (s.answerText || s.submittedText) {
-              nextAnswers[k] = String(s.answerText || s.submittedText);
+            const rawSubText = String(s.answerText || s.submittedText || "");
+            if (rawSubText) {
+              const mcqMatch = rawSubText.match(/\[MCQ_ANSWERS\]:\s*(\{[\s\S]*?\})/);
+              if (mcqMatch?.[1]) {
+                try {
+                  const parsed = JSON.parse(mcqMatch[1]);
+                  if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+                    const mapped: Record<number, number> = {};
+                    for (const [qi, oi] of Object.entries(parsed)) {
+                      const nq = Number(qi);
+                      const no = Number(oi);
+                      if (Number.isFinite(nq) && Number.isFinite(no)) mapped[nq] = no;
+                    }
+                    nextMcqAnswers[k] = mapped;
+                  }
+                } catch {
+                  // ignore malformed JSON
+                }
+              }
+              const cleanedText = rawSubText
+                .replace(/MCQ Responses:[^\n]*/g, "")
+                .replace(/\[MCQ_ANSWERS\]:\s*\{[\s\S]*?\}/g, "")
+                .trim();
+              if (cleanedText) {
+                nextAnswers[k] = cleanedText;
+              }
             }
             if (s.fileUrl) {
               nextFiles[k] = String(s.fileUrl);
@@ -353,6 +378,7 @@ export default function StudentAssignmentsStudioPage() {
           setSubmittedKeys((prev) => ({ ...nextSubmitted, ...prev }));
           setSubmissionsMeta((prev) => ({ ...nextMeta, ...prev }));
           setAnswers((prev) => ({ ...nextAnswers, ...prev }));
+          setMcqAnswers((prev) => ({ ...nextMcqAnswers, ...prev }));
           setUploadedFiles((prev) => ({ ...nextFiles, ...prev }));
         }
       };

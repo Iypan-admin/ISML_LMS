@@ -118,6 +118,86 @@ nextjs-portal {
   box-shadow: 0 4px 6px -1px rgba(15, 23, 42, 0.06), 0 2px 4px -2px rgba(15, 23, 42, 0.06);
 }
 
+/* Global Dark Mode overrides for AiYpan Neo-Brutalist Student Portal pages */
+.dark body {
+  background-color: #0B1221;
+  color: #F8FAFC;
+}
+
+.dark [class*="bg-[#FFFBEB]"] {
+  background-color: #0B1221 !important;
+}
+
+.dark [class*="bg-[#FFFDF5]"] {
+  background-color: #131C31 !important;
+}
+
+.dark [class*="bg-[#FEF9E7]"],
+.dark [class*="bg-[#FEF3C7]"] {
+  background-color: #1E293B !important;
+}
+
+.dark [class*="bg-[#E0F2FE]"] {
+  background-color: rgba(14, 165, 233, 0.16) !important;
+}
+
+.dark [class*="bg-[#D1FAE5]"] {
+  background-color: rgba(16, 185, 129, 0.18) !important;
+}
+
+.dark [class*="bg-[#EDE9FE]"] {
+  background-color: rgba(139, 92, 246, 0.18) !important;
+}
+
+.dark [class*="bg-[#FCE7F3]"],
+.dark [class*="bg-[#FEE2E2]"] {
+  background-color: rgba(239, 68, 68, 0.18) !important;
+}
+
+.dark [class*="text-[#0D1B3E]"] {
+  color: #F8FAFC !important;
+}
+
+.dark [class*="text-[#065F46]"] {
+  color: #6EE7B7 !important;
+}
+
+.dark [class*="border-[#0D1B3E]"] {
+  border-color: #334155 !important;
+}
+
+.dark [class*="bg-[#F59E0B]"],
+.dark [class*="bg-[#F59E0B]"] [class*="text-[#0D1B3E]"],
+.dark button[class*="bg-[#F59E0B]"],
+.dark a[class*="bg-[#F59E0B]"] {
+  color: #0D1B3E !important;
+}
+
+.dark input,
+.dark textarea,
+.dark select {
+  background-color: #0F172A;
+  color: #F8FAFC;
+  border-color: #334155;
+}
+
+.dark input::placeholder,
+.dark textarea::placeholder {
+  color: #94A3B8;
+}
+
+.dark ::-webkit-scrollbar-track {
+  background: #0F172A;
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: #334155;
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: #475569;
+}
+
 @keyframes marquee {
   0% { transform: translateX(100%); }
   100% { transform: translateX(-100%); }
