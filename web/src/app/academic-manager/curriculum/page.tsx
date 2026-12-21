@@ -791,23 +791,43 @@ export default function AcademicManagerCurriculumPage() {
     }
   }, [syllabusOverview, syllabusModules, syllabusStorageKey, syllabusModulesStorageKey]);
 
-  // Fetch curriculum sessions for selected course
+  // Fetch curriculum sessions for selected course (with localStorage instant cache + no-store)
   const fetchSessions = useCallback(async (courseId: string) => {
     if (!courseId) {
       setSessions([]);
       return;
     }
-    setLoadingSessions(true);
+    const cacheKey = `isml_am_curriculum_sessions_${courseId}`;
     try {
-      const res = await fetch(`/api/portals/curriculum-sessions?courseId=${encodeURIComponent(courseId)}`);
-      const json = await res.json();
-      if (json?.status === 'success' && Array.isArray(json.data)) {
-        setSessions(json.data);
-      } else {
-        setSessions([]);
+      const cachedRaw = typeof window !== 'undefined' ? window.localStorage.getItem(cacheKey) : null;
+      if (cachedRaw) {
+        const parsed = JSON.parse(cachedRaw);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setSessions((prev) => (prev.length === 0 ? parsed : prev));
+        }
       }
     } catch {
-      setSessions([]);
+      // ignore cache parse errors
+    }
+
+    setLoadingSessions(true);
+    try {
+      const res = await fetch(`/api/portals/curriculum-sessions?courseId=${encodeURIComponent(courseId)}`, {
+        cache: 'no-store',
+      });
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.status === 'success' && Array.isArray(json.data)) {
+        setSessions(json.data);
+        try {
+          if (typeof window !== 'undefined') {
+            window.localStorage.setItem(cacheKey, JSON.stringify(json.data));
+          }
+        } catch {
+          // ignore storage quota errors
+        }
+      }
+    } catch {
+      // Keep existing/cached sessions on transient network error
     } finally {
       setLoadingSessions(false);
     }

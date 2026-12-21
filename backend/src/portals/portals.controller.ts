@@ -6827,6 +6827,8 @@ export class PortalsDataController {
         status: s.submissionStatus,
         score: Number(s.obtainedMarks || 0),
         obtainedMarks: Number(s.obtainedMarks || 0),
+        maxScore: Number(s.assignment?.totalMarks || 100),
+        totalMarks: Number(s.assignment?.totalMarks || 100),
         feedback: s.tutorFeedback || '',
         createdAt: s.createdAt,
         submittedAt: s.createdAt,
@@ -6841,13 +6843,21 @@ export class PortalsDataController {
   async submitLsrwAssignment(@Req() req: any, @Body() payload: any) {
     const userId = req.user?.sub;
     const tenantId = req.user?.tenantId;
+    const sessionId = payload?.sessionId ? String(payload.sessionId).trim() : null;
     const sessionNumber = Number(payload?.sessionNumber) || 1;
     const skillType = String(payload?.skillType || 'WRITING').toUpperCase();
     const answerText = String(payload?.answerText || payload?.submittedText || payload?.responseText || '').trim();
     const fileUrl = payload?.fileUrl ? String(payload.fileUrl).trim() : null;
+    const mcqAnswers = payload?.mcqAnswers && typeof payload.mcqAnswers === 'object' ? payload.mcqAnswers : null;
+    const hasMcqAnswers = Boolean(
+      mcqAnswers && (Array.isArray(mcqAnswers) ? mcqAnswers.length > 0 : Object.keys(mcqAnswers).length > 0),
+    );
+    const maxScore = payload?.maxScore !== undefined && payload?.maxScore !== null && !Number.isNaN(Number(payload.maxScore))
+      ? Number(payload.maxScore)
+      : undefined;
 
-    if (!answerText && !fileUrl) {
-      throw new BadRequestException('Please provide an answer or upload a file.');
+    if (!answerText && !fileUrl && !hasMcqAnswers) {
+      throw new BadRequestException('Please provide an answer, MCQ responses, or upload a file.');
     }
 
     const enrollment = await this.prisma.studentBatchEnrollments.findFirst({
@@ -6876,6 +6886,7 @@ export class PortalsDataController {
           title: assignmentTitle,
           description: `${skillType} practice submission for Session ${sessionNumber}`,
           dueDate: new Date(Date.now() + 30 * 86400000),
+          totalMarks: maxScore,
           status: 'PUBLISHED' as any,
         },
       });
@@ -6889,13 +6900,69 @@ export class PortalsDataController {
       throw new BadRequestException('You have already submitted this lab. Re-submission is not allowed.');
     }
 
+    let submissionStatus: any = 'SUBMITTED';
+    let obtainedMarks: number | undefined = undefined;
+    let gradedAt: Date | undefined = undefined;
+
+    if (sessionId && hasMcqAnswers) {
+      const session = await this.prisma.curriculumSessions.findUnique({
+        where: { id: sessionId },
+        select: { content: true },
+      });
+      const rawContent = session?.content || '';
+      const marker = '<!--ISML_LSRW_V2-->';
+      const markerIdx = rawContent.indexOf(marker);
+      if (markerIdx !== -1) {
+        try {
+          const parsed = JSON.parse(rawContent.slice(markerIdx + marker.length).trim());
+          const questions: any[] = Array.isArray(parsed?.questions) ? parsed.questions : [];
+          let autoScore = 0;
+          let hasWritten = false;
+
+          questions.forEach((q: any, idx: number) => {
+            const qType = String(q?.type || 'MCQ').toUpperCase();
+            if (qType === 'WRITTEN') {
+              hasWritten = true;
+              return;
+            }
+            if (qType === 'MCQ' && q?.correctIndex !== undefined && q?.correctIndex !== null) {
+              const selected = Array.isArray(mcqAnswers)
+                ? mcqAnswers[idx]
+                : (mcqAnswers[q.id] ?? mcqAnswers[String(idx)]);
+              if (selected !== undefined && selected !== null && Number(selected) === Number(q.correctIndex)) {
+                autoScore += Number(q?.points ?? q?.marks ?? 1);
+              }
+            }
+          });
+
+          obtainedMarks = autoScore;
+          if (!hasWritten) {
+            submissionStatus = 'GRADED';
+            gradedAt = new Date();
+          } else {
+            submissionStatus = 'SUBMITTED';
+          }
+        } catch {
+          // Ignore malformed LSRW_V2 JSON and fall back to standard SUBMITTED status
+        }
+      }
+    }
+
+    const storedText = hasMcqAnswers
+      ? answerText
+        ? `${answerText}\n\n[MCQ_ANSWERS]: ${JSON.stringify(mcqAnswers)}`
+        : JSON.stringify(mcqAnswers)
+      : answerText || null;
+
     const submission = await this.prisma.assignmentSubmissions.create({
       data: {
         tenantId: effectiveTenantId,
         assignmentId: assignment.id,
         studentUserId: userId,
-        submittedText: answerText || null,
-        submissionStatus: 'SUBMITTED' as any,
+        submittedText: storedText,
+        submissionStatus,
+        obtainedMarks,
+        gradedAt,
       },
     });
     if (fileUrl) {

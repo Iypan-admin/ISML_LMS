@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import SpeakingPronunciationLab from "@/components/assignments/SpeakingPronunciationLab";
 import VirtualLanguageKeyboard from "@/components/assignments/VirtualLanguageKeyboard";
+import InAppDocumentPreviewModal from "@/components/common/InAppDocumentPreviewModal";
 import { fastFetch, resilientFetch } from "@/lib/fastCache";
 import {
   Headphones,
@@ -149,6 +150,10 @@ export default function StudentAssignmentsStudioPage() {
   const [uploadingKey, setUploadingKey] = useState<string | null>(null);
   const [submittingKey, setSubmittingKey] = useState<string | null>(null);
   const [submittedKeys, setSubmittedKeys] = useState<Record<string, boolean>>({});
+  const [submissionsMeta, setSubmissionsMeta] = useState<
+    Record<string, { status: string; score?: number | null; tutorFeedback?: string | null }>
+  >({});
+  const [previewDoc, setPreviewDoc] = useState<{ url: string; title?: string } | null>(null);
   const [toast, setToast] = useState<{ type: "success" | "error"; message: string } | null>(
     null
   );
@@ -170,20 +175,25 @@ export default function StudentAssignmentsStudioPage() {
       setError(null);
 
         const payload = json?.data ?? json ?? {};
-        const rawRows: any[] = Array.isArray(payload)
-          ? payload
-          : Array.isArray(payload.sessions)
+        const rawRows: any[] = Array.isArray(json?.sessions)
+          ? json.sessions
+          : Array.isArray(payload?.sessions)
           ? payload.sessions
+          : Array.isArray(json?.data)
+          ? json.data
+          : Array.isArray(payload)
+          ? payload
           : [];
 
         const unlockedUpTo = Math.max(
           1,
           Number(
-            payload.unlockedSessionNumber ??
-              payload.unlockedUpTo ??
-              payload.completedLiveClasses ??
-              payload.completedClasses ??
-              payload.currentDay ??
+            json?.unlockedSessionNumber ??
+              payload?.unlockedSessionNumber ??
+              payload?.unlockedUpTo ??
+              payload?.completedLiveClasses ??
+              payload?.completedClasses ??
+              payload?.currentDay ??
               1
           )
         );
@@ -226,6 +236,28 @@ export default function StudentAssignmentsStudioPage() {
           const rawContent =
             row.contentHtml ?? row.lessonContent ?? row.content ?? row.html ?? "";
 
+          let displayContent = String(rawContent ?? "");
+          let v2Questions: AssessmentQuestion[] = [];
+          let v2AudioUrl = "";
+          const lsrwMarker = "<!--ISML_LSRW_V2-->";
+          if (typeof rawContent === "string" && rawContent.includes(lsrwMarker)) {
+            try {
+              const jsonPart = rawContent
+                .slice(rawContent.indexOf(lsrwMarker) + lsrwMarker.length)
+                .trim();
+              const parsedV2 = JSON.parse(jsonPart);
+              if (parsedV2 && typeof parsedV2 === "object") {
+                if (typeof parsedV2.text === "string") displayContent = parsedV2.text;
+                if (Array.isArray(parsedV2.questions)) v2Questions = parsedV2.questions;
+                if (typeof parsedV2.referenceAudioUrl === "string") {
+                  v2AudioUrl = parsedV2.referenceAudioUrl;
+                }
+              }
+            } catch {
+              // ignore malformed V2 JSON
+            }
+          }
+
           if (
             (skillKey === "listening" ||
               skillKey === "reading" ||
@@ -233,15 +265,17 @@ export default function StudentAssignmentsStudioPage() {
               skillKey === "speaking") &&
             !(skillKey === "reading" && isJsonBlockArray(rawContent))
           ) {
-            let parsedQuestions: AssessmentQuestion[] = [];
-            if (Array.isArray(row.questions)) {
-              parsedQuestions = row.questions;
-            } else if (typeof row.questions === "string" && row.questions.trim().startsWith("[")) {
-              try {
-                const q = JSON.parse(row.questions);
-                if (Array.isArray(q)) parsedQuestions = q;
-              } catch {
-                // ignore invalid JSON
+            let parsedQuestions: AssessmentQuestion[] = v2Questions;
+            if (parsedQuestions.length === 0) {
+              if (Array.isArray(row.questions)) {
+                parsedQuestions = row.questions;
+              } else if (typeof row.questions === "string" && row.questions.trim().startsWith("[")) {
+                try {
+                  const q = JSON.parse(row.questions);
+                  if (Array.isArray(q)) parsedQuestions = q;
+                } catch {
+                  // ignore invalid JSON
+                }
               }
             }
 
@@ -250,10 +284,10 @@ export default function StudentAssignmentsStudioPage() {
               title: row.title ?? `${skillKey.charAt(0).toUpperCase() + skillKey.slice(1)} Lab`,
               description: row.description ?? row.prompt ?? "",
               instructions: row.instructions ?? "",
-              contentHtml: String(rawContent ?? ""),
-              mediaUrl: row.fileUrl ?? row.mediaUrl ?? row.audioUrl ?? row.videoUrl ?? "",
+              contentHtml: displayContent,
+              mediaUrl: v2AudioUrl || row.fileUrl || row.mediaUrl || row.audioUrl || row.videoUrl || "",
               fileUrl: row.fileUrl ?? row.mediaUrl ?? "",
-              referenceAudioUrl: row.referenceAudioUrl ?? "",
+              referenceAudioUrl: v2AudioUrl || row.referenceAudioUrl || "",
               mediaType: row.mediaType ?? (skillKey === "listening" ? "audio" : ""),
               speakingPrompt: row.speakingPrompt ?? "",
               questions: parsedQuestions,
@@ -290,12 +324,18 @@ export default function StudentAssignmentsStudioPage() {
           const nextSubmitted: Record<string, boolean> = {};
           const nextAnswers: Record<string, string> = {};
           const nextFiles: Record<string, string> = {};
+          const nextMeta: Record<string, { status: string; score?: number | null; tutorFeedback?: string | null }> = {};
           existingSubs.forEach((s: any) => {
             const sNum = Number(s.sessionNumber ?? s.session_number ?? 1);
             const sk = String(s.skillType ?? s.skill ?? s.type ?? "").trim().toLowerCase();
             if (!sk) return;
             const k = `session-${sNum}:${sk}`;
             nextSubmitted[k] = true;
+            nextMeta[k] = {
+              status: String(s.status ?? (s.score != null || s.tutorFeedback ? "Graded" : "Submitted")),
+              score: s.score ?? null,
+              tutorFeedback: s.tutorFeedback ?? null,
+            };
             if (s.answerText || s.submittedText) {
               nextAnswers[k] = String(s.answerText || s.submittedText);
             }
@@ -304,6 +344,7 @@ export default function StudentAssignmentsStudioPage() {
             }
           });
           setSubmittedKeys((prev) => ({ ...nextSubmitted, ...prev }));
+          setSubmissionsMeta((prev) => ({ ...nextMeta, ...prev }));
           setAnswers((prev) => ({ ...nextAnswers, ...prev }));
           setUploadedFiles((prev) => ({ ...nextFiles, ...prev }));
         }
@@ -441,6 +482,7 @@ export default function StudentAssignmentsStudioPage() {
           skillType: skill.toUpperCase(),
           answerText,
           fileUrl: fileUrl || undefined,
+          mcqAnswers: mcqEntries.length > 0 ? selectedMcqs : undefined,
         }),
       });
 
@@ -448,7 +490,16 @@ export default function StudentAssignmentsStudioPage() {
         throw new Error(`Submission failed (${res.status})`);
       }
 
+      const resData = await res.json().catch(() => ({}));
       setSubmittedKeys((prev) => ({ ...prev, [key]: true }));
+      setSubmissionsMeta((prev) => ({
+        ...prev,
+        [key]: {
+          status: String(resData?.status ?? "Submitted"),
+          score: resData?.score ?? null,
+          tutorFeedback: resData?.tutorFeedback ?? null,
+        },
+      }));
       setToast({
         type: "success",
         message: `Session ${activeSession.sessionNumber} ${skill.toUpperCase()} lab submitted!`,
@@ -762,12 +813,14 @@ export default function StudentAssignmentsStudioPage() {
                                   className="max-h-80 rounded-lg border-2 border-[#0D1B3E] object-cover select-none"
                                 />
                               ) : (
-                                <iframe
-                                  src={`${url}${url.includes("#") ? "&" : "#"}toolbar=0&navpanes=0`}
-                                  title={item.title || "Lab Document"}
-                                  onContextMenu={(e) => e.preventDefault()}
-                                  className="h-80 w-full rounded-xl border-2 border-[#0D1B3E] bg-[#FFFDF5]"
-                                />
+                                <button
+                                  type="button"
+                                  onClick={() => setPreviewDoc({ url, title: item.title || "Lab Document" })}
+                                  className="inline-flex items-center gap-2 rounded-xl border-2 border-[#0D1B3E] bg-[#FFFDF5] px-4 py-2.5 text-sm font-bold text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] hover:bg-[#FEF3C7]"
+                                >
+                                  <FileText className="h-4 w-4" />
+                                  Preview Document
+                                </button>
                               )}
                             </div>
                           )}
@@ -788,20 +841,48 @@ export default function StudentAssignmentsStudioPage() {
                 className="flex flex-col justify-between space-y-5 rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-5 shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] lg:col-span-6 lg:p-6"
               >
                 <div className="space-y-4">
-                  <div className="border-b-2 border-[#0D1B3E]/15 pb-3">
-                    <p className="text-xs font-bold uppercase tracking-wider text-[#0D1B3E]/70">
-                      Your Workspace
-                    </p>
-                    <h2 className="mt-0.5 text-lg font-extrabold text-[#0D1B3E]">
-                      {activeLab === "listening"
-                        ? "Summary & Listening Response"
-                        : activeLab === "reading"
-                        ? "Comprehension Answer"
-                        : activeLab === "writing"
-                        ? "Essay & File Submission"
-                        : "AI Speaking Practice & Notes"}
-                    </h2>
+                  <div className="flex items-start justify-between gap-3 border-b-2 border-[#0D1B3E]/15 pb-3">
+                    <div>
+                      <p className="text-xs font-bold uppercase tracking-wider text-[#0D1B3E]/70">
+                        Your Workspace
+                      </p>
+                      <h2 className="mt-0.5 text-lg font-extrabold text-[#0D1B3E]">
+                        {activeLab === "listening"
+                          ? "Summary & Listening Response"
+                          : activeLab === "reading"
+                          ? "Comprehension Answer"
+                          : activeLab === "writing"
+                          ? "Essay & File Submission"
+                          : "AI Speaking Practice & Notes"}
+                      </h2>
+                    </div>
+                    {(() => {
+                      const subMeta = submissionsMeta[labKey];
+                      const statusLabel = subMeta?.status || (submittedKeys[labKey] ? "Submitted" : "Pending");
+                      const isGraded = statusLabel.toLowerCase() === "graded";
+                      const isSubmitted = statusLabel.toLowerCase() === "submitted" || submittedKeys[labKey];
+                      return (
+                        <span
+                          className={`inline-flex items-center gap-1.5 rounded-full border-2 border-[#0D1B3E] px-3 py-1 text-xs font-extrabold ${
+                            isGraded
+                              ? "bg-[#D1FAE5] text-[#0D1B3E]"
+                              : isSubmitted
+                              ? "bg-[#E0F2FE] text-[#0D1B3E]"
+                              : "bg-[#FEF3C7] text-[#0D1B3E]"
+                          }`}
+                        >
+                          {statusLabel}
+                          {subMeta?.score != null ? ` (${subMeta.score}%)` : ""}
+                        </span>
+                      );
+                    })()}
                   </div>
+                  {submissionsMeta[labKey]?.tutorFeedback && (
+                    <div className="rounded-xl border-2 border-[#0D1B3E] bg-[#D1FAE5]/60 p-3 text-sm text-[#0D1B3E]">
+                      <p className="text-xs font-extrabold uppercase tracking-wider">Tutor Feedback</p>
+                      <p className="mt-1 font-medium">{submissionsMeta[labKey].tutorFeedback}</p>
+                    </div>
+                  )}
 
                   {/* Speaking Lab: 1-on-1 AI Speaking Coach Launch Card */}
                   {activeLab === "speaking" && (
@@ -1089,6 +1170,12 @@ export default function StudentAssignmentsStudioPage() {
           </div>
         )}
       </main>
+      <InAppDocumentPreviewModal
+        isOpen={Boolean(previewDoc)}
+        onClose={() => setPreviewDoc(null)}
+        fileUrl={previewDoc?.url ?? null}
+        title={previewDoc?.title}
+      />
     </div>
   );
 }

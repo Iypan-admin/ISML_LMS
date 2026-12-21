@@ -286,16 +286,54 @@ function normalizeSessions(raw: unknown[]): CurriculumSession[] {
       });
       session.lsrw[key] = list;
     } else if (skillType === "CONCEPT" || fileUrl) {
-      if (fileUrl) {
-        session.conceptBlocks.push({
-          id: typeof row.id === "string" ? row.id : undefined,
-          title,
-          contentHtml: contentStr,
-          mediaUrl: fileUrl,
-          downloadUrl: fileUrl,
-        });
-      } else if (contentStr && !session.contentHtml) {
-        session.contentHtml = contentStr;
+      let parsedBlocks = false;
+      if (contentStr) {
+        try {
+          const cleanJsonStr = contentStr.replace(/^<!--ISML_BLOCKS_V\d+-->\s*/i, "").trim();
+          const parsed = JSON.parse(cleanJsonStr) as unknown;
+          const blockList = Array.isArray(parsed)
+            ? parsed
+            : parsed && typeof parsed === "object" && Array.isArray((parsed as { blocks?: unknown[] }).blocks)
+              ? (parsed as { blocks: unknown[] }).blocks
+              : null;
+          if (blockList && blockList.length > 0) {
+            parsedBlocks = true;
+            for (const rawBlock of blockList) {
+              if (!rawBlock || typeof rawBlock !== "object") continue;
+              const b = rawBlock as Record<string, unknown>;
+              const bUrl = typeof b.fileUrl === "string" ? b.fileUrl : undefined;
+              const bTitle =
+                (typeof b.fileName === "string" && b.fileName.trim()) ||
+                (typeof b.title === "string" && b.title.trim()) ||
+                title;
+              const bContent = typeof b.content === "string" ? b.content : undefined;
+              if (bUrl || bContent) {
+                session.conceptBlocks.push({
+                  id: typeof b.localKey === "string" ? b.localKey : typeof row.id === "string" ? row.id : undefined,
+                  title: bTitle,
+                  contentHtml: bContent,
+                  mediaUrl: bUrl,
+                  downloadUrl: bUrl,
+                });
+              }
+            }
+          }
+        } catch {
+          // Not JSON; fall through to plain contentHtml handling
+        }
+      }
+      if (!parsedBlocks) {
+        if (fileUrl) {
+          session.conceptBlocks.push({
+            id: typeof row.id === "string" ? row.id : undefined,
+            title,
+            contentHtml: contentStr,
+            mediaUrl: fileUrl,
+            downloadUrl: fileUrl,
+          });
+        } else if (contentStr && !session.contentHtml) {
+          session.contentHtml = contentStr;
+        }
       }
     }
 

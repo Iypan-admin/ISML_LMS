@@ -22,6 +22,7 @@ import {
   X,
 } from "lucide-react";
 import { useToast } from "@/context/ToastContext";
+import InAppDocumentPreviewModal from "@/components/common/InAppDocumentPreviewModal";
 
 type SkillFilter = "ALL" | "LISTENING" | "READING" | "WRITING" | "SPEAKING";
 
@@ -37,6 +38,8 @@ interface SubmissionItem {
   fileUrl?: string;
   status?: string;
   grade?: string;
+  mcqScore?: string | number | null;
+  maxScore?: string | number | null;
   feedback?: string;
   submittedAt?: string;
 }
@@ -259,89 +262,14 @@ export default function TutorAssignmentsPage() {
     setLightboxAttachment(att);
   };
 
-  const renderLightboxModal = () => {
-    if (!lightboxAttachment) return null;
-    return (
-      <div
-        className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-xs flex flex-col"
-        onContextMenu={(e) => e.preventDefault()}
-      >
-        <div className="flex items-center justify-between px-4 sm:px-6 py-3 bg-slate-900/90 border-b border-slate-800 text-white">
-          <div className="flex items-center gap-2 min-w-0">
-            <ImageIcon className="w-4 h-4 text-amber-400 shrink-0" />
-            <span className="text-xs sm:text-sm font-bold truncate">
-              {lightboxAttachment.title || "Student Submission Preview"}
-            </span>
-          </div>
-          <div className="flex items-center gap-2">
-            {lightboxAttachment.kind === "image" && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setImageZoom((z) => Math.max(0.5, +(z - 0.25).toFixed(2)))}
-                  className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer"
-                  title="Zoom out"
-                >
-                  <ZoomOut className="w-4 h-4" />
-                </button>
-                <span className="text-xs font-bold text-slate-300 w-12 text-center">
-                  {Math.round(imageZoom * 100)}%
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setImageZoom((z) => Math.min(3, +(z + 0.25).toFixed(2)))}
-                  className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer"
-                  title="Zoom in"
-                >
-                  <ZoomIn className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setImageZoom(1)}
-                  className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer"
-                  title="Reset zoom"
-                >
-                  <RotateCcw className="w-4 h-4" />
-                </button>
-              </>
-            )}
-            <button
-              type="button"
-              onClick={() => setLightboxAttachment(null)}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-              Close
-            </button>
-          </div>
-        </div>
-        <div
-          className="flex-1 overflow-auto p-4 sm:p-8 flex items-center justify-center"
-          onClick={() => setLightboxAttachment(null)}
-        >
-          {lightboxAttachment.kind === "image" ? (
-            <img
-              src={lightboxAttachment.url}
-              alt={lightboxAttachment.title || "Submission"}
-              draggable={false}
-              onClick={(e) => e.stopPropagation()}
-              onContextMenu={(e) => e.preventDefault()}
-              style={{ transform: `scale(${imageZoom})`, transformOrigin: "center center" }}
-              className="max-w-full max-h-full object-contain rounded-xl shadow-2xl bg-[#FFFDF5] transition-transform duration-150"
-            />
-          ) : (
-            <iframe
-              src={`${lightboxAttachment.url}${lightboxAttachment.url.includes("#") ? "&" : "#"}toolbar=0&navpanes=0`}
-              title={lightboxAttachment.title || "Document Preview"}
-              onClick={(e) => e.stopPropagation()}
-              onContextMenu={(e) => e.preventDefault()}
-              className="w-full max-w-5xl h-[85vh] rounded-xl bg-[#FFFDF5] shadow-2xl border-0"
-            />
-          )}
-        </div>
-      </div>
-    );
-  };
+  const renderLightboxModal = () => (
+    <InAppDocumentPreviewModal
+      isOpen={Boolean(lightboxAttachment)}
+      onClose={() => setLightboxAttachment(null)}
+      fileUrl={lightboxAttachment?.url || null}
+      title={lightboxAttachment?.title || "Student Submission Preview"}
+    />
+  );
 
   useLayoutEffect(() => {
     try {
@@ -415,7 +343,15 @@ export default function TutorAssignmentsPage() {
             Number(row.grade ?? row.score ?? row.obtainedMarks) > 0
               ? String(row.grade ?? row.score ?? row.obtainedMarks)
               : "",
-          feedback: row.feedback || "",
+          mcqScore:
+            row.mcqScore ??
+            row.autoScore ??
+            row.mcq_score ??
+            row.auto_score ??
+            row.quizScore ??
+            null,
+          maxScore: row.maxScore ?? row.totalMarks ?? row.max_score ?? null,
+          feedback: row.tutorFeedback || row.feedback || "",
           submittedAt: row.submittedAt || row.createdAt || undefined,
         }));
 
@@ -603,6 +539,16 @@ export default function TutorAssignmentsPage() {
     return sessionOptions[0] ?? 1;
   }, [sessionFilter, sessionOptions]);
 
+  const groupedBySession = useMemo(() => {
+    const groups = new Map<number, SubmissionItem[]>();
+    filtered.forEach((sub) => {
+      const list = groups.get(sub.sessionNumber) || [];
+      list.push(sub);
+      groups.set(sub.sessionNumber, list);
+    });
+    return Array.from(groups.entries()).sort((a, b) => a[0] - b[0]);
+  }, [filtered]);
+
   const handleSaveGrade = async (sub: SubmissionItem) => {
     const grade = (draftGrades[sub.id] || "").trim();
     const feedback = (draftFeedback[sub.id] || "").trim();
@@ -611,6 +557,15 @@ export default function TutorAssignmentsPage() {
       return;
     }
 
+    const previousSubmissions = submissions;
+    // Optimistic UI update
+    setSubmissions((prev) =>
+      prev.map((item) =>
+        item.id === sub.id
+          ? { ...item, grade, feedback, status: "GRADED" }
+          : item
+      )
+    );
     setSavingId(sub.id);
     try {
       const res = await fetch("/api/portals/assignments", {
@@ -618,8 +573,10 @@ export default function TutorAssignmentsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           id: sub.id,
+          obtainedMarks: grade,
           score: grade,
           grade,
+          tutorFeedback: feedback,
           feedback,
           status: "GRADED",
         }),
@@ -627,15 +584,9 @@ export default function TutorAssignmentsPage() {
       if (!res.ok) {
         throw new Error(`Failed to save grade (${res.status})`);
       }
-      setSubmissions((prev) =>
-        prev.map((item) =>
-          item.id === sub.id
-            ? { ...item, grade, feedback, status: "GRADED" }
-            : item
-        )
-      );
       showSuccess(`Saved grade & feedback for ${sub.studentName}.`);
     } catch (err: any) {
+      setSubmissions(previousSubmissions);
       showInfo(err?.message || "Could not save grade.");
     } finally {
       setSavingId(null);
@@ -1139,72 +1090,109 @@ export default function TutorAssignmentsPage() {
             </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-4">
-            {filtered.map((sub) => {
-              const badge = getSkillBadge(sub.skillType);
-              const SkillIcon = badge.Icon;
-              const isGraded = sub.status === "GRADED";
-
+          <div className="space-y-6">
+            {groupedBySession.map(([sessionNum, sessionSubs]) => {
+              const pendingInSession = sessionSubs.filter(
+                (s) => s.status !== "GRADED"
+              ).length;
               return (
-                <div
-                  key={sub.id}
-                  className="bg-[#FFFDF5] rounded-3xl border-2 border-[#0D1B3E] p-5 shadow-2xs space-y-4"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#0D1B3E]/20 pb-3">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-9 h-9 rounded-xl bg-[#FEF3C7] text-[#0D1B3E]/90 flex items-center justify-center shrink-0">
-                        <User className="w-4 h-4" />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-sm font-extrabold text-[#0D1B3E] truncate">
-                          {sub.studentName}
-                        </p>
-                        {sub.studentEmail && (
-                          <p className="text-[11px] text-[#0D1B3E]/65 truncate">
-                            {sub.studentEmail}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#FEF3C7] text-[#0D1B3E]/90">
-                        Session {sub.sessionNumber}
+                <div key={sessionNum} className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+                    <div className="flex items-center gap-2">
+                      <span className="px-3 py-1 rounded-xl bg-[#0D1B3E] text-[#FFFDF5] text-xs font-extrabold">
+                        Session {sessionNum}
                       </span>
-                      <span
-                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold border ${badge.cls}`}
-                      >
-                        <SkillIcon className="w-3.5 h-3.5" />
-                        {sub.skillType}
-                      </span>
-                      <span
-                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold ${
-                          isGraded
-                            ? "bg-emerald-50 text-emerald-700"
-                            : "bg-amber-50 text-amber-700"
-                        }`}
-                      >
-                        {isGraded ? (
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                        ) : (
-                          <Clock className="w-3.5 h-3.5" />
-                        )}
-                        {isGraded ? "Graded" : "Pending Review"}
+                      <span className="text-xs font-bold text-[#0D1B3E]/70">
+                        {sessionSubs.length} submission{sessionSubs.length === 1 ? "" : "s"}
                       </span>
                     </div>
+                    {pendingInSession > 0 && (
+                      <span className="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold">
+                        {pendingInSession} pending review
+                      </span>
+                    )}
                   </div>
+                  <div className="grid grid-cols-1 gap-4">
+                    {sessionSubs.map((sub) => {
+                      const badge = getSkillBadge(sub.skillType);
+                      const SkillIcon = badge.Icon;
+                      const isGraded = sub.status === "GRADED";
+                      const hasMcqScore =
+                        sub.mcqScore !== undefined &&
+                        sub.mcqScore !== null &&
+                        String(sub.mcqScore).trim() !== "";
 
-                  {sub.title && (
-                    <p className="text-xs font-extrabold text-[#0D1B3E]">
-                      {sub.title}
-                    </p>
-                  )}
+                      return (
+                        <div
+                          key={sub.id}
+                          className="bg-[#FFFDF5] rounded-3xl border-2 border-[#0D1B3E] p-5 shadow-2xs space-y-4"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#0D1B3E]/20 pb-3">
+                            <div className="flex items-center gap-3 min-w-0">
+                              <div className="w-9 h-9 rounded-xl bg-[#FEF3C7] text-[#0D1B3E]/90 flex items-center justify-center shrink-0">
+                                <User className="w-4 h-4" />
+                              </div>
+                              <div className="min-w-0">
+                                <p className="text-sm font-extrabold text-[#0D1B3E] truncate">
+                                  {sub.studentName}
+                                </p>
+                                {sub.studentEmail && (
+                                  <p className="text-[11px] text-[#0D1B3E]/65 truncate">
+                                    {sub.studentEmail}
+                                  </p>
+                                )}
+                              </div>
+                            </div>
 
-                  {sub.textResponse && (
-                    <div className="p-3.5 rounded-2xl bg-[#FFFBEB] border-2 border-[#0D1B3E] text-xs text-[#0D1B3E]/90 whitespace-pre-line">
-                      {sub.textResponse}
-                    </div>
-                  )}
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-[#FEF3C7] text-[#0D1B3E]/90">
+                                Session {sub.sessionNumber}
+                              </span>
+                              <span
+                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold border ${badge.cls}`}
+                              >
+                                <SkillIcon className="w-3.5 h-3.5" />
+                                {sub.skillType}
+                              </span>
+                              {hasMcqScore && (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                  MCQ Auto-Score: {sub.mcqScore}
+                                  {sub.maxScore ? `/${sub.maxScore}` : ""}
+                                </span>
+                              )}
+                              <span
+                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold ${
+                                  isGraded
+                                    ? "bg-emerald-50 text-emerald-700"
+                                    : "bg-amber-50 text-amber-700"
+                                }`}
+                              >
+                                {isGraded ? (
+                                  <CheckCircle2 className="w-3.5 h-3.5" />
+                                ) : (
+                                  <Clock className="w-3.5 h-3.5" />
+                                )}
+                                {isGraded ? "Graded" : "Pending Review"}
+                              </span>
+                            </div>
+                          </div>
+
+                          {sub.title && (
+                            <p className="text-xs font-extrabold text-[#0D1B3E]">
+                              {sub.title}
+                            </p>
+                          )}
+
+                          {sub.textResponse && (
+                            <div className="p-3.5 rounded-2xl bg-[#FFFBEB] border-2 border-[#0D1B3E] space-y-1">
+                              <p className="text-[11px] font-bold text-[#0D1B3E]/70 uppercase tracking-wide">
+                                {getSkillResponseLabel(sub.skillType)}
+                              </p>
+                              <div className="text-xs text-[#0D1B3E]/90 whitespace-pre-line">
+                                {sub.textResponse}
+                              </div>
+                            </div>
+                          )}
 
                   {renderInlineAttachment(
                     sub.fileUrl,
@@ -1264,6 +1252,10 @@ export default function TutorAssignmentsPage() {
                       </button>
                     </div>
                   </div>
+                </div>
+              );
+            })}
+          </div>
                 </div>
               );
             })}
