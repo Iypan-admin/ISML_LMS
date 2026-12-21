@@ -473,9 +473,9 @@ export default function DashboardPage() {
         : startMs + (item.durationMinutes || 60) * 60000;
       const st = String(item.status || '').toUpperCase();
       const isBroadcasting = st === 'LIVE' || st === 'LIVE_NOW' || item.isBroadcastingNow === true;
-      const isEnded = st === 'ENDED' || st === 'COMPLETED' || st === 'CANCELLED' || (!isBroadcasting && endMs > 0 && nowMs > endMs);
-      const inWindow = startMs > 0 && endMs > 0 && nowMs >= startMs - 10 * 60 * 1000 && nowMs <= endMs;
-      return !isEnded && (isBroadcasting || inWindow);
+      const isEnded = st === 'ENDED' || st === 'COMPLETED' || st === 'CANCELLED' || (endMs > 0 && nowMs > endMs);
+      const inWindow = startMs > 0 && endMs > 0 && nowMs >= startMs && nowMs <= endMs;
+      return !isEnded && inWindow && (isBroadcasting || inWindow);
     });
     if (active) {
       const sD = new Date(active.scheduledStartTime);
@@ -648,45 +648,6 @@ export default function DashboardPage() {
               className="min-h-[44px] inline-flex items-center justify-center w-full sm:w-auto shrink-0 px-4 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] dark:text-[#0D1B3E] border-2 border-[#0D1B3E] dark:border-[#334155] shadow-[3px_3px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] active:translate-x-[1px] active:translate-y-[1px] text-xs font-bold transition text-center"
             >
               Complete Profile
-            </Link>
-          </div>
-        )}
-
-        {/* ─── 3. LIVE NOW BANNER (Responsive) ─── */}
-        {isClassLive && (liveSession || activeBatch) && (
-          <div className="bg-[#D1FAE5] dark:bg-[#131C31] text-[#0D1B3E] dark:text-slate-100 p-4 sm:p-5 rounded-2xl border border-[#0D1B3E]/15 dark:border-[#334155] dark:shadow-[3px_3px_0px_#020617] flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-            <div className="space-y-1.5 min-w-0 flex-1">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-[#0D1B3E] dark:bg-emerald-500/20 text-white dark:text-emerald-300 dark:border dark:border-emerald-400/50 uppercase tracking-wider animate-pulse flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#F59E0B]" />
-                  <span>LIVE NOW</span>
-                </span>
-                <span className="text-xs text-[#0D1B3E]/80 dark:text-slate-300 font-bold truncate">
-                  {liveSession?.batchName || activeBatch?.name} • {studentInfo.collegeName}
-                </span>
-              </div>
-              <h2 className="text-sm sm:text-base font-extrabold text-[#0D1B3E] dark:text-slate-100 truncate">
-                {liveSession?.courseName || activeBatch?.courseNames?.[0] || activeBatch?.courseName || studentInfo.courseName || 'Course'} — {liveSession?.title || 'Live Interactive Studio'}
-              </h2>
-              <div className="flex items-center gap-3 text-[11px] text-[#0D1B3E]/80 dark:text-slate-300 font-medium flex-wrap">
-                <span className="flex items-center gap-1">
-                  <User className="w-3.5 h-3.5" />
-                  <span>{liveSession?.tutorName || activeBatch?.assignedFacultyName || activeBatch?.tutorName || 'Faculty'}</span>
-                </span>
-                <span>•</span>
-                <span className="flex items-center gap-1">
-                  <Clock className="w-3.5 h-3.5" />
-                  <span>{liveSession?.timeRange || activeBatch?.batchTiming || activeBatch?.schedule || activeBatch?.timing || 'Scheduled'}</span>
-                </span>
-              </div>
-            </div>
-            <Link
-              href="/live-classes"
-              className="min-h-[44px] w-full md:w-auto justify-center px-5 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] dark:text-[#0D1B3E] border-2 border-[#0D1B3E] dark:border-[#334155] shadow-[3px_3px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] active:translate-x-[1px] active:translate-y-[1px] text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition shrink-0"
-            >
-              <Video className="w-4 h-4" />
-              <span>JOIN LIVE CLASS</span>
-              <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
         )}
