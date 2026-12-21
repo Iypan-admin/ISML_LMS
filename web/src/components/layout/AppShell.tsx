@@ -188,7 +188,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <div className="min-h-screen bg-[#FFFBEB] text-slate-900 font-sans antialiased w-full max-w-full overflow-x-hidden relative">
           {/* Main Student Portal Content — Full Width (No Left Sidebar) */}
           <div className={`flex-1 flex flex-col min-w-0 w-full max-w-full overflow-x-hidden pt-[57px] lg:pt-0 ${
-            pathname === '/doubts' ? 'h-screen pb-16 lg:pb-0 overflow-hidden' : 'min-h-screen pb-20 lg:pb-0'
+            pathname === '/doubts' ? 'h-screen pb-0 overflow-hidden' : 'min-h-screen pb-0'
           }`}>
             <Header />
             <main className={`flex-1 w-full min-w-0 flex flex-col bg-[#FFFBEB] ${
@@ -198,8 +198,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
             </main>
           </div>
 
-          {/* Mobile-first Bottom Bar & Drawer */}
-          <MobileNav />
         </div>
       </ToastProvider>
     </CollegeProvider>

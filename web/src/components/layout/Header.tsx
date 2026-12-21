@@ -195,21 +195,11 @@ export default function Header() {
               type="button"
               onClick={() => setShowAccountMenu((v) => !v)}
               aria-expanded={showAccountMenu}
-              aria-label="Open account menu"
-              className="flex items-center gap-2 pl-1.5 pr-2.5 py-1 min-h-[40px] rounded-xl bg-[#FFFDF5] dark:bg-[#1E293B] border-2 border-[#0D1B3E] dark:border-[#334155] hover:bg-[#FEF3C7] dark:hover:bg-[#334155] hover:shadow-[2px_2px_0px_#0D1B3E] transition-all cursor-pointer"
+              aria-label="Open navigation menu"
+              title="Menu"
+              className="w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center bg-[#FEF3C7] dark:bg-[#1E293B] border-2 border-[#0D1B3E] dark:border-[#334155] text-[#0D1B3E] dark:text-slate-100 hover:bg-[#FDE68A] dark:hover:bg-[#334155] hover:shadow-[2px_2px_0px_#0D1B3E] dark:hover:shadow-[2px_2px_0px_#334155] rounded-xl transition-all cursor-pointer shrink-0"
             >
-              {studentInfo.avatarUrl ? (
-                <img
-                  src={studentInfo.avatarUrl}
-                  alt={studentInfo.name}
-                  className="h-7 w-7 rounded-lg border border-[#0D1B3E] object-cover shrink-0"
-                />
-              ) : (
-                <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#F59E0B] border border-[#0D1B3E] text-[11px] font-black text-[#0D1B3E] shrink-0">
-                  {studentInfo.initials}
-                </span>
-              )}
-              <ChevronDown className={`w-3.5 h-3.5 text-[#0D1B3E] dark:text-slate-300 transition-transform ${showAccountMenu ? 'rotate-180' : ''}`} />
+              {showAccountMenu ? <X className="w-4 h-4 sm:w-5 sm:h-5" /> : <Menu className="w-4 h-4 sm:w-5 sm:h-5" />}
             </button>
 
             {showAccountMenu && (
