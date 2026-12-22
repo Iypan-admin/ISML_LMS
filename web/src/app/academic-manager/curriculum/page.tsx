@@ -83,6 +83,7 @@ interface CurriculumSessionItem {
   assignmentLink?: string | null;
   speakingPrompt?: string | null;
   isActive?: boolean;
+  batchScheduleType?: 'WEEKDAY' | 'WEEKEND' | string | null;
   createdAt?: string;
 }
 
@@ -612,10 +613,12 @@ export default function AcademicManagerCurriculumPage() {
   // Courses & selection
   const [courses, setCourses] = useState<CourseItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [selectedLanguage, setSelectedLanguage] = useState<string>('');
   const [selectedCourseId, setSelectedCourseId] = useState<string>('');
   const [selectedLevel, setSelectedLevel] = useState<string>('');
   const [expandedGroupId, setExpandedGroupId] = useState<'cefr' | 'jlpt' | 'topik'>('cefr');
-  const [manualSessionTarget, setManualSessionTarget] = useState<number>(0);
+  const [batchScheduleType, setBatchScheduleType] = useState<'WEEKDAY' | 'WEEKEND'>('WEEKDAY');
+  const [manualSessionTarget, setManualSessionTarget] = useState<number>(80);
 
   // Syllabus
   const [syllabusOverview, setSyllabusOverview] = useState<string>('');
@@ -631,6 +634,7 @@ export default function AcademicManagerCurriculumPage() {
   const [sessions, setSessions] = useState<CurriculumSessionItem[]>([]);
   const [loadingSessions, setLoadingSessions] = useState(false);
   const [sessionMode, setSessionMode] = useState<'SINGLE' | 'BULK_ZIP'>('SINGLE');
+  const [activeModuleNumber, setActiveModuleNumber] = useState<number>(1);
   const [activeSessionNumber, setActiveSessionNumber] = useState<number>(1);
   const [extraSessionNumbers, setExtraSessionNumbers] = useState<number[]>([]);
   const [sessionTitle, setSessionTitle] = useState<string>('');
@@ -641,6 +645,7 @@ export default function AcademicManagerCurriculumPage() {
 
   // Student & Tutor resource uploading states
   const [studentResUploading, setStudentResUploading] = useState(false);
+  const [weekendStudentResUploading, setWeekendStudentResUploading] = useState(false);
   const [tutorResUploading, setTutorResUploading] = useState(false);
 
   // TTS state
@@ -694,20 +699,59 @@ export default function AcademicManagerCurriculumPage() {
     );
   }, [courses, isOverall, selectedCollegeId]);
 
+  const availableLanguages = useMemo(() => {
+    const base = ['French', 'German', 'Spanish', 'Japanese', 'Korean', 'English'];
+    const set = new Set<string>(base);
+    filteredCourses.forEach((c) => {
+      const lang = c.language?.name?.trim();
+      if (lang) set.add(lang);
+    });
+    return Array.from(set);
+  }, [filteredCourses]);
+
   const activeCourse = useMemo(
     () => (selectedCourseId ? filteredCourses.find((c) => c.id === selectedCourseId) || null : null),
     [filteredCourses, selectedCourseId]
   );
 
-  const courseLevels = useMemo(() => getCourseLevels(activeCourse), [activeCourse]);
+  const courseLevels = useMemo(() => {
+    if (activeCourse) return getCourseLevels(activeCourse);
+    if (selectedLanguage.toLowerCase() === 'japanese') return ['N5', 'N4', 'N3', 'N2', 'N1'];
+    if (selectedLanguage.toLowerCase() === 'korean') {
+      return ['TOPIK 1', 'TOPIK 2', 'TOPIK 3', 'TOPIK 4', 'TOPIK 5', 'TOPIK 6'];
+    }
+    return ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+  }, [activeCourse, selectedLanguage]);
 
-  // Reset level when course changes if current level not in courseLevels
+  // Auto-match courseId from selectedLanguage + selectedLevel (or fallback to clean language+level key)
   useEffect(() => {
-    if (!activeCourse) return;
+    if (!selectedLanguage || !selectedLevel) return;
+    const langLower = selectedLanguage.toLowerCase();
+    const levelLower = selectedLevel.toLowerCase();
+    const langMatches = filteredCourses.filter((c) => {
+      const cLang = (c.language?.name || '').toLowerCase();
+      const cName = (c.name || '').toLowerCase();
+      const cCode = (c.code || '').toLowerCase();
+      return cLang === langLower || cName.includes(langLower) || cCode.includes(langLower);
+    });
+    const exactMatch =
+      langMatches.find(
+        (c) => (c.name || '').toLowerCase().includes(levelLower) || (c.code || '').toLowerCase().includes(levelLower)
+      ) || langMatches[0];
+    const nextCourseId =
+      exactMatch?.id || `${langLower.replace(/\s+/g, '-')}-${levelLower.replace(/\s+/g, '-')}`;
+    if (nextCourseId !== selectedCourseId) {
+      setSelectedCourseId(nextCourseId);
+    }
+  }, [selectedLanguage, selectedLevel, filteredCourses, selectedCourseId]);
+
+  // Reset level when language changes if current level not in courseLevels
+  useEffect(() => {
+    if (!selectedLanguage) return;
     if (!selectedLevel || !courseLevels.includes(selectedLevel)) {
       setSelectedLevel(courseLevels[0] || 'A1');
     }
-  }, [activeCourse, courseLevels, selectedLevel]);
+  }, [selectedLanguage, courseLevels, selectedLevel]);
 
   // Auto-select the matching language group when selectedLevel changes
   useEffect(() => {
@@ -855,10 +899,15 @@ export default function AcademicManagerCurriculumPage() {
     }
   }, [selectedCourseId, fetchSessions]);
 
-  // Sessions for selected level
+  // Sessions for selected level and batch schedule track
   const levelSessions = useMemo(
-    () => sessions.filter((s) => !selectedLevel || s.cefrLevel === selectedLevel),
-    [sessions, selectedLevel]
+    () =>
+      sessions.filter(
+        (s) =>
+          (!selectedLevel || s.cefrLevel === selectedLevel) &&
+          (s.batchScheduleType || 'WEEKDAY') === batchScheduleType
+      ),
+    [sessions, selectedLevel, batchScheduleType]
   );
 
   // Grouped saved sessions & materials for Published Curriculum Library
@@ -1087,18 +1136,35 @@ export default function AcademicManagerCurriculumPage() {
     }
   };
 
-  // Student / Tutor resource upload
-  const handleSessionResourceUpload = async (role: 'STUDENT' | 'TUTOR', file: File) => {
-    const setter = role === 'STUDENT' ? setStudentResUploading : setTutorResUploading;
-    const kind: BlockKind = role === 'STUDENT' ? 'KEY_CONCEPT' : 'GRAMMAR';
-    const label = role === 'STUDENT' ? 'Student Resource' : 'Tutor Deck';
+  // Student (Weekday / Weekend) / Tutor resource upload
+  const handleSessionResourceUpload = async (
+    role: 'STUDENT_WEEKDAY' | 'STUDENT_WEEKEND' | 'TUTOR',
+    file: File
+  ) => {
+    const setter =
+      role === 'STUDENT_WEEKDAY'
+        ? setStudentResUploading
+        : role === 'STUDENT_WEEKEND'
+          ? setWeekendStudentResUploading
+          : setTutorResUploading;
+    const kind: BlockKind = role === 'TUTOR' ? 'GRAMMAR' : 'KEY_CONCEPT';
+    const label =
+      role === 'STUDENT_WEEKDAY'
+        ? 'Weekday Student PDF'
+        : role === 'STUDENT_WEEKEND'
+          ? 'Weekend Student PDF'
+          : 'Tutor Deck';
     setter(true);
     setErrorMsg('');
     try {
       const uploaded = await uploadFileToPortal(file);
       if (uploaded) {
         setBlocks((prev) => {
-          const filtered = prev.filter((b) => b.title !== label);
+          const filtered = prev.filter((b) =>
+            role === 'STUDENT_WEEKDAY'
+              ? b.title !== label && b.title !== 'Student Resource'
+              : b.title !== label
+          );
           return [
             ...filtered,
             {
@@ -1830,6 +1896,7 @@ export default function AcademicManagerCurriculumPage() {
               body: JSON.stringify({
                 courseId: selectedCourseId,
                 cefrLevel: selectedLevel,
+                batchScheduleType,
                 sessionNumber: activeSessionNumber,
                 sessionTitle: sessionTitle.trim() || `Session ${activeSessionNumber}`,
                 skillType: 'CONCEPT',
@@ -1880,6 +1947,7 @@ export default function AcademicManagerCurriculumPage() {
                 body: JSON.stringify({
                   courseId: selectedCourseId,
                   cefrLevel: selectedLevel,
+                  batchScheduleType,
                   sessionNumber: activeSessionNumber,
                   sessionTitle: item.title.trim() || sessionTitle.trim() || `Session ${activeSessionNumber}`,
                   skillType: skill,
@@ -1940,7 +2008,10 @@ export default function AcademicManagerCurriculumPage() {
     }
   };
 
-  const studentResourceBlock = blocks.find((b) => b.title === 'Student Resource');
+  const weekdayStudentResourceBlock = blocks.find(
+    (b) => b.title === 'Weekday Student PDF' || b.title === 'Student Resource'
+  );
+  const weekendStudentResourceBlock = blocks.find((b) => b.title === 'Weekend Student PDF');
   const tutorResourceBlock = blocks.find((b) => b.title === 'Tutor Deck');
 
   const isAudioUrl = (url?: string, name?: string) =>
@@ -2815,43 +2886,55 @@ export default function AcademicManagerCurriculumPage() {
           {step === 1 && (
             <div className="space-y-4 sm:space-y-5">
               <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-3.5 sm:p-6 shadow-[3px_3px_0px_#0D1B3E] space-y-4">
-                <div>
-                  <h2 className="text-base font-black text-[#0D1B3E]">1. Select Course</h2>
-                  <p className="text-xs font-medium text-[#0D1B3E]/75 mt-0.5">Tap a course card to configure its curriculum.</p>
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                  <div>
+                    <h2 className="text-base font-black text-[#0D1B3E]">1. Select Language</h2>
+                    <p className="text-xs font-medium text-[#0D1B3E]/75 mt-0.5">
+                      Choose a language to configure its curriculum. The matching course is linked automatically.
+                    </p>
+                  </div>
+                  {selectedLanguage && selectedLevel && (
+                    <span className="self-start sm:self-auto text-[11px] font-black text-[#0D1B3E] bg-[#D1FAE5] border-2 border-[#0D1B3E] px-2.5 py-1 rounded-full">
+                      {activeCourse
+                        ? `Linked: ${activeCourse.code || activeCourse.name}`
+                        : `Key: ${selectedCourseId}`}
+                    </span>
+                  )}
                 </div>
 
                 {loading ? (
                   <div className="flex items-center gap-2 text-sm font-bold text-[#0D1B3E]/70 py-8 justify-center">
-                    <Loader2 className="w-4 h-4 animate-spin" /> Loading courses...
+                    <Loader2 className="w-4 h-4 animate-spin" /> Loading languages...
                   </div>
-                ) : filteredCourses.length === 0 ? (
-                  <div className="text-sm font-bold text-[#0D1B3E]/65 py-8 text-center">No published courses found.</div>
                 ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                    {filteredCourses.map((course) => {
-                      const selected = selectedCourseId === course.id;
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+                    {availableLanguages.map((lang) => {
+                      const selected = selectedLanguage === lang;
                       return (
                         <button
-                          key={course.id}
+                          key={lang}
                           type="button"
-                          onClick={() => setSelectedCourseId(course.id)}
+                          onClick={() => {
+                            setSelectedLanguage(lang);
+                            const l = lang.toLowerCase();
+                            if (l.includes('japanese')) {
+                              setExpandedGroupId('jlpt');
+                              setSelectedLevel('N5');
+                            } else if (l.includes('korean')) {
+                              setExpandedGroupId('topik');
+                              setSelectedLevel('TOPIK 1');
+                            } else {
+                              setExpandedGroupId('cefr');
+                              setSelectedLevel('A1');
+                            }
+                          }}
                           className={`min-h-[44px] min-w-0 w-full text-left p-3.5 sm:p-4 rounded-2xl border-2 border-[#0D1B3E] transition-all cursor-pointer ${
                             selected
                               ? 'bg-[#FEF3C7] ring-2 ring-[#F59E0B] shadow-[3px_3px_0px_#0D1B3E]'
                               : 'bg-[#FEF9E7] hover:bg-[#FEF3C7]/60 shadow-[2px_2px_0px_#0D1B3E]'
                           }`}
                         >
-                          <div className="flex items-center justify-between gap-2 mb-1.5">
-                            <span className="text-[11px] font-black uppercase tracking-wider text-[#0D1B3E] bg-[#E0F2FE] border border-[#0D1B3E] px-2 py-0.5 rounded-lg">
-                              {course.code}
-                            </span>
-                            {course.language?.name && (
-                              <span className="text-[11px] font-bold text-[#0D1B3E] bg-[#FFFDF5] border border-[#0D1B3E] px-2 py-0.5 rounded-full">
-                                {course.language.name}
-                              </span>
-                            )}
-                          </div>
-                          <div className="font-extrabold text-sm text-[#0D1B3E] line-clamp-2">{course.name}</div>
+                          <div className="font-extrabold text-sm text-[#0D1B3E]">{lang}</div>
                         </button>
                       );
                     })}
@@ -2859,46 +2942,25 @@ export default function AcademicManagerCurriculumPage() {
                 )}
               </div>
 
-              {activeCourse && (
+              {selectedLanguage && (
                 <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-3.5 sm:p-6 shadow-[3px_3px_0px_#0D1B3E] space-y-5">
                   <div>
-                    <h2 className="text-base font-black text-[#0D1B3E]">2. Select Level &amp; Total Sessions</h2>
-                    <p className="text-xs font-medium text-[#0D1B3E]/75 mt-0.5">Choose the proficiency level and planned session count.</p>
+                    <h2 className="text-base font-black text-[#0D1B3E]">2. Select Level</h2>
+                    <p className="text-xs font-medium text-[#0D1B3E]/75 mt-0.5">Choose the proficiency level for {selectedLanguage}.</p>
                   </div>
 
-                  <div className="space-y-3">
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                      {LEVEL_GROUPS.map((group) => {
-                        const isGroupExpanded = expandedGroupId === group.id;
-                        const hasSelectedLevel = group.levels.includes(selectedLevel);
-                        return (
-                          <button
-                            key={group.id}
-                            type="button"
-                            onClick={() => setExpandedGroupId(group.id)}
-                            className={`min-h-[44px] text-left px-3.5 py-3 rounded-xl transition-all cursor-pointer flex flex-col justify-between gap-1.5 ${
-                              isGroupExpanded || hasSelectedLevel ? group.cardActive : group.cardIdle
-                            }`}
-                          >
-                            <div className="flex items-center justify-between gap-2 w-full">
-                              <span className="text-xs font-extrabold leading-snug">{group.label}</span>
-                              {hasSelectedLevel && (
-                                <span className={`shrink-0 px-2 py-0.5 rounded-full text-[11px] font-black ${group.badgeClass}`}>
-                                  {selectedLevel}
-                                </span>
-                              )}
-                            </div>
-                            <span className="text-[11px] font-bold opacity-80">{group.range}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    {(() => {
-                      const activeGroup = LEVEL_GROUPS.find((g) => g.id === expandedGroupId) || LEVEL_GROUPS[0];
-                      const visibleLevels = activeGroup.levels.filter((lvl) => courseLevels.includes(lvl));
-                      return (
-                        <div className="flex flex-wrap gap-2 pt-1">
+                  {(() => {
+                    const l = selectedLanguage.toLowerCase();
+                    const targetGroupId = l.includes('japanese') ? 'jlpt' : l.includes('korean') ? 'topik' : 'cefr';
+                    const activeGroup = LEVEL_GROUPS.find((g) => g.id === targetGroupId) || LEVEL_GROUPS[0];
+                    const visibleLevels = activeGroup.levels.filter((lvl) => courseLevels.includes(lvl));
+                    return (
+                      <div className="space-y-2.5">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-extrabold text-[#0D1B3E]">{activeGroup.label}</span>
+                          <span className="text-[11px] font-bold text-[#0D1B3E]/60">({activeGroup.range})</span>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
                           {visibleLevels.map((lvl) => {
                             const active = selectedLevel === lvl;
                             return (
@@ -2906,7 +2968,7 @@ export default function AcademicManagerCurriculumPage() {
                                 key={lvl}
                                 type="button"
                                 onClick={() => setSelectedLevel(lvl)}
-                                className={`min-h-[38px] min-w-0 px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
+                                className={`min-h-[40px] min-w-[54px] px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
                                   active
                                     ? activeGroup.pillActive
                                     : 'bg-[#FEF9E7] border-2 border-[#0D1B3E] text-[#0D1B3E] hover:bg-[#FEF3C7]'
@@ -2917,33 +2979,9 @@ export default function AcademicManagerCurriculumPage() {
                             );
                           })}
                         </div>
-                      );
-                    })()}
-                  </div>
-
-                  <div className="w-full sm:max-w-xs">
-                    <label className="block text-xs font-extrabold text-[#0D1B3E] mb-1.5">
-                      Total Planned Sessions
-                    </label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={100}
-                      value={manualSessionTarget || activeCourse.totalSessions || 1}
-                      onChange={(e) => {
-                        const val = Math.max(1, Number(e.target.value) || 1);
-                        setManualSessionTarget(val);
-                        if (selectedCourseId && selectedLevel) {
-                          try {
-                            localStorage.setItem(`isml_session_target_${selectedCourseId}_${selectedLevel}`, String(val));
-                          } catch {
-                            // ignore
-                          }
-                        }
-                      }}
-                      className="w-full rounded-xl border-2 border-[#0D1B3E] bg-[#FEF9E7] px-3.5 py-2 text-sm font-extrabold text-[#0D1B3E] focus:outline-none focus:ring-2 focus:ring-[#F59E0B]"
-                    />
-                  </div>
+                      </div>
+                    );
+                  })()}
                 </div>
               )}
             </div>
@@ -3047,33 +3085,7 @@ export default function AcademicManagerCurriculumPage() {
           {/* STEP 3: Session Planner and LSRW */}
           {step === 3 && (
             <div className="space-y-4 sm:space-y-5">
-              {/* Mode Toggle */}
-              <div className="bg-[#FEF9E7] rounded-2xl border-2 border-[#0D1B3E] p-1.5 flex sm:inline-flex gap-1.5 shadow-[2px_2px_0px_#0D1B3E] w-full sm:w-auto">
-                <button
-                  type="button"
-                  onClick={() => setSessionMode('SINGLE')}
-                  className={`min-h-[38px] min-w-0 flex-1 sm:flex-none px-3 sm:px-4 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer border-2 ${
-                    sessionMode === 'SINGLE'
-                      ? 'bg-[#0D1B3E] text-[#FFFDF5] border-[#0D1B3E] shadow-[2px_2px_0px_#F59E0B]'
-                      : 'bg-[#FFFDF5] text-[#0D1B3E] border-transparent hover:bg-[#FEF3C7]'
-                  }`}
-                >
-                  Single Session Upload
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSessionMode('BULK_ZIP')}
-                  className={`min-h-[38px] min-w-0 flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer border-2 ${
-                    sessionMode === 'BULK_ZIP'
-                      ? 'bg-[#0D1B3E] text-[#FFFDF5] border-[#0D1B3E] shadow-[2px_2px_0px_#F59E0B]'
-                      : 'bg-[#FFFDF5] text-[#0D1B3E] border-transparent hover:bg-[#FEF3C7]'
-                  }`}
-                >
-                  <FolderArchive className="w-4 h-4" /> Bulk ZIP Import
-                </button>
-              </div>
-
-              {sessionMode === 'BULK_ZIP' ? (
+              {false ? (
                 <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-3.5 sm:p-6 shadow-[3px_3px_0px_#0D1B3E] space-y-4">
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                     <div>
@@ -3230,43 +3242,109 @@ export default function AcademicManagerCurriculumPage() {
                 </div>
               ) : (
                 <div className="space-y-4 sm:space-y-5">
-                  {/* Session Pill Selector */}
+                  {/* Weekday / Weekend Separate Syllabus Selector */}
+                  <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-3.5 sm:p-4 shadow-[3px_3px_0px_#0D1B3E] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <h3 className="text-xs sm:text-sm font-black text-[#0D1B3E]">Batch Schedule Track</h3>
+                      <p className="text-[11px] font-medium text-[#0D1B3E]/70">
+                        Select Weekday or Weekend to upload separate syllabus &amp; student materials.
+                      </p>
+                    </div>
+                    <div className="inline-flex rounded-xl border-2 border-[#0D1B3E] bg-[#FEF9E7] p-1 gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setBatchScheduleType('WEEKDAY')}
+                        className={`px-4 py-1.5 rounded-lg text-xs font-extrabold transition-all cursor-pointer ${
+                          batchScheduleType === 'WEEKDAY'
+                            ? 'bg-[#0D1B3E] text-[#FEF3C7] shadow-sm'
+                            : 'text-[#0D1B3E] hover:bg-[#FEF3C7]'
+                        }`}
+                      >
+                        Weekday (Mon–Fri)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setBatchScheduleType('WEEKEND')}
+                        className={`px-4 py-1.5 rounded-lg text-xs font-extrabold transition-all cursor-pointer ${
+                          batchScheduleType === 'WEEKEND'
+                            ? 'bg-[#0D1B3E] text-[#FEF3C7] shadow-sm'
+                            : 'text-[#0D1B3E] hover:bg-[#FEF3C7]'
+                        }`}
+                      >
+                        Weekend (Sat–Sun)
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Module (M1-M10) & Session (S1-S8) Selector */}
                   <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-3.5 sm:p-4 shadow-[3px_3px_0px_#0D1B3E] space-y-3">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-black uppercase tracking-wider text-[#0D1B3E]/75">
-                        Select Session {loadingSessions && '(Loading...)'}
+                        Modules (M1–M10) &amp; Sessions (S1–S8) {loadingSessions && '(Loading...)'}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const next = (sessionNumbers[sessionNumbers.length - 1] || 0) + 1;
-                          setExtraSessionNumbers((prev) => [...prev, next]);
-                          setActiveSessionNumber(next);
-                        }}
-                        className="min-h-[36px] shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#FEF3C7] hover:bg-[#F59E0B] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] text-xs font-extrabold cursor-pointer transition-colors"
-                      >
-                        <Plus className="w-3.5 h-3.5" /> Add Session
-                      </button>
+                      <span className="text-[11px] font-extrabold text-[#0D1B3E] bg-[#FEF3C7] border border-[#0D1B3E] px-2.5 py-0.5 rounded-full">
+                        M{activeModuleNumber} · S{((activeSessionNumber - 1) % 8) + 1} (Session {activeSessionNumber}/80)
+                      </span>
                     </div>
 
-                    <div className="flex flex-wrap gap-2">
-                      {sessionNumbers.map((num) => {
-                        const active = activeSessionNumber === num;
-                        const hasSaved = levelSessions.some((s) => s.sessionNumber === num);
+                    {/* 10 Module Tabs */}
+                    <div className="grid grid-cols-5 sm:grid-cols-10 gap-1.5">
+                      {Array.from({ length: 10 }, (_, idx) => idx + 1).map((modNum) => {
+                        const modStart = (modNum - 1) * 8 + 1;
+                        const modEnd = modNum * 8;
+                        const isModActive = activeModuleNumber === modNum;
+                        const savedCount = Array.from({ length: 8 }, (_, sIdx) => modStart + sIdx).filter((gNum) =>
+                          levelSessions.some((s) => s.sessionNumber === gNum)
+                        ).length;
                         return (
                           <button
-                            key={num}
+                            key={modNum}
                             type="button"
-                            onClick={() => setActiveSessionNumber(num)}
-                            className={`min-h-[38px] min-w-0 px-3 py-1.5 rounded-xl border-2 border-[#0D1B3E] text-xs font-extrabold transition-all cursor-pointer flex items-center gap-1.5 ${
-                              active
+                            onClick={() => {
+                              setActiveModuleNumber(modNum);
+                              if (activeSessionNumber < modStart || activeSessionNumber > modEnd) {
+                                setActiveSessionNumber(modStart);
+                              }
+                            }}
+                            className={`min-h-[38px] px-2 py-1.5 rounded-xl border-2 border-[#0D1B3E] text-xs font-extrabold transition-all cursor-pointer flex items-center justify-center gap-1 ${
+                              isModActive
                                 ? 'bg-[#0D1B3E] text-[#FFFDF5] shadow-[2px_2px_0px_#F59E0B]'
+                                : savedCount > 0
+                                  ? 'bg-[#D1FAE5] text-[#0D1B3E] hover:bg-[#A7F3D0]'
+                                  : 'bg-[#FEF9E7] text-[#0D1B3E] hover:bg-[#FEF3C7]'
+                            }`}
+                          >
+                            <span>M{modNum}</span>
+                            {savedCount > 0 && (
+                              <span className={`text-[10px] font-black ${isModActive ? 'text-[#FDE68A]' : 'text-[#065F46]'}`}>
+                                ({savedCount})
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* 8 Sessions (S1-S8) for Active Module */}
+                    <div className="grid grid-cols-4 sm:grid-cols-8 gap-2 pt-1">
+                      {Array.from({ length: 8 }, (_, sIdx) => {
+                        const globalNum = (activeModuleNumber - 1) * 8 + sIdx + 1;
+                        const active = activeSessionNumber === globalNum;
+                        const hasSaved = levelSessions.some((s) => s.sessionNumber === globalNum);
+                        return (
+                          <button
+                            key={globalNum}
+                            type="button"
+                            onClick={() => setActiveSessionNumber(globalNum)}
+                            className={`min-h-[38px] min-w-0 px-2.5 py-1.5 rounded-xl border-2 border-[#0D1B3E] text-xs font-extrabold transition-all cursor-pointer flex items-center justify-center gap-1 ${
+                              active
+                                ? 'bg-[#F59E0B] text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]'
                                 : hasSaved
                                   ? 'bg-[#D1FAE5] text-[#0D1B3E]'
                                   : 'bg-[#FEF9E7] text-[#0D1B3E] hover:bg-[#FEF3C7]'
                             }`}
                           >
-                            <span>S{num}</span>
+                            <span>S{sIdx + 1}</span>
                             {hasSaved && !active && <Check className="w-3 h-3" />}
                           </button>
                         );
@@ -3285,14 +3363,14 @@ export default function AcademicManagerCurriculumPage() {
                     </div>
                   </div>
 
-                  {/* Session Resource PDF/PPTX (Student & Tutor) */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {/* Student Resource */}
+                  {/* Session Resource PDF/PPTX (Weekday Student, Weekend Student & Shared Tutor Deck) */}
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    {/* Weekday Student PDF */}
                     <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-3.5 sm:p-4 shadow-[3px_3px_0px_#0D1B3E] space-y-3 min-w-0">
                       <div className="flex items-center justify-between">
                         <div>
-                          <h3 className="text-sm font-black text-[#0D1B3E]">Student Resource (PDF/PPTX)</h3>
-                          <p className="text-xs font-medium text-[#0D1B3E]/70">Handout or workbook for students</p>
+                          <h3 className="text-sm font-black text-[#0D1B3E]">Weekday Student PDF</h3>
+                          <p className="text-xs font-medium text-[#0D1B3E]/70">Handout/workbook for weekday batch</p>
                         </div>
                         <div className="w-8 h-8 rounded-lg bg-[#E0F2FE] border border-[#0D1B3E] flex items-center justify-center shrink-0">
                           <BookOpen className="w-4 h-4 text-[#0D1B3E]" />
@@ -3301,25 +3379,62 @@ export default function AcademicManagerCurriculumPage() {
                       <label className="flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#0D1B3E] bg-[#FEF9E7] hover:bg-[#FEF3C7] p-3 cursor-pointer text-xs font-extrabold text-[#0D1B3E]">
                         <input
                           type="file"
-                          accept=".pdf,.ppt,.pptx,.doc,.docx"
+                          accept=".pdf"
                           className="hidden"
                           onChange={(e) => {
                             const f = e.target.files?.[0];
-                            if (f) handleSessionResourceUpload('STUDENT', f);
+                            if (f) handleSessionResourceUpload('STUDENT_WEEKDAY', f);
                           }}
                         />
                         {studentResUploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
-                        {studentResUploading ? 'Uploading...' : 'Upload Student PDF/PPTX'}
+                        {studentResUploading ? 'Uploading...' : 'Upload Weekday PDF'}
                       </label>
-                      {studentResourceBlock?.fileUrl &&
+                      {weekdayStudentResourceBlock?.fileUrl &&
                         renderSmartFilePreview(
-                          studentResourceBlock.fileUrl,
-                          studentResourceBlock.fileName,
-                          () => setBlocks((prev) => prev.filter((b) => b.localKey !== studentResourceBlock.localKey)),
+                          weekdayStudentResourceBlock.fileUrl,
+                          weekdayStudentResourceBlock.fileName,
+                          () => setBlocks((prev) => prev.filter((b) => b.localKey !== weekdayStudentResourceBlock.localKey)),
                           () => setPreviewDoc({
-                            url: studentResourceBlock.fileUrl,
-                            fileName: studentResourceBlock.fileName,
-                            title: studentResourceBlock.title || studentResourceBlock.fileName || 'Student Material',
+                            url: weekdayStudentResourceBlock.fileUrl,
+                            fileName: weekdayStudentResourceBlock.fileName,
+                            title: weekdayStudentResourceBlock.title || weekdayStudentResourceBlock.fileName || 'Weekday Student PDF',
+                          })
+                        )}
+                    </div>
+
+                    {/* Weekend Student PDF */}
+                    <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-3.5 sm:p-4 shadow-[3px_3px_0px_#0D1B3E] space-y-3 min-w-0">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <h3 className="text-sm font-black text-[#0D1B3E]">Weekend Student PDF</h3>
+                          <p className="text-xs font-medium text-[#0D1B3E]/70">Handout/workbook for weekend batch</p>
+                        </div>
+                        <div className="w-8 h-8 rounded-lg bg-[#FCE7F3] border border-[#0D1B3E] flex items-center justify-center shrink-0">
+                          <BookOpen className="w-4 h-4 text-[#0D1B3E]" />
+                        </div>
+                      </div>
+                      <label className="flex items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#0D1B3E] bg-[#FEF9E7] hover:bg-[#FEF3C7] p-3 cursor-pointer text-xs font-extrabold text-[#0D1B3E]">
+                        <input
+                          type="file"
+                          accept=".pdf"
+                          className="hidden"
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            if (f) handleSessionResourceUpload('STUDENT_WEEKEND', f);
+                          }}
+                        />
+                        {weekendStudentResUploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
+                        {weekendStudentResUploading ? 'Uploading...' : 'Upload Weekend PDF'}
+                      </label>
+                      {weekendStudentResourceBlock?.fileUrl &&
+                        renderSmartFilePreview(
+                          weekendStudentResourceBlock.fileUrl,
+                          weekendStudentResourceBlock.fileName,
+                          () => setBlocks((prev) => prev.filter((b) => b.localKey !== weekendStudentResourceBlock.localKey)),
+                          () => setPreviewDoc({
+                            url: weekendStudentResourceBlock.fileUrl,
+                            fileName: weekendStudentResourceBlock.fileName,
+                            title: weekendStudentResourceBlock.title || weekendStudentResourceBlock.fileName || 'Weekend Student PDF',
                           })
                         )}
                     </div>

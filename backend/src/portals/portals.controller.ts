@@ -6146,6 +6146,7 @@ export class PortalsDataController {
       cacheKey,
       async () => {
         let unlockedSessionNumber = 999;
+        let studentTrack: 'WEEKDAY' | 'WEEKEND' | null = null;
 
         if (isStudent) {
           const enrolledBatchIds = await this.getStudentEnrolledBatchIds(req.user);
@@ -6153,10 +6154,14 @@ export class PortalsDataController {
             return { status: 'success', unlockedSessionNumber: 0, data: [] };
           }
           const now = new Date();
-          const [enrolledBatches, unlockedCount] = await Promise.all([
+          const [enrolledBatches, batchSchedules, unlockedCount] = await Promise.all([
             this.prisma.batches.findMany({
               where: { id: { in: enrolledBatchIds } },
-              select: { courseId: true },
+              select: { id: true, courseId: true },
+            }),
+            this.prisma.batchSchedules.findMany({
+              where: { batchId: { in: enrolledBatchIds } },
+              select: { batchId: true, dayOfWeekNumber: true },
             }),
             this.prisma.liveClasses.count({
               where: {
@@ -6168,6 +6173,22 @@ export class PortalsDataController {
               },
             }),
           ]);
+          const schedulesByBatchId = new Map<string, number[]>();
+          for (const sched of batchSchedules) {
+            const list = schedulesByBatchId.get(sched.batchId) || [];
+            list.push(Number(sched.dayOfWeekNumber));
+            schedulesByBatchId.set(sched.batchId, list);
+          }
+          const tracks = new Set<'WEEKDAY' | 'WEEKEND'>();
+          for (const b of enrolledBatches) {
+            const days = schedulesByBatchId.get(b.id) || [];
+            const isWeekendOnly =
+              days.length > 0 && days.every((d) => d === 0 || d === 6 || d === 7);
+            tracks.add(isWeekendOnly ? 'WEEKEND' : 'WEEKDAY');
+          }
+          if (tracks.size === 1) {
+            studentTrack = tracks.has('WEEKEND') ? 'WEEKEND' : 'WEEKDAY';
+          }
           const enrolledCourseIds = Array.from(
             new Set(enrolledBatches.map((b) => b.courseId).filter(Boolean)),
           );
@@ -6232,7 +6253,33 @@ export class PortalsDataController {
             where,
             orderBy: [{ cefrLevel: 'asc' }, { sessionNumber: 'asc' }, { createdAt: 'asc' }],
           });
-          return { status: 'success', unlockedSessionNumber, data: rows };
+          let filteredRows = rows;
+          if (isStudent && studentTrack) {
+            if (studentTrack === 'WEEKEND') {
+              filteredRows = rows
+                .filter(
+                  (r: any) =>
+                    String(r.batchScheduleType || 'WEEKDAY').toUpperCase() === 'WEEKEND' ||
+                    Boolean(r.weekendStudentResourceUrl),
+                )
+                .map((r: any) => ({
+                  ...r,
+                  fileUrl: r.weekendStudentResourceUrl || r.fileUrl || null,
+                }));
+            } else {
+              filteredRows = rows
+                .filter(
+                  (r: any) =>
+                    String(r.batchScheduleType || 'WEEKDAY').toUpperCase() !== 'WEEKEND',
+                )
+                .map((r: any) => ({
+                  ...r,
+                  weekendStudentResourceUrl: null,
+                  weekendStudentResourceName: null,
+                }));
+            }
+          }
+          return { status: 'success', unlockedSessionNumber, data: filteredRows };
         } catch {
           throw new ServiceUnavailableException('Unable to load curriculum sessions.');
         }
@@ -6279,6 +6326,9 @@ export class PortalsDataController {
       throw new BadRequestException('Invalid unlockDate.');
     }
 
+    const rawScheduleType = String(payload?.batchScheduleType || 'WEEKDAY').trim().toUpperCase();
+    const batchScheduleType = rawScheduleType === 'WEEKEND' ? 'WEEKEND' : 'WEEKDAY';
+
     try {
       const created = await (this.prisma as any).curriculumSessions.create({
         data: {
@@ -6294,6 +6344,9 @@ export class PortalsDataController {
           fileUrl: payload?.fileUrl ?? null,
           assignmentLink: payload?.assignmentLink ?? null,
           speakingPrompt: payload?.speakingPrompt ?? null,
+          batchScheduleType,
+          weekendStudentResourceUrl: payload?.weekendStudentResourceUrl ?? null,
+          weekendStudentResourceName: payload?.weekendStudentResourceName ?? null,
           createdByUserId: req.user?.userId || req.user?.id || null,
           isActive: true,
         },
@@ -6383,6 +6436,16 @@ export class PortalsDataController {
     if (payload?.fileUrl !== undefined) data.fileUrl = payload.fileUrl;
     if (payload?.assignmentLink !== undefined) data.assignmentLink = payload.assignmentLink;
     if (payload?.speakingPrompt !== undefined) data.speakingPrompt = payload.speakingPrompt;
+    if (payload?.batchScheduleType !== undefined) {
+      const rawScheduleType = String(payload.batchScheduleType || 'WEEKDAY').trim().toUpperCase();
+      data.batchScheduleType = rawScheduleType === 'WEEKEND' ? 'WEEKEND' : 'WEEKDAY';
+    }
+    if (payload?.weekendStudentResourceUrl !== undefined) {
+      data.weekendStudentResourceUrl = payload.weekendStudentResourceUrl ?? null;
+    }
+    if (payload?.weekendStudentResourceName !== undefined) {
+      data.weekendStudentResourceName = payload.weekendStudentResourceName ?? null;
+    }
     if (payload?.isActive !== undefined) data.isActive = Boolean(payload.isActive);
 
     try {

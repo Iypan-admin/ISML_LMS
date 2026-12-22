@@ -370,7 +370,6 @@ export default function AcademicManagerCoursesPage() {
                   <tr className="bg-[#FEF9E7] border-b-2 border-[#0D1B3E] text-[11px] font-black uppercase tracking-wider text-[#0D1B3E]">
                     <th className="py-3 px-4">Course &amp; Code</th>
                     <th className="py-3 px-4">Sessions &amp; Duration</th>
-                    <th className="py-3 px-4">Course Fee</th>
                     <th className="py-3 px-4">Status</th>
                     <th className="py-3 px-4 text-right">Actions</th>
                   </tr>
@@ -378,7 +377,6 @@ export default function AcademicManagerCoursesPage() {
                 <tbody className="divide-y divide-[#0D1B3E]/15 text-xs bg-[#FFFDF5]">
                   {displayCourses.map((row) => {
                     const sessionsCount = Number((row as any).totalSessions ?? (row as any).sessionsCount ?? 0);
-                    const feeAmount = Number((row as any).courseFee ?? 0);
                     return (
                       <tr key={row.id} className="hover:bg-[#FEF9E7]/85 transition-colors">
                         <td className="py-3.5 px-4">
@@ -414,11 +412,6 @@ export default function AcademicManagerCoursesPage() {
                               </p>
                             )}
                           </div>
-                        </td>
-                        <td className="py-3.5 px-4">
-                          <span className="inline-flex items-center text-xs font-black text-[#0D1B3E] bg-[#FEF3C7] px-2.5 py-1 rounded-md border border-[#0D1B3E]/40">
-                            {feeAmount > 0 ? `₹${feeAmount.toLocaleString('en-IN')}` : 'Free'}
-                          </span>
                         </td>
                         <td className="py-3.5 px-4">
                           <span

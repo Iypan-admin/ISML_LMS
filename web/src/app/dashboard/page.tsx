@@ -553,7 +553,7 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="-m-4 sm:-m-6 min-h-[calc(100dvh-4rem)] bg-[#FFFBEB] dark:bg-[#0B1221] text-[#0D1B3E] dark:text-slate-100 px-3 sm:px-6 py-4 sm:py-5 pb-24 font-sans overflow-x-hidden">
+    <div className="-m-4 sm:-m-6 min-h-[calc(100dvh-4rem)] bg-[#FFFBEB] dark:bg-[#0B1221] text-[#0D1B3E] dark:text-slate-100 px-3 sm:px-6 py-4 sm:py-5 pb-12 font-sans overflow-x-clip touch-pan-y scroll-smooth">
       <div className="w-full space-y-5">
         {/* ─── 2. MILD PASTEL HERO BANNER ─── */}
         <div className="rounded-2xl bg-gradient-to-r from-[#FEF9E7] via-[#FFFDF5] to-[#FEF3C7]/60 dark:from-[#131C31] dark:via-[#131C31] dark:to-[#1E293B] border border-[#0D1B3E]/12 dark:border-[#334155] shadow-sm text-[#0D1B3E] dark:text-slate-100 px-4 py-4 sm:px-6 sm:py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">

@@ -110,11 +110,28 @@ interface CurriculumSession {
 interface CurriculumMeta {
   courseName?: string;
   batchName?: string;
+  batchScheduleType?: string;
+  scheduleType?: string;
   language?: string;
   level?: string;
   unlockedUpTo?: number;
   syllabusUrl?: string;
   syllabusTitle?: string;
+}
+
+function getStudentTrack(meta: CurriculumMeta): "WEEKDAY" | "WEEKEND" {
+  const raw = (meta.batchScheduleType || meta.scheduleType || "").toUpperCase();
+  if (raw === "WEEKEND") return "WEEKEND";
+  if (raw === "WEEKDAY") return "WEEKDAY";
+  if ((meta.batchName || "").toLowerCase().includes("weekend")) return "WEEKEND";
+  return "WEEKDAY";
+}
+
+function isBlockVisibleForTrack(block: ConceptBlock, track: "WEEKDAY" | "WEEKEND"): boolean {
+  const title = (block.title || "").trim().toLowerCase();
+  if (track === "WEEKDAY" && title === "weekend student pdf") return false;
+  if (track === "WEEKEND" && title === "weekday student pdf") return false;
+  return true;
 }
 
 interface CachedPayload {
@@ -311,7 +328,10 @@ function normalizeSessions(raw: unknown[], unlockedUpTo: number): CurriculumSess
   return Array.from(bySessionNum.values()).sort((a, b) => a.sessionNumber - b.sessionNumber);
 }
 
-function extractSessionMaterials(session: CurriculumSession): MaterialItem[] {
+function extractSessionMaterials(
+  session: CurriculumSession,
+  track: "WEEKDAY" | "WEEKEND" = "WEEKDAY"
+): MaterialItem[] {
   const items: MaterialItem[] = [];
   const seen = new Set<string>();
 
@@ -335,6 +355,7 @@ function extractSessionMaterials(session: CurriculumSession): MaterialItem[] {
   pushIfValid(session.downloadUrl, session.downloadLabel || `${session.title} Handout`, "Session", session.mediaType);
 
   for (const block of session.conceptBlocks || []) {
+    if (!isBlockVisibleForTrack(block, track)) continue;
     const blockUrl = block.mediaUrl || block.url || block.downloadUrl;
     pushIfValid(
       blockUrl,
@@ -478,9 +499,11 @@ export default function StudentCurriculumPage() {
   }, []);
 
   // All materials across all sessions (used to detect Syllabus & Master Session Planner regardless of unlock state)
+  const studentTrack = useMemo(() => getStudentTrack(meta), [meta]);
+
   const allSessionMaterials = useMemo(() => {
-    return sessions.flatMap((s) => extractSessionMaterials(s));
-  }, [sessions]);
+    return sessions.flatMap((s) => extractSessionMaterials(s, studentTrack));
+  }, [sessions, studentTrack]);
 
   const courseSyllabus = useMemo(() => {
     if (meta.syllabusUrl) {
@@ -503,7 +526,7 @@ export default function StudentCurriculumPage() {
     const all: MaterialItem[] = [];
     for (const s of sessions) {
       if (!s.isUnlocked) continue;
-      all.push(...extractSessionMaterials(s));
+      all.push(...extractSessionMaterials(s, studentTrack));
     }
     return all;
   }, [sessions]);
@@ -858,7 +881,7 @@ export default function StudentCurriculumPage() {
             {visibleSessions.map((session) => {
               const isExpanded = session.isUnlocked && !!expandedSessions[session.id];
               const sessionMaterials = session.isUnlocked
-                ? extractSessionMaterials(session).filter(
+                ? extractSessionMaterials(session, studentTrack).filter(
                     (m) => m.kind === "pdf" || m.kind === "pptx"
                   )
                 : [];

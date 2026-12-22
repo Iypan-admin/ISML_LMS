@@ -1291,8 +1291,11 @@ model CurriculumSessions {
   content         String?      @db.Text
   fileUrl         String?
   assignmentLink  String?
-  speakingPrompt  String?      @db.Text
-  createdByUserId String?
+  speakingPrompt             String?      @db.Text
+  batchScheduleType          String       @default("WEEKDAY")
+  weekendStudentResourceUrl  String?
+  weekendStudentResourceName String?
+  createdByUserId            String?
   isActive        Boolean      @default(true)
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
