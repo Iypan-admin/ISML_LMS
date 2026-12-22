@@ -700,12 +700,6 @@ export default function AcademicManagerCurriculumPage() {
     );
   }, [courses, isOverall, selectedCollegeId]);
 
-  useEffect(() => {
-    if (!selectedCourseId && filteredCourses.length > 0) {
-      setSelectedCourseId(filteredCourses[0].id);
-    }
-  }, [filteredCourses, selectedCourseId]);
-
   const availableLanguages = useMemo(() => {
     const base = ['French', 'German', 'Spanish', 'Japanese', 'Korean', 'English'];
     const set = new Set<string>(base);
