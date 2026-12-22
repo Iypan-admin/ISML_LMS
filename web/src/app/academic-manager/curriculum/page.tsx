@@ -3816,7 +3816,7 @@ export default function AcademicManagerCurriculumPage() {
                                                           type: 'MCQ',
                                                           prompt: '',
                                                           options: ['', '', '', ''],
-                                                          correctIndex: 0,
+                                                          correctIndex: undefined,
                                                         },
                                                       ],
                                                     }
@@ -3948,7 +3948,7 @@ export default function AcademicManagerCurriculumPage() {
                                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                                             {(['A', 'B', 'C', 'D'] as const).map((letter, optIdx) => {
                                               const opts = q.options || ['', '', '', ''];
-                                              const isCorrect = (q.correctIndex ?? 0) === optIdx;
+                                              const isCorrect = q.correctIndex === optIdx;
                                               return (
                                                 <div
                                                   key={letter}
