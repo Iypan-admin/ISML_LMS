@@ -24,6 +24,9 @@ import {
   Search,
   CheckCircle2,
   Volume2,
+  Users,
+  Globe,
+  Clock,
 } from "lucide-react";
 import InAppDocumentPreviewModal from "@/components/common/InAppDocumentPreviewModal";
 
@@ -89,6 +92,7 @@ function parseLsrwQuestions(raw: LsrwSkillContent["questions"]): LsrwQuestion[] 
 interface CurriculumSession {
   id: string;
   sessionNumber: number;
+  batchScheduleType?: "WEEKDAY" | "WEEKEND";
   title: string;
   coreConcept?: string;
   subTopics?: unknown;
@@ -127,6 +131,7 @@ interface MaterialItem {
   id: string;
   sessionNumber: number;
   sessionTitle: string;
+  batchScheduleType?: "WEEKDAY" | "WEEKEND";
   title: string;
   source: string;
   url: string;
@@ -138,6 +143,26 @@ interface ViewerState {
   title: string;
   fileName?: string;
 }
+
+interface BatchStudentItem {
+  id: string;
+  name: string;
+  email?: string;
+  rollNo?: string;
+}
+
+interface BatchInfo {
+  id: string;
+  name: string;
+  courseName: string;
+  language?: string;
+  level?: string;
+  scheduleType: "WEEKDAY" | "WEEKEND";
+  studentsCount: number;
+  students: BatchStudentItem[];
+}
+
+const BATCHES_CACHE_KEY = "isml_tutor_batches_cache";
 
 const CACHE_KEY = "isml_tutor_resources_cache";
 
@@ -356,6 +381,7 @@ function extractSessionMaterials(session: CurriculumSession): MaterialItem[] {
       id: `${session.id}-${items.length}-${url}`,
       sessionNumber: session.sessionNumber,
       sessionTitle: session.title,
+      batchScheduleType: session.batchScheduleType,
       title: title || `Session ${session.sessionNumber} ${kind.toUpperCase()}`,
       source,
       url,
@@ -405,11 +431,16 @@ export default function TutorResourcesPage() {
 
   const [activeTab, setActiveTab] = useState<TutorTab>("planner");
   const [selectedSessionNum, setSelectedSessionNum] = useState<number | null>(null);
+  const [selectedTrack, setSelectedTrack] = useState<"ALL" | "WEEKDAY" | "WEEKEND">("ALL");
+  const [selectedModule, setSelectedModule] = useState<number | null>(null);
   const [expandedSessions, setExpandedSessions] = useState<Record<string, boolean>>({});
   const [materialFilter, setMaterialFilter] = useState<MaterialFilter>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [plannerSearch, setPlannerSearch] = useState<string>("");
   const [viewer, setViewer] = useState<ViewerState | null>(null);
+  const [batches, setBatches] = useState<BatchInfo[]>([]);
+  const [selectedCourse, setSelectedCourse] = useState<string | null>(null);
+  const [showEnrolledStudents, setShowEnrolledStudents] = useState<boolean>(true);
 
   // 1. 0ms Synchronous Cache Hydration
   useLayoutEffect(() => {
@@ -424,6 +455,13 @@ export default function TutorResourcesPage() {
           setSelectedSessionNum(normalized[0].sessionNumber);
           setExpandedSessions({ [normalized[0].id]: true });
           setLoading(false);
+        }
+      }
+      const rawBatches = sessionStorage.getItem(BATCHES_CACHE_KEY) || localStorage.getItem(BATCHES_CACHE_KEY);
+      if (rawBatches) {
+        const parsedBatches = JSON.parse(rawBatches);
+        if (Array.isArray(parsedBatches) && parsedBatches.length > 0) {
+          setBatches(parsedBatches);
         }
       }
     } catch {
@@ -492,6 +530,75 @@ export default function TutorResourcesPage() {
       }
     }
     fetchSessions();
+
+    async function fetchBatches() {
+      try {
+        const res = await fetch("/api/portals/batches", { cache: "no-store" });
+        if (!res.ok) return;
+        const json = await res.json();
+        if (!active) return;
+        const rawList: unknown[] = Array.isArray(json)
+          ? json
+          : Array.isArray(json?.batches)
+            ? json.batches
+            : Array.isArray(json?.data)
+              ? json.data
+              : [];
+        const normalizedBatches: BatchInfo[] = rawList.map((item: unknown, idx: number) => {
+          const b = (item || {}) as Record<string, unknown>;
+          const rawSched = String(b.scheduleType || b.batchScheduleType || b.schedule || "").toUpperCase();
+          const scheduleType: "WEEKDAY" | "WEEKEND" =
+            rawSched.includes("WEEKEND") || rawSched.includes("SAT") || rawSched.includes("SUN")
+              ? "WEEKEND"
+              : "WEEKDAY";
+          const rawStudents = Array.isArray(b.students) ? b.students : [];
+          const students: BatchStudentItem[] = rawStudents.map((st: unknown, sIdx: number) => {
+            const s = (st || {}) as Record<string, unknown>;
+            return {
+              id: String(s.id || s.studentId || `${idx}-${sIdx}`),
+              name: String(s.name || s.fullName || s.studentName || "Student"),
+              email: s.email ? String(s.email) : undefined,
+              rollNo: s.rollNo ? String(s.rollNo) : undefined,
+            };
+          });
+          const countObj = (b._count || {}) as Record<string, unknown>;
+          const studentsCount =
+            typeof b.studentsCount === "number"
+              ? b.studentsCount
+              : typeof countObj.students === "number"
+                ? countObj.students
+                : students.length;
+          const courseLabel = String(
+            b.courseName ||
+              (b.language && b.level ? `${b.language} ${b.level}` : "") ||
+              b.language ||
+              "Assigned Course"
+          ).trim();
+          return {
+            id: String(b.id || b.batchId || `batch-${idx}`),
+            name: String(b.batchName || b.name || `Batch ${idx + 1}`),
+            courseName: courseLabel,
+            language: b.language ? String(b.language) : undefined,
+            level: b.level ? String(b.level) : undefined,
+            scheduleType,
+            studentsCount,
+            students,
+          };
+        });
+        setBatches(normalizedBatches);
+        try {
+          const serialized = JSON.stringify(normalizedBatches);
+          sessionStorage.setItem(BATCHES_CACHE_KEY, serialized);
+          localStorage.setItem(BATCHES_CACHE_KEY, serialized);
+        } catch {
+          // Ignore storage quota errors
+        }
+      } catch {
+        // Non-blocking: curriculum sessions still work if batches fail
+      }
+    }
+    fetchBatches();
+
     return () => {
       active = false;
     };
@@ -572,13 +679,96 @@ export default function TutorResourcesPage() {
       });
     }
 
-    if (selectedSessionNum === null) return sessions;
-    return sessions.filter((s) => s.sessionNumber === selectedSessionNum);
-  }, [sessions, selectedSessionNum, plannerSearch]);
+    let base = sessions;
+    if (selectedTrack !== "ALL") {
+      base = base.filter((s) => (s.batchScheduleType || "WEEKDAY").toUpperCase() === selectedTrack);
+    }
+    if (selectedModule !== null) {
+      const start = (selectedModule - 1) * 8 + 1;
+      const end = selectedModule * 8;
+      base = base.filter((s) => s.sessionNumber >= start && s.sessionNumber <= end);
+    }
+    if (selectedSessionNum === null) return base;
+    return base.filter((s) => s.sessionNumber === selectedSessionNum);
+  }, [sessions, selectedSessionNum, plannerSearch, selectedTrack, selectedModule]);
 
   const toggleSessionExpand = (id: string) => {
     setExpandedSessions((prev) => ({ ...prev, [id]: !prev[id] }));
   };
+
+  const assignedLanguage = useMemo(() => {
+    if (meta.language?.trim()) return meta.language.trim();
+    const batchLang = batches.find((b) => b.language?.trim())?.language?.trim();
+    if (batchLang) return batchLang;
+    return null;
+  }, [meta.language, batches]);
+
+  const courseCards = useMemo(() => {
+    const map = new Map<string, { name: string; language?: string; batchCount: number; studentCount: number }>();
+    for (const b of batches) {
+      const key = b.courseName || "Assigned Course";
+      const existing = map.get(key) || {
+        name: key,
+        language: b.language?.trim() || meta.language?.trim(),
+        batchCount: 0,
+        studentCount: 0,
+      };
+      if (!existing.language && b.language?.trim()) {
+        existing.language = b.language.trim();
+      }
+      existing.batchCount += 1;
+      existing.studentCount += b.studentsCount;
+      map.set(key, existing);
+    }
+    if (map.size === 0) {
+      const fallbackName =
+        meta.courseName ||
+        (meta.language && meta.level ? `${meta.language} ${meta.level}` : meta.language) ||
+        "Assigned Curriculum";
+      map.set(fallbackName, {
+        name: fallbackName,
+        language: meta.language?.trim() || undefined,
+        batchCount: 0,
+        studentCount: 0,
+      });
+    }
+    return Array.from(map.values());
+  }, [batches, meta.courseName, meta.language, meta.level]);
+
+  const activeCourse = selectedCourse && courseCards.some((c) => c.name === selectedCourse)
+    ? selectedCourse
+    : courseCards[0]?.name || null;
+
+  const trackStats = useMemo(() => {
+    const scoped = activeCourse && batches.length > 0
+      ? batches.filter((b) => b.courseName === activeCourse)
+      : batches;
+    const weekday = scoped.filter((b) => b.scheduleType === "WEEKDAY");
+    const weekend = scoped.filter((b) => b.scheduleType === "WEEKEND");
+    const sumStudents = (list: BatchInfo[]) => list.reduce((acc, b) => acc + b.studentsCount, 0);
+    return {
+      weekdayBatches: weekday,
+      weekendBatches: weekend,
+      weekdayStudentsCount: sumStudents(weekday),
+      weekendStudentsCount: sumStudents(weekend),
+    };
+  }, [batches, activeCourse]);
+
+  const selectedTrackBatches = useMemo(() => {
+    if (selectedTrack === "WEEKDAY") return trackStats.weekdayBatches;
+    if (selectedTrack === "WEEKEND") return trackStats.weekendBatches;
+    return [];
+  }, [selectedTrack, trackStats]);
+
+  const selectedTrackStudents = useMemo(() => {
+    const list: (BatchStudentItem & { batchName: string })[] = [];
+    for (const b of selectedTrackBatches) {
+      for (const s of b.students) {
+        list.push({ ...s, batchName: b.name });
+      }
+    }
+    return list;
+  }, [selectedTrackBatches]);
 
   const openViewer = (url: string, title: string, fileName?: string) => {
     setViewer({ url, title, fileName: fileName || title });
@@ -590,9 +780,17 @@ export default function TutorResourcesPage() {
       <div className="-mx-4 sm:mx-0 bg-[#FFFDF5] border-y sm:border-2 border-[#0D1B3E] rounded-none sm:rounded-2xl p-5 sm:p-6 mb-5 shadow-[3px_3px_0px_#0D1B3E]">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FEF3C7] border border-[#0D1B3E] text-[#0D1B3E] text-xs font-extrabold mb-2">
-              <GraduationCap className="w-3.5 h-3.5" />
-              <span>Tutor Teaching Hub • All Sessions Unlocked</span>
+            <div className="flex flex-wrap items-center gap-2 mb-2">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FEF3C7] border border-[#0D1B3E] text-[#0D1B3E] text-xs font-extrabold">
+                <GraduationCap className="w-3.5 h-3.5" />
+                <span>Tutor Teaching Hub • All Sessions Unlocked</span>
+              </div>
+              {assignedLanguage && (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0D1B3E] text-[#FEF3C7] border border-[#0D1B3E] text-xs font-extrabold shadow-[2px_2px_0px_#F59E0B]">
+                  <Globe className="w-3.5 h-3.5" />
+                  <span>Language: {assignedLanguage}</span>
+                </span>
+              )}
             </div>
             <h1 className="text-xl sm:text-2xl font-bold text-[#0D1B3E] tracking-tight">
               Teaching Resources &amp; Materials
@@ -609,6 +807,193 @@ export default function TutorResourcesPage() {
             <span>{allMaterials.length} Files</span>
           </div>
         </div>
+      </div>
+
+      {/* Step 1: Assigned Language / Course Cards */}
+      <div className="-mx-4 sm:mx-0 bg-[#FFFDF5] border-y sm:border-2 border-[#0D1B3E] rounded-none sm:rounded-2xl p-4 sm:p-5 mb-4 shadow-[3px_3px_0px_#0D1B3E]">
+        <div className="flex items-center justify-between gap-2 mb-3">
+          <div className="flex items-center gap-2">
+            <Globe className="w-4 h-4 text-[#0D1B3E]" />
+            <h2 className="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-[#0D1B3E]">
+              1. Assigned Language &amp; Course
+            </h2>
+          </div>
+          <span className="text-[11px] font-bold text-[#0D1B3E]/65">
+            {courseCards.length} {courseCards.length === 1 ? "Course" : "Courses"}
+          </span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+          {courseCards.map((course) => {
+            const isSelected = activeCourse === course.name;
+            return (
+              <button
+                key={course.name}
+                type="button"
+                onClick={() => {
+                  setSelectedCourse(course.name);
+                  setSelectedSessionNum(null);
+                }}
+                className={`text-left p-3.5 rounded-xl border-2 transition-all cursor-pointer flex items-center justify-between gap-3 ${
+                  isSelected
+                    ? "bg-[#FEF3C7] border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E]"
+                    : "bg-[#FFFBEB] border-[#0D1B3E]/30 hover:border-[#0D1B3E]"
+                }`}
+              >
+                <div className="min-w-0">
+                  {(course.language || assignedLanguage) && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#0D1B3E] text-[#FEF3C7] text-[10px] font-extrabold mb-1">
+                      <Globe className="w-3 h-3" />
+                      <span>{course.language || assignedLanguage}</span>
+                    </span>
+                  )}
+                  <p className="text-sm font-extrabold text-[#0D1B3E] truncate">{course.name}</p>
+                  <p className="text-xs text-[#0D1B3E]/70 mt-0.5">
+                    {course.batchCount > 0
+                      ? `${course.batchCount} ${course.batchCount === 1 ? "Batch" : "Batches"} • ${course.studentCount} Students`
+                      : `${sessions.length} Curriculum Sessions`}
+                  </p>
+                </div>
+                {isSelected && (
+                  <span className="shrink-0 px-2 py-0.5 rounded-full bg-[#0D1B3E] text-[#FEF3C7] text-[10px] font-extrabold">
+                    Selected
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Step 2: Side-by-Side Weekday vs Weekend Batch Track Cards */}
+        <div className="mt-4 pt-4 border-t border-[#0D1B3E]/15">
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <div className="flex items-center gap-2">
+              <Clock className="w-4 h-4 text-[#0D1B3E]" />
+              <h2 className="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-[#0D1B3E]">
+                2. Select Batch Track
+              </h2>
+            </div>
+            {selectedTrack !== "ALL" && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedTrack("ALL");
+                  setSelectedSessionNum(null);
+                }}
+                className="text-[11px] font-extrabold text-[#0D1B3E]/75 hover:text-[#0D1B3E] underline cursor-pointer"
+              >
+                Show All Tracks
+              </button>
+            )}
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedTrack("WEEKDAY");
+                setSelectedSessionNum(null);
+                setShowEnrolledStudents(true);
+              }}
+              className={`text-left p-4 rounded-xl border-2 transition-all cursor-pointer ${
+                selectedTrack === "WEEKDAY"
+                  ? "bg-sky-100 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E]"
+                  : "bg-[#FFFBEB] border-[#0D1B3E]/30 hover:border-[#0D1B3E]"
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-extrabold text-[#0D1B3E]">Weekday Batch (Mon–Fri)</span>
+                <span className="px-2 py-0.5 rounded-full bg-white border border-[#0D1B3E] text-[11px] font-extrabold text-[#0D1B3E]">
+                  {trackStats.weekdayStudentsCount} Students
+                </span>
+              </div>
+              <p className="text-xs text-[#0D1B3E]/75 mt-1 truncate">
+                {trackStats.weekdayBatches.length > 0
+                  ? trackStats.weekdayBatches.map((b) => b.name).join(", ")
+                  : "Filter Module (M1–M10) & Session (S1–S8) to Weekday"}
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedTrack("WEEKEND");
+                setSelectedSessionNum(null);
+                setShowEnrolledStudents(true);
+              }}
+              className={`text-left p-4 rounded-xl border-2 transition-all cursor-pointer ${
+                selectedTrack === "WEEKEND"
+                  ? "bg-amber-100 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E]"
+                  : "bg-[#FFFBEB] border-[#0D1B3E]/30 hover:border-[#0D1B3E]"
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-extrabold text-[#0D1B3E]">Weekend Batch (Sat–Sun)</span>
+                <span className="px-2 py-0.5 rounded-full bg-white border border-[#0D1B3E] text-[11px] font-extrabold text-[#0D1B3E]">
+                  {trackStats.weekendStudentsCount} Students
+                </span>
+              </div>
+              <p className="text-xs text-[#0D1B3E]/75 mt-1 truncate">
+                {trackStats.weekendBatches.length > 0
+                  ? trackStats.weekendBatches.map((b) => b.name).join(", ")
+                  : "Filter Module (M1–M10) & Session (S1–S8) to Weekend"}
+              </p>
+            </button>
+          </div>
+        </div>
+
+        {/* Step 3: Collapsible Inline Enrolled Students List for Selected Track */}
+        {selectedTrack !== "ALL" && (
+          <div className="mt-4 pt-3 border-t border-[#0D1B3E]/15">
+            <button
+              type="button"
+              onClick={() => setShowEnrolledStudents((prev) => !prev)}
+              className="w-full flex items-center justify-between gap-2 text-left py-1.5 cursor-pointer"
+            >
+              <div className="flex items-center gap-2">
+                <Users className="w-4 h-4 text-[#0D1B3E]" />
+                <span className="text-xs sm:text-sm font-extrabold text-[#0D1B3E]">
+                  Enrolled Students — {selectedTrack === "WEEKDAY" ? "Weekday Batch" : "Weekend Batch"} (
+                  {selectedTrackStudents.length})
+                </span>
+              </div>
+              {showEnrolledStudents ? (
+                <ChevronUp className="w-4 h-4 text-[#0D1B3E]" />
+              ) : (
+                <ChevronDown className="w-4 h-4 text-[#0D1B3E]" />
+              )}
+            </button>
+            {showEnrolledStudents && (
+              <div className="mt-2.5">
+                {selectedTrackStudents.length === 0 ? (
+                  <p className="text-xs text-[#0D1B3E]/65 bg-[#FFFBEB] border border-[#0D1B3E]/20 rounded-xl p-3">
+                    No enrolled students found for this {selectedTrack === "WEEKDAY" ? "Weekday" : "Weekend"} track.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-56 overflow-y-auto pr-1">
+                    {selectedTrackStudents.map((st) => (
+                      <div
+                        key={`${st.batchName}-${st.id}`}
+                        className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[#FFFBEB] border border-[#0D1B3E]/25"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-xs font-extrabold text-[#0D1B3E] truncate">{st.name}</p>
+                          <p className="text-[11px] text-[#0D1B3E]/65 truncate">
+                            {st.batchName}
+                            {st.rollNo ? ` • ${st.rollNo}` : ""}
+                          </p>
+                        </div>
+                        {st.email && (
+                          <span className="text-[10px] font-medium text-[#0D1B3E]/55 truncate max-w-[110px]">
+                            {st.email}
+                          </span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* 3 Clean Mild-Pastel Tabs */}
@@ -642,7 +1027,7 @@ export default function TutorResourcesPage() {
         <button
           type="button"
           onClick={() => setActiveTab("materials")}
-          className={`flex-1 min-w-[130px] min-w-[130px] min-h-[44px] px-4 py-2.5 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-all ${
+          className={`flex-1 min-w-[130px] min-h-[44px] px-4 py-2.5 rounded-xl text-sm font-semibold flex items-center justify-center gap-2 transition-all ${
             activeTab === "materials"
               ? "bg-emerald-100 text-emerald-900 shadow-[3px_3px_0px_#0D1B3E] border border-emerald-200/80"
               : "text-[#0D1B3E]/75 hover:bg-[#FFFBEB]"
@@ -841,7 +1226,38 @@ export default function TutorResourcesPage() {
           </div>
 
           {/* Session Selector Pills */}
-          <div className="-mx-4 sm:mx-0 bg-[#FFFDF5] border-y sm:border-2 border-[#0D1B3E] rounded-none sm:rounded-2xl p-3 sm:p-4">
+          <div className="-mx-4 sm:mx-0 bg-[#FFFDF5] border-y sm:border-2 border-[#0D1B3E] rounded-none sm:rounded-2xl p-3 sm:p-4 space-y-3">
+            {/* Module (M1-M10) Filter */}
+            <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedModule(null);
+                    setSelectedSessionNum(null);
+                  }}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold border border-[#0D1B3E] cursor-pointer ${
+                    selectedModule === null ? "bg-[#0D1B3E] text-[#FEF3C7]" : "bg-[#FFFBEB] text-[#0D1B3E]"
+                  }`}
+                >
+                  All Modules
+                </button>
+                {Array.from({ length: 10 }, (_, i) => i + 1).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => {
+                      setSelectedModule(m);
+                      setSelectedSessionNum(null);
+                    }}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold border border-[#0D1B3E] cursor-pointer ${
+                      selectedModule === m ? "bg-[#F59E0B] text-[#0D1B3E]" : "bg-[#FFFBEB] text-[#0D1B3E]"
+                    }`}
+                  >
+                    M{m}
+                  </button>
+                ))}
+              </div>
+
             <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
               <label className="text-xs font-semibold uppercase tracking-wider text-[#0D1B3E]/65 shrink-0">
                 Jump to Session
@@ -863,8 +1279,8 @@ export default function TutorResourcesPage() {
                 }}
                 className="w-full sm:flex-1 min-h-[44px] px-3.5 py-2 rounded-xl border-2 border-[#0D1B3E] bg-[#FFFBEB] text-xs sm:text-sm font-semibold text-[#0D1B3E] focus:outline-none focus:ring-2 focus:ring-sky-400"
               >
-                <option value="">All Sessions ({sessions.length})</option>
-                {sessions.map((s) => (
+                <option value="">All Sessions ({visibleSessions.length})</option>
+                {visibleSessions.map((s) => (
                   <option key={s.id} value={String(s.sessionNumber)}>
                     Session {s.sessionNumber}: {s.title}
                   </option>
@@ -1219,100 +1635,124 @@ export default function TutorResourcesPage() {
                 className="w-full min-h-[44px] pl-10 pr-4 rounded-xl bg-[#FFFBEB] border-2 border-[#0D1B3E] text-sm text-[#0D1B3E] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-300"
               />
             </div>
-
-            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
-              {(
-                [
-                  { key: "all", label: "All Files" },
-                  { key: "pdf", label: "PDFs" },
-                  { key: "pptx", label: "PPTX Decks" },
-                  { key: "docx", label: "Word Docs" },
-                  { key: "text", label: "Text / MD" },
-                  { key: "audio", label: "Audio" },
-                ] as { key: MaterialFilter; label: string }[]
-              ).map((f) => (
-                <button
-                  key={f.key}
-                  type="button"
-                  onClick={() => setMaterialFilter(f.key)}
-                  className={`min-h-[44px] px-4 rounded-xl text-xs font-semibold whitespace-nowrap border transition-colors ${
-                    materialFilter === f.key
-                      ? "bg-emerald-100 text-emerald-900 border-emerald-300"
-                      : "bg-[#FFFBEB] text-[#0D1B3E]/75 border-[#0D1B3E] hover:bg-[#FEF3C7]"
-                  }`}
-                >
-                  {f.label}
-                </button>
-              ))}
-            </div>
           </div>
 
           {/* Materials List */}
+          <div className="flex items-center justify-between px-1">
+            <p className="text-xs font-bold uppercase tracking-wider text-[#0D1B3E]/70">
+              Showing {filteredMaterials.length} of {allMaterials.length} Materials
+            </p>
+          </div>
           {filteredMaterials.length === 0 ? (
             <div className="-mx-4 sm:mx-0 bg-[#FFFDF5] border-y sm:border-2 border-[#0D1B3E] rounded-none sm:rounded-2xl p-8 text-center text-[#0D1B3E]/65 text-sm">
               No matching materials found.
             </div>
           ) : (
-            <div className="-mx-4 sm:mx-0 bg-[#FFFDF5] border-y sm:border-2 border-[#0D1B3E] rounded-none sm:rounded-2xl divide-y divide-slate-100">
-              {filteredMaterials.map((mat) => (
-                <div
-                  key={mat.id}
-                  className="p-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                >
-                  <div className="flex items-start sm:items-center gap-3 min-w-0">
-                    <span
-                      className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                        mat.kind === "audio"
-                          ? "bg-sky-100 text-sky-700"
-                          : mat.kind === "pptx"
-                          ? "bg-amber-100 text-amber-700"
-                          : "bg-rose-100 text-rose-700"
-                      }`}
-                    >
+            <div className="-mx-4 sm:mx-0 bg-[#FFFDF5] border-y sm:border-2 border-[#0D1B3E] rounded-none sm:rounded-2xl divide-y divide-[#0D1B3E]/10 shadow-[3px_3px_0px_#0D1B3E]">
+              {filteredMaterials.map((mat) => {
+                const typeBadge =
+                  mat.kind === "pptx"
+                    ? { label: "Tutor Deck", cls: "bg-amber-100 text-amber-900 border-amber-300" }
+                    : mat.kind === "pdf"
+                    ? { label: "Student PDF", cls: "bg-rose-100 text-rose-900 border-rose-300" }
+                    : mat.kind === "audio"
+                    ? { label: "Listening Audio", cls: "bg-sky-100 text-sky-900 border-sky-300" }
+                    : ["Reading", "Writing", "Speaking", "Listening"].includes(mat.source)
+                    ? { label: mat.source, cls: "bg-indigo-100 text-indigo-900 border-indigo-300" }
+                    : { label: mat.kind.toUpperCase(), cls: "bg-slate-100 text-slate-800 border-slate-300" };
+
+                const trackLabel =
+                  mat.batchScheduleType === "WEEKDAY"
+                    ? "Weekday"
+                    : mat.batchScheduleType === "WEEKEND"
+                    ? "Weekend"
+                    : "All Tracks";
+
+                return (
+                  <div
+                    key={mat.id}
+                    className="p-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#FFFBEB]/60 transition-colors"
+                  >
+                    <div className="flex items-start gap-3 min-w-0">
+                      <span
+                        className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border border-[#0D1B3E]/15 ${
+                          mat.kind === "audio"
+                            ? "bg-sky-100 text-sky-700"
+                            : mat.kind === "pptx"
+                            ? "bg-amber-100 text-amber-700"
+                            : "bg-rose-100 text-rose-700"
+                        }`}
+                      >
+                        {mat.kind === "audio" ? (
+                          <Volume2 className="w-5 h-5" />
+                        ) : mat.kind === "pptx" ? (
+                          <Presentation className="w-5 h-5" />
+                        ) : (
+                          <FileText className="w-5 h-5" />
+                        )}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-sm font-extrabold text-[#0D1B3E] truncate">{mat.title}</p>
+                        <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${typeBadge.cls}`}>
+                            {typeBadge.label}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#FEF3C7] text-[#0D1B3E] border border-[#0D1B3E]/25">
+                            {trackLabel}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#FFFBEB] text-[#0D1B3E]/80 border border-[#0D1B3E]/20">
+                            Session {mat.sessionNumber}
+                          </span>
+                          {mat.source && mat.source !== typeBadge.label && (
+                            <span className="text-[11px] font-medium text-[#0D1B3E]/65 truncate">
+                              • {mat.source}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
                       {mat.kind === "audio" ? (
-                        <Volume2 className="w-5 h-5" />
-                      ) : mat.kind === "pptx" ? (
-                        <Presentation className="w-5 h-5" />
+                        <>
+                          <audio controls preload="none" src={mat.url} className="h-10 max-w-full sm:w-56" />
+                          <a
+                            href={mat.url}
+                            download
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="min-h-[40px] px-3 rounded-xl bg-[#FFFBEB] hover:bg-[#FEF3C7] text-[#0D1B3E]/90 border-2 border-[#0D1B3E] text-xs font-semibold inline-flex items-center gap-1.5"
+                          >
+                            <Download className="w-4 h-4" />
+                            <span className="hidden sm:inline">Download</span>
+                          </a>
+                        </>
                       ) : (
-                        <FileText className="w-5 h-5" />
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => openViewer(mat.url, mat.title, mat.title)}
+                            className="min-h-[40px] px-3.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <Eye className="w-4 h-4" />
+                            <span>{getViewButtonLabel(mat.kind)}</span>
+                          </button>
+                          <a
+                            href={mat.url}
+                            download
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="min-h-[40px] px-3.5 rounded-xl bg-[#FFFBEB] hover:bg-[#FEF3C7] text-[#0D1B3E]/90 border-2 border-[#0D1B3E] text-xs font-bold inline-flex items-center gap-1.5"
+                          >
+                            <Download className="w-4 h-4" />
+                            <span className="hidden sm:inline">Download</span>
+                          </a>
+                        </>
                       )}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="text-sm font-bold text-[#0D1B3E] truncate">{mat.title}</p>
-                      <p className="text-xs text-[#0D1B3E]/65 truncate mt-0.5">
-                        Session {mat.sessionNumber}: {mat.sessionTitle} • {mat.source}
-                      </p>
                     </div>
                   </div>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    {mat.kind === "audio" ? (
-                      <audio controls preload="none" src={mat.url} className="h-10 max-w-full sm:w-64" />
-                    ) : (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => openViewer(mat.url, mat.title, mat.title)}
-                          className="min-h-[44px] px-4 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-semibold inline-flex items-center gap-1.5"
-                        >
-                          <Eye className="w-4 h-4" />
-                          <span>{getViewButtonLabel(mat.kind)}</span>
-                        </button>
-                        <a
-                          href={mat.url}
-                          download
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="min-h-[44px] px-3.5 rounded-xl bg-[#FFFBEB] hover:bg-[#FEF3C7] text-[#0D1B3E]/90 border-2 border-[#0D1B3E] text-xs font-semibold inline-flex items-center gap-1.5"
-                        >
-                          <Download className="w-4 h-4" />
-                          <span className="hidden sm:inline">Download</span>
-                        </a>
-                      </>
-                    )}
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>

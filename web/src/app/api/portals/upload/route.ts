@@ -31,6 +31,7 @@ export async function POST(request: Request) {
     const safeName = `${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
     const objectPath = `${safeCourse}/${safeName}`;
 
+    let supabaseError = '';
     if (supabaseUrl && supabaseKey) {
       const bucket = process.env.SUPABASE_STORAGE_BUCKET || 'recordings';
       const uploadRes = await fetch(
@@ -45,7 +46,10 @@ export async function POST(request: Request) {
           },
           body: buffer,
         }
-      ).catch(() => null);
+      ).catch((e) => {
+        supabaseError = e?.message || 'Supabase fetch failed';
+        return null;
+      });
 
       if (uploadRes && uploadRes.ok) {
         const publicUrl = `${supabaseUrl.replace(/\/+$/, '')}/storage/v1/object/public/${bucket}/${objectPath}`;
@@ -55,10 +59,22 @@ export async function POST(request: Request) {
           fileName: file.name,
           path: objectPath,
         });
+      } else if (uploadRes) {
+        const errText = await uploadRes.text().catch(() => '');
+        supabaseError = `Supabase storage (${uploadRes.status}): ${errText || uploadRes.statusText}`;
       }
+    } else {
+      supabaseError = 'Supabase storage env vars (NEXT_PUBLIC_SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY) are missing.';
     }
 
-    // Local disk fallback when Supabase credentials are missing or bucket upload fails
+    // Local disk fallback (only works in writable local/VPS environments, not Vercel serverless)
+    if (process.env.VERCEL) {
+      return NextResponse.json(
+        { status: 'error', message: supabaseError || 'Cloud storage upload failed on Vercel.' },
+        { status: 500 }
+      );
+    }
+
     const fs = await import('fs');
     const path = await import('path');
     const dir = path.join(process.cwd(), 'public', 'uploads', 'curriculum', safeCourse);

@@ -491,6 +491,7 @@ export default function AcademicManagerCurriculumPage() {
   const [step, setStep] = useState<number>(1);
   const [previewDoc, setPreviewDoc] = useState<{ url: string; fileName?: string; title?: string } | null>(null);
   const [tableLevelFilter, setTableLevelFilter] = useState<string>('ALL');
+  const [tableTrackFilter, setTableTrackFilter] = useState<'ALL' | 'WEEKDAY' | 'WEEKEND'>('ALL');
   const [tableSearch, setTableSearch] = useState<string>('');
   const [tablePage, setTablePage] = useState<number>(1);
   const [deletingSessionKey, setDeletingSessionKey] = useState<string | null>(null);
@@ -699,6 +700,12 @@ export default function AcademicManagerCurriculumPage() {
     );
   }, [courses, isOverall, selectedCollegeId]);
 
+  useEffect(() => {
+    if (!selectedCourseId && filteredCourses.length > 0) {
+      setSelectedCourseId(filteredCourses[0].id);
+    }
+  }, [filteredCourses, selectedCourseId]);
+
   const availableLanguages = useMemo(() => {
     const base = ['French', 'German', 'Spanish', 'Japanese', 'Korean', 'English'];
     const set = new Set<string>(base);
@@ -849,13 +856,9 @@ export default function AcademicManagerCurriculumPage() {
     }
   }, [syllabusOverview, syllabusModules, syllabusStorageKey, syllabusModulesStorageKey]);
 
-  // Fetch curriculum sessions for selected course (with localStorage instant cache + no-store)
+  // Fetch curriculum sessions for selected course (or all courses when empty)
   const fetchSessions = useCallback(async (courseId: string) => {
-    if (!courseId) {
-      setSessions([]);
-      return;
-    }
-    const cacheKey = `isml_am_curriculum_sessions_${courseId}`;
+    const cacheKey = `isml_am_curriculum_sessions_${courseId || 'all'}`;
     try {
       const cachedRaw = typeof window !== 'undefined' ? window.localStorage.getItem(cacheKey) : null;
       if (cachedRaw) {
@@ -870,7 +873,10 @@ export default function AcademicManagerCurriculumPage() {
 
     setLoadingSessions(true);
     try {
-      const res = await fetch(`/api/portals/curriculum-sessions?courseId=${encodeURIComponent(courseId)}`, {
+      const url = courseId
+        ? `/api/portals/curriculum-sessions?courseId=${encodeURIComponent(courseId)}`
+        : '/api/portals/curriculum-sessions';
+      const res = await fetch(url, {
         cache: 'no-store',
       });
       const json = await res.json().catch(() => null);
@@ -939,9 +945,13 @@ export default function AcademicManagerCurriculumPage() {
     >();
 
     sessions.forEach((row) => {
+      if (tableTrackFilter !== 'ALL' && (row.batchScheduleType || 'WEEKDAY') !== tableTrackFilter) {
+        return;
+      }
       const level = row.cefrLevel || 'A1';
+      const track = (row.batchScheduleType || 'WEEKDAY').toUpperCase();
       const num = row.sessionNumber || 1;
-      const key = `${level}::${num}`;
+      const key = `${level}::${track}::${num}`;
       if (!map.has(key)) {
         map.set(key, {
           key,
@@ -995,7 +1005,7 @@ export default function AcademicManagerCurriculumPage() {
       }
       return a.sessionNumber - b.sessionNumber;
     });
-  }, [sessions, activeCourse]);
+  }, [sessions, activeCourse, tableTrackFilter]);
 
   const savedSessionLevels = useMemo(() => {
     const seen = new Set<string>();
@@ -2181,24 +2191,26 @@ export default function AcademicManagerCurriculumPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <select
-                value={selectedCourseId}
-                onChange={(e) => setSelectedCourseId(e.target.value)}
-                aria-label="Select course"
-                className="min-h-[38px] px-3 py-1.5 rounded-xl border-2 border-[#0D1B3E] bg-[#FEF9E7] text-xs sm:text-sm font-extrabold text-[#0D1B3E] focus:outline-none focus:ring-2 focus:ring-[#F59E0B]"
-              >
-                <option value="">Select a course...</option>
-                {filteredCourses.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.code} — {c.name}
-                  </option>
+              <div className="inline-flex rounded-xl border-2 border-[#0D1B3E] bg-[#FEF9E7] p-1 gap-1 shrink-0">
+                {(['ALL', 'WEEKDAY', 'WEEKEND'] as const).map((trk) => (
+                  <button
+                    key={trk}
+                    type="button"
+                    onClick={() => setTableTrackFilter(trk)}
+                    className={`px-3 py-1 rounded-lg text-xs font-extrabold transition-all cursor-pointer ${
+                      tableTrackFilter === trk
+                        ? 'bg-[#0D1B3E] text-[#FEF3C7]'
+                        : 'text-[#0D1B3E] hover:bg-[#FEF3C7]'
+                    }`}
+                  >
+                    {trk === 'ALL' ? 'All Tracks' : trk === 'WEEKDAY' ? 'Weekday' : 'Weekend'}
+                  </button>
                 ))}
-              </select>
-
+              </div>
               <button
                 type="button"
-                onClick={() => selectedCourseId && fetchSessions(selectedCourseId)}
-                disabled={!selectedCourseId || loadingSessions}
+                onClick={() => fetchSessions('')}
+                disabled={loadingSessions}
                 className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 border-[#0D1B3E] bg-[#FEF9E7] hover:bg-[#FEF3C7] shadow-[2px_2px_0px_#0D1B3E] text-xs font-extrabold text-[#0D1B3E] cursor-pointer disabled:opacity-50"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${loadingSessions ? 'animate-spin' : ''}`} />
@@ -2982,6 +2994,53 @@ export default function AcademicManagerCurriculumPage() {
                       </div>
                     );
                   })()}
+
+                  {/* 3. Select Batch Schedule Track (Weekday vs Weekend) */}
+                  <div className="pt-4 border-t-2 border-[#0D1B3E]/15 space-y-2.5">
+                    <div>
+                      <h3 className="text-sm font-black text-[#0D1B3E]">3. Select Batch Schedule Track</h3>
+                      <p className="text-xs font-medium text-[#0D1B3E]/75 mt-0.5">
+                        Choose whether you are configuring the Weekday or Weekend syllabus &amp; materials for {selectedLanguage} ({selectedLevel}).
+                      </p>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setBatchScheduleType('WEEKDAY')}
+                        className={`text-left p-3.5 sm:p-4 rounded-2xl border-2 border-[#0D1B3E] transition-all cursor-pointer ${
+                          batchScheduleType === 'WEEKDAY'
+                            ? 'bg-[#E0F2FE] ring-2 ring-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E]'
+                            : 'bg-[#FEF9E7] hover:bg-[#FEF3C7]/60 shadow-[2px_2px_0px_#0D1B3E]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-black text-sm text-[#0D1B3E]">Weekday (Mon–Fri)</span>
+                          {batchScheduleType === 'WEEKDAY' && (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#0D1B3E] text-[#FEF3C7]">Selected</span>
+                          )}
+                        </div>
+                        <p className="text-[11px] font-semibold text-[#0D1B3E]/70 mt-1">1 hr/day • Separate Weekday Syllabus &amp; Student PDF</p>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setBatchScheduleType('WEEKEND')}
+                        className={`text-left p-3.5 sm:p-4 rounded-2xl border-2 border-[#0D1B3E] transition-all cursor-pointer ${
+                          batchScheduleType === 'WEEKEND'
+                            ? 'bg-[#FCE7F3] ring-2 ring-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E]'
+                            : 'bg-[#FEF9E7] hover:bg-[#FEF3C7]/60 shadow-[2px_2px_0px_#0D1B3E]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-black text-sm text-[#0D1B3E]">Weekend (Sat–Sun)</span>
+                          {batchScheduleType === 'WEEKEND' && (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#0D1B3E] text-[#FEF3C7]">Selected</span>
+                          )}
+                        </div>
+                        <p className="text-[11px] font-semibold text-[#0D1B3E]/70 mt-1">2.5 hrs/day • Separate Weekend Syllabus &amp; Student PDF</p>
+                      </button>
+                    </div>
+                  </div>
                 </div>
               )}
             </div>
@@ -3363,9 +3422,10 @@ export default function AcademicManagerCurriculumPage() {
                     </div>
                   </div>
 
-                  {/* Session Resource PDF/PPTX (Weekday Student, Weekend Student & Shared Tutor Deck) */}
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  {/* Session Resource PDF/PPTX (Track-specific Student PDF & Shared Tutor Deck) */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {/* Weekday Student PDF */}
+                    {batchScheduleType === 'WEEKDAY' && (
                     <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-3.5 sm:p-4 shadow-[3px_3px_0px_#0D1B3E] space-y-3 min-w-0">
                       <div className="flex items-center justify-between">
                         <div>
@@ -3401,8 +3461,10 @@ export default function AcademicManagerCurriculumPage() {
                           })
                         )}
                     </div>
+                    )}
 
                     {/* Weekend Student PDF */}
+                    {batchScheduleType === 'WEEKEND' && (
                     <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-3.5 sm:p-4 shadow-[3px_3px_0px_#0D1B3E] space-y-3 min-w-0">
                       <div className="flex items-center justify-between">
                         <div>
@@ -3438,6 +3500,7 @@ export default function AcademicManagerCurriculumPage() {
                           })
                         )}
                     </div>
+                    )}
 
                     {/* Tutor Deck */}
                     <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-3.5 sm:p-4 shadow-[3px_3px_0px_#0D1B3E] space-y-3 min-w-0">

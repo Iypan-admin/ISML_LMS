@@ -370,8 +370,8 @@ export default function TutorAssignmentsPage() {
         if (!r.ok) throw new Error(`Failed to load submissions (${r.status})`);
         return r.json();
       }),
-      fetch("/api/portals/batch-students")
-        .then((r) => (r.ok ? r.json() : fetch("/api/portals/batches").then((b) => (b.ok ? b.json() : null))))
+      fetch("/api/portals/batches")
+        .then((b) => (b.ok ? b.json() : null))
         .catch(() => null),
       fetch("/api/portals/curriculum-sessions")
         .then((r) => (r.ok ? r.json() : null))
