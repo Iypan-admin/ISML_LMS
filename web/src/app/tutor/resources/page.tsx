@@ -260,7 +260,7 @@ function getViewButtonLabel(kind: MaterialKind | null): string {
 }
 
 function normalizeSessions(raw: unknown[]): CurriculumSession[] {
-  const bySessionNum = new Map<number, CurriculumSession>();
+  const bySessionNum = new Map<string, CurriculumSession>();
 
   for (const item of raw) {
     if (!item || typeof item !== "object") continue;
@@ -268,7 +268,11 @@ function normalizeSessions(raw: unknown[]): CurriculumSession[] {
     const sessionNumber = Number(row.sessionNumber);
     if (!Number.isFinite(sessionNumber)) continue;
 
-    const existing = bySessionNum.get(sessionNumber);
+    const track: "WEEKDAY" | "WEEKEND" =
+      String(row.batchScheduleType || "WEEKDAY").toUpperCase() === "WEEKEND" ? "WEEKEND" : "WEEKDAY";
+    const sessionKey = `${track}::${sessionNumber}`;
+
+    const existing = bySessionNum.get(sessionKey);
     const title =
       (typeof row.title === "string" && row.title) ||
       (typeof row.sessionTitle === "string" && row.sessionTitle) ||
@@ -277,6 +281,7 @@ function normalizeSessions(raw: unknown[]): CurriculumSession[] {
     const session: CurriculumSession = existing ?? {
       id: typeof row.id === "string" ? row.id : `session-${sessionNumber}`,
       sessionNumber,
+      batchScheduleType: track,
       title,
       coreConcept: typeof row.coreConcept === "string" ? row.coreConcept : undefined,
       subTopics: row.subTopics,
@@ -362,7 +367,7 @@ function normalizeSessions(raw: unknown[]): CurriculumSession[] {
       }
     }
 
-    bySessionNum.set(sessionNumber, session);
+    bySessionNum.set(sessionKey, session);
   }
 
   return Array.from(bySessionNum.values()).sort((a, b) => a.sessionNumber - b.sessionNumber);
@@ -605,8 +610,12 @@ export default function TutorResourcesPage() {
   }, []);
 
   const allMaterials = useMemo(() => {
-    return sessions.flatMap((s) => extractSessionMaterials(s));
-  }, [sessions]);
+    const trackSessions =
+      selectedTrack === "ALL"
+        ? sessions
+        : sessions.filter((s) => (s.batchScheduleType || "WEEKDAY").toUpperCase() === selectedTrack);
+    return trackSessions.flatMap((s) => extractSessionMaterials(s));
+  }, [sessions, selectedTrack]);
 
   const courseSyllabus = useMemo(() => {
     if (meta.syllabusUrl) {
@@ -640,15 +649,20 @@ export default function TutorResourcesPage() {
   }, [allMaterials, materialFilter, searchQuery]);
 
   const visibleSessions = useMemo(() => {
+    const trackSessions =
+      selectedTrack === "ALL"
+        ? sessions
+        : sessions.filter((s) => (s.batchScheduleType || "WEEKDAY").toUpperCase() === selectedTrack);
+
     const q = plannerSearch.trim().toLowerCase();
     if (q) {
       const sessionNumMatch = q.match(/^(?:session\s+|s)(\d+)$/i);
       if (sessionNumMatch) {
         const targetNum = Number(sessionNumMatch[1]);
-        return sessions.filter((s) => s.sessionNumber === targetNum);
+        return trackSessions.filter((s) => s.sessionNumber === targetNum);
       }
 
-      return sessions.filter((s) => {
+      return trackSessions.filter((s) => {
         const texts = [
           `session ${s.sessionNumber}`,
           `s${s.sessionNumber}`,
@@ -679,10 +693,7 @@ export default function TutorResourcesPage() {
       });
     }
 
-    let base = sessions;
-    if (selectedTrack !== "ALL") {
-      base = base.filter((s) => (s.batchScheduleType || "WEEKDAY").toUpperCase() === selectedTrack);
-    }
+    let base = trackSessions;
     if (selectedModule !== null) {
       const start = (selectedModule - 1) * 8 + 1;
       const end = selectedModule * 8;

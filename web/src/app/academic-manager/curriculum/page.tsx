@@ -1233,7 +1233,7 @@ export default function AcademicManagerCurriculumPage() {
       if (isListeningDoc) {
         const fd = new FormData();
         fd.append('file', file);
-        fd.append('language', activeCourse?.language?.code || activeCourse?.language?.name || 'en');
+        fd.append('language', selectedLanguage || activeCourse?.language?.code || activeCourse?.language?.name || 'en');
         const res = await fetch('/api/portals/tts-listening-from-file', {
           method: 'POST',
           body: fd,
@@ -1331,7 +1331,7 @@ export default function AcademicManagerCurriculumPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           text,
-          language: activeCourse?.language?.code || activeCourse?.language?.name || 'en',
+          language: selectedLanguage || activeCourse?.language?.code || activeCourse?.language?.name || 'en',
         }),
       });
       const json = await res.json();
@@ -1679,7 +1679,7 @@ export default function AcademicManagerCurriculumPage() {
                   headers: { 'Content-Type': 'application/json' },
                   body: JSON.stringify({
                     text: textContent,
-                    language: activeCourse?.language?.code || activeCourse?.language?.name || 'en',
+                    language: selectedLanguage || activeCourse?.language?.code || activeCourse?.language?.name || 'en',
                   }),
                 });
                 const ttsJson = await ttsRes.json();
@@ -1692,7 +1692,7 @@ export default function AcademicManagerCurriculumPage() {
               const fileObj = new File([blob], slotFile.fileName);
               const fd = new FormData();
               fd.append('file', fileObj);
-              fd.append('language', activeCourse?.language?.code || activeCourse?.language?.name || 'en');
+              fd.append('language', selectedLanguage || activeCourse?.language?.code || activeCourse?.language?.name || 'en');
               const ttsRes = await fetch('/api/portals/tts-listening-from-file', {
                 method: 'POST',
                 body: fd,
