@@ -242,6 +242,14 @@ export default function Header() {
                     <span>Dashboard</span>
                   </Link>
                   <Link
+                    href="/student/curriculum"
+                    onClick={() => setShowAccountMenu(false)}
+                    className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-[#0D1B3E] dark:text-slate-100 hover:bg-[#FEF3C7] dark:hover:bg-[#1E293B] transition-colors"
+                  >
+                    <BookOpen className="w-4 h-4 shrink-0" />
+                    <span>My Curriculum</span>
+                  </Link>
+                  <Link
                     href="/live-classes"
                     onClick={() => setShowAccountMenu(false)}
                     className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-[#0D1B3E] dark:text-slate-100 hover:bg-[#FEF3C7] dark:hover:bg-[#1E293B] transition-colors"
