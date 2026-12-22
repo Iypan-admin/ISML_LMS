@@ -555,10 +555,10 @@ export default function DashboardPage() {
   return (
     <div className="-m-4 sm:-m-6 min-h-[calc(100dvh-4rem)] bg-[#FFFBEB] dark:bg-[#0B1221] text-[#0D1B3E] dark:text-slate-100 px-3 sm:px-6 py-4 sm:py-5 pb-24 font-sans overflow-x-hidden">
       <div className="w-full space-y-5">
-        {/* ─── 2. NEO-BRUTALIST PASTEL HERO BANNER ─── */}
-        <div className="rounded-2xl bg-[#FEF3C7] dark:bg-[#131C31] border border-[#0D1B3E]/15 dark:border-[#334155] dark:shadow-[3px_3px_0px_#020617] text-[#0D1B3E] dark:text-slate-100 px-4 py-4 sm:px-6 sm:py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        {/* ─── 2. MILD PASTEL HERO BANNER ─── */}
+        <div className="rounded-2xl bg-gradient-to-r from-[#FEF9E7] via-[#FFFDF5] to-[#FEF3C7]/60 dark:from-[#131C31] dark:via-[#131C31] dark:to-[#1E293B] border border-[#0D1B3E]/12 dark:border-[#334155] shadow-sm text-[#0D1B3E] dark:text-slate-100 px-4 py-4 sm:px-6 sm:py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
-            <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full border-2 border-[#0D1B3E] dark:border-[#334155] bg-[#FFFDF5] dark:bg-[#1E293B] overflow-hidden shrink-0 shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[2px_2px_0px_#020617]">
+            <div className="w-13 h-13 sm:w-15 sm:h-15 rounded-full border border-[#0D1B3E]/20 dark:border-[#334155] bg-[#FFFDF5] dark:bg-[#1E293B] overflow-hidden shrink-0 shadow-sm">
               {studentInfo.avatarUrl && studentInfo.avatarUrl !== '/logo.png' ? (
                 <img
                   src={studentInfo.avatarUrl}
@@ -570,10 +570,20 @@ export default function DashboardPage() {
               )}
             </div>
             <div className="min-w-0 space-y-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#0D1B3E]/10 text-[#0D1B3E] dark:bg-[#F59E0B]/20 dark:text-[#F59E0B]">
+                  {studentInfo.currentLevel || 'A1'}
+                </span>
+                {cleanCourseName && (
+                  <span className="text-[11px] font-semibold text-[#0D1B3E]/70 dark:text-amber-300 truncate">
+                    {cleanCourseName}
+                  </span>
+                )}
+              </div>
               <h1 className="text-lg sm:text-xl font-black tracking-tight text-[#0D1B3E] dark:text-slate-100 truncate">
                 {timeGreeting}, {displayName}
               </h1>
-              <p className="text-xs font-medium text-[#0D1B3E]/80 dark:text-slate-300 leading-relaxed">
+              <p className="text-xs font-medium text-[#0D1B3E]/75 dark:text-slate-300 leading-relaxed">
                 {studentInfo.collegeName ? `${studentInfo.collegeName} • ` : ''}Your daily hub for lessons, LSRW practice, live classes, and tutor support.
               </p>
             </div>
@@ -581,7 +591,7 @@ export default function DashboardPage() {
 
           <Link
             href={isClassLive ? '/live-classes' : '/student/curriculum'}
-            className="min-h-[44px] w-full sm:w-auto shrink-0 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] dark:text-[#0D1B3E] text-xs font-bold border-2 border-[#0D1B3E] dark:border-[#334155] shadow-[3px_3px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] active:translate-x-[1px] active:translate-y-[1px] transition"
+            className="min-h-[44px] w-full sm:w-auto shrink-0 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] dark:text-[#0D1B3E] text-xs font-bold border border-[#0D1B3E]/20 dark:border-[#334155] shadow-sm transition"
           >
             <BookOpen className="w-4 h-4" />
             <span>{isClassLive ? 'Join Live Class →' : 'Continue Learning →'}</span>
@@ -656,51 +666,61 @@ export default function DashboardPage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* LEFT 8 COLS: MY PROGRESS + ACTIVITY + COURSES */}
           <div className="lg:col-span-8 space-y-6">
-            {/* TODAY'S STUDY FOCUS (Useful Quick Actions) */}
-            <div className="rounded-2xl bg-[#FFFDF5] dark:bg-[#131C31] border border-[#0D1B3E]/15 dark:border-[#334155] dark:shadow-[3px_3px_0px_#020617] overflow-hidden">
-              <div className="px-4 py-3 border-b border-[#0D1B3E]/15 dark:border-[#334155] flex items-center justify-between bg-[#FEF9E7] dark:bg-[#1E293B]/60">
+            {/* TODAY'S STUDY FOCUS (Mild, Clean Quick Actions) */}
+            <div className="rounded-2xl bg-[#FFFDF5] dark:bg-[#131C31] border border-[#0D1B3E]/12 dark:border-[#334155] shadow-sm overflow-hidden">
+              <div className="px-4 py-3 border-b border-[#0D1B3E]/10 dark:border-[#334155] flex items-center justify-between bg-[#FEF9E7]/70 dark:bg-[#1E293B]/60">
                 <h2 className="text-sm font-extrabold text-[#0D1B3E] dark:text-slate-100 tracking-tight">Today&apos;s Study Focus</h2>
-                <span className="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-[#FEF3C7] dark:bg-[#F59E0B]/20 border border-[#0D1B3E] dark:border-[#F59E0B]/50 text-[#0D1B3E] dark:text-[#F59E0B]">
+                <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#FEF3C7] dark:bg-[#F59E0B]/20 text-[#0D1B3E] dark:text-[#F59E0B]">
                   Quick Start
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-[#0D1B3E]/15 dark:divide-[#334155]">
+              <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-[#0D1B3E]/10 dark:divide-[#334155]">
                 <Link
                   href="/live-classes"
-                  className="p-4 flex items-center justify-between gap-3 bg-[#FEF3C7]/45 dark:bg-[#131C31] hover:bg-[#FEF3C7]/80 dark:hover:bg-[#1E293B] transition-colors min-h-[76px]"
+                  className="group p-4 flex items-center justify-between gap-3 bg-[#FEF9E7]/40 dark:bg-[#131C31] hover:bg-[#FEF3C7]/60 dark:hover:bg-[#1E293B] transition-colors min-h-[78px]"
                 >
-                  <div className="min-w-0">
-                    <div className="text-xs font-extrabold text-[#0D1B3E] dark:text-slate-100">Live Classes &amp; Recordings</div>
-                    <div className="text-[11px] text-[#0D1B3E]/70 dark:text-slate-300 font-medium mt-0.5">
-                      Join today&apos;s live session or watch replays
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-10 h-10 rounded-xl bg-[#FEF3C7] border border-[#0D1B3E]/15 text-[#0D1B3E] flex items-center justify-center shrink-0">
+                      <Video className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-xs sm:text-sm font-bold text-[#0D1B3E] dark:text-slate-100">Live Classes &amp; Recordings</div>
+                      <div className="text-[11px] text-[#0D1B3E]/65 dark:text-slate-300 font-medium mt-0.5 truncate">
+                        Join today&apos;s live session or watch replays
+                      </div>
                     </div>
                   </div>
-                  <span className="shrink-0 px-3 py-1.5 rounded-xl bg-[#F59E0B] border-2 border-[#0D1B3E] dark:border-[#334155] text-[#0D1B3E] dark:text-[#0D1B3E] text-[11px] font-extrabold shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[2px_2px_0px_#020617]">
+                  <span className="shrink-0 px-3 py-1.5 rounded-xl bg-[#F59E0B]/90 group-hover:bg-[#F59E0B] text-[#0D1B3E] text-[11px] font-bold transition">
                     Open →
                   </span>
                 </Link>
 
-                <div className="p-4 flex items-center justify-between gap-3 bg-[#ECFDF5]/70 dark:bg-[#131C31] min-h-[76px]">
-                  <div className="min-w-0">
-                    <div className="text-xs font-extrabold text-[#0D1B3E] dark:text-slate-100">24/7 AI Language Tutor</div>
-                    <div className="text-[11px] text-[#0D1B3E]/70 dark:text-slate-300 font-medium mt-0.5">
-                      Instant grammar, vocab &amp; exam-prep help
+                <Link
+                  href="/doubts?tab=ai"
+                  className="group p-4 flex items-center justify-between gap-3 bg-[#F0FDF4]/50 dark:bg-[#131C31] hover:bg-[#ECFDF5] dark:hover:bg-[#1E293B] transition-colors min-h-[78px]"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-10 h-10 rounded-xl bg-[#D1FAE5] border border-[#0D1B3E]/15 text-[#0D1B3E] flex items-center justify-center shrink-0">
+                      <MessageSquare className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-xs sm:text-sm font-bold text-[#0D1B3E] dark:text-slate-100">24/7 AI Language Tutor</div>
+                      <div className="text-[11px] text-[#0D1B3E]/65 dark:text-slate-300 font-medium mt-0.5 truncate">
+                        Instant grammar, vocab &amp; exam-prep help
+                      </div>
                     </div>
                   </div>
-                  <Link
-                    href="/doubts?tab=ai"
-                    className="shrink-0 px-3 py-1.5 rounded-xl bg-[#FFFDF5] dark:bg-[#1E293B] hover:bg-[#F59E0B] dark:hover:bg-[#F59E0B] border-2 border-[#0D1B3E] dark:border-[#334155] text-[#0D1B3E] dark:text-slate-100 dark:hover:text-[#0D1B3E] text-[11px] font-extrabold shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[2px_2px_0px_#020617] hover:translate-x-[1px] hover:translate-y-[1px] hover:shadow-[1px_1px_0px_#0D1B3E] transition-all cursor-pointer"
-                  >
+                  <span className="shrink-0 px-3 py-1.5 rounded-xl bg-[#0D1B3E]/5 group-hover:bg-[#F59E0B] text-[#0D1B3E] dark:text-slate-100 dark:group-hover:text-[#0D1B3E] text-[11px] font-bold transition-all">
                     Ask AI →
-                  </Link>
-                </div>
+                  </span>
+                </Link>
               </div>
             </div>
 
-            {/* CORE LEARNING HUB (Unified Section with subtle dividers) */}
-            <div className="rounded-2xl bg-[#FFFDF5] dark:bg-[#131C31] border border-[#0D1B3E]/15 dark:border-[#334155] dark:shadow-[3px_3px_0px_#020617] overflow-hidden">
-              <div className="px-4 py-3 border-b border-[#0D1B3E]/15 dark:border-[#334155] bg-[#FEF9E7] dark:bg-[#1E293B]/60">
+            {/* CORE LEARNING HUB (Mild, Unified Section) */}
+            <div className="rounded-2xl bg-[#FFFDF5] dark:bg-[#131C31] border border-[#0D1B3E]/12 dark:border-[#334155] shadow-sm overflow-hidden">
+              <div className="px-4 py-3 border-b border-[#0D1B3E]/10 dark:border-[#334155] bg-[#FEF9E7]/70 dark:bg-[#1E293B]/60">
                 <h2 className="text-sm font-extrabold text-[#0D1B3E] dark:text-slate-100 tracking-tight">Core Learning Hub</h2>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-[#0D1B3E]/15 dark:divide-[#334155]">
@@ -975,22 +995,29 @@ export default function DashboardPage() {
                   </div>
 
                   {/* Dynamic Color Legend */}
-                  <div className="pt-3 border-t-2 border-[#0D1B3E]/15 dark:border-[#334155] flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                    <div className="flex items-center gap-3 flex-wrap">
-                      <span className="inline-flex items-center gap-1.5 text-[#0D1B3E] dark:text-slate-200 font-bold">
-                        <span className="w-2.5 h-2.5 rounded-full bg-[#D1FAE5] dark:bg-emerald-500/40 border border-[#0D1B3E] dark:border-emerald-400" />
-                        Live / Upcoming
+                  <div className="pt-3 border-t border-[#0D1B3E]/10 dark:border-[#334155] flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    <div className="flex items-center gap-2.5 flex-wrap">
+                      <span className="inline-flex items-center gap-1.5 text-[#0D1B3E] dark:text-slate-200 font-semibold">
+                        <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 border border-emerald-700" />
+                        Live
                       </span>
-                      <span className="inline-flex items-center gap-1.5 text-[#0D1B3E] dark:text-slate-200 font-bold">
-                        <span className="w-2.5 h-2.5 rounded-full bg-[#FCE7F3] dark:bg-rose-500/40 border border-[#0D1B3E] dark:border-rose-400" />
+                      <span className="inline-flex items-center gap-1.5 text-[#0D1B3E] dark:text-slate-200 font-semibold">
+                        <span className="w-2.5 h-2.5 rounded-full bg-sky-300 border border-sky-700" />
+                        Upcoming
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 text-[#0D1B3E] dark:text-slate-200 font-semibold">
+                        <span className="w-2.5 h-2.5 rounded-full bg-violet-300 border border-violet-700" />
                         Completed
                       </span>
-                      <span className="inline-flex items-center gap-1.5 text-[#0D1B3E] dark:text-slate-200 font-bold">
-                        <span className="w-2.5 h-2.5 rounded-full bg-[#FEF3C7] dark:bg-amber-500/40 border border-[#0D1B3E] dark:border-amber-400" />
+                      <span className="inline-flex items-center gap-1.5 text-[#0D1B3E] dark:text-slate-200 font-semibold">
+                        <span className="w-2.5 h-2.5 rounded-full bg-rose-300 border border-rose-700" />
+                        Absent
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 text-[#0D1B3E] dark:text-slate-200 font-semibold">
+                        <span className="w-2.5 h-2.5 rounded-full bg-amber-300 border border-amber-700" />
                         Exam
                       </span>
                     </div>
-                    <span className="font-extrabold text-[#0D1B3E] dark:text-slate-100">{batchTiming}</span>
                   </div>
                 </div>
               );
