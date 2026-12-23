@@ -3412,6 +3412,56 @@ export default function AcademicManagerCurriculumPage() {
                       })}
                     </div>
 
+                    {/* Virtual Keyboard for Academic Manager (Language-Aware) */}
+                    {(() => {
+                      const l = (selectedLanguage || '').toLowerCase();
+                      const keys = l.includes('german')
+                        ? ['ä', 'ö', 'ü', 'ß', 'Ä', 'Ö', 'Ü', '€', '„', '“']
+                        : l.includes('spanish')
+                        ? ['á', 'é', 'í', 'ó', 'ú', 'ü', 'ñ', 'Ñ', '¿', '¡']
+                        : l.includes('japanese')
+                        ? ['あ', 'い', 'う', 'え', 'お', 'か', 'き', 'く', 'け', 'こ', '「', '」', '。', '、']
+                        : l.includes('korean')
+                        ? ['가', '나', '다', '라', '마', '바', '사', '아', '자', '하', '네', '요']
+                        : ['é', 'è', 'ê', 'ë', 'à', 'â', 'ç', 'ù', 'û', 'ü', 'ô', 'î', 'ï', 'œ', '«', '»'];
+                      return (
+                        <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-3 shadow-[3px_3px_0px_#0D1B3E] flex flex-wrap items-center gap-1.5">
+                          <span className="text-[11px] font-black uppercase tracking-wider text-[#0D1B3E]/75 mr-1">
+                            Virtual Keyboard ({selectedLanguage || 'French'}):
+                          </span>
+                          {keys.map((ch) => (
+                            <button
+                              key={ch}
+                              type="button"
+                              onMouseDown={(e) => {
+                                e.preventDefault();
+                                const el = document.activeElement as HTMLInputElement | HTMLTextAreaElement | null;
+                                if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) {
+                                  const start = el.selectionStart ?? el.value.length;
+                                  const end = el.selectionEnd ?? el.value.length;
+                                  const next = el.value.slice(0, start) + ch + el.value.slice(end);
+                                  const nativeSetter = Object.getOwnPropertyDescriptor(
+                                    el.tagName === 'TEXTAREA' ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype,
+                                    'value'
+                                  )?.set;
+                                  nativeSetter?.call(el, next);
+                                  el.dispatchEvent(new Event('input', { bubbles: true }));
+                                  requestAnimationFrame(() => {
+                                    el.setSelectionRange(start + ch.length, start + ch.length);
+                                  });
+                                } else {
+                                  navigator.clipboard?.writeText(ch).catch(() => {});
+                                }
+                              }}
+                              className="min-w-[32px] h-8 px-2 rounded-lg border border-[#0D1B3E] bg-[#FEF9E7] hover:bg-[#F59E0B] text-xs font-extrabold text-[#0D1B3E] cursor-pointer transition-colors"
+                            >
+                              {ch}
+                            </button>
+                          ))}
+                        </div>
+                      );
+                    })()}
+
                     <div>
                       <label className="block text-xs font-extrabold text-[#0D1B3E] mb-1">Session Title</label>
                       <input
@@ -3721,8 +3771,8 @@ export default function AcademicManagerCurriculumPage() {
                                     className="w-full rounded-xl border-2 border-[#0D1B3E] bg-[#FEF9E7] px-3 py-2 text-xs font-medium text-[#0D1B3E] focus:outline-none focus:ring-2 focus:ring-[#F59E0B]"
                                   />
 
-                                  {/* Reference Audio (e.g. for Reading) */}
-                                  {skill === 'READING' && (
+                                  {/* Reference Audio (for Reading & Speaking) */}
+                                  {(skill === 'READING' || skill === 'SPEAKING') && (
                                     <div className="rounded-xl border-2 border-[#0D1B3E] bg-[#FEF9E7] p-2.5 space-y-2">
                                       <div className="flex items-center justify-between gap-2">
                                         <span className="text-[11px] font-black text-[#0D1B3E]">
