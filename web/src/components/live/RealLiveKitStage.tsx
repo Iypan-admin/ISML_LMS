@@ -25,7 +25,9 @@ import {
   Loader2,
   MessageSquare,
   Share2,
+  BarChart3,
 } from 'lucide-react';
+import LivePollWidget from './LivePollWidget';
 
 interface RealLiveKitStageProps {
   classId: string;
@@ -224,6 +226,8 @@ function CustomLiveStage({
   const participants = useParticipants();
   const speakingParticipants = useSpeakingParticipants();
   const { localParticipant, isMicrophoneEnabled, isCameraEnabled, isScreenShareEnabled } = useLocalParticipant();
+  const isTutor = role !== 'student';
+  const [isPollOpen, setIsPollOpen] = useState(false);
 
   // If student and permissions are revoked by Lead Tutor, immediately mute mic and disable video
   useEffect(() => {
@@ -475,6 +479,22 @@ function CustomLiveStage({
               {isCameraEnabled ? <Video className="w-4 h-4 sm:w-5 sm:h-5" /> : <VideoOff className="w-4 h-4 sm:w-5 sm:h-5" />}
             </button>
 
+            {/* Tutor Live Poll Button */}
+            {isTutor && (
+              <button
+                onClick={() => setIsPollOpen((prev) => !prev)}
+                className={`px-3 h-10 sm:h-11 rounded-full flex items-center gap-1.5 text-xs font-extrabold transition-all cursor-pointer border-2 ${
+                  isPollOpen
+                    ? 'bg-[#F59E0B] text-[#0D1B3E] border-[#0D1B3E] shadow-md'
+                    : 'bg-[#FEF3C7] hover:bg-[#FDE68A] text-[#0D1B3E] border-[#0D1B3E]'
+                }`}
+                title="Live Class Poll"
+              >
+                <BarChart3 className="w-4 h-4" />
+                <span className="hidden sm:inline">📊 Poll</span>
+              </button>
+            )}
+
             {/* Disconnect / Leave Call Button */}
             <button
               onClick={onDisconnect}
@@ -486,6 +506,13 @@ function CustomLiveStage({
           </div>
         </div>
       )}
+
+      <LivePollWidget
+        isTutor={isTutor}
+        isOpen={isPollOpen}
+        onOpenChange={setIsPollOpen}
+        showFloatingTrigger={Boolean(hideControls)}
+      />
     </div>
   );
 }
