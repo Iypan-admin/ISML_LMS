@@ -24,7 +24,7 @@ export interface InAppDocumentPreviewModalProps {
   title?: string;
 }
 
-type PreviewKind = 'docx' | 'pptx' | 'pdf' | 'audio' | 'image' | 'text' | 'unsupported';
+type PreviewKind = 'docx' | 'pptx' | 'pdf' | 'audio' | 'image' | 'text' | 'office' | 'unsupported';
 
 interface DocxTextRun {
   text: string;
@@ -56,6 +56,7 @@ interface PptxSlide {
 const AUDIO_EXTS = new Set(['mp3', 'wav', 'ogg', 'm4a', 'aac']);
 const IMAGE_EXTS = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg']);
 const TEXT_EXTS = new Set(['txt', 'md', 'csv']);
+const OFFICE_EXTS = new Set(['xlsx', 'xls']);
 
 function extractExtension(value?: string | null): string {
   if (!value) return '';
@@ -83,6 +84,7 @@ function detectPreviewKind(fileUrl: string | null, fileName?: string): PreviewKi
   if (AUDIO_EXTS.has(ext)) return 'audio';
   if (IMAGE_EXTS.has(ext)) return 'image';
   if (TEXT_EXTS.has(ext)) return 'text';
+  if (OFFICE_EXTS.has(ext)) return 'office';
 
   return 'unsupported';
 }
@@ -510,19 +512,13 @@ export function InAppDocumentPreviewModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
-      {/* Backdrop */}
-      <div
-        className="fixed inset-0 bg-[#0D1B3E]/70 backdrop-blur-xs transition-opacity"
-        onClick={onClose}
-      />
-
-      {/* Modal Container */}
+    <div className="fixed inset-0 z-50 flex flex-col bg-[#FFFDF5]">
+      {/* Full-Screen Container */}
       <div
         role="dialog"
         aria-modal="true"
         aria-label={displayTitle}
-        className="relative z-10 w-full max-w-5xl max-h-[92vh] flex flex-col bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl shadow-[6px_6px_0px_#0D1B3E] overflow-hidden"
+        className="relative z-10 w-screen h-[100dvh] flex flex-col bg-[#FFFDF5] overflow-hidden"
       >
         {/* Header */}
         <div className="px-4 py-3 sm:px-6 sm:py-4 bg-[#FEF9E7] border-b-2 border-[#0D1B3E] flex items-center justify-between gap-3 shrink-0">
@@ -543,16 +539,6 @@ export function InAppDocumentPreviewModal({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            {fileUrl && (
-              <a
-                href={fileUrl}
-                download={fileName || true}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] text-xs sm:text-sm font-bold border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all"
-              >
-                <Download className="w-4 h-4" />
-                <span className="hidden sm:inline">Download</span>
-              </a>
-            )}
             <button
               type="button"
               onClick={onClose}
@@ -598,6 +584,13 @@ export function InAppDocumentPreviewModal({
                 </a>
               )}
             </div>
+          ) : previewKind === 'office' ? (
+            <iframe
+              src={`https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(fileUrl)}`}
+              title={title || fileName || 'Spreadsheet Preview'}
+              className="w-full h-full border-0 bg-white"
+              allowFullScreen
+            />
           ) : previewKind === 'pdf' ? (
             <iframe
               src={fileUrl}

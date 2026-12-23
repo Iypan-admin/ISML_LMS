@@ -491,6 +491,7 @@ export default function AcademicManagerCurriculumPage() {
   const [step, setStep] = useState<number>(1);
   const [previewDoc, setPreviewDoc] = useState<{ url: string; fileName?: string; title?: string } | null>(null);
   const [tableLevelFilter, setTableLevelFilter] = useState<string>('ALL');
+  const [tableLangFilter, setTableLangFilter] = useState<string>('ALL');
   const [tableTrackFilter, setTableTrackFilter] = useState<'ALL' | 'WEEKDAY' | 'WEEKEND'>('ALL');
   const [tableSearch, setTableSearch] = useState<string>('');
   const [tablePage, setTablePage] = useState<number>(1);
@@ -892,11 +893,7 @@ export default function AcademicManagerCurriculumPage() {
   }, []);
 
   useEffect(() => {
-    if (selectedCourseId) {
-      fetchSessions(selectedCourseId);
-    } else {
-      setSessions([]);
-    }
+    fetchSessions(selectedCourseId || '');
   }, [selectedCourseId, fetchSessions]);
 
   // Sessions for selected level and batch schedule track
@@ -941,6 +938,12 @@ export default function AcademicManagerCurriculumPage() {
     sessions.forEach((row) => {
       if (tableTrackFilter !== 'ALL' && (row.batchScheduleType || 'WEEKDAY') !== tableTrackFilter) {
         return;
+      }
+      if (tableLangFilter !== 'ALL') {
+        const cid = String(row.courseId || '').toLowerCase();
+        const langMatch = cid.includes(tableLangFilter.toLowerCase()) ||
+          courses.some((c) => c.id === row.courseId && (c.language?.name || '').toLowerCase() === tableLangFilter.toLowerCase());
+        if (!langMatch) return;
       }
       const level = row.cefrLevel || 'A1';
       const track = (row.batchScheduleType || 'WEEKDAY').toUpperCase();
@@ -999,7 +1002,7 @@ export default function AcademicManagerCurriculumPage() {
       }
       return a.sessionNumber - b.sessionNumber;
     });
-  }, [sessions, activeCourse, tableTrackFilter]);
+  }, [sessions, activeCourse, tableTrackFilter, tableLangFilter, courses]);
 
   const savedSessionLevels = useMemo(() => {
     const seen = new Set<string>();
@@ -2185,6 +2188,19 @@ export default function AcademicManagerCurriculumPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={tableLangFilter}
+                onChange={(e) => setTableLangFilter(e.target.value)}
+                aria-label="Filter by language"
+                className="min-h-[38px] px-3 py-1.5 rounded-xl border-2 border-[#0D1B3E] bg-[#FEF9E7] text-xs font-extrabold text-[#0D1B3E] focus:outline-none focus:ring-2 focus:ring-[#F59E0B]"
+              >
+                <option value="ALL">All Languages</option>
+                {availableLanguages.map((lang) => (
+                  <option key={lang} value={lang}>
+                    {lang}
+                  </option>
+                ))}
+              </select>
               <div className="inline-flex rounded-xl border-2 border-[#0D1B3E] bg-[#FEF9E7] p-1 gap-1 shrink-0">
                 {(['ALL', 'WEEKDAY', 'WEEKEND'] as const).map((trk) => (
                   <button
@@ -2214,7 +2230,7 @@ export default function AcademicManagerCurriculumPage() {
           </div>
 
           {/* Filters: Level Pills + Search */}
-          {selectedCourseId && (
+          {(
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
@@ -2263,15 +2279,7 @@ export default function AcademicManagerCurriculumPage() {
           )}
 
           {/* Content States */}
-          {!selectedCourseId ? (
-            <div className="rounded-xl border-2 border-dashed border-[#0D1B3E]/40 bg-[#FEF9E7] py-12 px-4 text-center space-y-2">
-              <Library className="w-8 h-8 text-[#0D1B3E]/50 mx-auto" />
-              <p className="text-sm font-black text-[#0D1B3E]">Select a course to view saved sessions</p>
-              <p className="text-xs font-medium text-[#0D1B3E]/70">
-                Choose a course from the dropdown above or in Step 1 of the Curriculum Builder.
-              </p>
-            </div>
-          ) : loadingSessions && sessions.length === 0 ? (
+          {loadingSessions && sessions.length === 0 ? (
             <div className="flex items-center justify-center gap-2 py-12 text-sm font-bold text-[#0D1B3E]/75">
               <Loader2 className="w-4 h-4 animate-spin" />
               <span>Loading saved sessions &amp; materials...</span>

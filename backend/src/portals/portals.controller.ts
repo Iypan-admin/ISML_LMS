@@ -6151,6 +6151,7 @@ export class PortalsDataController {
       async () => {
         let unlockedSessionNumber = 999;
         let studentTrack: 'WEEKDAY' | 'WEEKEND' | null = null;
+        let studentCourseMeta: Record<string, any> = {};
 
         if (isStudent) {
           const enrolledBatchIds = await this.getStudentEnrolledBatchIds(req.user);
@@ -6161,7 +6162,7 @@ export class PortalsDataController {
           const [enrolledBatches, batchSchedules, unlockedCount] = await Promise.all([
             this.prisma.batches.findMany({
               where: { id: { in: enrolledBatchIds } },
-              select: { id: true, courseId: true },
+              select: { id: true, courseId: true, name: true },
             }),
             this.prisma.batchSchedules.findMany({
               where: { batchId: { in: enrolledBatchIds } },
@@ -6187,7 +6188,9 @@ export class PortalsDataController {
           for (const b of enrolledBatches) {
             const days = schedulesByBatchId.get(b.id) || [];
             const isWeekendOnly =
-              days.length > 0 && days.every((d) => d === 0 || d === 6 || d === 7);
+              days.length > 0
+                ? days.every((d) => d === 0 || d === 6 || d === 7)
+                : String(b.name || '').toLowerCase().includes('weekend');
             tracks.add(isWeekendOnly ? 'WEEKEND' : 'WEEKDAY');
           }
           if (tracks.size === 1) {
@@ -6209,10 +6212,23 @@ export class PortalsDataController {
             try {
               ecMeta = ec.description ? JSON.parse(ec.description) : {};
             } catch { }
+            if (ecMeta.syllabusPdfUrl && !studentCourseMeta.syllabusPdfUrl) {
+              studentCourseMeta.syllabusPdfUrl = ecMeta.syllabusPdfUrl;
+              studentCourseMeta.syllabusPdfName = ecMeta.syllabusPdfName || 'Course Syllabus';
+            }
+            if (ecMeta.syllabusOverview && !studentCourseMeta.syllabusOverview) {
+              studentCourseMeta.syllabusOverview = ecMeta.syllabusOverview;
+            }
+            if (ecMeta.masterPlannerUrl && !studentCourseMeta.masterPlannerUrl) {
+              studentCourseMeta.masterPlannerUrl = ecMeta.masterPlannerUrl;
+              studentCourseMeta.masterPlannerName = ecMeta.masterPlannerName || 'Master Session Planner';
+            }
             const langName = String(ecMeta.language || ec.language?.name || '').trim().toLowerCase();
-            const lvlName = String(ecMeta.proficiencyLevel || 'a1').trim().toLowerCase();
+            const rawLvl = String(ecMeta.proficiencyLevel || 'a1').trim().toLowerCase();
+            const shortLvl = rawLvl.split('(')[0].trim();
             if (langName) {
-              langLevelKeys.push(`${langName}-${lvlName}`);
+              if (shortLvl) langLevelKeys.push(`${langName}-${shortLvl}`);
+              if (rawLvl && rawLvl !== shortLvl) langLevelKeys.push(`${langName}-${rawLvl}`);
             }
           }
           const enrolledCourseIds = Array.from(new Set([...rawEnrolledCourseIds, ...langLevelKeys]));
@@ -6220,7 +6236,7 @@ export class PortalsDataController {
             return { status: 'success', unlockedSessionNumber: 0, data: [] };
           }
           where.courseId = { in: enrolledCourseIds };
-          unlockedSessionNumber = unlockedCount;
+          unlockedSessionNumber = Math.max(1, unlockedCount);
         } else if (userRole === 'TUTOR') {
           const tutorUserId = req.user?.sub || req.user?.userId || req.user?.id;
           if (!tutorUserId) {
@@ -6298,7 +6314,44 @@ export class PortalsDataController {
                 }));
             }
           }
-          return { status: 'success', unlockedSessionNumber, data: filteredRows };
+          const rowsWithUnlock = filteredRows.map((r: any) => ({
+            ...r,
+            isUnlocked: (Number(r.sessionNumber) || 1) <= unlockedSessionNumber,
+          }));
+          if (isStudent && (!studentCourseMeta.masterPlannerUrl || !studentCourseMeta.syllabusPdfUrl)) {
+            for (const r of rowsWithUnlock) {
+              const rawContent = typeof r.content === 'string' ? r.content : '';
+              const jsonStr = rawContent.replace(/^<!--ISML_BLOCKS_V\d+-->\s*/i, '').trim();
+              if (jsonStr.startsWith('[')) {
+                try {
+                  const blocks = JSON.parse(jsonStr);
+                  for (const b of blocks) {
+                    if (!studentCourseMeta.masterPlannerUrl && /master session planner/i.test(String(b?.title || '')) && b?.fileUrl) {
+                      studentCourseMeta.masterPlannerUrl = b.fileUrl;
+                      studentCourseMeta.masterPlannerName = b.fileName || b.title;
+                    }
+                    if (!studentCourseMeta.syllabusPdfUrl && /syllabus/i.test(String(b?.title || '')) && b?.fileUrl) {
+                      studentCourseMeta.syllabusPdfUrl = b.fileUrl;
+                      studentCourseMeta.syllabusPdfName = b.fileName || b.title;
+                    }
+                  }
+                } catch { }
+              }
+            }
+          }
+          return {
+            status: 'success',
+            unlockedSessionNumber,
+            ...(isStudent
+              ? {
+                  meta: {
+                    ...(studentTrack ? { batchScheduleType: studentTrack } : {}),
+                    ...studentCourseMeta,
+                  },
+                }
+              : {}),
+            data: rowsWithUnlock,
+          };
         } catch {
           throw new ServiceUnavailableException('Unable to load curriculum sessions.');
         }

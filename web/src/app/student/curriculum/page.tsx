@@ -54,6 +54,7 @@ interface LsrwQuestion {
   prompt?: string;
   options?: string[];
   correctAnswer?: string | number;
+  correctIndex?: number;
   answer?: string | number;
   marks?: number;
 }
@@ -103,6 +104,7 @@ interface CurriculumSession {
   downloadUrl?: string;
   downloadLabel?: string;
   conceptBlocks: ConceptBlock[];
+  assessmentQuestions?: LsrwQuestion[];
   isUnlocked: boolean;
   lsrw: Partial<Record<LsrwKey, LsrwSkillContent[]>>;
 }
@@ -129,8 +131,16 @@ function getStudentTrack(meta: CurriculumMeta): "WEEKDAY" | "WEEKEND" {
 
 function isBlockVisibleForTrack(block: ConceptBlock, track: "WEEKDAY" | "WEEKEND"): boolean {
   const title = (block.title || "").trim().toLowerCase();
-  if (track === "WEEKDAY" && title === "weekend student pdf") return false;
-  if (track === "WEEKEND" && title === "weekday student pdf") return false;
+  const blockType = (block.type || "").trim().toLowerCase();
+  if (title === "tutor deck" || title.includes("tutor deck") || blockType === "tutor_deck") {
+    return false;
+  }
+  if (track === "WEEKDAY" && (title === "weekend student pdf" || title.includes("weekend student"))) {
+    return false;
+  }
+  if (track === "WEEKEND" && (title === "weekday student pdf" || title.includes("weekday student"))) {
+    return false;
+  }
   return true;
 }
 
@@ -272,6 +282,15 @@ function normalizeSessions(raw: unknown[], unlockedUpTo: number): CurriculumSess
       (typeof row.sessionTitle === "string" && row.sessionTitle) ||
       `Session ${sessionNumber}`;
 
+    const rowUnlocked =
+      (typeof row.isUnlocked === "boolean" && row.isUnlocked) ||
+      sessionNumber <= unlockedUpTo ||
+      sessionNumber === 1;
+
+    const rowAssessmentQuestions = parseLsrwQuestions(
+      row.assessmentQuestions as LsrwSkillContent["questions"]
+    );
+
     const session: CurriculumSession = existing ?? {
       id: typeof row.id === "string" ? row.id : `session-${sessionNumber}`,
       sessionNumber,
@@ -288,9 +307,20 @@ function normalizeSessions(raw: unknown[], unlockedUpTo: number): CurriculumSess
       downloadUrl: typeof row.downloadUrl === "string" ? row.downloadUrl : undefined,
       downloadLabel: typeof row.downloadLabel === "string" ? row.downloadLabel : undefined,
       conceptBlocks: Array.isArray(row.conceptBlocks) ? (row.conceptBlocks as ConceptBlock[]) : [],
-      isUnlocked: typeof row.isUnlocked === "boolean" ? row.isUnlocked : sessionNumber <= unlockedUpTo,
+      assessmentQuestions: rowAssessmentQuestions,
+      isUnlocked: rowUnlocked,
       lsrw: (row.lsrw && typeof row.lsrw === "object" ? row.lsrw : {}) as Partial<Record<LsrwKey, LsrwSkillContent[]>>,
     };
+
+    if (existing) {
+      session.isUnlocked = existing.isUnlocked || rowUnlocked;
+      if (rowAssessmentQuestions.length > 0) {
+        session.assessmentQuestions = [
+          ...(session.assessmentQuestions || []),
+          ...rowAssessmentQuestions,
+        ];
+      }
+    }
 
     const skillType = typeof row.skillType === "string" ? row.skillType.toUpperCase() : "";
     const fileUrl = typeof row.fileUrl === "string" && row.fileUrl.trim() ? row.fileUrl.trim() : undefined;
@@ -299,33 +329,129 @@ function normalizeSessions(raw: unknown[], unlockedUpTo: number): CurriculumSess
     if (skillType === "LISTENING" || skillType === "READING" || skillType === "WRITING" || skillType === "SPEAKING") {
       const key = skillType.toLowerCase() as LsrwKey;
       const list = session.lsrw[key] ?? [];
+      let lsrwText = contentStr;
+      let lsrwQuestions = parseLsrwQuestions(row.questions as LsrwSkillContent["questions"]);
+      let lsrwRefAudio =
+        typeof row.referenceAudioUrl === "string" && row.referenceAudioUrl.trim()
+          ? row.referenceAudioUrl.trim()
+          : undefined;
+
+      if (contentStr && contentStr.trim().startsWith("{")) {
+        try {
+          const parsed = JSON.parse(contentStr.trim()) as Record<string, unknown>;
+          if (
+            parsed &&
+            typeof parsed === "object" &&
+            ("questions" in parsed || "referenceAudioUrl" in parsed || "text" in parsed)
+          ) {
+            lsrwText = typeof parsed.text === "string" ? parsed.text : undefined;
+            if (Array.isArray(parsed.questions)) {
+              lsrwQuestions = parsed.questions as LsrwQuestion[];
+            }
+            if (typeof parsed.referenceAudioUrl === "string" && parsed.referenceAudioUrl.trim()) {
+              lsrwRefAudio = parsed.referenceAudioUrl.trim();
+            }
+          }
+        } catch {
+          // Keep plain string content
+        }
+      }
+
       list.push({
         title,
-        contentHtml: contentStr,
+        instructions: lsrwText,
+        contentHtml: lsrwText,
         mediaUrl: fileUrl,
         downloadUrl: fileUrl,
         assignmentLink: typeof row.assignmentLink === "string" ? row.assignmentLink : undefined,
         speakingPrompt: typeof row.speakingPrompt === "string" ? row.speakingPrompt : undefined,
+        referenceAudioUrl: lsrwRefAudio,
+        questions: lsrwQuestions,
       });
       session.lsrw[key] = list;
     } else if (skillType === "CONCEPT" || fileUrl) {
-      if (fileUrl) {
+      let parsedBlocks = false;
+      if (contentStr) {
+        try {
+          const cleanJsonStr = contentStr.replace(/^<!--ISML_BLOCKS_V\d+-->\s*/i, "").trim();
+          const parsed = JSON.parse(cleanJsonStr) as unknown;
+          const blockList = Array.isArray(parsed)
+            ? parsed
+            : parsed && typeof parsed === "object" && Array.isArray((parsed as { blocks?: unknown[] }).blocks)
+              ? (parsed as { blocks: unknown[] }).blocks
+              : null;
+          if (blockList && blockList.length > 0) {
+            parsedBlocks = true;
+            for (const rawBlock of blockList) {
+              if (!rawBlock || typeof rawBlock !== "object") continue;
+              const b = rawBlock as Record<string, unknown>;
+              const bUrl =
+                (typeof b.fileUrl === "string" && b.fileUrl.trim()) ||
+                (typeof b.mediaUrl === "string" && b.mediaUrl.trim()) ||
+                (typeof b.url === "string" && b.url.trim()) ||
+                undefined;
+              const bTitle =
+                (typeof b.title === "string" && b.title.trim()) ||
+                (typeof b.fileName === "string" && b.fileName.trim()) ||
+                title;
+              const bContent = typeof b.content === "string" ? b.content : undefined;
+              const bLocalKey = typeof b.localKey === "string" ? b.localKey : undefined;
+              if (bUrl || bContent) {
+                session.conceptBlocks.push({
+                  id: bLocalKey || (typeof row.id === "string" ? row.id : undefined),
+                  type: bLocalKey,
+                  title: bTitle,
+                  contentHtml: bContent,
+                  mediaUrl: bUrl,
+                  downloadUrl: bUrl,
+                  downloadLabel: typeof b.fileName === "string" ? b.fileName : undefined,
+                });
+              }
+            }
+          }
+        } catch {
+          // Not JSON; fall through to plain contentHtml handling
+        }
+      }
+      if (!parsedBlocks) {
+        if (fileUrl) {
+          session.conceptBlocks.push({
+            id: typeof row.id === "string" ? row.id : undefined,
+            title,
+            contentHtml: contentStr,
+            mediaUrl: fileUrl,
+            downloadUrl: fileUrl,
+          });
+        } else if (contentStr && !session.contentHtml) {
+          session.contentHtml = contentStr;
+        }
+      }
+      const weekendUrl =
+        typeof row.weekendStudentResourceUrl === "string" && row.weekendStudentResourceUrl.trim()
+          ? row.weekendStudentResourceUrl.trim()
+          : undefined;
+      if (weekendUrl && weekendUrl !== fileUrl) {
         session.conceptBlocks.push({
-          id: typeof row.id === "string" ? row.id : undefined,
-          title,
-          contentHtml: contentStr,
-          mediaUrl: fileUrl,
-          downloadUrl: fileUrl,
+          id: typeof row.id === "string" ? `${row.id}-weekend` : undefined,
+          title:
+            typeof row.weekendStudentResourceName === "string" && row.weekendStudentResourceName.trim()
+              ? row.weekendStudentResourceName.trim()
+              : "Weekend Student PDF",
+          mediaUrl: weekendUrl,
+          downloadUrl: weekendUrl,
         });
-      } else if (contentStr && !session.contentHtml) {
-        session.contentHtml = contentStr;
       }
     }
 
     bySessionNum.set(sessionNumber, session);
   }
 
-  return Array.from(bySessionNum.values()).sort((a, b) => a.sessionNumber - b.sessionNumber);
+  return Array.from(bySessionNum.values())
+    .map((s) => ({
+      ...s,
+      isUnlocked: s.isUnlocked || s.sessionNumber <= unlockedUpTo || s.sessionNumber === 1,
+    }))
+    .sort((a, b) => a.sessionNumber - b.sessionNumber);
 }
 
 function extractSessionMaterials(
@@ -380,6 +506,12 @@ function extractSessionMaterials(
         cfg.label,
         item.mediaType
       );
+      pushIfValid(
+        item.referenceAudioUrl,
+        `${item.title || cfg.label} (Reference Audio)`,
+        cfg.label,
+        "audio/mpeg"
+      );
     }
   }
 
@@ -395,6 +527,7 @@ export default function StudentCurriculumPage() {
   const [error, setError] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<StudentTab>("syllabus");
+  const [selectedModule, setSelectedModule] = useState<number | null>(1);
   const [selectedSessionNum, setSelectedSessionNum] = useState<number | null>(null);
   const [expandedSessions, setExpandedSessions] = useState<Record<string, boolean>>({});
   const [materialFilter, setMaterialFilter] = useState<MaterialFilter>("all");
@@ -421,7 +554,7 @@ export default function StudentCurriculumPage() {
           if (Array.isArray(parsed.courses)) setCourses(parsed.courses);
           if (parsed.meta) setMeta(parsed.meta);
           const firstUnlocked = normalized.find((s) => s.isUnlocked) ?? normalized[0];
-          setSelectedSessionNum(firstUnlocked.sessionNumber);
+          setSelectedModule(Math.min(10, Math.max(1, Math.ceil(firstUnlocked.sessionNumber / 8))));
           if (firstUnlocked.isUnlocked) {
             setExpandedSessions({ [firstUnlocked.id]: true });
           }
@@ -464,7 +597,6 @@ export default function StudentCurriculumPage() {
 
         if (normalized.length > 0) {
           const firstUnlocked = normalized.find((s) => s.isUnlocked) ?? normalized[0];
-          setSelectedSessionNum((prev) => prev ?? firstUnlocked.sessionNumber);
           setExpandedSessions((prev) =>
             Object.keys(prev).length === 0 && firstUnlocked.isUnlocked
               ? { [firstUnlocked.id]: true }
@@ -506,34 +638,51 @@ export default function StudentCurriculumPage() {
   }, [sessions, studentTrack]);
 
   const courseSyllabus = useMemo(() => {
-    if (meta.syllabusUrl) {
+    const sUrl = meta.syllabusUrl || (meta as any).syllabusPdfUrl;
+    if (sUrl) {
       return {
-        title: meta.syllabusTitle || "Master Course Syllabus",
-        url: meta.syllabusUrl,
+        title: meta.syllabusTitle || (meta as any).syllabusPdfName || "Master Course Syllabus",
+        url: sUrl,
       };
     }
     const found = allSessionMaterials.find((m) => /syllabus/i.test(m.title));
     return found ? { title: found.title, url: found.url } : null;
-  }, [meta.syllabusUrl, meta.syllabusTitle, allSessionMaterials]);
+  }, [meta, allSessionMaterials]);
 
   const masterSessionPlanner = useMemo(() => {
+    const pUrl = (meta as any).masterPlannerUrl;
+    if (pUrl) {
+      return {
+        title: (meta as any).masterPlannerName || "Master Session Planner",
+        url: pUrl,
+      };
+    }
     const found = allSessionMaterials.find((m) => /master session planner/i.test(m.title));
     return found ? { title: found.title, url: found.url } : null;
-  }, [allSessionMaterials]);
+  }, [meta, allSessionMaterials]);
 
-  // Only unlocked sessions contribute to Other Resources
+  const isSessionUnlocked = (session: CurriculumSession) =>
+    session.isUnlocked || session.sessionNumber <= unlockedSessionNumber || session.sessionNumber === 1;
+
+  // Only unlocked sessions contribute to Materials
   const unlockedMaterials = useMemo(() => {
     const all: MaterialItem[] = [];
     for (const s of sessions) {
-      if (!s.isUnlocked) continue;
+      if (!(s.isUnlocked || s.sessionNumber <= unlockedSessionNumber || s.sessionNumber === 1)) continue;
       all.push(...extractSessionMaterials(s, studentTrack));
     }
     return all;
-  }, [sessions]);
+  }, [sessions, studentTrack, unlockedSessionNumber]);
 
   const filteredMaterials = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return unlockedMaterials.filter((m) => {
+      if (selectedModule !== null) {
+        const start = (selectedModule - 1) * 8 + 1;
+        const end = selectedModule * 8;
+        if (m.sessionNumber < start || m.sessionNumber > end) return false;
+      }
+      if (selectedSessionNum !== null && m.sessionNumber !== selectedSessionNum) return false;
       if (materialFilter !== "all" && m.kind !== materialFilter) return false;
       if (!q) return true;
       return (
@@ -543,16 +692,24 @@ export default function StudentCurriculumPage() {
         m.source.toLowerCase().includes(q)
       );
     });
-  }, [unlockedMaterials, materialFilter, searchQuery]);
+  }, [unlockedMaterials, selectedModule, selectedSessionNum, materialFilter, searchQuery]);
 
   const unlockedSessions = useMemo(
-    () => sessions.filter((s) => s.isUnlocked),
-    [sessions]
+    () =>
+      sessions.filter(
+        (s) => s.isUnlocked || s.sessionNumber <= unlockedSessionNumber || s.sessionNumber === 1
+      ),
+    [sessions, unlockedSessionNumber]
   );
 
   const visibleSessions = useMemo(() => {
     const q = plannerSearch.trim().toLowerCase();
-    let list = unlockedSessions;
+    let list = sessions;
+    if (selectedModule !== null) {
+      const start = (selectedModule - 1) * 8 + 1;
+      const end = selectedModule * 8;
+      list = list.filter((s) => s.sessionNumber >= start && s.sessionNumber <= end);
+    }
     if (selectedSessionNum !== null) {
       list = list.filter((s) => s.sessionNumber === selectedSessionNum);
     }
@@ -568,10 +725,25 @@ export default function StudentCurriculumPage() {
       });
     }
     return list;
-  }, [unlockedSessions, selectedSessionNum, plannerSearch]);
+  }, [sessions, selectedModule, selectedSessionNum, plannerSearch]);
+
+  const moduleSessionsForSelector = useMemo(() => {
+    if (selectedModule === null) return [];
+    const start = (selectedModule - 1) * 8 + 1;
+    return Array.from({ length: 8 }, (_, idx) => {
+      const sessionNumber = start + idx;
+      const match = sessions.find((s) => s.sessionNumber === sessionNumber);
+      return {
+        slotIndex: idx + 1,
+        sessionNumber,
+        session: match,
+        unlocked: match ? isSessionUnlocked(match) : sessionNumber <= unlockedSessionNumber || sessionNumber === 1,
+      };
+    });
+  }, [selectedModule, sessions, unlockedSessionNumber]);
 
   const toggleSessionExpand = (session: CurriculumSession) => {
-    if (!session.isUnlocked) return;
+    if (!isSessionUnlocked(session)) return;
     setExpandedSessions((prev) => ({
       ...prev,
       [session.id]: !prev[session.id],
@@ -616,7 +788,7 @@ export default function StudentCurriculumPage() {
           <div className="flex items-center gap-2 text-xs font-bold text-[#0D1B3E] bg-[#FFFDF5] px-3.5 py-2.5 rounded-xl border-2 border-[#0D1B3E] self-start sm:self-auto shrink-0">
             <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
             <span>
-              {sessions.filter((s) => s.isUnlocked).length}/{sessions.length} Unlocked
+              {unlockedSessions.length}/{sessions.length} Unlocked
             </span>
             <span className="text-[#0D1B3E]/30">•</span>
             <span>{unlockedMaterials.length} Files</span>
@@ -750,7 +922,7 @@ export default function StudentCurriculumPage() {
         </div>
       )}
 
-      {/* TAB 2: Session Planner (Always Unlocked, No Download) */}
+      {/* TAB 2: Session Planner (Master Session Planner Only) */}
       {activeTab === "planner" && (
         <div className="space-y-4">
           {masterSessionPlanner ? (
@@ -762,11 +934,21 @@ export default function StudentCurriculumPage() {
                     {masterSessionPlanner.title}
                   </h2>
                 </div>
-                <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-[#E0F2FE] text-[#0D1B3E] border border-[#0D1B3E]/30 shrink-0">
-                  View Only
-                </span>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => openViewer(masterSessionPlanner.url, masterSessionPlanner.title, masterSessionPlanner.title)}
+                    className="min-h-[38px] px-3.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] border-2 border-[#0D1B3E] text-[#0D1B3E] text-xs font-extrabold inline-flex items-center gap-1.5 shadow-[2px_2px_0px_#0D1B3E]"
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    <span>Preview</span>
+                  </button>
+                  <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-[#E0F2FE] text-[#0D1B3E] border border-[#0D1B3E]/30">
+                    View Only
+                  </span>
+                </div>
               </div>
-              <div className="w-full h-[70vh] min-h-[480px] bg-[#FFFBEB]">
+              <div className="w-full h-[55vh] min-h-[360px] bg-[#FFFBEB]">
                 {/\.pdf(\?|#|$)/i.test(masterSessionPlanner.url) || masterSessionPlanner.url.startsWith("data:application/pdf") ? (
                   <iframe
                     src={getRestrictedPdfUrl(masterSessionPlanner.url)}
@@ -804,455 +986,84 @@ export default function StudentCurriculumPage() {
         </div>
       )}
 
-      {/* TAB 3: Other Materials (Unlocked Sessions Only, No Download) */}
-      {activeTab === "resources" && unlockedSessions.length === 0 && (
-        <div className="bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] p-8 text-center text-sm font-medium text-[#0D1B3E]/70">
-          Materials will appear here after your first live class.
-        </div>
-      )}
-
-      {activeTab === "resources" && unlockedSessions.length > 0 && (
-        <div className="space-y-4">
-          {/* Session & Keyword Search Filter */}
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#0D1B3E]/50" />
-            <input
-              type="text"
-              value={plannerSearch}
-              onChange={(e) => {
-                setPlannerSearch(e.target.value);
-                if (e.target.value.trim()) setSelectedSessionNum(null);
-              }}
-              placeholder="Search e.g. Session 1, Session 2, or topic..."
-              className="w-full min-h-[44px] rounded-xl border-2 border-[#0D1B3E] bg-[#FFFDF5] py-2.5 pl-10 pr-10 text-sm font-medium text-[#0D1B3E] placeholder:text-[#0D1B3E]/45 focus:outline-none focus:ring-2 focus:ring-[#F59E0B]"
-            />
-            {plannerSearch && (
-              <button
-                type="button"
-                onClick={() => setPlannerSearch("")}
-                aria-label="Clear search"
-                className="absolute right-2 top-1/2 -translate-y-1/2 min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-[#0D1B3E]/60 hover:bg-[#FEF3C7] hover:text-[#0D1B3E]"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            )}
-          </div>
-
-          {/* Session Selector */}
-          <div className="bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] p-3 sm:p-4">
-            <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
-              <label className="text-xs font-extrabold uppercase tracking-wider text-[#0D1B3E]/70 shrink-0">
-                Jump to Session
-              </label>
-              <select
-                value={selectedSessionNum === null ? "" : String(selectedSessionNum)}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  if (!val) {
-                    setSelectedSessionNum(null);
-                  } else {
-                    const num = Number(val);
-                    setSelectedSessionNum(num);
-                    const match = sessions.find((s) => s.sessionNumber === num);
-                    if (match && match.isUnlocked) {
-                      setExpandedSessions((prev) => ({ ...prev, [match.id]: true }));
-                    }
-                  }
-                }}
-                className="w-full sm:flex-1 min-h-[44px] px-3.5 py-2 rounded-xl border-2 border-[#0D1B3E] bg-[#FEF9E7] text-xs sm:text-sm font-bold text-[#0D1B3E] focus:outline-none focus:ring-2 focus:ring-[#F59E0B]"
-              >
-                <option value="">All Unlocked Sessions ({unlockedSessions.length})</option>
-                {unlockedSessions.map((s) => (
-                  <option key={s.id} value={String(s.sessionNumber)}>
-                    Session {s.sessionNumber}: {s.title}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {/* Expandable Session Cards */}
-          <div className="space-y-4">
-            {visibleSessions.length === 0 && (
-              <div className="rounded-2xl border-2 border-dashed border-[#0D1B3E]/40 bg-[#FFFDF5] p-8 text-center text-sm font-medium text-[#0D1B3E]/70">
-                No sessions match &ldquo;{plannerSearch}&rdquo;.
-              </div>
-            )}
-            {visibleSessions.map((session) => {
-              const isExpanded = session.isUnlocked && !!expandedSessions[session.id];
-              const sessionMaterials = session.isUnlocked
-                ? extractSessionMaterials(session, studentTrack).filter(
-                    (m) => m.kind === "pdf" || m.kind === "pptx"
-                  )
-                : [];
-
-              return (
-                <div
-                  key={session.id}
-                  className={`bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl overflow-hidden shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] ${
-                    session.isUnlocked ? "" : "opacity-75"
-                  }`}
-                >
-                  <button
-                    type="button"
-                    onClick={() => toggleSessionExpand(session)}
-                    disabled={!session.isUnlocked}
-                    className={`w-full min-h-[60px] px-4 sm:px-6 py-4 flex items-center justify-between gap-3 text-left transition-colors ${
-                      session.isUnlocked ? "hover:bg-[#FEF9E7] cursor-pointer" : "cursor-not-allowed bg-[#FEF9E7]/50"
-                    }`}
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span
-                        className={`w-9 h-9 rounded-xl font-extrabold text-sm flex items-center justify-center shrink-0 border border-[#0D1B3E]/30 ${
-                          session.isUnlocked
-                            ? "bg-[#FEF3C7] text-[#0D1B3E]"
-                            : "bg-[#FEF9E7] text-[#0D1B3E]/40"
-                        }`}
-                      >
-                        {session.sessionNumber}
-                      </span>
-                      <div className="min-w-0">
-                        <h2 className="text-base font-extrabold text-[#0D1B3E] truncate">
-                          {session.title}
-                        </h2>
-                        {session.coreConcept && (
-                          <p className="text-xs text-[#0D1B3E]/70 truncate mt-0.5">
-                            {session.coreConcept}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      {sessionMaterials.length > 0 && (
-                        <span className="hidden sm:inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-[#EDE9FE] text-[#0D1B3E] border border-[#0D1B3E]/25">
-                          {sessionMaterials.length} Docs
-                        </span>
-                      )}
-                      {isExpanded ? (
-                        <ChevronUp className="w-5 h-5 text-[#0D1B3E]" />
-                      ) : (
-                        <ChevronDown className="w-5 h-5 text-[#0D1B3E]" />
-                      )}
-                    </div>
-                  </button>
-
-                  {isExpanded && session.isUnlocked && (
-                    <div className="px-4 sm:px-6 pb-6 pt-3 border-t-2 border-[#0D1B3E]/15 space-y-5">
-                      {/* Session Materials (PDF / PPTX) */}
-                      <div>
-                        <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#0D1B3E]/70 mb-2.5 flex items-center gap-1.5">
-                          <Presentation className="w-4 h-4 text-[#0D1B3E]" />
-                          Session Materials (PDF / PPTX)
-                        </h3>
-                        {sessionMaterials.length === 0 ? (
-                          <p className="text-xs text-[#0D1B3E]/70 bg-[#FEF9E7] rounded-xl p-3 border border-[#0D1B3E]/15">
-                            No PDF or PPTX slides attached to this session yet.
-                          </p>
-                        ) : (
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                            {sessionMaterials.map((mat) => (
-                              <div
-                                key={mat.id}
-                                className="flex items-center justify-between gap-3 p-3 rounded-xl bg-[#FEF9E7] border border-[#0D1B3E]/20"
-                              >
-                                <div className="flex items-center gap-2.5 min-w-0">
-                                  <span
-                                    className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 border border-[#0D1B3E]/20 ${
-                                      mat.kind === "pptx"
-                                        ? "bg-[#FEF3C7] text-[#0D1B3E]"
-                                        : "bg-[#FCE7F3] text-[#0D1B3E]"
-                                    }`}
-                                  >
-                                    {mat.kind === "pptx" ? (
-                                      <Presentation className="w-4 h-4" />
-                                    ) : (
-                                      <FileText className="w-4 h-4" />
-                                    )}
-                                  </span>
-                                  <div className="min-w-0">
-                                    <p className="text-sm font-bold text-[#0D1B3E] truncate">
-                                      {mat.title}
-                                    </p>
-                                    <p className="text-[11px] text-[#0D1B3E]/65 uppercase">
-                                      {mat.kind} • {mat.source}
-                                    </p>
-                                  </div>
-                                </div>
-                                <button
-                                  type="button"
-                                  onClick={() => openViewer(mat.url, mat.title, mat.title)}
-                                  className="min-h-[44px] px-3.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] border-2 border-[#0D1B3E] text-[#0D1B3E] text-xs font-bold inline-flex items-center gap-1.5 shrink-0 transition-colors shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617]"
-                                >
-                                  <Eye className="w-3.5 h-3.5" />
-                                  <span>{getViewButtonLabel(mat.kind)}</span>
-                                </button>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-
-                      {/* LSRW Content */}
-                      <div>
-                        <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#0D1B3E]/70 mb-2.5 flex items-center gap-1.5">
-                          <Sparkles className="w-4 h-4 text-[#0D1B3E]" />
-                          LSRW Practice &amp; Activities
-                        </h3>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                          {LSRW_CONFIG.map((cfg) => {
-                            const Icon = cfg.icon;
-                            const items = session.lsrw?.[cfg.key] || [];
-                            return (
-                              <div
-                                key={cfg.key}
-                                className={`rounded-xl border ${cfg.cardBorder} ${cfg.cardBg} p-4 space-y-3`}
-                              >
-                                <div className="flex items-center justify-between">
-                                  <div className="flex items-center gap-2">
-                                    <span
-                                      className={`w-8 h-8 rounded-lg ${cfg.iconBg} ${cfg.iconText} border border-[#0D1B3E]/20 flex items-center justify-center`}
-                                    >
-                                      <Icon className="w-4 h-4" />
-                                    </span>
-                                    <span className="font-extrabold text-sm text-[#0D1B3E]">
-                                      {cfg.label}
-                                    </span>
-                                  </div>
-                                  <span
-                                    className={`px-2 py-0.5 rounded-full text-[11px] font-bold border border-[#0D1B3E]/20 ${cfg.badgeBg} ${cfg.badgeText}`}
-                                  >
-                                    {items.length} {items.length === 1 ? "item" : "items"}
-                                  </span>
-                                </div>
-
-                                {items.length === 0 ? (
-                                  <p className="text-xs text-[#0D1B3E]/65 italic">
-                                    No {cfg.label.toLowerCase()} activities for this session.
-                                  </p>
-                                ) : (
-                                  <div className="space-y-3">
-                                    {items.map((item, idx) => {
-                                      const fileUrl = item.mediaUrl || item.downloadUrl;
-                                      const fileKind = fileUrl
-                                        ? detectMaterialKind(fileUrl, item.mediaType)
-                                        : null;
-                                      const questions = parseLsrwQuestions(item.questions);
-
-                                      return (
-                                        <div
-                                          key={idx}
-                                          className="bg-[#FFFDF5] rounded-xl p-3 border border-[#0D1B3E]/15 space-y-2.5"
-                                        >
-                                          {item.title && (
-                                            <h4 className="text-sm font-bold text-[#0D1B3E]">
-                                              {item.title}
-                                            </h4>
-                                          )}
-                                          {(item.instructions || item.description || item.speakingPrompt) && (
-                                            <p className="text-xs text-[#0D1B3E]/80 leading-relaxed whitespace-pre-line">
-                                              {item.instructions ||
-                                                item.speakingPrompt ||
-                                                item.description}
-                                            </p>
-                                          )}
-
-                                          {/* Inline Audio Player (Download Restricted) */}
-                                          {fileUrl && fileKind === "audio" && (
-                                            <div className="pt-1">
-                                              <audio
-                                                controls
-                                                controlsList="nodownload"
-                                                onContextMenu={(e) => e.preventDefault()}
-                                                preload="none"
-                                                src={fileUrl}
-                                                className="w-full h-10"
-                                              />
-                                            </div>
-                                          )}
-
-                                          {/* Reference Audio (Download Restricted) */}
-                                          {item.referenceAudioUrl && (
-                                            <div className="rounded-lg bg-[#E0F2FE]/60 border border-[#0D1B3E]/20 p-2.5 space-y-1.5">
-                                              <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#0D1B3E]">
-                                                <Volume2 className="w-3.5 h-3.5 text-[#0D1B3E] shrink-0" />
-                                                <span>Reference Audio</span>
-                                              </div>
-                                              <audio
-                                                controls
-                                                controlsList="nodownload"
-                                                onContextMenu={(e) => e.preventDefault()}
-                                                preload="none"
-                                                src={item.referenceAudioUrl}
-                                                className="w-full h-9"
-                                              />
-                                            </div>
-                                          )}
-
-                                          {/* Interactive Questions (MCQ + Written/Speaking prompts) */}
-                                          {questions.length > 0 && (
-                                            <div className="pt-1 space-y-2">
-                                              <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#0D1B3E]/70">
-                                                Practice Questions ({questions.length})
-                                              </div>
-                                              <div className="space-y-2">
-                                                {questions.map((q, qIdx) => {
-                                                  const qKey = `${session.id}-${cfg.key}-${idx}-${q.id || qIdx}`;
-                                                  const qText = q.question || q.prompt || "";
-                                                  const options = Array.isArray(q.options) ? q.options : [];
-                                                  const isMcq = q.type === "MCQ" || options.length > 0;
-                                                  const correctVal = q.correctAnswer ?? q.answer;
-                                                  const selectedIdx = selectedAnswers[qKey];
-                                                  const hasAnswered = selectedIdx !== undefined;
-
-                                                  return (
-                                                    <div
-                                                      key={q.id || qIdx}
-                                                      className="rounded-lg bg-[#FEF9E7] border border-[#0D1B3E]/20 p-2.5 space-y-2"
-                                                    >
-                                                      <div className="flex items-start justify-between gap-2">
-                                                        <p className="text-xs font-semibold text-[#0D1B3E] leading-snug">
-                                                          <span className="font-extrabold text-[#0D1B3E]/65 mr-1">
-                                                            Q{qIdx + 1}.
-                                                          </span>
-                                                          {qText}
-                                                        </p>
-                                                        <span
-                                                          className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold border border-[#0D1B3E]/25 ${
-                                                            isMcq
-                                                              ? "bg-[#EDE9FE] text-[#0D1B3E]"
-                                                              : "bg-[#FEF3C7] text-[#0D1B3E]"
-                                                          }`}
-                                                        >
-                                                          {isMcq
-                                                            ? "MCQ"
-                                                            : q.type === "WRITTEN"
-                                                            ? "Written"
-                                                            : cfg.key === "speaking"
-                                                            ? "Speaking"
-                                                            : "Prompt"}
-                                                        </span>
-                                                      </div>
-
-                                                      {isMcq && options.length > 0 ? (
-                                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                                                          {options.map((opt, optIdx) => {
-                                                            const isCorrectOption =
-                                                              correctVal !== undefined &&
-                                                              (correctVal === opt ||
-                                                                correctVal === optIdx ||
-                                                                String(correctVal) === String(optIdx));
-                                                            const isSelected = selectedIdx === optIdx;
-
-                                                            let btnStyle =
-                                                              "bg-[#FFFDF5] border-[#0D1B3E]/25 text-[#0D1B3E] hover:bg-[#FEF3C7]";
-                                                            if (hasAnswered) {
-                                                              if (isSelected && isCorrectOption) {
-                                                                btnStyle =
-                                                                  "bg-[#D1FAE5] border-[#0D1B3E] text-[#0D1B3E] font-bold";
-                                                              } else if (isSelected && !isCorrectOption) {
-                                                                btnStyle =
-                                                                  "bg-[#FCE7F3] border-[#0D1B3E] text-[#0D1B3E] font-bold";
-                                                              } else if (isCorrectOption) {
-                                                                btnStyle =
-                                                                  "bg-[#D1FAE5]/70 border-[#0D1B3E]/40 text-[#0D1B3E]";
-                                                              }
-                                                            }
-
-                                                            return (
-                                                              <button
-                                                                key={optIdx}
-                                                                type="button"
-                                                                onClick={() =>
-                                                                  setSelectedAnswers((prev) => ({
-                                                                    ...prev,
-                                                                    [qKey]: optIdx,
-                                                                  }))
-                                                                }
-                                                                className={`min-h-[44px] px-2.5 py-2 rounded-lg text-xs text-left flex items-center justify-between gap-2 border transition-colors ${btnStyle}`}
-                                                              >
-                                                                <span className="min-w-0 break-words">
-                                                                  <span className="font-bold text-[#0D1B3E]/60 mr-1.5">
-                                                                    {String.fromCharCode(65 + optIdx)}.
-                                                                  </span>
-                                                                  {opt}
-                                                                </span>
-                                                                {hasAnswered && isCorrectOption && (
-                                                                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-                                                                )}
-                                                              </button>
-                                                            );
-                                                          })}
-                                                        </div>
-                                                      ) : (
-                                                        <textarea
-                                                          rows={2}
-                                                          value={writtenNotes[qKey] || ""}
-                                                          onChange={(e) =>
-                                                            setWrittenNotes((prev) => ({
-                                                              ...prev,
-                                                              [qKey]: e.target.value,
-                                                            }))
-                                                          }
-                                                          placeholder="Write your practice response here..."
-                                                          className="w-full rounded-lg border border-[#0D1B3E]/30 bg-[#FFFDF5] px-2.5 py-2 text-xs text-[#0D1B3E] placeholder:text-[#0D1B3E]/45 focus:outline-none focus:ring-2 focus:ring-[#F59E0B]"
-                                                        />
-                                                      )}
-                                                    </div>
-                                                  );
-                                                })}
-                                              </div>
-                                            </div>
-                                          )}
-
-                                          {/* Attached Document (View Only In-App) */}
-                                          {fileUrl && fileKind && fileKind !== "audio" && (
-                                            <div className="pt-1 flex flex-wrap gap-2">
-                                              <button
-                                                type="button"
-                                                onClick={() =>
-                                                  openViewer(
-                                                    fileUrl,
-                                                    item.title || `${cfg.label} Material`,
-                                                    item.downloadLabel || item.title
-                                                  )
-                                                }
-                                                className="min-h-[44px] px-3.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] border-2 border-[#0D1B3E] text-[#0D1B3E] text-xs font-bold inline-flex items-center gap-1.5 shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617]"
-                                              >
-                                                <Eye className="w-3.5 h-3.5" />
-                                                <span>{getViewButtonLabel(fileKind)}</span>
-                                              </button>
-                                            </div>
-                                          )}
-                                        </div>
-                                      );
-                                    })}
-                                    <div className="pt-1">
-                                      <Link
-                                        href="/assignments"
-                                        className="inline-flex items-center justify-center gap-1.5 w-full min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold bg-[#F59E0B] text-[#0D1B3E] hover:bg-[#D97706] border-2 border-[#0D1B3E] transition shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617]"
-                                      >
-                                        <span>Go to Assessment Page →</span>
-                                      </Link>
-                                    </div>
-                                  </div>
-                                )}
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* TAB 3: Other Resources (Unlocked Sessions Only, No Download) */}
+      {/* TAB 3: Materials (10 Modules M1-M10 × 8 Sessions S1-S8, Unlocked Sessions Only) */}
       {activeTab === "resources" && (
         <div className="space-y-4">
+          {/* 10 Modules (M1–M10) × 8 Sessions (S1–S8) Filter */}
+          <div className="bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] p-3 sm:p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-extrabold uppercase tracking-wider text-[#0D1B3E]/70">
+                Filter by Module (M1–M10) &amp; Session (S1–S8)
+              </span>
+              <span className="text-xs font-bold text-[#0D1B3E]/70">
+                {filteredMaterials.length} {filteredMaterials.length === 1 ? "file" : "files"}
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedModule(null);
+                  setSelectedSessionNum(null);
+                }}
+                className={`px-3 py-1.5 rounded-lg text-xs font-extrabold border-2 border-[#0D1B3E] cursor-pointer transition-colors ${
+                  selectedModule === null ? "bg-[#0D1B3E] text-[#FEF3C7]" : "bg-[#FFFBEB] text-[#0D1B3E] hover:bg-[#FEF3C7]"
+                }`}
+              >
+                All Modules
+              </button>
+              {Array.from({ length: 10 }, (_, i) => i + 1).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => {
+                    setSelectedModule(m);
+                    setSelectedSessionNum(null);
+                  }}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-extrabold border-2 border-[#0D1B3E] cursor-pointer transition-colors ${
+                    selectedModule === m
+                      ? "bg-[#D1FAE5] text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]"
+                      : "bg-[#FFFBEB] text-[#0D1B3E] hover:bg-[#FEF3C7]"
+                  }`}
+                >
+                  M{m}
+                </button>
+              ))}
+            </div>
+
+            {selectedModule !== null && (
+              <div className="pt-2 border-t border-[#0D1B3E]/15 flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setSelectedSessionNum(null)}
+                  className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border border-[#0D1B3E] cursor-pointer ${
+                    selectedSessionNum === null
+                      ? "bg-[#0D1B3E] text-[#FEF3C7]"
+                      : "bg-[#FEF9E7] text-[#0D1B3E] hover:bg-[#FEF3C7]"
+                  }`}
+                >
+                  All S1–S8
+                </button>
+                {moduleSessionsForSelector.map((slot) => (
+                  <button
+                    key={slot.sessionNumber}
+                    type="button"
+                    onClick={() => setSelectedSessionNum(slot.sessionNumber)}
+                    className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border border-[#0D1B3E] cursor-pointer inline-flex items-center gap-1 ${
+                      selectedSessionNum === slot.sessionNumber
+                        ? "bg-[#F59E0B] text-[#0D1B3E] ring-2 ring-[#0D1B3E]"
+                        : slot.unlocked
+                        ? "bg-[#FFFDF5] text-[#0D1B3E] hover:bg-[#FEF3C7]"
+                        : "bg-[#FEF9E7]/60 text-[#0D1B3E]/50"
+                    }`}
+                  >
+                    <span>S{slot.slotIndex}</span>
+                    {!slot.unlocked && <Lock className="w-3 h-3 opacity-60" />}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
           {/* Filter & Search Bar */}
           <div className="bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] p-4 space-y-3">
             <div className="relative">
@@ -1299,61 +1110,90 @@ export default function StudentCurriculumPage() {
               No unlocked materials match your filter.
             </div>
           ) : (
-            <div className="bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] divide-y-2 divide-[#0D1B3E]/15">
-              {filteredMaterials.map((mat) => (
-                <div
-                  key={mat.id}
-                  className="p-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                >
-                  <div className="flex items-start sm:items-center gap-3 min-w-0">
-                    <span
-                      className={`w-10 h-10 rounded-xl border border-[#0D1B3E]/25 flex items-center justify-center shrink-0 ${
-                        mat.kind === "audio"
-                          ? "bg-[#E0F2FE] text-[#0D1B3E]"
-                          : mat.kind === "pptx"
-                          ? "bg-[#FEF3C7] text-[#0D1B3E]"
-                          : "bg-[#FCE7F3] text-[#0D1B3E]"
-                      }`}
-                    >
-                      {mat.kind === "audio" ? (
-                        <Volume2 className="w-5 h-5" />
-                      ) : mat.kind === "pptx" ? (
-                        <Presentation className="w-5 h-5" />
-                      ) : (
-                        <FileText className="w-5 h-5" />
-                      )}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="text-sm font-extrabold text-[#0D1B3E] truncate">{mat.title}</p>
-                      <p className="text-xs text-[#0D1B3E]/70 truncate mt-0.5">
-                        Session {mat.sessionNumber}: {mat.sessionTitle} • {mat.source}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    {mat.kind === "audio" ? (
-                      <audio
-                        controls
-                        controlsList="nodownload"
-                        onContextMenu={(e) => e.preventDefault()}
-                        preload="none"
-                        src={mat.url}
-                        className="h-10 max-w-full sm:w-64"
-                      />
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => openViewer(mat.url, mat.title, mat.title)}
-                        className="min-h-[44px] px-4 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] text-xs font-bold inline-flex items-center gap-1.5 shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617]"
-                      >
-                        <Eye className="w-4 h-4" />
-                        <span>{getViewButtonLabel(mat.kind)}</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ))}
+            <div className="bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-[#FEF9E7] border-b-2 border-[#0D1B3E] text-[11px] font-black uppercase tracking-wider text-[#0D1B3E]">
+                      <th className="py-3 px-4">Session</th>
+                      <th className="py-3 px-4">Category</th>
+                      <th className="py-3 px-4">Materials / Audio</th>
+                      <th className="py-3 px-4 text-right">Practice</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#0D1B3E]/15 text-xs">
+                    {(() => {
+                      const grouped = new Map<string, { sessionNumber: number; sessionTitle: string; source: string; items: MaterialItem[] }>();
+                      for (const mat of filteredMaterials) {
+                        const key = `${mat.sessionNumber}::${mat.source}`;
+                        if (!grouped.has(key)) {
+                          grouped.set(key, {
+                            sessionNumber: mat.sessionNumber,
+                            sessionTitle: mat.sessionTitle,
+                            source: mat.source,
+                            items: [],
+                          });
+                        }
+                        grouped.get(key)!.items.push(mat);
+                      }
+                      return Array.from(grouped.values()).map((grp) => (
+                        <tr key={`${grp.sessionNumber}::${grp.source}`} className="hover:bg-[#FEF9E7]/80 transition-colors">
+                          <td className="py-3.5 px-4 whitespace-nowrap align-top">
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-black bg-[#0D1B3E] text-[#FEF3C7]">
+                              S{String(grp.sessionNumber).padStart(2, "0")}
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap align-top">
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border border-[#0D1B3E]/30 bg-[#EDE9FE] text-[#0D1B3E]">
+                              {grp.source}
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <div className="flex flex-col gap-2">
+                              {grp.items.map((mat, idx) => (
+                                <div key={mat.id} className="flex flex-wrap items-center gap-2">
+                                  {mat.kind === "audio" ? (
+                                    <div className="flex items-center gap-2 flex-wrap">
+                                      <span className="text-[11px] font-bold text-[#0D1B3E]/70">
+                                        #{idx + 1}
+                                      </span>
+                                      <audio
+                                        controls
+                                        controlsList="nodownload"
+                                        onContextMenu={(e) => e.preventDefault()}
+                                        preload="metadata"
+                                        src={mat.url}
+                                        className="h-9 w-56 sm:w-64"
+                                      />
+                                    </div>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => openViewer(mat.url, mat.title, mat.title)}
+                                      className="min-h-[34px] px-3 py-1 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] border-2 border-[#0D1B3E] text-[#0D1B3E] text-xs font-extrabold inline-flex items-center gap-1.5 shadow-[2px_2px_0px_#0D1B3E] transition-all cursor-pointer"
+                                    >
+                                      <Eye className="w-3.5 h-3.5" />
+                                      <span>{mat.title || getViewButtonLabel(mat.kind)}</span>
+                                    </button>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          </td>
+                          <td className="py-3.5 px-4 text-right whitespace-nowrap align-top">
+                            <Link
+                              href="/assignments"
+                              className="min-h-[36px] px-3 py-1.5 rounded-xl bg-[#0D1B3E] hover:bg-[#1E293B] text-[#FEF3C7] text-xs font-extrabold inline-flex items-center gap-1 transition-all"
+                            >
+                              <span>Practice →</span>
+                            </Link>
+                          </td>
+                        </tr>
+                      ));
+                    })()}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
         </div>
