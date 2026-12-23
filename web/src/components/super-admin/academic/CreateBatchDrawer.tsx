@@ -262,16 +262,6 @@ export default function CreateBatchDrawer({
     const course = coursesList.find((c: any) => c.id === selectedCourseId);
     if (course) {
       setTargetInstitutionId('ALL');
-      if (!(isEditMode && (editBatch as any)?.startDate)) {
-        if ((course as any).startDate) {
-          setScheduleStartDate(String((course as any).startDate).split('T')[0]);
-        } else {
-          setScheduleStartDate(formatLocalYmd(new Date()));
-        }
-      }
-      if (!(isEditMode && (editBatch as any)?.endDate) && (course as any).endDate) {
-        setScheduleEndDate(String((course as any).endDate).split('T')[0]);
-      }
     }
   }, [selectedCourseId, coursesList, isEditMode, editBatch]);
 
@@ -482,12 +472,8 @@ export default function CreateBatchDrawer({
   const [excludedDates, setExcludedDates] = useState<string[]>([]);
   const [extraDates, setExtraDates] = useState<string[]>([]);
   const [recurrence, setRecurrence] = useState<'WEEKLY' | 'BIWEEKLY'>('WEEKLY');
-  const [scheduleStartDate, setScheduleStartDate] = useState<string>(() => formatLocalYmd(new Date()));
-  const [scheduleEndDate, setScheduleEndDate] = useState<string>(() => {
-    const d = new Date();
-    d.setMonth(d.getMonth() + 3);
-    return formatLocalYmd(d);
-  });
+  const [scheduleStartDate, setScheduleStartDate] = useState<string>('');
+  const [scheduleEndDate, setScheduleEndDate] = useState<string>('');
   const [assignedFaculty, setAssignedFaculty] = useState(PRESET_STAFFS[0]);
   const [assignedStaffTutor, setAssignedStaffTutor] = useState(PRESET_STAFFS[5]);
 
@@ -653,7 +639,7 @@ export default function CreateBatchDrawer({
         if (editAny.startDate) {
           setScheduleStartDate(String(editAny.startDate).split('T')[0]);
         } else {
-          setScheduleStartDate(formatLocalYmd(new Date()));
+          setScheduleStartDate('');
         }
         if (editAny.endDate) {
           setScheduleEndDate(String(editAny.endDate).split('T')[0]);
@@ -687,10 +673,8 @@ export default function CreateBatchDrawer({
         setEndTime('');
         setSelectedDays([]);
         setSchedulePreset('CUSTOM');
-        setScheduleStartDate(formatLocalYmd(new Date()));
-        const defaultEnd = new Date();
-        defaultEnd.setMonth(defaultEnd.getMonth() + 3);
-        setScheduleEndDate(formatLocalYmd(defaultEnd));
+        setScheduleStartDate('');
+        setScheduleEndDate('');
         setExcludedDates([]);
         setExtraDates([]);
         setShowCustomCalendar(false);
@@ -1394,10 +1378,6 @@ export default function CreateBatchDrawer({
                             {selectedCourse.code}
                           </span>
                           <span className="truncate font-extrabold">{selectedCourse.name}</span>
-                          <span className="text-[#0D1B3E]/40">•</span>
-                          <span className="px-2 py-0.5 rounded-md bg-[#EDE9FE] border border-[#0D1B3E]/30 text-[#0D1B3E] font-extrabold">
-                            {selectedCourse.duration || '90 Days'}
-                          </span>
                           {targetSessions > 0 && (
                             <span className="px-2 py-0.5 rounded-md bg-[#FEF3C7] border border-[#0D1B3E] text-[#0D1B3E] font-extrabold">
                               {targetSessions} Sessions
@@ -1683,6 +1663,14 @@ export default function CreateBatchDrawer({
                       />
                     </div>
                   </div>
+
+                  {scheduleStartDate && targetSessions > 0 && selectedDays.length > 0 && effectiveEndDate && (
+                    <div className="rounded-xl border border-amber-400 bg-[#FEF9E7] px-3 py-2 text-[11px] font-bold text-[#0D1B3E] flex items-center justify-between gap-2">
+                      <span>
+                        Auto-calculated End Date ({effectiveEndDate}) for {targetSessions} sessions. Need changes? Adjust End Date or click any date in the Custom Calendar below.
+                      </span>
+                    </div>
+                  )}
 
                   {/* Session Target Enforcement Status & Reset */}
                   {targetSessions > 0 && (
@@ -2136,6 +2124,7 @@ export default function CreateBatchDrawer({
                   (step === 1 &&
                     Boolean(selectedCourseId && name.trim()) &&
                     Number(studentsCount) > 0 &&
+                    targetSessions > 0 &&
                     Boolean(startTime && endTime) &&
                     selectedDays.length > 0 &&
                     Boolean(scheduleStartDate) &&

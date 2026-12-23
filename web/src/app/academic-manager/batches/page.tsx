@@ -578,9 +578,6 @@ export default function AcademicManagerBatchesPage() {
                             <span className="font-mono text-[10px] font-extrabold text-[#0D1B3E] bg-[#E0F2FE] px-2 py-0.5 rounded-md border border-[#0D1B3E]/40">
                               {row.code || 'COHORT'}
                             </span>
-                            <span className="text-[10px] font-extrabold text-[#0D1B3E] bg-[#FEF3C7] px-2 py-0.5 rounded-md border border-[#0D1B3E]/40">
-                              AY {row.academicYear || `${row.admissionYear}–${row.graduationYear}`}
-                            </span>
                           </div>
                         </div>
                       </td>
@@ -753,9 +750,6 @@ export default function AcademicManagerBatchesPage() {
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <span className="font-mono text-[10px] font-extrabold text-[#0D1B3E] bg-[#E0F2FE] px-2 py-0.5 rounded-md border border-[#0D1B3E]/40">
                           {row.code || 'COHORT'}
-                        </span>
-                        <span className="text-[10px] font-extrabold text-[#0D1B3E] bg-[#FEF3C7] px-2 py-0.5 rounded-md border border-[#0D1B3E]/40">
-                          AY {row.academicYear || `${row.admissionYear}–${row.graduationYear}`}
                         </span>
                       </div>
                       <h2 className="text-sm font-extrabold text-[#0D1B3E] leading-snug break-words">

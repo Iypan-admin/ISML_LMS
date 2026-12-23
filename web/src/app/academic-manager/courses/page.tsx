@@ -369,7 +369,6 @@ export default function AcademicManagerCoursesPage() {
                 <thead>
                   <tr className="bg-[#FEF9E7] border-b-2 border-[#0D1B3E] text-[11px] font-black uppercase tracking-wider text-[#0D1B3E]">
                     <th className="py-3 px-4">Course &amp; Code</th>
-                    <th className="py-3 px-4">Sessions &amp; Duration</th>
                     <th className="py-3 px-4">Fee Status</th>
                     <th className="py-3 px-4">Status</th>
                     <th className="py-3 px-4 text-right">Actions</th>
@@ -400,23 +399,6 @@ export default function AcademicManagerCoursesPage() {
                                 </span>
                               )}
                             </div>
-                          </div>
-                        </td>
-                        <td className="py-3.5 px-4">
-                          <div className="space-y-1">
-                            <span className="inline-flex items-center text-[11px] font-extrabold text-[#0D1B3E] bg-[#D1FAE5] px-2.5 py-0.5 rounded-md border border-[#0D1B3E]/40">
-                              {sessionsCount > 0 ? `${sessionsCount} Sessions` : 'Not Set'}
-                            </span>
-                            {(row as any).startDate && (row as any).endDate ? (
-                              <p className="text-[11px] text-[#0D1B3E]/75 font-bold whitespace-nowrap">
-                                {String((row as any).startDate).slice(0, 10)} → {String((row as any).endDate).slice(0, 10)}
-                                {row.durationDays ? ` (${row.durationDays}d)` : ''}
-                              </p>
-                            ) : (
-                              <p className="text-[11px] text-[#0D1B3E]/70 font-semibold">
-                                {row.durationDays ? `${row.durationDays} Days` : (row.duration || '—')}
-                              </p>
-                            )}
                           </div>
                         </td>
                         <td className="py-3.5 px-4">

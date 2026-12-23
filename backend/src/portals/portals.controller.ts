@@ -991,7 +991,7 @@ export class PortalsDataController {
           id: c.id,
           code: c.code,
           name: c.name,
-          language: c.language?.name || meta.language || null,
+          language: meta.language || c.language?.name || null,
           proficiencyLevel: meta.proficiencyLevel || null,
           collegeId: c.tenantId || '',
           collegeName: meta.collegeName || '',
@@ -4246,6 +4246,8 @@ export class PortalsDataController {
           : null;
       const courseMeta = JSON.stringify({
         text: typeof payload?.description === 'string' ? payload.description : '',
+        language: payload?.language || null,
+        proficiencyLevel: payload?.proficiencyLevel || null,
         startDate: payload?.startDate || null,
         endDate: payload?.endDate || null,
         durationDays: computedDurationDays,
@@ -4275,7 +4277,7 @@ export class PortalsDataController {
           humanSpeakingMinutes: Number(payload.humanSpeakingMinutes) || 10,
           aiSpeakingPracticeDaily: Number(payload.aiSpeakingPracticeDaily) || 3,
           languageId,
-          status: 'DRAFT', // Stored as DRAFT until approved
+          status: payload?.status === 'DRAFT' ? 'DRAFT' : 'PUBLISHED',
           isActive: true,
         },
       });
@@ -6191,18 +6193,33 @@ export class PortalsDataController {
           if (tracks.size === 1) {
             studentTrack = tracks.has('WEEKEND') ? 'WEEKEND' : 'WEEKDAY';
           }
-          const enrolledCourseIds = Array.from(
+          const rawEnrolledCourseIds = Array.from(
             new Set(enrolledBatches.map((b) => b.courseId).filter(Boolean)),
           );
-          if (enrolledCourseIds.length === 0) {
+          if (rawEnrolledCourseIds.length === 0) {
             return { status: 'success', unlockedSessionNumber: 0, data: [] };
           }
+          const enrolledCourses = await this.prisma.courses.findMany({
+            where: { id: { in: rawEnrolledCourseIds } },
+            select: { id: true, description: true, language: { select: { name: true } } },
+          });
+          const langLevelKeys: string[] = [];
+          for (const ec of enrolledCourses) {
+            let ecMeta: Record<string, any> = {};
+            try {
+              ecMeta = ec.description ? JSON.parse(ec.description) : {};
+            } catch { }
+            const langName = String(ecMeta.language || ec.language?.name || '').trim().toLowerCase();
+            const lvlName = String(ecMeta.proficiencyLevel || 'a1').trim().toLowerCase();
+            if (langName) {
+              langLevelKeys.push(`${langName}-${lvlName}`);
+            }
+          }
+          const enrolledCourseIds = Array.from(new Set([...rawEnrolledCourseIds, ...langLevelKeys]));
           if (courseId && !enrolledCourseIds.includes(courseId)) {
             return { status: 'success', unlockedSessionNumber: 0, data: [] };
           }
-          if (!courseId) {
-            where.courseId = { in: enrolledCourseIds };
-          }
+          where.courseId = { in: enrolledCourseIds };
           unlockedSessionNumber = unlockedCount;
         } else if (userRole === 'TUTOR') {
           const tutorUserId = req.user?.sub || req.user?.userId || req.user?.id;

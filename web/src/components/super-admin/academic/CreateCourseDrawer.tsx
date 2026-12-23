@@ -317,7 +317,7 @@ export default function CreateCourseDrawer({
         setSubstituteTutors([]);
         setDoubtSupportTutor('');
         setAssignedCollegeTutor('');
-        setStatus('DRAFT');
+        setStatus('PUBLISHED');
         setStartDate('');
         setEndDate('');
       }
@@ -445,7 +445,7 @@ export default function CreateCourseDrawer({
         courseFee: Number(courseFee) || 0,
         batchIds: [],
         batchNames: [],
-        status: 'DRAFT', // Courses start in DRAFT until authorized by Super Admin
+        status: 'PUBLISHED',
       };
 
       // Persist new course to centralized backend
@@ -479,7 +479,7 @@ export default function CreateCourseDrawer({
           totalSessions: Number(totalSessions) || 36,
           scheduleFormat,
           retailAccess,
-          status: 'DRAFT',
+          status: 'PUBLISHED',
         }),
       });
       if (!res.ok) {
@@ -489,7 +489,7 @@ export default function CreateCourseDrawer({
       }
 
       onCourseCreated(newCourse);
-      showSuccess(`Course "${name}" created in DRAFT status and submitted to Super Admin for authorization.`);
+      showSuccess(`Course "${name}" created and published!`);
       onClose();
     } catch (err) {
       showError(err instanceof Error ? err.message : 'Network error while saving course.');

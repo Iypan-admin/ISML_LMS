@@ -152,22 +152,38 @@ export class DurableEmailQueueService implements OnModuleInit, OnModuleDestroy {
     }
 
     const maxRetries = input.maxRetries ?? 5;
-    await prisma.$executeRawUnsafe(
-      `INSERT INTO "EmailJobs" ("id", "tenantId", "recipient", "subject", "html", "emailType", "idempotencyKey", "status", "retryCount", "maxRetries", "updatedAt")
-       VALUES ($1, $2, $3, $4, $5, $6, $7, 'PENDING', 0, $8, CURRENT_TIMESTAMP)
-       ON CONFLICT ("idempotencyKey") DO NOTHING`,
-      id,
-      input.tenantId || null,
-      input.to,
-      input.subject,
-      input.html,
-      input.emailType || 'TRANSACTIONAL',
-      input.idempotencyKey || null,
-      maxRetries,
-    );
+    try {
+      await prisma.$executeRawUnsafe(
+        `INSERT INTO "EmailJobs" ("id", "tenantId", "recipient", "subject", "html", "emailType", "idempotencyKey", "status", "retryCount", "maxRetries", "updatedAt")
+         VALUES ($1, $2, $3, $4, $5, $6, $7, 'PENDING', 0, $8, CURRENT_TIMESTAMP)
+         ON CONFLICT ("idempotencyKey") DO NOTHING`,
+        id,
+        input.tenantId || null,
+        input.to,
+        input.subject,
+        input.html,
+        input.emailType || 'TRANSACTIONAL',
+        input.idempotencyKey || null,
+        maxRetries,
+      );
 
-    if (!this.isShuttingDown && !(process.env.VITEST && process.env.RUN_LIVE_E2E === 'true')) {
-      void this.processAvailableBatch(1).catch(() => {});
+      if (!this.isShuttingDown && !(process.env.VITEST && process.env.RUN_LIVE_E2E === 'true')) {
+        void this.processAvailableBatch(1).catch(() => {});
+      }
+    } catch (err: any) {
+      this.logger.warn(`EmailJobs enqueue failed, sending directly via Resend: ${err?.message || err}`);
+      const apiKey = process.env.RESEND_API_KEY;
+      const from = process.env.RESEND_FROM_EMAIL || 'ISML LMS <onboarding@joyautomations.in>';
+      if (apiKey) {
+        void fetch('https://api.resend.com/emails', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${apiKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ from, to: [input.to], subject: input.subject, html: input.html }),
+        }).catch(() => {});
+      }
     }
     return id;
   }
