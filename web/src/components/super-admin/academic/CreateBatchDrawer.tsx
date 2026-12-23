@@ -278,6 +278,7 @@ export default function CreateBatchDrawer({
   // Real Database Students
   const [availableStudents, setAvailableStudents] = useState<any[]>([]);
   const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([]);
+  const [showRoster, setShowRoster] = useState(false);
   const [studentSearchTerm, setStudentSearchTerm] = useState('');
   const [loadingStudents, setLoadingStudents] = useState(false);
 
@@ -476,7 +477,7 @@ export default function CreateBatchDrawer({
   const [batchTiming, setBatchTiming] = useState(() => activePresetTimings[0]);
   const [startTime, setStartTime] = useState('');
   const [endTime, setEndTime] = useState('');
-  const [selectedDays, setSelectedDays] = useState<string[]>(['MON', 'WED', 'FRI']);
+  const [selectedDays, setSelectedDays] = useState<string[]>([]);
   const [schedulePreset, setSchedulePreset] = useState<SchedulePreset>('MWF');
   const [excludedDates, setExcludedDates] = useState<string[]>([]);
   const [extraDates, setExtraDates] = useState<string[]>([]);
@@ -583,9 +584,10 @@ export default function CreateBatchDrawer({
     }
   }, [isOpen, coursesList, selectedCourseId, editBatch]);
 
+  const [targetSessionsOverride, setTargetSessionsOverride] = useState<number | null>(null);
   const targetSessions = useMemo(
-    () => getCourseTargetSessions(selectedCourse),
-    [selectedCourse]
+    () => targetSessionsOverride ?? (editBatch ? getCourseTargetSessions(selectedCourse) : 0),
+    [targetSessionsOverride, editBatch, selectedCourse]
   );
 
   const skipNextCalendarResetRef = React.useRef(false);
@@ -683,7 +685,7 @@ export default function CreateBatchDrawer({
         setIsCustomTiming(false);
         setStartTime('');
         setEndTime('');
-        setSelectedDays(['MON', 'WED', 'FRI']);
+        setSelectedDays([]);
         setSchedulePreset('CUSTOM');
         setScheduleStartDate(formatLocalYmd(new Date()));
         const defaultEnd = new Date();
@@ -1047,7 +1049,7 @@ export default function CreateBatchDrawer({
       scheduleDays: selectedDays,
       assignedFacultyName: leadFac,
       assignedStaffNames: [doubtFac, subFac],
-      status: 'DRAFT', // Default to DRAFT awaiting Super Admin authorization
+      status: 'ACTIVE',
       createdAt: new Date().toISOString(),
     };
 
@@ -1442,6 +1444,38 @@ export default function CreateBatchDrawer({
 
                 {/* ─── CLASS TIMINGS & SCHEDULE DAYS ─── */}
                 <div className="space-y-4">
+                  {/* Batch Track Selector (Weekday vs Weekend) */}
+                  <div className="space-y-1.5">
+                    <span className="text-[11px] font-extrabold text-[#0D1B3E]/80 block uppercase tracking-wider">
+                      Batch Track *
+                    </span>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedDays(['MON', 'TUE', 'WED', 'THU', 'FRI'])}
+                        className={`px-3.5 py-2.5 rounded-xl border-2 border-[#0D1B3E] text-xs font-extrabold transition-all cursor-pointer text-left ${
+                          selectedDays.some((d) => ['MON', 'TUE', 'WED', 'THU', 'FRI'].includes(d)) &&
+                          !selectedDays.some((d) => ['SAT', 'SUN'].includes(d))
+                            ? 'bg-[#0D1B3E] text-[#FEF3C7] shadow-[2px_2px_0px_#F59E0B]'
+                            : 'bg-[#FFFDF5] text-[#0D1B3E] hover:bg-[#FEF3C7]'
+                        }`}
+                      >
+                        Weekday Batch (Mon–Fri)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedDays(['SAT', 'SUN'])}
+                        className={`px-3.5 py-2.5 rounded-xl border-2 border-[#0D1B3E] text-xs font-extrabold transition-all cursor-pointer text-left ${
+                          selectedDays.every((d) => ['SAT', 'SUN'].includes(d)) && selectedDays.length > 0
+                            ? 'bg-[#0D1B3E] text-[#FEF3C7] shadow-[2px_2px_0px_#F59E0B]'
+                            : 'bg-[#FFFDF5] text-[#0D1B3E] hover:bg-[#FEF3C7]'
+                        }`}
+                      >
+                        Weekend Batch (Sat–Sun)
+                      </button>
+                    </div>
+                  </div>
+
                   <div className="flex items-center justify-between flex-wrap gap-2">
                     <label className="text-xs font-extrabold text-[#0D1B3E] flex items-center gap-1.5 uppercase tracking-wider">
                       <Clock className="w-4 h-4 text-[#0D1B3E]" />
@@ -1607,27 +1641,45 @@ export default function CreateBatchDrawer({
                   </div>
 
                   {/* Course Date Range (Read-Only) */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
                     <div>
                       <span className="text-[11px] font-extrabold text-[#0D1B3E]/80 block mb-1">
-                        Start Date (From Course)
+                        Total Sessions
                       </span>
                       <input
-                        type="date"
-                        value={scheduleStartDate}
-                        disabled
-                        className="w-full min-h-[40px] px-3 py-1.5 bg-[#FEF9E7] border-2 border-[#0D1B3E]/30 rounded-xl text-xs font-bold text-[#0D1B3E]/60 cursor-not-allowed outline-none"
+                        type="number"
+                        min={1}
+                        max={365}
+                        value={targetSessions || ''}
+                        onChange={(e) => {
+                          const val = Math.max(1, Number(e.target.value) || 1);
+                          setTargetSessionsOverride(val);
+                        }}
+                        placeholder="e.g. 80"
+                        className="w-full min-h-[40px] px-3 py-1.5 bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-xl text-xs font-bold text-[#0D1B3E] focus:outline-none focus:ring-2 focus:ring-[#F59E0B]"
                       />
                     </div>
                     <div>
                       <span className="text-[11px] font-extrabold text-[#0D1B3E]/80 block mb-1">
-                        {targetSessions > 0 ? `Projected End Date (Session ${targetSessions})` : 'End Date (From Course)'}
+                        Start Date
+                      </span>
+                      <input
+                        type="date"
+                        value={scheduleStartDate}
+                        onChange={(e) => setScheduleStartDate(e.target.value)}
+                        className="w-full min-h-[40px] px-3 py-1.5 bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-xl text-xs font-bold text-[#0D1B3E] focus:outline-none focus:ring-2 focus:ring-[#F59E0B]"
+                      />
+                    </div>
+                    <div>
+                      <span className="text-[11px] font-extrabold text-[#0D1B3E]/80 block mb-1">
+                        End Date
                       </span>
                       <input
                         type="date"
                         value={effectiveEndDate}
-                        disabled
-                        className="w-full min-h-[40px] px-3 py-1.5 bg-[#FEF9E7] border-2 border-[#0D1B3E]/30 rounded-xl text-xs font-bold text-[#0D1B3E]/60 cursor-not-allowed outline-none"
+                        min={scheduleStartDate}
+                        onChange={(e) => setScheduleEndDate(e.target.value)}
+                        className="w-full min-h-[40px] px-3 py-1.5 bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-xl text-xs font-bold text-[#0D1B3E] focus:outline-none focus:ring-2 focus:ring-[#F59E0B]"
                       />
                     </div>
                   </div>
@@ -1810,6 +1862,14 @@ export default function CreateBatchDrawer({
                       <span className="text-[11px] font-extrabold text-[#0D1B3E] bg-[#E0F2FE] px-2.5 py-1 rounded-full border-2 border-[#0D1B3E]">
                         {selectedStudentIds.length} / {availableStudents.length} Selected
                       </span>
+                      <button
+                        type="button"
+                        onClick={() => setShowRoster((v) => !v)}
+                        className="px-3 py-1 rounded-xl border-2 border-[#0D1B3E] bg-[#FEF9E7] hover:bg-[#FEF3C7] text-xs font-extrabold text-[#0D1B3E] cursor-pointer transition-all"
+                      >
+                        {showRoster ? 'Hide Students ▲' : 'Select Students ▼'}
+                      </button>
+                      {showRoster && (
                       <div className="flex items-center gap-1.5">
                         <button
                           type="button"
@@ -1826,9 +1886,12 @@ export default function CreateBatchDrawer({
                           None
                         </button>
                       </div>
+                      )}
                     </div>
                   </div>
 
+                  {showRoster && (
+                  <>
                   {/* In-Roster Quick Institution Filter Dropdown */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 bg-[#FEF9E7] rounded-xl border-2 border-[#0D1B3E]">
                     <div>
@@ -1947,6 +2010,8 @@ export default function CreateBatchDrawer({
                       })}
                     </div>
                   )}
+                  </>
+                  )}
                 </div>
               </div>
             )}
@@ -2032,7 +2097,7 @@ export default function CreateBatchDrawer({
                       </>
                     ) : (
                       <>
-                        Batch will be submitted as <strong>DRAFT</strong> awaiting Super Admin authorization. Scheduled
+                        Batch will be published immediately as <strong>ACTIVE</strong>. Scheduled
                         sessions: <strong>{effectiveTiming}</strong> ({selectedDays.join(', ')}).
                       </>
                     )}

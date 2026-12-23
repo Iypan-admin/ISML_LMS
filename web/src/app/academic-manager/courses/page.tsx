@@ -370,6 +370,7 @@ export default function AcademicManagerCoursesPage() {
                   <tr className="bg-[#FEF9E7] border-b-2 border-[#0D1B3E] text-[11px] font-black uppercase tracking-wider text-[#0D1B3E]">
                     <th className="py-3 px-4">Course &amp; Code</th>
                     <th className="py-3 px-4">Sessions &amp; Duration</th>
+                    <th className="py-3 px-4">Fee Status</th>
                     <th className="py-3 px-4">Status</th>
                     <th className="py-3 px-4 text-right">Actions</th>
                   </tr>
@@ -390,7 +391,12 @@ export default function AcademicManagerCoursesPage() {
                               </span>
                               {(row as any).language && (
                                 <span className="text-[10px] font-extrabold text-[#0D1B3E] bg-[#EDE9FE] px-2 py-0.5 rounded-md border border-[#0D1B3E]/40">
-                                  {(row as any).language}
+                                  {(row as any).language?.name || (row as any).language}
+                                </span>
+                              )}
+                              {((row as any).cefrLevel || (row as any).level || (row as any).proficiencyLevel) && (
+                                <span className="text-[10px] font-extrabold text-[#0D1B3E] bg-[#FEF3C7] px-2 py-0.5 rounded-md border border-[#0D1B3E]/40">
+                                  {(row as any).cefrLevel || (row as any).level || (row as any).proficiencyLevel}
                                 </span>
                               )}
                             </div>
@@ -412,6 +418,17 @@ export default function AcademicManagerCoursesPage() {
                               </p>
                             )}
                           </div>
+                        </td>
+                        <td className="py-3.5 px-4">
+                          {Number((row as any).feeAmount ?? 0) > 0 ? (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border border-[#0D1B3E] bg-[#D1FAE5] text-[#0D1B3E]">
+                              Fee Set (₹{Number((row as any).feeAmount).toLocaleString('en-IN')})
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border border-[#0D1B3E] bg-[#FEF3C7] text-[#0D1B3E]">
+                              Fee Pending (Finance)
+                            </span>
+                          )}
                         </td>
                         <td className="py-3.5 px-4">
                           <span

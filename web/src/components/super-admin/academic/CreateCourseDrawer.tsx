@@ -185,6 +185,7 @@ export default function CreateCourseDrawer({
   const [language, setLanguage] = useState('');
   const [proficiencyLevel, setProficiencyLevel] = useState('');
   const [totalSessions, setTotalSessions] = useState('');
+  const [batchTrack, setBatchTrack] = useState<'WEEKDAY' | 'WEEKEND' | 'BOTH'>('BOTH');
   const [scheduleFormat, setScheduleFormat] = useState<'Weekday' | 'Weekend' | 'Both'>('Weekday');
   const [retailAccess, setRetailAccess] = useState<'1st Course Free' | 'Paid'>('Paid');
 
@@ -834,74 +835,6 @@ export default function CreateCourseDrawer({
                         ))}
                       </select>
                     </div>
-
-                    <div>
-                      <label className="block text-xs font-black text-[#0D1B3E] mb-1.5">
-                        Total Sessions
-                      </label>
-                      <input
-                        type="number"
-                        min={1}
-                        max={365}
-                        value={totalSessions}
-                        onChange={(e) => setTotalSessions(e.target.value)}
-                        className="w-full px-3 py-2 text-xs sm:text-sm font-semibold bg-[#FEF9E7] border-2 border-[#0D1B3E] rounded-xl text-[#0D1B3E] focus:outline-none focus:ring-2 focus:ring-[#F59E0B] focus:bg-[#FFFDF5]"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-black text-[#0D1B3E] mb-1.5">
-                        Start Date
-                      </label>
-                      <input
-                        type="date"
-                        value={startDate}
-                        onChange={(e) => setStartDate(e.target.value)}
-                        className="w-full px-3 py-2 text-xs sm:text-sm font-semibold bg-[#FEF9E7] border-2 border-[#0D1B3E] rounded-xl text-[#0D1B3E] focus:outline-none focus:ring-2 focus:ring-[#F59E0B] focus:bg-[#FFFDF5]"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-black text-[#0D1B3E] mb-1.5">
-                        End Date
-                      </label>
-                      <input
-                        type="date"
-                        value={endDate}
-                        min={startDate}
-                        onChange={(e) => setEndDate(e.target.value)}
-                        className="w-full px-3 py-2 text-xs sm:text-sm font-semibold bg-[#FEF9E7] border-2 border-[#0D1B3E] rounded-xl text-[#0D1B3E] focus:outline-none focus:ring-2 focus:ring-[#F59E0B] focus:bg-[#FFFDF5]"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-black text-[#0D1B3E] mb-1.5">
-                        Course Fee (₹)
-                      </label>
-                      <input
-                        type="number"
-                        min={0}
-                        value={courseFee}
-                        onChange={(e) => setCourseFee(e.target.value)}
-                        placeholder="e.g. 15000"
-                        className="w-full px-3 py-2 text-xs sm:text-sm font-semibold bg-[#FEF9E7] border-2 border-[#0D1B3E] rounded-xl text-[#0D1B3E] placeholder:text-[#0D1B3E]/45 focus:outline-none focus:ring-2 focus:ring-[#F59E0B] focus:bg-[#FFFDF5]"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-black text-[#0D1B3E] mb-1.5">
-                        Fee Structure
-                      </label>
-                      <select
-                        value={feeType}
-                        onChange={(e) => setFeeType(e.target.value)}
-                        className="w-full px-3 py-2 text-xs sm:text-sm font-semibold bg-[#FEF9E7] border-2 border-[#0D1B3E] rounded-xl text-[#0D1B3E] focus:outline-none focus:ring-2 focus:ring-[#F59E0B] focus:bg-[#FFFDF5]"
-                      >
-                        {['One-Time', 'Installment'].map((ft) => (
-                          <option key={ft} value={ft}>{ft}</option>
-                        ))}
-                      </select>
-                    </div>
                   </div>
 
                   {feeType === 'Installment' && (
@@ -970,24 +903,6 @@ export default function CreateCourseDrawer({
                     <div className="p-3 rounded-xl bg-[#EDE9FE] border-2 border-[#0D1B3E]">
                       <div className="text-[11px] font-bold text-[#0D1B3E]/70 uppercase tracking-wide">Proficiency Level</div>
                       <div className="font-black text-[#0D1B3E] mt-0.5">{proficiencyLevel}</div>
-                    </div>
-                    <div className="p-3 rounded-xl bg-[#D1FAE5] border-2 border-[#0D1B3E]">
-                      <div className="text-[11px] font-bold text-[#0D1B3E]/70 uppercase tracking-wide">Total Sessions</div>
-                      <div className="font-black text-[#0D1B3E] mt-0.5">{totalSessions} Sessions</div>
-                    </div>
-                    <div className="p-3 rounded-xl bg-[#FEF9E7] border-2 border-[#0D1B3E]">
-                      <div className="text-[11px] font-bold text-[#0D1B3E]/70 uppercase tracking-wide">Duration</div>
-                      <div className="font-black text-[#0D1B3E] mt-0.5">{durationLabel}</div>
-                    </div>
-                    <div className="p-3 rounded-xl bg-[#E0F2FE] border-2 border-[#0D1B3E]">
-                      <div className="text-[11px] font-bold text-[#0D1B3E]/70 uppercase tracking-wide">Schedule Dates</div>
-                      <div className="font-black text-[#0D1B3E] mt-0.5">{startDate} → {endDate}</div>
-                    </div>
-                    <div className="p-3 rounded-xl bg-[#D1FAE5] border-2 border-[#0D1B3E] sm:col-span-2 lg:col-span-3">
-                      <div className="text-[11px] font-bold text-[#0D1B3E]/70 uppercase tracking-wide">Course Fee</div>
-                      <div className="font-black text-[#0D1B3E] mt-0.5">
-                        {courseFee ? `₹${Number(courseFee).toLocaleString('en-IN')} (${feeType})` : `Free / Not set (${feeType})`}
-                      </div>
                     </div>
                   </div>
                 </div>

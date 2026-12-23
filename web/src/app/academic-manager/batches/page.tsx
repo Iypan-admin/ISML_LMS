@@ -665,9 +665,6 @@ export default function AcademicManagerBatchesPage() {
                               </>
                             )}
                           </span>
-                          <p className="text-[10px] text-[#0D1B3E]/70 font-semibold truncate">
-                            {isActive ? 'Authorized by Super Admin' : 'Awaiting Super Admin Approval'}
-                          </p>
                         </div>
                       </td>
 

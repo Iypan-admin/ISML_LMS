@@ -991,6 +991,8 @@ export class PortalsDataController {
           id: c.id,
           code: c.code,
           name: c.name,
+          language: c.language?.name || meta.language || null,
+          proficiencyLevel: meta.proficiencyLevel || null,
           collegeId: c.tenantId || '',
           collegeName: meta.collegeName || '',
           department: meta.department || c.language?.name || null,
