@@ -31,7 +31,7 @@ import {
 type LsrwKey = "listening" | "speaking" | "reading" | "writing";
 type StudentTab = "syllabus" | "planner" | "resources";
 type MaterialKind = "pdf" | "pptx" | "docx" | "text" | "audio";
-type MaterialFilter = "all" | MaterialKind;
+type MaterialFilter = "all" | "listening" | "reading" | "writing" | "speaking" | "notes";
 
 interface ConceptBlock {
   id?: string;
@@ -159,6 +159,7 @@ interface MaterialItem {
   source: string;
   url: string;
   kind: MaterialKind;
+  isActivityOnly?: boolean;
 }
 
 interface ViewerState {
@@ -493,6 +494,7 @@ function extractSessionMaterials(
 
   for (const cfg of LSRW_CONFIG) {
     const list = session.lsrw?.[cfg.key] || [];
+    const beforeCount = items.length;
     for (const item of list) {
       pushIfValid(
         item.mediaUrl,
@@ -512,6 +514,27 @@ function extractSessionMaterials(
         cfg.label,
         "audio/mpeg"
       );
+    }
+    const addedFiles = items.length > beforeCount;
+    const hasQuestionsOrPrompt = list.some(
+      (item) =>
+        (item.questions && item.questions.length > 0) ||
+        Boolean(
+          item.speakingPrompt?.trim() ||
+            item.contentHtml?.trim()
+        )
+    );
+    if (!addedFiles && hasQuestionsOrPrompt) {
+      items.push({
+        id: `${session.id}-${cfg.key}-activity`,
+        sessionNumber: session.sessionNumber,
+        sessionTitle: session.title,
+        title: `${cfg.label} Practice`,
+        source: cfg.label,
+        url: "",
+        kind: "text",
+        isActivityOnly: true,
+      });
     }
   }
 
@@ -683,7 +706,14 @@ export default function StudentCurriculumPage() {
         if (m.sessionNumber < start || m.sessionNumber > end) return false;
       }
       if (selectedSessionNum !== null && m.sessionNumber !== selectedSessionNum) return false;
-      if (materialFilter !== "all" && m.kind !== materialFilter) return false;
+      if (materialFilter !== "all") {
+        const src = m.source.toLowerCase();
+        if (materialFilter === "notes") {
+          if (src === "listening" || src === "reading" || src === "writing" || src === "speaking") return false;
+        } else if (src !== materialFilter) {
+          return false;
+        }
+      }
       if (!q) return true;
       return (
         m.title.toLowerCase().includes(q) ||
@@ -1077,25 +1107,25 @@ export default function StudentCurriculumPage() {
               />
             </div>
 
-            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
+            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
               {(
                 [
-                  { key: "all", label: "All Files" },
-                  { key: "pdf", label: "PDFs" },
-                  { key: "pptx", label: "PPTX Decks" },
-                  { key: "docx", label: "Word Docs" },
-                  { key: "text", label: "Text / MD" },
-                  { key: "audio", label: "Audio" },
+                  { key: "all", label: "All" },
+                  { key: "listening", label: "Listening" },
+                  { key: "reading", label: "Reading" },
+                  { key: "writing", label: "Writing" },
+                  { key: "speaking", label: "Speaking" },
+                  { key: "notes", label: "Notes / PDFs" },
                 ] as { key: MaterialFilter; label: string }[]
               ).map((f) => (
                 <button
                   key={f.key}
                   type="button"
                   onClick={() => setMaterialFilter(f.key)}
-                  className={`min-h-[44px] px-4 rounded-xl text-xs font-bold whitespace-nowrap border-2 transition-colors ${
+                  className={`min-h-[40px] px-3.5 rounded-xl text-xs font-extrabold whitespace-nowrap border-2 transition-all cursor-pointer ${
                     materialFilter === f.key
-                      ? "bg-[#D1FAE5] text-[#0D1B3E] border-[#0D1B3E]"
-                      : "bg-[#FEF9E7] text-[#0D1B3E]/70 border-[#0D1B3E]/25 hover:border-[#0D1B3E]"
+                      ? "bg-[#0D1B3E] text-[#FEF3C7] border-[#0D1B3E] shadow-[2px_2px_0px_#F59E0B]"
+                      : "bg-[#FEF9E7] text-[#0D1B3E]/75 border-[#0D1B3E]/25 hover:border-[#0D1B3E] hover:text-[#0D1B3E]"
                   }`}
                 >
                   {f.label}
@@ -1110,91 +1140,233 @@ export default function StudentCurriculumPage() {
               No unlocked materials match your filter.
             </div>
           ) : (
-            <div className="bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] overflow-hidden">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="bg-[#FEF9E7] border-b-2 border-[#0D1B3E] text-[11px] font-black uppercase tracking-wider text-[#0D1B3E]">
-                      <th className="py-3 px-4">Session</th>
-                      <th className="py-3 px-4">Category</th>
-                      <th className="py-3 px-4">Materials / Audio</th>
-                      <th className="py-3 px-4 text-right">Practice</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#0D1B3E]/15 text-xs">
-                    {(() => {
-                      const grouped = new Map<string, { sessionNumber: number; sessionTitle: string; source: string; items: MaterialItem[] }>();
-                      for (const mat of filteredMaterials) {
-                        const key = `${mat.sessionNumber}::${mat.source}`;
-                        if (!grouped.has(key)) {
-                          grouped.set(key, {
-                            sessionNumber: mat.sessionNumber,
-                            sessionTitle: mat.sessionTitle,
-                            source: mat.source,
-                            items: [],
-                          });
-                        }
-                        grouped.get(key)!.items.push(mat);
-                      }
-                      return Array.from(grouped.values()).map((grp) => (
-                        <tr key={`${grp.sessionNumber}::${grp.source}`} className="hover:bg-[#FEF9E7]/80 transition-colors">
-                          <td className="py-3.5 px-4 whitespace-nowrap align-top">
+            (() => {
+              const grouped = new Map<string, { sessionNumber: number; sessionTitle: string; source: string; items: MaterialItem[] }>();
+              for (const mat of filteredMaterials) {
+                const key = `${mat.sessionNumber}::${mat.source}`;
+                if (!grouped.has(key)) {
+                  grouped.set(key, {
+                    sessionNumber: mat.sessionNumber,
+                    sessionTitle: mat.sessionTitle,
+                    source: mat.source,
+                    items: [],
+                  });
+                }
+                grouped.get(key)!.items.push(mat);
+              }
+              const groups = Array.from(grouped.values());
+
+              const getSkillBadge = (source: string) => {
+                const lower = source.toLowerCase();
+                const cfg = LSRW_CONFIG.find((c) => c.key === lower);
+                if (cfg) {
+                  const Icon = cfg.icon;
+                  const getLsrwQuestionCount = (sessionNumber: number, source: string): number => {
+                const lower = source.toLowerCase();
+                if (lower !== "listening" && lower !== "reading" && lower !== "writing" && lower !== "speaking") {
+                  return 0;
+                }
+                const sess = unlockedSessions.find((s) => s.sessionNumber === sessionNumber);
+                if (!sess?.lsrw) return 0;
+                const list = sess.lsrw[lower as LsrwKey] || [];
+                return list.reduce((sum, item) => sum + (item.questions?.length || 0), 0);
+              };
+
+              return (
+                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-black border border-[#0D1B3E]/30 ${cfg.badgeBg} ${cfg.badgeText}`}>
+                      <Icon className="w-3.5 h-3.5 shrink-0" />
+                      <span>{cfg.label}</span>
+                    </span>
+                  );
+                }
+                const getLsrwQuestionCount = (sessionNumber: number, source: string): number => {
+                const lower = source.toLowerCase();
+                if (lower !== "listening" && lower !== "reading" && lower !== "writing" && lower !== "speaking") {
+                  return 0;
+                }
+                const sess = unlockedSessions.find((s) => s.sessionNumber === sessionNumber);
+                if (!sess?.lsrw) return 0;
+                const list = sess.lsrw[lower as LsrwKey] || [];
+                return list.reduce((sum, item) => sum + (item.questions?.length || 0), 0);
+              };
+
+              return (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-black border border-[#0D1B3E]/30 bg-[#FEF9E7] text-[#0D1B3E]">
+                    <BookOpen className="w-3.5 h-3.5 shrink-0" />
+                    <span>{source === "Session" || source === "Concept" ? "Notes / PDF" : source}</span>
+                  </span>
+                );
+              };
+
+              const getLsrwQuestionCount = (sessionNumber: number, source: string): number => {
+                const lower = source.toLowerCase();
+                if (lower !== "listening" && lower !== "reading" && lower !== "writing" && lower !== "speaking") {
+                  return 0;
+                }
+                const sess = unlockedSessions.find((s) => s.sessionNumber === sessionNumber);
+                if (!sess?.lsrw) return 0;
+                const list = sess.lsrw[lower as LsrwKey] || [];
+                return list.reduce((sum, item) => sum + (item.questions?.length || 0), 0);
+              };
+
+              return (
+                <>
+                  {/* Desktop Table (md+) */}
+                  <div className="hidden md:block bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl shadow-[4px_4px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617] overflow-hidden">
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse">
+                        <thead>
+                          <tr className="bg-[#FEF9E7] border-b-2 border-[#0D1B3E] text-[11px] font-black uppercase tracking-wider text-[#0D1B3E]">
+                            <th className="py-3 px-4">Session</th>
+                            <th className="py-3 px-4">LSRW Skill</th>
+                            <th className="py-3 px-4">Materials / Audio</th>
+                            <th className="py-3 px-4 text-right">Practice</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#0D1B3E]/15 text-xs">
+                          {groups.map((grp) => {
+                            const questionCount = getLsrwQuestionCount(grp.sessionNumber, grp.source);
+                            return (
+                            <tr key={`${grp.sessionNumber}::${grp.source}`} className="hover:bg-[#FEF9E7]/80 transition-colors">
+                              <td className="py-3 px-4 whitespace-nowrap align-top">
+                                <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-black bg-[#0D1B3E] text-[#FEF3C7]">
+                                  S{String(grp.sessionNumber).padStart(2, "0")}
+                                </span>
+                              </td>
+                              <td className="py-3 px-4 whitespace-nowrap align-top">
+                                <div className="flex flex-col items-start gap-1.5">
+                                  {getSkillBadge(grp.source)}
+                                  {questionCount > 0 && (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-[#FEF3C7] text-[#0D1B3E] border border-[#0D1B3E]/40">
+                                      <Sparkles className="w-3 h-3 text-[#D97706]" />
+                                      {questionCount} {questionCount === 1 ? "Question" : "Questions"}
+                                    </span>
+                                  )}
+                                </div>
+                              </td>
+                              <td className="py-3 px-4">
+                                <div className="flex flex-col gap-2">
+                                  {grp.items.map((mat, idx) => (
+                                    <div key={mat.id} className="flex flex-wrap items-center gap-2">
+                                      {mat.isActivityOnly ? (
+                                        <span className="text-xs font-semibold text-[#0D1B3E]/65 italic">
+                                          Interactive Questions • Practice in Assessment
+                                        </span>
+                                      ) : mat.kind === "audio" ? (
+                                        <div className="flex items-center gap-2 flex-wrap">
+                                          <span className="text-[11px] font-bold text-[#0D1B3E]/70">
+                                            #{idx + 1}
+                                          </span>
+                                          <audio
+                                            controls
+                                            controlsList="nodownload"
+                                            onContextMenu={(e) => e.preventDefault()}
+                                            preload="metadata"
+                                            src={mat.url}
+                                            className="h-8 w-56 lg:w-64"
+                                          />
+                                        </div>
+                                      ) : (
+                                        <button
+                                          type="button"
+                                          onClick={() => openViewer(mat.url, mat.title, mat.title)}
+                                          className="min-h-[34px] px-3 py-1 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] border-2 border-[#0D1B3E] text-[#0D1B3E] text-xs font-extrabold inline-flex items-center gap-1.5 shadow-[2px_2px_0px_#0D1B3E] transition-all cursor-pointer"
+                                        >
+                                          <Eye className="w-3.5 h-3.5 shrink-0" />
+                                          <span className="truncate max-w-[260px] lg:max-w-[360px]">
+                                            {mat.title || getViewButtonLabel(mat.kind)}
+                                          </span>
+                                        </button>
+                                      )}
+                                    </div>
+                                  ))}
+                                </div>
+                              </td>
+                              <td className="py-3 px-4 text-right whitespace-nowrap align-top">
+                                <Link
+                                  href="/assignments"
+                                  className="min-h-[34px] px-3.5 py-1.5 rounded-xl bg-[#F59E0B] hover:bg-[#d97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] text-xs font-black inline-flex items-center gap-1 transition-all"
+                                >
+                                  <span>{questionCount > 0 ? "Go to Assessment →" : "Practice →"}</span>
+                                </Link>
+                              </td>
+                            </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  {/* Mobile Stacked Cards (< md) */}
+                  <div className="md:hidden space-y-3">
+                    {groups.map((grp) => {
+                      const questionCount = getLsrwQuestionCount(grp.sessionNumber, grp.source);
+                      return (
+                      <div
+                        key={`mobile-${grp.sessionNumber}::${grp.source}`}
+                        className="bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-2xl shadow-[3px_3px_0px_#0D1B3E] p-3.5 space-y-3"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 flex-wrap">
                             <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-black bg-[#0D1B3E] text-[#FEF3C7]">
                               S{String(grp.sessionNumber).padStart(2, "0")}
                             </span>
-                          </td>
-                          <td className="py-3.5 px-4 whitespace-nowrap align-top">
-                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border border-[#0D1B3E]/30 bg-[#EDE9FE] text-[#0D1B3E]">
-                              {grp.source}
-                            </span>
-                          </td>
-                          <td className="py-3.5 px-4">
-                            <div className="flex flex-col gap-2">
-                              {grp.items.map((mat, idx) => (
-                                <div key={mat.id} className="flex flex-wrap items-center gap-2">
-                                  {mat.kind === "audio" ? (
-                                    <div className="flex items-center gap-2 flex-wrap">
-                                      <span className="text-[11px] font-bold text-[#0D1B3E]/70">
-                                        #{idx + 1}
-                                      </span>
-                                      <audio
-                                        controls
-                                        controlsList="nodownload"
-                                        onContextMenu={(e) => e.preventDefault()}
-                                        preload="metadata"
-                                        src={mat.url}
-                                        className="h-9 w-56 sm:w-64"
-                                      />
-                                    </div>
-                                  ) : (
-                                    <button
-                                      type="button"
-                                      onClick={() => openViewer(mat.url, mat.title, mat.title)}
-                                      className="min-h-[34px] px-3 py-1 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] border-2 border-[#0D1B3E] text-[#0D1B3E] text-xs font-extrabold inline-flex items-center gap-1.5 shadow-[2px_2px_0px_#0D1B3E] transition-all cursor-pointer"
-                                    >
-                                      <Eye className="w-3.5 h-3.5" />
-                                      <span>{mat.title || getViewButtonLabel(mat.kind)}</span>
-                                    </button>
-                                  )}
+                            {getSkillBadge(grp.source)}
+                            {questionCount > 0 && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-[#FEF3C7] text-[#0D1B3E] border border-[#0D1B3E]/40">
+                                <Sparkles className="w-3 h-3 text-[#D97706]" />
+                                {questionCount} {questionCount === 1 ? "Question" : "Questions"}
+                              </span>
+                            )}
+                          </div>
+                          <Link
+                            href="/assignments"
+                            className="min-h-[32px] px-3 py-1 rounded-xl bg-[#F59E0B] hover:bg-[#d97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] text-[11px] font-black inline-flex items-center gap-1 shrink-0"
+                          >
+                            <span>{questionCount > 0 ? "Go to Assessment →" : "Practice →"}</span>
+                          </Link>
+                        </div>
+
+                        <div className="flex flex-col gap-2">
+                          {grp.items.map((mat, idx) => (
+                            <div key={mat.id} className="w-full">
+                              {mat.kind === "audio" ? (
+                                <div className="flex items-center gap-2 w-full">
+                                  <span className="text-[11px] font-bold text-[#0D1B3E]/70 shrink-0">
+                                    #{idx + 1}
+                                  </span>
+                                  <audio
+                                    controls
+                                    controlsList="nodownload"
+                                    onContextMenu={(e) => e.preventDefault()}
+                                    preload="metadata"
+                                    src={mat.url}
+                                    className="h-9 w-full"
+                                  />
                                 </div>
-                              ))}
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => openViewer(mat.url, mat.title, mat.title)}
+                                  className="w-full min-h-[38px] px-3 py-1.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] border-2 border-[#0D1B3E] text-[#0D1B3E] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 shadow-[2px_2px_0px_#0D1B3E] transition-all cursor-pointer"
+                                >
+                                  <Eye className="w-3.5 h-3.5 shrink-0" />
+                                  <span className="truncate">
+                                    {mat.title || getViewButtonLabel(mat.kind)}
+                                  </span>
+                                </button>
+                              )}
                             </div>
-                          </td>
-                          <td className="py-3.5 px-4 text-right whitespace-nowrap align-top">
-                            <Link
-                              href="/assignments"
-                              className="min-h-[36px] px-3 py-1.5 rounded-xl bg-[#0D1B3E] hover:bg-[#1E293B] text-[#FEF3C7] text-xs font-extrabold inline-flex items-center gap-1 transition-all"
-                            >
-                              <span>Practice →</span>
-                            </Link>
-                          </td>
-                        </tr>
-                      ));
-                    })()}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+                          ))}
+                        </div>
+                      </div>
+                      );
+                    })}
+                  </div>
+                </>
+              );
+            })()
           )}
         </div>
       )}

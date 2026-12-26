@@ -147,7 +147,7 @@ export default function Header() {
 
   return (
     <>
-      <header className="fixed lg:sticky top-0 left-0 right-0 lg:left-auto lg:right-auto z-50 bg-[#FFFDF5] dark:bg-[#0B1221] border-b-2 border-[#0D1B3E] dark:border-[#334155] dark:text-slate-100 px-3 sm:px-4 py-2 sm:py-2.5 flex items-center justify-between gap-2 w-full transition-all">
+      <header className="fixed top-0 left-0 right-0 z-50 bg-[#FFFDF5] dark:bg-[#0B1221] border-b-2 border-[#0D1B3E] dark:border-[#334155] dark:text-slate-100 px-3 sm:px-4 py-2 sm:py-2.5 flex items-center justify-between gap-2 w-full transition-all">
         {/* Left: Brand Logo & Search */}
         <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
           <Link href="/dashboard" className="flex items-center gap-2 min-h-[40px] shrink-0">
@@ -339,6 +339,7 @@ export default function Header() {
 
         </div>
       </header>
+      <div className="hidden lg:block h-[62px] shrink-0" aria-hidden="true" />
 
       {/* 📱 SLIDE-OUT MOBILE SIDEBAR NAVIGATION DRAWER */}
       {mobileMenuOpen && (

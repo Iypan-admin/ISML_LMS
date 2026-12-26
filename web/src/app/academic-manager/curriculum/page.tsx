@@ -861,11 +861,12 @@ export default function AcademicManagerCurriculumPage() {
   }, [selectedCourseId, selectedLevel]);
 
   // Syllabus localStorage persistence
-  const syllabusStorageKey = activeCourse?.id
-    ? `isml_syllabus_${activeCourse.id}_${selectedLevel || 'default'}`
+  const effectiveCourseKey = activeCourse?.id || selectedCourseId;
+  const syllabusStorageKey = effectiveCourseKey
+    ? `isml_syllabus_${effectiveCourseKey}_${selectedLevel || 'default'}`
     : '';
-  const syllabusModulesStorageKey = activeCourse?.id
-    ? `isml_syllabus_modules_${activeCourse.id}_${selectedLevel || 'default'}`
+  const syllabusModulesStorageKey = effectiveCourseKey
+    ? `isml_syllabus_modules_${effectiveCourseKey}_${selectedLevel || 'default'}`
     : '';
 
   useEffect(() => {
@@ -880,26 +881,58 @@ export default function AcademicManagerCurriculumPage() {
     try {
       const saved = localStorage.getItem(syllabusStorageKey) || '';
       setSyllabusOverview(saved);
+      let foundPdfUrl = '';
+      let foundPdfName = '';
+      let foundPlannerUrl = '';
+      let foundPlannerName = '';
+
       const match = saved.match(/Syllabus PDF:\s*([^\n(]+)\s*\((https?:\/\/[^)]+|\/[^)]+)\)/);
       if (match) {
-        setSyllabusPdfName(match[1].trim());
-        setSyllabusPdfUrl(match[2].trim());
-      } else {
-        setSyllabusPdfName('');
-        setSyllabusPdfUrl('');
+        foundPdfName = match[1].trim();
+        foundPdfUrl = match[2].trim();
       }
       const plannerMatch = saved.match(/Master Session Planner:\s*([^\n(]+)\s*\((https?:\/\/[^)]+|\/[^)]+)\)/);
       if (plannerMatch) {
-        setMasterPlannerName(plannerMatch[1].trim());
-        setMasterPlannerUrl(plannerMatch[2].trim());
-      } else {
-        setMasterPlannerName('');
-        setMasterPlannerUrl('');
+        foundPlannerName = plannerMatch[1].trim();
+        foundPlannerUrl = plannerMatch[2].trim();
       }
+
+      // Fallback: hydrate from DB sessions if not in localStorage
+      if (!foundPdfUrl || !foundPlannerUrl) {
+        for (const row of sessions) {
+          if (row.skillType !== 'CONCEPT') continue;
+          if (selectedLevel && (row.cefrLevel || '').toUpperCase() !== selectedLevel.toUpperCase()) continue;
+          const rowCourseMatch =
+            row.courseId === selectedCourseId ||
+            (activeCourse && row.courseId === activeCourse.id) ||
+            (selectedLanguage && String(row.courseId || '').toLowerCase().includes(selectedLanguage.toLowerCase())) ||
+            (selectedLanguage && courses.some((c) => c.id === row.courseId && (c.language?.name || '').toLowerCase() === selectedLanguage.toLowerCase()));
+          if (!rowCourseMatch) continue;
+
+          const parsedBlocks = deserializeContentToBlocks(row.content, row.fileUrl);
+          for (const b of parsedBlocks) {
+            const t = (b.title || '').toLowerCase();
+            if (!foundPdfUrl && b.fileUrl && t.includes('syllabus')) {
+              foundPdfUrl = b.fileUrl;
+              foundPdfName = b.fileName || b.title || 'Syllabus.pdf';
+            }
+            if (!foundPlannerUrl && b.fileUrl && (t.includes('master session planner') || t.includes('planner'))) {
+              foundPlannerUrl = b.fileUrl;
+              foundPlannerName = b.fileName || b.title || 'Master Session Planner';
+            }
+          }
+          if (foundPdfUrl && foundPlannerUrl) break;
+        }
+      }
+
+      setSyllabusPdfName(foundPdfName);
+      setSyllabusPdfUrl(foundPdfUrl);
+      setMasterPlannerName(foundPlannerName);
+      setMasterPlannerUrl(foundPlannerUrl);
     } catch {
       setSyllabusOverview('');
     }
-  }, [syllabusStorageKey]);
+  }, [syllabusStorageKey, sessions, selectedCourseId, selectedLevel, selectedLanguage, batchScheduleType]);
 
   useEffect(() => {
     if (!syllabusModulesStorageKey) {
@@ -2633,7 +2666,7 @@ export default function AcademicManagerCurriculumPage() {
                                     setBlocks(group.materials);
                                   }
                                   setActiveTab('curriculum');
-                                  setStep(3);
+                                  setStep(2);
                                 }}
                                 className="min-h-[34px] inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] text-xs font-black cursor-pointer"
                               >
@@ -2732,7 +2765,7 @@ export default function AcademicManagerCurriculumPage() {
                                 setBlocks(group.materials);
                               }
                               setActiveTab('curriculum');
-                              setStep(3);
+                              setStep(2);
                             }}
                             className="min-h-[34px] inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] text-xs font-black cursor-pointer"
                           >
