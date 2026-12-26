@@ -143,6 +143,12 @@ export default function Header() {
     document.documentElement.classList.toggle('dark', next === 'dark');
   };
 
+  useEffect(() => {
+    if (pathname && pathname !== '/login') {
+      document.title = 'Student Portal — AiYpan LMS';
+    }
+  }, [pathname]);
+
   if (pathname === '/login') return null;
 
   return (

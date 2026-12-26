@@ -686,48 +686,100 @@ export default function StudentAssignmentsStudioPage() {
             )}
           </div>
 
-          {/* Session Pills */}
-          {!loading && !error && sessions.length > 0 && (
-            <div className="mt-3 flex items-center gap-2 overflow-x-auto pb-1">
-              {sessions.map((s) => {
-                const unlocked = Boolean(s.isUnlocked);
-                const isSelected = activeSession?.id === s.id;
-                return (
+          {/* Module-wise & Session-wise Pills */}
+          {!loading && !error && sessions.length > 0 && (() => {
+            const maxSess = Math.max(...sessions.map((s) => s.sessionNumber || 1), 1);
+            const totalModules = Math.max(1, Math.ceil(maxSess / 8));
+            const currentModuleIdx = Math.floor(((activeSession?.sessionNumber || 1) - 1) / 8);
+            const moduleStart = currentModuleIdx * 8 + 1;
+            const moduleEnd = moduleStart + 7;
+            const moduleSessions = sessions.filter(
+              (s) => s.sessionNumber >= moduleStart && s.sessionNumber <= moduleEnd
+            );
+
+            return (
+              <div className="mt-3 space-y-2.5">
+                {totalModules > 1 && (
+                  <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                    <span className="text-[11px] font-black uppercase tracking-wider text-[#0D1B3E]/70 shrink-0 mr-1">
+                      Modules:
+                    </span>
+                    {Array.from({ length: totalModules }, (_, mIdx) => {
+                      const mStart = mIdx * 8 + 1;
+                      const mEnd = mStart + 7;
+                      const inMod = sessions.filter((s) => s.sessionNumber >= mStart && s.sessionNumber <= mEnd);
+                      const hasUnlocked = inMod.some((s) => s.isUnlocked);
+                      const isActiveMod = currentModuleIdx === mIdx;
+                      return (
+                        <button
+                          key={mIdx}
+                          type="button"
+                          disabled={!hasUnlocked}
+                          onClick={() => {
+                            const firstUnlocked = inMod.find((s) => s.isUnlocked);
+                            if (firstUnlocked) {
+                              setSelectedSessionId(firstUnlocked.id);
+                              setToast(null);
+                            }
+                          }}
+                          className={`px-3 py-1 rounded-xl border-2 border-[#0D1B3E] text-xs font-black shrink-0 transition-all ${
+                            !hasUnlocked
+                              ? "cursor-not-allowed bg-[#FEF9E7] text-[#0D1B3E]/40 opacity-60"
+                              : isActiveMod
+                              ? "bg-[#0D1B3E] text-[#FEF3C7] shadow-[2px_2px_0px_#F59E0B]"
+                              : "bg-[#FFFDF5] text-[#0D1B3E] hover:bg-[#FEF3C7] cursor-pointer"
+                          }`}
+                        >
+                          M{mIdx + 1}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                  <span className="text-[11px] font-black uppercase tracking-wider text-[#0D1B3E]/70 shrink-0 mr-1">
+                    M{currentModuleIdx + 1} Sessions:
+                  </span>
+                  {moduleSessions.map((s) => {
+                    const unlocked = Boolean(s.isUnlocked);
+                    const isSelected = activeSession?.id === s.id;
+                    return (
+                      <button
+                        key={s.id}
+                        type="button"
+                        disabled={!unlocked}
+                        onClick={() => {
+                          if (unlocked) {
+                            setSelectedSessionId(s.id);
+                            setToast(null);
+                          }
+                        }}
+                        className={`inline-flex h-9 sm:h-10 shrink-0 items-center gap-1.5 rounded-full border-2 border-[#0D1B3E] px-3 py-1 text-[11px] sm:text-xs font-bold transition-colors ${
+                          !unlocked
+                            ? "cursor-not-allowed bg-[#FEF9E7] text-[#0D1B3E]/40 opacity-60"
+                            : isSelected
+                            ? "bg-[#F59E0B] text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617]"
+                            : "bg-[#FFFDF5] text-[#0D1B3E] hover:bg-[#FEF3C7] cursor-pointer"
+                        }`}
+                      >
+                        {unlocked ? (
+                          <CheckCircle2 className="h-3.5 w-3.5 text-[#0D1B3E]" />
+                        ) : (
+                          <Lock className="h-3.5 w-3.5" />
+                        )}
+                        <span>S{s.sessionNumber}</span>
+                        {!unlocked && <span className="text-[10px] opacity-75">(Locked)</span>}
+                      </button>
+                    );
+                  })}
                   <button
-                    key={s.id}
                     type="button"
-                    disabled={!unlocked}
                     onClick={() => {
-                      if (unlocked) {
-                        setSelectedSessionId(s.id);
-                        setToast(null);
-                      }
+                      setShowResultsView((v) => !v);
+                      setToast(null);
                     }}
-                    className={`inline-flex h-9 sm:h-10 shrink-0 items-center gap-1.5 rounded-full border-2 border-[#0D1B3E] px-3 py-1 text-[11px] sm:text-xs font-bold transition-colors ${
-                      !unlocked
-                        ? "cursor-not-allowed bg-[#FEF9E7] text-[#0D1B3E]/40 opacity-60"
-                        : isSelected
-                        ? "bg-[#F59E0B] text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[3px_3px_0px_#020617]"
-                        : "bg-[#FFFDF5] text-[#0D1B3E] hover:bg-[#FEF3C7]"
-                    }`}
-                  >
-                    {unlocked ? (
-                      <CheckCircle2 className="h-3.5 w-3.5 text-[#0D1B3E]" />
-                    ) : (
-                      <Lock className="h-3.5 w-3.5" />
-                    )}
-                    <span>Session {s.sessionNumber}</span>
-                    {!unlocked && <span className="text-[10px] opacity-75">(Locked)</span>}
-                  </button>
-                );
-              })}
-              <button
-                type="button"
-                onClick={() => {
-                  setShowResultsView((v) => !v);
-                  setToast(null);
-                }}
-                className={`ml-auto inline-flex h-9 sm:h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border-2 border-[#0D1B3E] px-3.5 py-1 text-[11px] sm:text-xs font-extrabold transition-colors shadow-[2px_2px_0px_#0D1B3E] ${
+                    className={`ml-auto inline-flex h-9 sm:h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border-2 border-[#0D1B3E] px-3.5 py-1 text-[11px] sm:text-xs font-extrabold transition-colors shadow-[2px_2px_0px_#0D1B3E] ${
                   showResultsView
                     ? "bg-[#0D1B3E] text-[#FFFDF5]"
                     : "bg-[#D1FAE5] text-[#065F46] hover:bg-[#A7F3D0]"
@@ -736,8 +788,10 @@ export default function StudentAssignmentsStudioPage() {
                 <Eye className="h-3.5 w-3.5" />
                 <span>{showResultsView ? "Back to Labs" : "View Results"}</span>
               </button>
-            </div>
-          )}
+                </div>
+              </div>
+            );
+          })()}
         </div>
       </header>
 
