@@ -11366,6 +11366,58 @@ export class PortalsDataController {
       },
     };
   }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('change-password')
+  async changePassword(
+    @Req() req: any,
+    @Body()
+    body: {
+      email?: string;
+      currentPassword?: string;
+      newPassword?: string;
+      confirmPassword?: string;
+    },
+  ) {
+    const email = String(body?.email || req.user?.email || '').trim().toLowerCase();
+    const currentPassword = String(body?.currentPassword || '');
+    const newPassword = String(body?.newPassword || '');
+    const confirmPassword = String(body?.confirmPassword || '');
+
+    if (!email || !currentPassword || !newPassword) {
+      throw new BadRequestException('Email, current password, and new password are required.');
+    }
+    if (confirmPassword && newPassword !== confirmPassword) {
+      throw new BadRequestException('New password and confirmation password do not match.');
+    }
+    if (newPassword.length < 6) {
+      throw new BadRequestException('New password must be at least 6 characters long.');
+    }
+
+    const user = await this.prisma.users.findFirst({
+      where: { email: { equals: email, mode: 'insensitive' } },
+      select: { id: true, email: true, passwordHash: true },
+    });
+    if (!user) {
+      throw new NotFoundException('Account not found for the given email.');
+    }
+
+    const matches = user.passwordHash ? await bcrypt.compare(currentPassword, user.passwordHash) : false;
+    if (!matches) {
+      throw new BadRequestException('Old password does not match our records.');
+    }
+
+    const nextHash = await bcrypt.hash(newPassword, 10);
+    await this.prisma.users.update({
+      where: { id: user.id },
+      data: { passwordHash: nextHash },
+    });
+
+    return {
+      status: 'success',
+      message: 'Password updated successfully.',
+    };
+  }
 }
 
 
