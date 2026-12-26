@@ -149,11 +149,11 @@ export const ACADEMIC_MANAGER_NAV_SECTIONS: AcademicMenuSection[] = [
     title: 'Security & Profile',
     items: [
       {
-        id: 'AM_CHANGE_PASSWORD',
-        label: 'Change Password',
-        route: '/academic-manager/change-password',
-        iconName: 'Lock',
-        description: 'Update your access password and account security credentials',
+        id: 'AM_PROFILE',
+        label: 'My Profile',
+        route: '/academic-manager/profile',
+        iconName: 'User',
+        description: 'View academic coordinator profile & change password',
       },
     ],
   },
