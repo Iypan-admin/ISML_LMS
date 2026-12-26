@@ -242,7 +242,14 @@ export default function TutorDoubtsMessengerPage() {
 
           <div className="flex-1 overflow-y-auto divide-y-2 divide-[#0D1B3E]/15">
             {loading ? (
-              <div className="p-6 text-center text-xs font-semibold text-[#0D1B3E]/60">Loading student chats...</div>
+              <div className="p-4 space-y-3">
+                {[1, 2, 3, 4].map((i) => (
+                  <div key={i} className="p-3 rounded-xl border-2 border-[#0D1B3E]/15 bg-[#FFFDF5] animate-pulse space-y-2">
+                    <div className="h-4 w-32 bg-[#0D1B3E]/15 rounded" />
+                    <div className="h-3 w-48 bg-[#0D1B3E]/10 rounded" />
+                  </div>
+                ))}
+              </div>
             ) : filteredThreads.length === 0 ? (
               <div className="p-6 text-center text-xs font-semibold text-[#0D1B3E]/60">
                 No student messages yet.

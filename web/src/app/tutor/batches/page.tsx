@@ -111,7 +111,7 @@ export default function TutorBatchesPage() {
   });
   const [selectedCourseId, setSelectedCourseId] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
 
   useLayoutEffect(() => {
     if (typeof window === 'undefined') return;
@@ -122,6 +122,7 @@ export default function TutorBatchesPage() {
         if (Array.isArray(parsed) && parsed.length > 0) {
           setCoursesPortfolio(parsed);
           setSelectedCourseId((prev) => prev || parsed[0].id);
+          setIsLoading(false);
         }
       }
     } catch {}
@@ -144,7 +145,7 @@ export default function TutorBatchesPage() {
           fastFetch('/api/portals/batches', (bJson) => {
             if (bJson?.data) rawBatches = bJson.data;
           }),
-          fastFetch('/api/portals/students', (sJson) => {
+          fastFetch('/api/portals/students?limit=500', (sJson) => {
             if (sJson?.data) rawStudents = sJson.data;
           }),
         ]);
@@ -220,13 +221,29 @@ export default function TutorBatchesPage() {
 
               // Filter students strictly belonging to this batch's institution (e.g. The American College)
               const batchInstitutionId = b.institutionId || '521323cd-00da-49a6-98ed-6b7918d181b4';
-              const collegeStudents = (rawStudents || []).filter((std: any) => {
-                if (std.batchName && b.name) {
-                  return std.batchName.toLowerCase().includes(b.name.toLowerCase());
-                }
-                const tenantId = std.collegeId || std.tenantId || std.institutionId;
-                return tenantId === batchInstitutionId;
-              });
+              // Prefer enrolledStudentsList directly from /api/portals/batches (covers retail + multi-batch students)
+              const directEnrolled: any[] = Array.isArray(b.enrolledStudentsList) ? b.enrolledStudentsList : [];
+              const collegeStudents =
+                directEnrolled.length > 0
+                  ? directEnrolled.map((es: any) => {
+                      const matchedRaw = (rawStudents || []).find(
+                        (std: any) => std.id === es.id || std.userId === es.id || std.studentProfileId === es.id,
+                      );
+                      return matchedRaw ? { ...es, ...matchedRaw, id: es.id } : es;
+                    })
+                  : (rawStudents || []).filter((std: any) => {
+                      if (Array.isArray(b.studentIds) && (b.studentIds.includes(std.id) || b.studentIds.includes(std.userId) || b.studentIds.includes(std.studentProfileId))) {
+                        return true;
+                      }
+                      if (std.batchId && b.id && std.batchId === b.id) {
+                        return true;
+                      }
+                      if (std.batchName && b.name) {
+                        return std.batchName.toLowerCase().includes(b.name.toLowerCase());
+                      }
+                      const tenantId = std.collegeId || std.tenantId || std.institutionId;
+                      return tenantId === batchInstitutionId;
+                    });
 
               // Map strictly live DB students for this batch (zero hardcoded mock values)
               const batchStudents: BatchStudent[] = collegeStudents.map((std: any, sIdx: number) => ({
@@ -263,7 +280,7 @@ export default function TutorBatchesPage() {
                 schedule,
                 dutyRole,
                 dutyBadgeColor: 'bg-blue-50 text-[#0052CC] border-blue-200',
-                studentsCount: Number(b.enrolledCount ?? b._count?.enrollments ?? batchStudents.length ?? 0),
+                studentsCount: batchStudents.length,
                 students: batchStudents,
               };
             });
@@ -289,11 +306,11 @@ export default function TutorBatchesPage() {
           if (portfolio.length > 0) {
             setSelectedCourseId((prev) => prev || portfolio[0].id);
           }
-          setIsLoading(false);
         }
       } catch (e) {
         console.error('Failed to load tutor portfolio:', e);
-        setIsLoading(false);
+      } finally {
+        if (!isCancelled) setIsLoading(false);
       }
     }
 
@@ -362,14 +379,30 @@ export default function TutorBatchesPage() {
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <span className="px-3 py-1.5 bg-[#FFFBEB] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] rounded-xl text-xs font-extrabold">
-            {coursesPortfolio.reduce((acc, c) => acc + c.batches.length, 0)} Active Teaching Cohorts
-          </span>
+          {isLoading && coursesPortfolio.length === 0 ? (
+            <span className="px-3 py-1.5 bg-[#FFFBEB] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] rounded-xl text-xs font-extrabold animate-pulse">
+              Loading Cohorts...
+            </span>
+          ) : (
+            <span className="px-3 py-1.5 bg-[#FFFBEB] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] rounded-xl text-xs font-extrabold">
+              {coursesPortfolio.reduce((acc, c) => acc + (c.batches?.length ?? 0), 0)} Active Teaching Cohorts
+            </span>
+          )}
         </div>
       </div>
 
       {/* ─── STEP 1: SELECT COURSE ─── */}
-      {coursesPortfolio.length === 0 ? (
+      {isLoading && coursesPortfolio.length === 0 ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-5 shadow-[3px_3px_0px_#0D1B3E] animate-pulse space-y-3">
+              <div className="h-4 w-24 bg-[#0D1B3E]/15 rounded" />
+              <div className="h-5 w-3/4 bg-[#0D1B3E]/20 rounded" />
+              <div className="h-3 w-1/2 bg-[#0D1B3E]/10 rounded" />
+            </div>
+          ))}
+        </div>
+      ) : coursesPortfolio.length === 0 ? (
         <div className="p-6 sm:p-8 bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] text-center space-y-3 shadow-[3px_3px_0px_#0D1B3E]">
           <div className="w-12 h-12 rounded-full bg-[#F59E0B] text-[#0D1B3E] border-2 border-[#0D1B3E] mx-auto flex items-center justify-center font-bold">
             <BookOpen className="w-6 h-6" />
@@ -413,7 +446,7 @@ export default function TutorBatchesPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
             {coursesPortfolio.map((crs) => {
               const isSelected = selectedCourseId === crs.id;
-              const totalCourseStudents = crs.batches.reduce((acc, b) => acc + b.studentsCount, 0);
+              const totalCourseStudents = (crs.batches ?? []).reduce((acc, b) => acc + (b.studentsCount ?? 0), 0);
 
               return (
                 <button
@@ -454,7 +487,7 @@ export default function TutorBatchesPage() {
 
                   <div className="pt-2 border-t-2 border-[#0D1B3E]/15 flex items-center justify-between text-[11px] font-bold">
                     <span className="text-[#0D1B3E]/80">
-                      {crs.batches.length} {crs.batches.length === 1 ? 'Cohort' : 'Cohorts'}
+                      {crs.batches?.length ?? 0} {(crs.batches?.length ?? 0) === 1 ? 'Cohort' : 'Cohorts'}
                     </span>
                     <span className="text-[#0D1B3E] font-black">
                       {totalCourseStudents} Learners
@@ -496,7 +529,7 @@ export default function TutorBatchesPage() {
         {/* Moderators List Section */}
         {(() => {
           const moderatorBatches = coursesPortfolio.flatMap((c: any) =>
-            c.batches
+            (c.batches ?? [])
               .filter((b: any) => b.dutyRole === 'Moderator')
               .map((b: any) => ({ ...b, courseName: c.name, courseCode: c.code }))
           );
@@ -535,7 +568,7 @@ export default function TutorBatchesPage() {
 
         {/* Moderator Status Banner */}
         {(() => {
-          const isModeratorInCourse = filteredBatches.some((b) => b.dutyRole === 'Moderator');
+          const isModeratorInCourse = (filteredBatches ?? []).some((b) => b.dutyRole === 'Moderator');
           return (
             <div
               className={`px-4 py-3 rounded-xl border-2 border-[#0D1B3E] text-xs font-bold flex items-center gap-2 shadow-[2px_2px_0px_#0D1B3E] ${
@@ -568,7 +601,7 @@ export default function TutorBatchesPage() {
                 </tr>
               </thead>
               <tbody className="divide-y-2 divide-[#0D1B3E]/10 text-xs">
-                {filteredBatches.map((b) => {
+                {(filteredBatches ?? []).map((b) => {
                   const isCurrentlyInspecting = activeBatchDrawer?.batchId === b.batchId;
                   const isMod = b.dutyRole === 'Moderator';
                   return (

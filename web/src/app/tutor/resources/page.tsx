@@ -1051,9 +1051,20 @@ export default function TutorResourcesPage() {
 
       {/* Loading / Error States */}
       {loading && sessions.length === 0 && (
-        <div className="-mx-4 sm:mx-0 bg-[#FFFDF5] border-y sm:border-2 border-[#0D1B3E] rounded-none sm:rounded-2xl p-10 flex flex-col items-center justify-center text-[#0D1B3E]/65">
-          <Loader2 className="w-7 h-7 animate-spin text-indigo-500 mb-3" />
-          <p className="text-sm font-medium">Loading teaching resources...</p>
+        <div className="space-y-4">
+          <div className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-5 shadow-[3px_3px_0px_#0D1B3E] animate-pulse flex items-center gap-3">
+            <Loader2 className="w-5 h-5 animate-spin text-[#0D1B3E]" />
+            <p className="text-sm font-bold text-[#0D1B3E]">Loading teaching resources...</p>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="rounded-2xl border-2 border-[#0D1B3E] bg-[#FFFDF5] p-4 shadow-[3px_3px_0px_#0D1B3E] animate-pulse space-y-3">
+                <div className="h-4 w-28 bg-[#0D1B3E]/15 rounded" />
+                <div className="h-5 w-3/4 bg-[#0D1B3E]/20 rounded" />
+                <div className="h-3 w-1/2 bg-[#0D1B3E]/10 rounded" />
+              </div>
+            ))}
+          </div>
         </div>
       )}
 

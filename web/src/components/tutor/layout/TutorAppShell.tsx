@@ -1,11 +1,11 @@
 // ============================================================================
 // AiYpan LMS — TUTOR / FACULTY APP SHELL & NAVIGATION FRAMEWORK
-// Standard Super Admin & Academic Manager Theme (#0B2447 Navy, #0052CC Blue, Cyan Accents)
+// Top-Bar Navigation matching Student Portal Header style
 // ============================================================================
 
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
@@ -22,20 +22,15 @@ import {
   BookOpen,
   FileText,
   Lock,
-  ShieldCheck,
-  UserCheck,
   Menu,
   X,
-  ChevronDown,
-  ChevronRight,
   LogOut,
-  Bell,
-  Sparkles,
-  Users,
   FileVideo,
+  Sun,
+  Moon,
+  User,
 } from 'lucide-react';
 import { TUTOR_NAV_SECTIONS } from '@/config/tutorMenu';
-import { mockFacultyMembers, DEFAULT_FACULTY_FALLBACK } from '@/mock/facultyAssignments';
 import { TutorProvider, useTutor } from '@/context/TutorContext';
 import { ToastProvider } from '@/context/ToastContext';
 import { CollegeProvider } from '@/context/CollegeContext';
@@ -54,289 +49,164 @@ const iconMap: Record<string, React.ElementType> = {
   BookOpen,
   FileText,
   Lock,
+  User,
 };
 
-export function TutorSidebar({ activeFacultyId }: { activeFacultyId?: string }) {
+export function TutorHeader() {
   const pathname = usePathname();
+  const router = useRouter();
   const { currentFaculty, myAllocations } = useTutor();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [theme, setTheme] = useState<'light' | 'dark'>('light');
+  const menuRef = useRef<HTMLDivElement>(null);
 
-  // Active courses or batches summary
-  const activeDutiesText = myAllocations.length > 0
-    ? myAllocations.map(a => a.courseName).filter((v, i, arr) => arr.indexOf(v) === i).join(' • ')
-    : 'No Active Allocations';
+  useEffect(() => {
+    const saved = localStorage.getItem('aiypan_theme') === 'dark' ? 'dark' : 'light';
+    setTheme(saved);
+    document.documentElement.classList.toggle('dark', saved === 'dark');
+  }, []);
 
-  // Determine which section contains the active route initially
-  const activeSectionTitle = React.useMemo(() => {
-    for (const section of TUTOR_NAV_SECTIONS) {
-      const hasActive = section.items.some(
-        (item) =>
-          pathname === item.route ||
-          (item.route !== '/tutor/dashboard' && pathname.startsWith(item.route))
-      );
-      if (hasActive) return section.title;
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    if (menuOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
     }
-    return TUTOR_NAV_SECTIONS[0]?.title || null;
-  }, [pathname]);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [menuOpen]);
 
-  // Collapsible dropdown state (Accordion mode matching Academic Manager & Super Admin)
-  const [openSectionTitle, setOpenSectionTitle] = React.useState<string | null>(() => activeSectionTitle);
-
-  React.useEffect(() => {
-    if (activeSectionTitle) {
-      setOpenSectionTitle(activeSectionTitle);
-    }
-  }, [activeSectionTitle]);
-
-  const toggleSection = (sectionTitle: string) => {
-    setOpenSectionTitle((prev) => (prev === sectionTitle ? null : sectionTitle));
+  const toggleTheme = () => {
+    const next = theme === 'dark' ? 'light' : 'dark';
+    setTheme(next);
+    localStorage.setItem('aiypan_theme', next);
+    document.documentElement.classList.toggle('dark', next === 'dark');
   };
 
+  const handleSignOut = async () => {
+    setMenuOpen(false);
+    await performSecureLogout();
+    router.push('/login');
+  };
+
+  const facultyName = currentFaculty?.name || 'Faculty';
+  const facultyEmail = currentFaculty?.email || '';
+  const initials = facultyName
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() || '')
+    .join('') || 'TR';
+
   return (
-    <aside className="hidden lg:flex flex-col w-72 bg-[#0B2447] text-white border-r border-[#1E3A8A] fixed left-0 top-0 bottom-0 z-40 shadow-xl overflow-hidden font-sans">
-      {/* Brand Header */}
-      <div className="px-4 py-3 bg-[#071730] border-b border-[#1E3A8A] flex items-center justify-between shrink-0">
-        <Link href="/tutor/dashboard" className="flex items-center gap-2.5">
-          <div className="relative w-8 h-8 shrink-0 rounded-lg bg-white p-1 shadow-xs">
+    <>
+      <header className="fixed top-0 left-0 right-0 z-50 h-14 sm:h-16 bg-[#FFFDF5] dark:bg-[#0B1221] border-b-2 border-[#0D1B3E] dark:border-[#334155] px-3 sm:px-6 flex items-center justify-between gap-3 font-sans">
+        {/* Left: Brand Logo + Role Pill */}
+        <Link href="/tutor/dashboard" className="flex items-center gap-2.5 shrink-0">
+          <div className="relative w-8 h-8 shrink-0 rounded-xl bg-white border-2 border-[#0D1B3E] p-1 shadow-[2px_2px_0px_#0D1B3E]">
             <Image src="/aiypan-icon.png" unoptimized alt="AiYpan Logo" fill sizes="28px" className="object-contain p-0.5" priority />
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="font-extrabold text-sm text-white tracking-tight">AiYpan</span>
-            <span className="px-1.5 py-0.5 rounded text-[9px] font-black bg-[#0052CC] text-white tracking-wider">
+            <span className="font-black text-sm sm:text-base text-[#0D1B3E] dark:text-slate-100 tracking-tight">AiYpan</span>
+            <span className="hidden sm:inline-block px-1.5 py-0.5 rounded-md border border-[#0D1B3E] dark:border-[#334155] text-[9px] font-black bg-[#FEF3C7] dark:bg-[#1E293B] text-[#0D1B3E] dark:text-amber-300 tracking-wider">
               FACULTY
             </span>
           </div>
         </Link>
-      </div>
 
-      {/* All Navigation Sections Open Simultaneously (No Dropdowns) */}
-      <div className="flex-1 overflow-y-auto py-3 px-3 space-y-4">
-        {TUTOR_NAV_SECTIONS.map((section) => (
-          <div key={section.title} className="space-y-1">
-            <div className="px-2.5 pt-1.5 pb-1 text-[10px] font-black uppercase tracking-wider text-cyan-300/80 flex items-center justify-between">
-              <span>{section.title}</span>
-            </div>
-
-            <div className="space-y-0.5">
-              {section.items.map((item) => {
-                const isActive =
-                  pathname === item.route ||
-                  (item.route !== '/tutor/dashboard' && pathname.startsWith(item.route));
-                const Icon = iconMap[item.iconName] || LayoutDashboard;
-
-                return (
-                  <Link
-                    key={item.id}
-                    href={item.route}
-                    className={`flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-all ${
-                      isActive
-                        ? 'bg-[#0052CC] text-white font-bold shadow-md shadow-blue-950/50 border-l-4 border-cyan-400'
-                        : 'text-slate-300 hover:bg-white/10 hover:text-white'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <Icon
-                        className={`w-4 h-4 shrink-0 ${
-                          isActive ? 'text-cyan-200' : 'text-slate-400'
-                        }`}
-                      />
-                      <span className="truncate">{item.label}</span>
-                    </div>
-                  </Link>
-                );
-              })}
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* Bottom Profile Summary */}
-      <div className="p-3 border-t border-[#1E3A8A] bg-[#071730] flex items-center justify-between gap-2 shrink-0">
-        <div className="flex items-center gap-2.5 truncate">
-          <div className="w-8 h-8 rounded-full border border-cyan-400/40 bg-blue-900 text-white flex items-center justify-center font-bold text-xs shrink-0">
-            TR
-          </div>
-          <div className="truncate">
-            <p className="text-xs font-bold text-slate-200 truncate">{currentFaculty.name}</p>
-            <p className="text-[10px] text-slate-400 truncate">{currentFaculty.email}</p>
-          </div>
-        </div>
-        <button
-          onClick={performSecureLogout}
-          className="p-1.5 text-slate-400 hover:text-rose-400 transition-colors cursor-pointer"
-          title="Sign Out"
-        >
-          <LogOut className="w-4 h-4" />
-        </button>
-      </div>
-    </aside>
-  );
-}
-
-export function TutorHeader({ activeFacultyId }: { activeFacultyId?: string }) {
-  const { currentFaculty } = useTutor();
-  const [showProfileMenu, setShowProfileMenu] = useState(false);
-
-  return (
-    <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80 shadow-2xs font-sans">
-      <div className="px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3">
-        {/* Left: Clean Portal Context */}
-        <div className="flex items-center gap-2.5">
-          <span className="px-3 py-1 rounded-xl text-xs font-extrabold bg-blue-50 text-[#0052CC] border border-blue-100 flex items-center gap-1.5">
-            <UserCheck className="w-3.5 h-3.5" />
-            <span>Tutor Console</span>
-          </span>
-          <span className="hidden md:inline text-xs font-semibold text-slate-500">
-            Classes, Batches & Student Grading
-          </span>
-        </div>
-
-        {/* Right: Live Studio & Profile */}
-        <div className="flex items-center gap-2.5 shrink-0">
-          <Link
-            href="/tutor/live-classes"
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200/80 text-rose-600 text-xs font-bold hover:bg-rose-100 transition-all"
+        {/* Right: Theme Toggle + Menu Button */}
+        <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            className="w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center bg-[#FEF3C7] dark:bg-[#1E293B] border-2 border-[#0D1B3E] dark:border-[#334155] text-[#0D1B3E] dark:text-amber-300 hover:bg-[#FDE68A] dark:hover:bg-[#334155] hover:shadow-[2px_2px_0px_#0D1B3E] dark:hover:shadow-[2px_2px_0px_#334155] rounded-xl transition-all cursor-pointer"
           >
-            <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-rose-600"></span>
-            </span>
-            <Video className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Live Studio</span>
-          </Link>
+            {theme === 'dark' ? <Sun className="w-4 h-4 sm:w-5 sm:h-5" /> : <Moon className="w-4 h-4 sm:w-5 sm:h-5" />}
+          </button>
 
-          {/* Profile Dropdown */}
-          <div className="relative">
+          <div className="relative" ref={menuRef}>
             <button
-              onClick={() => setShowProfileMenu(!showProfileMenu)}
-              className="flex items-center gap-2 pl-2.5 border-l border-slate-200 cursor-pointer hover:opacity-90 transition"
+              type="button"
+              onClick={() => setMenuOpen((v) => !v)}
+              aria-expanded={menuOpen}
+              aria-label="Open navigation menu"
+              title="Menu"
+              className="w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center bg-[#FEF3C7] dark:bg-[#1E293B] border-2 border-[#0D1B3E] dark:border-[#334155] text-[#0D1B3E] dark:text-slate-100 hover:bg-[#FDE68A] dark:hover:bg-[#334155] hover:shadow-[2px_2px_0px_#0D1B3E] dark:hover:shadow-[2px_2px_0px_#334155] rounded-xl transition-all cursor-pointer shrink-0"
             >
-              <div className="w-8 h-8 rounded-xl bg-[#0052CC] text-white flex items-center justify-center text-xs font-black shrink-0 shadow-xs">
-                {(currentFaculty.name || 'TR').slice(0, 2).toUpperCase()}
-              </div>
-              <div className="hidden sm:block text-left">
-                <p className="text-xs font-bold text-[#0B2447] leading-none truncate max-w-[130px]">
-                  {currentFaculty.name}
-                </p>
-                <p className="text-[10px] font-medium text-slate-400 mt-0.5 leading-none">
-                  Faculty
-                </p>
-              </div>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+              {menuOpen ? <X className="w-4 h-4 sm:w-5 sm:h-5" /> : <Menu className="w-4 h-4 sm:w-5 sm:h-5" />}
             </button>
 
-            {showProfileMenu && (
-              <>
-                <div className="fixed inset-0 z-40" onClick={() => setShowProfileMenu(false)} />
-                <div className="absolute right-0 mt-2 w-56 p-2 bg-white rounded-2xl border border-slate-200 shadow-xl z-50 text-xs space-y-1">
-                  <div className="p-2 border-b border-slate-100">
-                    <p className="font-bold text-slate-900">{currentFaculty.name}</p>
-                    <p className="text-[11px] text-slate-500 truncate">{currentFaculty.email}</p>
+            {menuOpen && (
+              <div className="absolute right-0 mt-2 w-72 max-h-[82vh] flex flex-col rounded-2xl border-2 border-[#0D1B3E] dark:border-[#334155] bg-[#FFFDF5] dark:bg-[#131C31] shadow-[5px_5px_0px_#0D1B3E] dark:shadow-[4px_4px_0px_#020617] overflow-hidden z-[60]">
+                {/* Faculty Profile Header */}
+                <div className="flex items-center gap-3 px-4 py-3 bg-[#FEF3C7] dark:bg-[#1E293B] border-b-2 border-[#0D1B3E] dark:border-[#334155] shrink-0">
+                  <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#F59E0B] border-2 border-[#0D1B3E] text-xs font-black text-[#0D1B3E] shrink-0 shadow-[1px_1px_0px_#0D1B3E]">
+                    {initials}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-black text-[#0D1B3E] dark:text-slate-100 truncate">
+                      {facultyName}
+                    </p>
+                    <p className="text-[11px] font-semibold text-[#0D1B3E]/70 dark:text-slate-400 truncate mt-0.5">
+                      {facultyEmail || `${myAllocations.length} Assigned Batches`}
+                    </p>
                   </div>
+                </div>
+
+                {/* Navigation Links */}
+                <div className="flex-1 overflow-y-auto p-2 space-y-3">
+                  {TUTOR_NAV_SECTIONS.map((section) => (
+                    <div key={section.title} className="space-y-0.5">
+                      <p className="px-3 pt-1 pb-0.5 text-[10px] font-black uppercase tracking-wider text-[#0D1B3E]/55 dark:text-slate-400">
+                        {section.title}
+                      </p>
+                      {section.items.map((item) => {
+                        const Icon = iconMap[item.iconName] || LayoutDashboard;
+                        const isActive =
+                          pathname === item.route ||
+                          (item.route !== '/tutor/dashboard' && pathname.startsWith(item.route));
+                        return (
+                          <Link
+                            key={item.id}
+                            href={item.route}
+                            onClick={() => setMenuOpen(false)}
+                            className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold transition-colors ${
+                              isActive
+                                ? 'bg-[#F59E0B] text-[#0D1B3E] border border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]'
+                                : 'text-[#0D1B3E] dark:text-slate-100 hover:bg-[#FEF3C7] dark:hover:bg-[#1E293B]'
+                            }`}
+                          >
+                            <Icon className="w-4 h-4 shrink-0" />
+                            <span className="truncate">{item.label}</span>
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  ))}
+                </div>
+
+                {/* Sign Out */}
+                <div className="p-2 border-t-2 border-[#0D1B3E] dark:border-[#334155] bg-[#FFFBEB] dark:bg-[#0B1221] shrink-0">
                   <button
-                    onClick={() => {
-                      setShowProfileMenu(false);
-                      performSecureLogout();
-                    }}
-                    className="w-full text-left block px-3 py-2 rounded-xl text-rose-600 hover:bg-rose-50 font-bold cursor-pointer"
+                    type="button"
+                    onClick={handleSignOut}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-black text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
                   >
-                    Sign Out
+                    <LogOut className="w-4 h-4 shrink-0" />
+                    <span>Sign Out</span>
                   </button>
                 </div>
-              </>
+              </div>
             )}
           </div>
         </div>
-      </div>
-    </header>
-  );
-}
-
-export function TutorMobileNav() {
-  const pathname = usePathname();
-  const [drawerOpen, setDrawerOpen] = useState(false);
-
-  const quickLinks = [
-    { label: 'Dashboard', route: '/tutor/dashboard', icon: LayoutDashboard },
-    { label: 'Live Classes', route: '/tutor/live-classes', icon: Video },
-    { label: 'Batches', route: '/tutor/batches', icon: Layers },
-    { label: 'Doubts', route: '/tutor/doubts', icon: MessageSquare },
-  ];
-
-  return (
-    <>
-      {/* Mobile Drawer */}
-      {drawerOpen && (
-        <>
-          <div
-            className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs z-50 lg:hidden"
-            onClick={() => setDrawerOpen(false)}
-          />
-          <div className="fixed bottom-[64px] left-0 right-0 bg-[#0B2447] text-white rounded-t-2xl z-50 lg:hidden max-h-[80vh] flex flex-col shadow-2xl border-t border-[#1E3A8A] overflow-hidden font-sans">
-            <div className="p-4 border-b border-[#1E3A8A] flex items-center justify-between">
-              <span className="font-extrabold text-sm text-white">All Tutor Modules</span>
-              <button onClick={() => setDrawerOpen(false)} className="p-1 text-slate-400 hover:text-white">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <div className="flex-1 overflow-y-auto p-4 space-y-4">
-              {TUTOR_NAV_SECTIONS.map((sec) => (
-                <div key={sec.title} className="space-y-1">
-                  <p className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">{sec.title}</p>
-                  <div className="grid grid-cols-2 gap-2">
-                    {sec.items.map((item) => {
-                      const Icon = iconMap[item.iconName] || LayoutDashboard;
-                      return (
-                        <Link
-                          key={item.id}
-                          href={item.route}
-                          onClick={() => setDrawerOpen(false)}
-                          className="p-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 flex items-center gap-2 text-xs font-semibold"
-                        >
-                          <Icon className="w-4 h-4 text-cyan-300 shrink-0" />
-                          <span className="truncate">{item.label}</span>
-                        </Link>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </>
-      )}
-
-      {/* Sticky Bottom Bar */}
-      <div className="fixed bottom-0 left-0 right-0 bg-[#0B2447] border-t border-[#1E3A8A] z-40 lg:hidden shadow-2xl font-sans">
-        <nav className="flex items-center justify-around px-1 py-1.5 pb-[max(0.6rem,env(safe-area-inset-bottom))]">
-          {quickLinks.map((item) => {
-            const Icon = item.icon;
-            const isActive = pathname === item.route;
-            return (
-              <Link
-                key={item.route}
-                href={item.route}
-                className={`flex flex-col items-center justify-center py-1 px-1 rounded-xl transition-all flex-1 min-w-0 ${
-                  isActive ? 'text-cyan-300 font-bold' : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                <div className={`p-1 rounded-lg ${isActive ? 'bg-[#0052CC] text-white scale-105 shadow-sm' : ''}`}>
-                  <Icon className="w-5 h-5" />
-                </div>
-                <span className="text-[10px] font-semibold truncate max-w-full mt-0.5">{item.label}</span>
-              </Link>
-            );
-          })}
-          <button
-            onClick={() => setDrawerOpen(!drawerOpen)}
-            className="flex flex-col items-center justify-center py-1 px-1 rounded-xl text-slate-400 hover:text-slate-200 flex-1 min-w-0 cursor-pointer"
-          >
-            <div className="p-1 rounded-lg">
-              <Menu className="w-5 h-5" />
-            </div>
-            <span className="text-[10px] font-semibold mt-0.5">More</span>
-          </button>
-        </nav>
-      </div>
+      </header>
+      {/* Spacer so fixed top bar never overlaps page content */}
+      <div className="h-14 sm:h-16 shrink-0" />
     </>
   );
 }
@@ -356,24 +226,13 @@ export default function TutorAppShell({ children }: { children: React.ReactNode 
 }
 
 function TutorAppShellInner({ children }: { children: React.ReactNode }) {
-  const { activeFacultyId } = useTutor();
-  const [mounted, setMounted] = useState(false);
-
-  React.useEffect(() => {
-    setMounted(true);
-  }, []);
-
   return (
     <div
-      className="min-h-screen bg-slate-50 text-slate-900 font-sans antialiased w-full max-w-full overflow-x-hidden relative"
+      className="min-h-screen bg-[#FFFBEB] text-[#0D1B3E] font-sans antialiased w-full max-w-full overflow-x-hidden relative flex flex-col"
       suppressHydrationWarning
     >
-      <TutorSidebar activeFacultyId={activeFacultyId} />
-      <div className="flex-1 flex flex-col min-w-0 w-full max-w-full min-h-screen pb-24 lg:pb-0 lg:pl-72 overflow-x-hidden">
-        <TutorHeader activeFacultyId={activeFacultyId} />
-        <main className="flex-1 p-3 sm:p-5 md:p-6 lg:p-8 w-full w-full min-w-0">{children}</main>
-      </div>
-      <TutorMobileNav />
+      <TutorHeader />
+      <main className="flex-1 p-3 sm:p-5 md:p-6 lg:p-8 w-full min-w-0">{children}</main>
     </div>
   );
 }

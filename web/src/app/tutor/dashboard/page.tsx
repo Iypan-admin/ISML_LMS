@@ -233,6 +233,7 @@ export default function MasterTutorDashboardPage() {
   const [liveClassesList, setLiveClassesList] = useState<any[]>([]);
   const [tutorBatches, setTutorBatches] = useState<any[]>([]);
   const [attendanceRecords, setAttendanceRecords] = useState<any[]>([]);
+  const [dashboardLoading, setDashboardLoading] = useState(true);
   const [calendarMonthOffset, setCalendarMonthOffset] = useState<number>(0);
 
   useLayoutEffect(() => {
@@ -245,6 +246,7 @@ export default function MasterTutorDashboardPage() {
           if (typeof cached.pendingAssignmentsCount === 'number') setPendingAssignmentsCount(cached.pendingAssignmentsCount);
           if (Array.isArray(cached.curriculumSessions)) setCurriculumSessions(cached.curriculumSessions);
           setCurriculumLoading(false);
+          setDashboardLoading(false);
         }
       }
     } catch { }
@@ -308,51 +310,55 @@ export default function MasterTutorDashboardPage() {
       }
       const fetchOpts: RequestInit = { cache: 'no-store' };
 
-      fetch('/api/live-classes', fetchOpts)
-        .then(r => r.json())
-        .then(d => {
-          if (cancelled) return;
-          const list = Array.isArray(d?.data) ? d.data : Array.isArray(d?.classes) ? d.classes : Array.isArray(d) ? d : [];
-          setLiveClassesList(list);
-          setCurrentTime(new Date());
-          fastCache.set('/api/live-classes', d);
-          cacheState.liveClassesList = list;
-          persistCache();
-        })
-        .catch(() => { });
+      Promise.all([
+        fetch('/api/live-classes', fetchOpts)
+          .then(r => r.json())
+          .then(d => {
+            if (cancelled) return;
+            const list = Array.isArray(d?.data) ? d.data : Array.isArray(d?.classes) ? d.classes : Array.isArray(d) ? d : [];
+            setLiveClassesList(list);
+            setCurrentTime(new Date());
+            fastCache.set('/api/live-classes', d);
+            cacheState.liveClassesList = list;
+            persistCache();
+          })
+          .catch(() => { }),
 
-      fetch('/api/portals/calendar', fetchOpts)
-        .then(r => r.json())
-        .then(d => {
-          if (cancelled) return;
-          const list = Array.isArray(d?.data) ? d.data : Array.isArray(d?.events) ? d.events : Array.isArray(d) ? d : [];
-          setCalendarEvents(list);
-          fastCache.set('/api/portals/calendar', d);
-          cacheState.calendarEvents = list;
-          persistCache();
-        })
-        .catch(() => { });
+        fetch('/api/portals/calendar', fetchOpts)
+          .then(r => r.json())
+          .then(d => {
+            if (cancelled) return;
+            const list = Array.isArray(d?.data) ? d.data : Array.isArray(d?.events) ? d.events : Array.isArray(d) ? d : [];
+            setCalendarEvents(list);
+            fastCache.set('/api/portals/calendar', d);
+            cacheState.calendarEvents = list;
+            persistCache();
+          })
+          .catch(() => { }),
 
-      fetch('/api/portals/batches', fetchOpts)
-        .then(r => r.json())
-        .then(d => {
-          if (cancelled) return;
-          const list = Array.isArray(d?.data) ? d.data : Array.isArray(d) ? d : [];
-          setTutorBatches(list);
-          fastCache.set('/api/portals/batches', d);
-        })
-        .catch(() => { });
+        fetch('/api/portals/batches', fetchOpts)
+          .then(r => r.json())
+          .then(d => {
+            if (cancelled) return;
+            const list = Array.isArray(d?.data) ? d.data : Array.isArray(d) ? d : [];
+            setTutorBatches(list);
+            fastCache.set('/api/portals/batches', d);
+          })
+          .catch(() => { }),
 
-      fetch('/api/portals/attendance', fetchOpts)
-        .then(r => r.json())
-        .then(d => {
-          if (cancelled) return;
-          const list = Array.isArray(d?.data) ? d.data : Array.isArray(d?.records) ? d.records : Array.isArray(d) ? d : [];
-          setAttendanceRecords(list);
-          cacheState.attendanceRecords = list;
-          persistCache();
-        })
-        .catch(() => { });
+        fetch('/api/portals/attendance', fetchOpts)
+          .then(r => r.json())
+          .then(d => {
+            if (cancelled) return;
+            const list = Array.isArray(d?.data) ? d.data : Array.isArray(d?.records) ? d.records : Array.isArray(d) ? d : [];
+            setAttendanceRecords(list);
+            cacheState.attendanceRecords = list;
+            persistCache();
+          })
+          .catch(() => { }),
+      ]).finally(() => {
+        if (!cancelled) setDashboardLoading(false);
+      });
     };
 
     fetchLiveAndCalendar(true);
@@ -570,7 +576,15 @@ export default function MasterTutorDashboardPage() {
     : Array.from(liveBatchStudentMap.values()).reduce((s, n) => s + n, 0);
 
   return (
-    <div className="-m-4 sm:-m-6 min-h-[calc(100dvh-4rem)] bg-[#FFFBEB] text-[#0D1B3E] px-3 py-4 pb-24 sm:px-6 sm:py-6 lg:p-8 font-sans overflow-x-hidden">
+    <div className="relative -m-4 sm:-m-6 min-h-[calc(100dvh-4rem)] bg-[#FFFBEB] text-[#0D1B3E] px-3 py-4 pb-24 sm:px-6 sm:py-6 lg:p-8 font-sans overflow-x-hidden">
+      {dashboardLoading && (
+        <div className="fixed inset-0 z-40 bg-[#FFFBEB]/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="rounded-2xl bg-[#FFFDF5] border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] px-6 py-5 flex items-center gap-3">
+            <div className="w-5 h-5 rounded-full border-2 border-[#0D1B3E] border-t-transparent animate-spin" />
+            <span className="text-sm font-black text-[#0D1B3E]">Loading Tutor Dashboard...</span>
+          </div>
+        </div>
+      )}
       <div className="max-w-7xl mx-auto space-y-5">
         {/* ─── 1. COMPACT NEO-BRUTALIST HERO BANNER ─── */}
         <div className="rounded-2xl bg-[#FFFDF5] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] text-[#0D1B3E] px-4 py-4 sm:px-6 sm:py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">

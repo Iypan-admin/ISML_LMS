@@ -69,8 +69,14 @@ export default function TutorAutoAttendancePage() {
     ])
       .then(([cJson, bJson, sJson]) => {
         const cls = Array.isArray(cJson?.data) ? cJson.data : [];
-        const bts = Array.isArray(bJson?.data) ? bJson.data : [];
+        let bts = Array.isArray(bJson?.data) ? bJson.data : [];
         const stds = Array.isArray(sJson?.data) ? sJson.data : [];
+        if (bts.length === 0 && cls.length > 0) {
+          const seen = new Set<string>();
+          bts = cls
+            .map((c: any) => ({ id: c.batchId || c.id, name: c.batchName || c.batch || '' }))
+            .filter((b: any) => b.name && !seen.has(b.name) && seen.add(b.name));
+        }
         setClasses(cls);
         setBatches(bts);
         setStudents(stds);
@@ -262,7 +268,17 @@ export default function TutorAutoAttendancePage() {
         </div>
 
         {loading ? (
-          <div className="p-8 text-center text-xs font-bold text-[#0D1B3E]/70">Loading attendance logs...</div>
+          <div className="p-4 space-y-3">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="flex items-center justify-between gap-3 p-3 rounded-xl border-2 border-[#0D1B3E]/20 bg-[#FFFDF5] animate-pulse">
+                <div className="space-y-2 flex-1">
+                  <div className="h-4 w-40 bg-[#0D1B3E]/15 rounded" />
+                  <div className="h-3 w-24 bg-[#0D1B3E]/10 rounded" />
+                </div>
+                <div className="h-7 w-20 bg-[#0D1B3E]/15 rounded-lg" />
+              </div>
+            ))}
+          </div>
         ) : filteredStudents.length === 0 ? (
           <div className="p-8 text-center text-xs font-bold text-[#0D1B3E]/70">No students found.</div>
         ) : (

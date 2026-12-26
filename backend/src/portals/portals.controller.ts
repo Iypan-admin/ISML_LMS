@@ -4705,6 +4705,42 @@ export class PortalsDataController {
       const courseMap = new Map<string, string>(
         courseRows.filter((c: any) => c?.id).map((c: any) => [c.id, c.displayName || c.name]),
       );
+      const enrolledUserIds = Array.from(
+        new Set(
+          (Array.isArray(enrollmentRows) ? enrollmentRows : [])
+            .map((e: any) => e?.studentUserId)
+            .filter(Boolean),
+        ),
+      );
+      const enrolledUserRows =
+        enrolledUserIds.length > 0 && typeof this.prisma.users?.findMany === 'function'
+          ? await this.prisma.users
+              .findMany({
+                where: { id: { in: enrolledUserIds } },
+                select: {
+                  id: true,
+                  firstName: true,
+                  lastName: true,
+                  email: true,
+                  phone: true,
+                  tenantId: true,
+                  tenant: { select: { name: true } },
+                },
+              })
+              .catch(() => [])
+          : [];
+      const enrolledUserMap = new Map<string, any>(
+        (Array.isArray(enrolledUserRows) ? enrolledUserRows : [])
+          .filter((u: any) => u?.id)
+          .map((u: any) => [u.id, u]),
+      );
+      const enrollmentNumByBatchUser = new Map<string, string>();
+      (Array.isArray(enrollmentRows) ? enrollmentRows : []).forEach((e: any) => {
+        if (e?.batchId && e?.studentUserId && e?.enrollmentNumber) {
+          enrollmentNumByBatchUser.set(`${e.batchId}:${e.studentUserId}`, e.enrollmentNumber);
+        }
+      });
+
       const enrolledStudentsByBatch = new Map<string, Set<string>>();
       const retailStudentsByBatch = new Map<string, Set<string>>();
       (Array.isArray(enrollmentRows) ? enrollmentRows : []).forEach((e: any) => {
@@ -4786,6 +4822,25 @@ export class PortalsDataController {
           maxStudents: db.maxStudents ?? null,
           enrolledCount,
           retailEnrolledCount,
+          studentIds: activeEnrolledSet ? Array.from(activeEnrolledSet) : [],
+          enrolledStudentsList: activeEnrolledSet
+            ? Array.from(activeEnrolledSet)
+                .map((uid) => {
+                  const u = enrolledUserMap.get(uid);
+                  if (!u) return null;
+                  const fullName = [u.firstName, u.lastName].filter(Boolean).join(' ').trim() || u.email || 'Student';
+                  return {
+                    id: u.id,
+                    name: fullName,
+                    rollNo: enrollmentNumByBatchUser.get(`${db.id}:${u.id}`) || '—',
+                    email: u.email || '—',
+                    mobile: u.phone || '—',
+                    collegeName: u.tenant?.name || 'Retail Learner',
+                    cefrLevel: 'A1',
+                  };
+                })
+                .filter(Boolean)
+            : [],
           _count: {
             enrollments: enrolledCount,
           },
@@ -8159,7 +8214,7 @@ export class PortalsDataController {
         if (!allowedStudentsRoles.includes(userRole)) {
           throw new ForbiddenException('Insufficient permissions to view students.');
         }
-        const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'FINANCE', 'SALES'].includes(userRole);
+        const isGlobalRole = ['SUPER_ADMIN', 'ADMIN_HEAD', 'ACADEMIC_MANAGER', 'FINANCE', 'SALES', 'TUTOR'].includes(userRole);
         const trustedTenantId = req.user?.campusId || req.user?.tenantId;
         if (!isGlobalRole) {
           if (!trustedTenantId) {

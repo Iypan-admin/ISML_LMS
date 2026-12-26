@@ -89,11 +89,11 @@ export const TUTOR_NAV_SECTIONS: TutorMenuSection[] = [
     title: 'Security & Profile',
     items: [
       {
-        id: 'TUTOR_CHANGE_PASSWORD',
-        label: 'Change Password',
-        route: '/tutor/change-password',
-        iconName: 'Lock',
-        description: 'Update faculty portal password and security credentials',
+        id: 'TUTOR_PROFILE',
+        label: 'My Profile',
+        route: '/tutor/profile',
+        iconName: 'User',
+        description: 'View faculty profile details, assigned batches & change password',
       },
     ],
   },

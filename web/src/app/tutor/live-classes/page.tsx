@@ -138,6 +138,7 @@ export default function TutorLiveClassesPage() {
   // Recordings state
   const [recordingsList, setRecordingsList] = useState<any[]>([]);
   const [recordingsLoading, setRecordingsLoading] = useState(false);
+  const [classesLoading, setClassesLoading] = useState(true);
   const [recSearch, setRecSearch] = useState('');
   const [recBatchFilter, setRecBatchFilter] = useState('ALL');
   const [recPage, setRecPage] = useState(1);
@@ -245,6 +246,7 @@ export default function TutorLiveClassesPage() {
           } catch {}
         }
       }
+      setClassesLoading(false);
     }, fetchOpts);
 
     fastFetch('/api/portals/calendar', (json, fromCache) => {
@@ -1096,7 +1098,15 @@ export default function TutorLiveClassesPage() {
   }
 
   return (
-    <div className="w-full overflow-x-hidden bg-[#FFFBEB] -m-4 sm:-m-6 px-3 sm:px-6 py-4 sm:py-6 space-y-5 pb-12 font-sans text-[#0D1B3E] min-h-screen">
+    <div className="relative w-full overflow-x-hidden bg-[#FFFBEB] -m-4 sm:-m-6 px-3 sm:px-6 py-4 sm:py-6 space-y-5 pb-12 font-sans text-[#0D1B3E] min-h-screen">
+      {classesLoading && classes.length === 0 && (
+        <div className="fixed inset-0 z-40 bg-[#FFFBEB]/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="rounded-2xl bg-[#FFFDF5] border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] px-6 py-5 flex items-center gap-3">
+            <div className="w-5 h-5 rounded-full border-2 border-[#0D1B3E] border-t-transparent animate-spin" />
+            <span className="text-sm font-black text-[#0D1B3E]">Loading Live Classes...</span>
+          </div>
+        </div>
+      )}
       <FacultyRoleSwitcherBar />
 
       {/* Neo-Brutalist Hero Header */}
