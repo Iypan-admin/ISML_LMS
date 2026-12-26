@@ -281,48 +281,7 @@ export function AcademicManagerHeader() {
               </div>
             </Link>
 
-            {/* Compact Segment & Campus Dropdowns */}
-            <div className="flex items-center gap-1 sm:gap-1.5 bg-[#FEF9E7] p-1 rounded-xl border-2 border-[#0D1B3E]">
-              <select
-                id="am-header-segment-select"
-                value={institutionCategory}
-                onChange={(e) => setInstitutionCategory(e.target.value as any)}
-                className={`px-2 py-1 rounded-lg text-[11px] font-bold outline-none cursor-pointer border transition-colors ${
-                  institutionCategory === 'COLLEGE'
-                    ? 'bg-[#0052CC] text-white border-[#0052CC]'
-                    : institutionCategory === 'SCHOOL'
-                      ? 'bg-emerald-600 text-white border-emerald-600'
-                      : (institutionCategory as string) === 'RETAIL'
-                        ? 'bg-violet-600 text-white border-violet-600'
-                        : 'bg-slate-800 text-white border-slate-800'
-                }`}
-                title="Select Segment"
-              >
-                <option value="ALL" className="bg-white text-slate-800">All</option>
-                <option value="COLLEGE" className="bg-white text-slate-800">College</option>
-                <option value="SCHOOL" className="bg-white text-slate-800">School</option>
-                <option value="RETAIL" className="bg-white text-slate-800">Retail</option>
-              </select>
-
-              {institutionCategory !== 'ALL' && (
-                <select
-                  id="am-header-college-select"
-                  value={selectedCollegeId}
-                  onChange={(e) => setSelectedCollegeId(e.target.value)}
-                  className="bg-[#FFFDF5] border-2 border-[#0D1B3E] rounded-lg px-2 py-1 text-[#0D1B3E] font-bold text-[11px] outline-none cursor-pointer truncate max-w-[110px] sm:max-w-[180px] lg:max-w-[220px]"
-                  title={`Select ${isSchoolMode ? 'School' : 'College'} Scope`}
-                >
-                  <option value={OVERALL_COLLEGE_ID}>
-                    {isSchoolMode ? 'All Schools' : 'All Colleges'}
-                  </option>
-                  {filteredInstitutions.map((inst) => (
-                    <option key={inst.id} value={inst.id}>
-                      {inst.name}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </div>
+            {/* Segment & Campus Dropdowns removed */}
           </div>
 
           {/* Right: Notifications & Profile */}

@@ -490,6 +490,83 @@ export default function AcademicManagerCurriculumPage() {
   const [activeTab, setActiveTab] = useState<'curriculum' | 'published' | 'approvals'>('curriculum');
   const [step, setStep] = useState<number>(1);
   const [previewDoc, setPreviewDoc] = useState<{ url: string; fileName?: string; title?: string } | null>(null);
+  const [openVkSection, setOpenVkSection] = useState<LsrwSkillType | null>(null);
+
+  const renderVirtualKeyboard = (sectionKey: LsrwSkillType) => {
+    const vkLang = selectedLanguage || activeCourse?.language?.name || 'Language';
+    const l = vkLang.toLowerCase();
+    const keys = l.includes('german')
+      ? ['ä', 'ö', 'ü', 'ß', 'Ä', 'Ö', 'Ü', '€', '„', '“']
+      : l.includes('spanish')
+      ? ['á', 'é', 'í', 'ó', 'ú', 'ü', 'ñ', 'Ñ', '¿', '¡']
+      : l.includes('japanese')
+      ? ['あ', 'い', 'う', 'え', 'お', 'か', 'き', 'く', 'け', 'こ', '「', '」', '。', '、']
+      : l.includes('korean')
+      ? ['가', '나', '다', '라', '마', '바', '사', '아', '자', '하', '네', '요']
+      : ['é', 'è', 'ê', 'ë', 'à', 'â', 'ç', 'ù', 'û', 'ü', 'ô', 'î', 'ï', 'œ', '«', '»'];
+    const isOpen = openVkSection === sectionKey;
+
+    return (
+      <div className="space-y-2">
+        <button
+          type="button"
+          onClick={() => setOpenVkSection((prev) => (prev === sectionKey ? null : sectionKey))}
+          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border-2 border-[#0D1B3E] text-[11px] font-black transition-all cursor-pointer shadow-[2px_2px_0px_#0D1B3E] ${
+            isOpen ? 'bg-[#F59E0B] text-[#0D1B3E]' : 'bg-[#FFFDF5] text-[#0D1B3E] hover:bg-[#FEF3C7]'
+          }`}
+        >
+          <span>⌨️ Virtual Keyboard ({vkLang})</span>
+          <span className="text-[10px] opacity-75">{isOpen ? 'Hide' : 'Open'}</span>
+        </button>
+
+        {isOpen && (
+          <div className="bg-[#FFFDF5] rounded-xl border-2 border-[#0D1B3E] p-2 shadow-[2px_2px_0px_#0D1B3E] flex flex-wrap items-center gap-1">
+            {keys.map((ch) => (
+              <button
+                key={ch}
+                type="button"
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  const el = document.activeElement as HTMLInputElement | HTMLTextAreaElement | null;
+                  if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) {
+                    const start = el.selectionStart ?? el.value.length;
+                    const end = el.selectionEnd ?? el.value.length;
+                    const next = el.value.slice(0, start) + ch + el.value.slice(end);
+                    const nativeSetter = Object.getOwnPropertyDescriptor(
+                      el.tagName === 'TEXTAREA' ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype,
+                      'value'
+                    )?.set;
+                    nativeSetter?.call(el, next);
+                    el.dispatchEvent(new Event('input', { bubbles: true }));
+                    requestAnimationFrame(() => {
+                      el.setSelectionRange(start + ch.length, start + ch.length);
+                    });
+                  } else {
+                    navigator.clipboard?.writeText(ch).catch(() => {});
+                  }
+                }}
+                className="min-w-[30px] h-7 px-2 rounded-lg border-2 border-[#0D1B3E] bg-[#FEF9E7] hover:bg-[#F59E0B] text-xs font-black text-[#0D1B3E] cursor-pointer transition-colors shadow-[1px_1px_0px_#0D1B3E]"
+              >
+                {ch}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  };
+  const [lsrwPreview, setLsrwPreview] = useState<{
+    title: string;
+    skill: LsrwSkillType;
+    items: Array<{
+      id?: string;
+      title: string;
+      text: string;
+      questions: LsrwQuestionItem[];
+      speakingPrompt: string;
+      assignmentLink: string;
+    }>;
+  } | null>(null);
   const [tableLevelFilter, setTableLevelFilter] = useState<string>('ALL');
   const [tableLangFilter, setTableLangFilter] = useState<string>('ALL');
   const [tableTrackFilter, setTableTrackFilter] = useState<'ALL' | 'WEEKDAY' | 'WEEKEND'>('ALL');
@@ -619,7 +696,7 @@ export default function AcademicManagerCurriculumPage() {
   const [selectedCourseId, setSelectedCourseId] = useState<string>('');
   const [selectedLevel, setSelectedLevel] = useState<string>('');
   const [expandedGroupId, setExpandedGroupId] = useState<'cefr' | 'jlpt' | 'topik'>('cefr');
-  const [batchScheduleType, setBatchScheduleType] = useState<'WEEKDAY' | 'WEEKEND'>('WEEKDAY');
+  const [batchScheduleType, setBatchScheduleType] = useState<'WEEKDAY' | 'WEEKEND' | ''>('');
   const [manualSessionTarget, setManualSessionTarget] = useState<number>(80);
 
   // Syllabus
@@ -726,8 +803,13 @@ export default function AcademicManagerCurriculumPage() {
   }, [activeCourse, selectedLanguage]);
 
   // Auto-match courseId from selectedLanguage + selectedLevel (or fallback to clean language+level key)
+  const editingCourseIdRef = useRef<string | null>(null);
   useEffect(() => {
     if (!selectedLanguage || !selectedLevel) return;
+    if (editingCourseIdRef.current) {
+      editingCourseIdRef.current = null;
+      return;
+    }
     const langLower = selectedLanguage.toLowerCase();
     const levelLower = selectedLevel.toLowerCase();
     const langMatches = filteredCourses.filter((c) => {
@@ -745,7 +827,7 @@ export default function AcademicManagerCurriculumPage() {
     if (nextCourseId !== selectedCourseId) {
       setSelectedCourseId(nextCourseId);
     }
-  }, [selectedLanguage, selectedLevel, filteredCourses, selectedCourseId]);
+  }, [selectedLanguage, selectedLevel, filteredCourses]);
 
   // Reset level when language changes if current level not in courseLevels
   useEffect(() => {
@@ -913,7 +995,10 @@ export default function AcademicManagerCurriculumPage() {
       string,
       {
         key: string;
+        courseId: string;
         cefrLevel: string;
+        language: string;
+        track: string;
         sessionNumber: number;
         sessionTitle: string;
         rowIds: string[];
@@ -945,14 +1030,22 @@ export default function AcademicManagerCurriculumPage() {
           courses.some((c) => c.id === row.courseId && (c.language?.name || '').toLowerCase() === tableLangFilter.toLowerCase());
         if (!langMatch) return;
       }
-      const level = row.cefrLevel || 'A1';
+      const matchedCourse = courses.find((c) => c.id === row.courseId);
+      const langName =
+        matchedCourse?.language?.name ||
+        availableLanguages.find((l) => String(row.courseId || '').toLowerCase().includes(l.toLowerCase())) ||
+        '';
+      const level = row.cefrLevel || (matchedCourse as any)?.level || '—';
       const track = (row.batchScheduleType || 'WEEKDAY').toUpperCase();
       const num = row.sessionNumber || 1;
-      const key = `${level}::${track}::${num}`;
+      const key = `${langName}::${level}::${track}::${num}`;
       if (!map.has(key)) {
         map.set(key, {
           key,
+          courseId: row.courseId || '',
           cefrLevel: level,
+          language: langName,
+          track,
           sessionNumber: num,
           sessionTitle: row.sessionTitle || `Session ${num}`,
           rowIds: [],
@@ -2097,30 +2190,39 @@ export default function AcademicManagerCurriculumPage() {
       return;
     }
 
-    setPreviewDoc({
-      url: `data:text/plain;charset=utf-8,${encodeURIComponent(lines.join('\n').trim() || 'No content')}`,
-      fileName: `${skill.toLowerCase()}.txt`,
+    setLsrwPreview({
       title: `${sessionLabel} — ${LSRW_META[skill].label}`,
+      skill,
+      items,
     });
   };
 
   const canGoNext =
-    (step === 1 && Boolean(selectedCourseId && selectedLevel)) ||
-    step === 2 ||
-    step === 3;
+    (step === 1 && Boolean(selectedLanguage && selectedLevel && batchScheduleType)) ||
+    (step === 2 && Boolean(syllabusPdfUrl && masterPlannerUrl)) ||
+    (step === 3 && sessions.length > 0);
 
   return (
     <div className="w-full px-3 sm:px-6 py-4 sm:py-6 overflow-x-hidden bg-[#FFFBEB] text-[#0D1B3E] min-h-screen pb-24 space-y-4 sm:space-y-5 font-sans">
       {/* Compact Header */}
       <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-4 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-start gap-3 min-w-0">
-          <a
-            href="/academic-manager/dashboard"
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#FFFDF5] hover:bg-[#FEF3C7] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] text-xs font-black shrink-0"
+          <button
+            type="button"
+            onClick={() => {
+              if (activeTab !== 'curriculum') {
+                setActiveTab('curriculum');
+              } else if (step > 1) {
+                setStep((s) => Math.max(1, s - 1));
+              } else {
+                window.location.href = '/academic-manager/dashboard';
+              }
+            }}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#FFFDF5] hover:bg-[#FEF3C7] text-[#0D1B3E] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] text-xs font-black shrink-0 cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Back</span>
-          </a>
+          </button>
           <div className="w-10 h-10 rounded-xl bg-[#FEF3C7] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] flex items-center justify-center shrink-0">
             <GraduationCap className="w-5 h-5 text-[#0D1B3E]" />
           </div>
@@ -2142,8 +2244,9 @@ export default function AcademicManagerCurriculumPage() {
         )}
       </div>
 
-      {/* Top-Level Tab Switcher */}
-      <div className="flex flex-wrap items-center gap-2">
+      {/* Top-Level Tab Switcher (only on Step 1 / Home or Published tab) */}
+      {(activeTab !== 'curriculum' || step === 1) && (
+        <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
           onClick={() => setActiveTab('curriculum')}
@@ -2168,11 +2271,14 @@ export default function AcademicManagerCurriculumPage() {
         >
           <Library className="w-4 h-4" />
           <span>Saved Sessions &amp; Materials</span>
-          <span className="px-2 py-0.5 rounded-full text-[11px] font-black bg-[#FFFDF5] text-[#0D1B3E] border border-[#0D1B3E]">
-            {groupedSavedSessions.length}
-          </span>
+          {groupedSavedSessions.length > 0 && (
+            <span className="px-2 py-0.5 rounded-full text-[11px] font-black bg-[#FFFDF5] text-[#0D1B3E] border border-[#0D1B3E]">
+              {groupedSavedSessions.length}
+            </span>
+          )}
         </button>
-      </div>
+        </div>
+      )}
 
       {activeTab === 'published' && (
         <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-3.5 sm:p-6 shadow-[3px_3px_0px_#0D1B3E] space-y-4">
@@ -2346,9 +2452,21 @@ export default function AcademicManagerCurriculumPage() {
                               </span>
                               <div className="space-y-1 min-w-0">
                                 <div className="font-black text-[#0D1B3E] leading-snug">{group.sessionTitle}</div>
-                                <span className="inline-block px-2 py-0.5 rounded-full bg-[#E0F2FE] border border-[#0D1B3E] text-[10px] font-black text-[#0D1B3E]">
-                                  {group.cefrLevel}
-                                </span>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  {group.language && (
+                                    <span className="inline-block px-2 py-0.5 rounded-full bg-[#FEF3C7] border border-[#0D1B3E] text-[10px] font-black text-[#0D1B3E]">
+                                      {group.language}
+                                    </span>
+                                  )}
+                                  <span className="inline-block px-2 py-0.5 rounded-full bg-[#E0F2FE] border border-[#0D1B3E] text-[10px] font-black text-[#0D1B3E]">
+                                    {group.cefrLevel}
+                                  </span>
+                                  {group.track && (
+                                    <span className="inline-block px-2 py-0.5 rounded-full bg-[#D1FAE5] border border-[#0D1B3E] text-[10px] font-black text-[#0D1B3E]">
+                                      {group.track === 'WEEKEND' ? 'Weekend' : 'Weekday'}
+                                    </span>
+                                  )}
+                                </div>
                               </div>
                             </div>
                           </td>
@@ -2495,8 +2613,25 @@ export default function AcademicManagerCurriculumPage() {
                               <button
                                 type="button"
                                 onClick={() => {
+                                  if (group.courseId) {
+                                    if (
+                                      (group.language && group.language !== selectedLanguage) ||
+                                      group.cefrLevel !== selectedLevel
+                                    ) {
+                                      editingCourseIdRef.current = group.courseId;
+                                    }
+                                    setSelectedCourseId(group.courseId);
+                                  }
                                   setSelectedLevel(group.cefrLevel);
                                   setActiveSessionNumber(group.sessionNumber);
+                                  if (group.language) setSelectedLanguage(group.language);
+                                  if (group.track === 'WEEKDAY' || group.track === 'WEEKEND') {
+                                    setBatchScheduleType(group.track);
+                                  }
+                                  if (group.sessionTitle) setSessionTitle(group.sessionTitle);
+                                  if (group.materials && group.materials.length > 0) {
+                                    setBlocks(group.materials);
+                                  }
                                   setActiveTab('curriculum');
                                   setStep(3);
                                 }}
@@ -2577,8 +2712,25 @@ export default function AcademicManagerCurriculumPage() {
                           <button
                             type="button"
                             onClick={() => {
+                              if (group.courseId) {
+                                if (
+                                  (group.language && group.language !== selectedLanguage) ||
+                                  group.cefrLevel !== selectedLevel
+                                ) {
+                                  editingCourseIdRef.current = group.courseId;
+                                }
+                                setSelectedCourseId(group.courseId);
+                              }
                               setSelectedLevel(group.cefrLevel);
                               setActiveSessionNumber(group.sessionNumber);
+                              if (group.language) setSelectedLanguage(group.language);
+                              if (group.track === 'WEEKDAY' || group.track === 'WEEKEND') {
+                                setBatchScheduleType(group.track);
+                              }
+                              if (group.sessionTitle) setSessionTitle(group.sessionTitle);
+                              if (group.materials && group.materials.length > 0) {
+                                setBlocks(group.materials);
+                              }
                               setActiveTab('curriculum');
                               setStep(3);
                             }}
@@ -2840,7 +2992,14 @@ export default function AcademicManagerCurriculumPage() {
               {WIZARD_STEPS.map((s) => {
                 const isActive = step === s.id;
                 const isCompleted = step > s.id;
-                const clickable = s.id === 1 || (Boolean(selectedCourseId && selectedLevel) && s.id <= 4);
+                const step1Done = Boolean(selectedLanguage && selectedLevel && batchScheduleType);
+                const step2Done = step1Done && Boolean(syllabusPdfUrl && masterPlannerUrl);
+                const step3Done = step2Done && sessions.length > 0;
+                const clickable =
+                  s.id <= step ||
+                  (s.id === 2 && step1Done) ||
+                  (s.id === 3 && step2Done) ||
+                  (s.id === 4 && step3Done);
                 return (
                   <button
                     key={s.id}
@@ -2902,16 +3061,14 @@ export default function AcademicManagerCurriculumPage() {
               <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-3.5 sm:p-6 shadow-[3px_3px_0px_#0D1B3E] space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                   <div>
-                    <h2 className="text-base font-black text-[#0D1B3E]">1. Select Language</h2>
-                    <p className="text-xs font-medium text-[#0D1B3E]/75 mt-0.5">
-                      Choose a language to configure its curriculum. The matching course is linked automatically.
+                    <h2 className="text-base font-black text-[#0D1B3E]">1. Choose Language</h2>
+                    <p className="text-xs font-medium text-[#0D1B3E]/70 mt-0.5">
+                      Pick the language you want to build or edit.
                     </p>
                   </div>
-                  {selectedLanguage && selectedLevel && (
+                  {selectedLanguage && selectedLevel && activeCourse && (
                     <span className="self-start sm:self-auto text-[11px] font-black text-[#0D1B3E] bg-[#D1FAE5] border-2 border-[#0D1B3E] px-2.5 py-1 rounded-full">
-                      {activeCourse
-                        ? `Linked: ${activeCourse.code || activeCourse.name}`
-                        : `Key: ${selectedCourseId}`}
+                      Linked: {activeCourse.code || activeCourse.name}
                     </span>
                   )}
                 </div>
@@ -2933,14 +3090,12 @@ export default function AcademicManagerCurriculumPage() {
                             const l = lang.toLowerCase();
                             if (l.includes('japanese')) {
                               setExpandedGroupId('jlpt');
-                              setSelectedLevel('N5');
                             } else if (l.includes('korean')) {
                               setExpandedGroupId('topik');
-                              setSelectedLevel('TOPIK 1');
                             } else {
                               setExpandedGroupId('cefr');
-                              setSelectedLevel('A1');
                             }
+                            setSelectedLevel('');
                           }}
                           className={`min-h-[44px] min-w-0 w-full text-left p-3.5 sm:p-4 rounded-2xl border-2 border-[#0D1B3E] transition-all cursor-pointer ${
                             selected
@@ -3412,55 +3567,7 @@ export default function AcademicManagerCurriculumPage() {
                       })}
                     </div>
 
-                    {/* Virtual Keyboard for Academic Manager (Language-Aware) */}
-                    {(() => {
-                      const l = (selectedLanguage || '').toLowerCase();
-                      const keys = l.includes('german')
-                        ? ['ä', 'ö', 'ü', 'ß', 'Ä', 'Ö', 'Ü', '€', '„', '“']
-                        : l.includes('spanish')
-                        ? ['á', 'é', 'í', 'ó', 'ú', 'ü', 'ñ', 'Ñ', '¿', '¡']
-                        : l.includes('japanese')
-                        ? ['あ', 'い', 'う', 'え', 'お', 'か', 'き', 'く', 'け', 'こ', '「', '」', '。', '、']
-                        : l.includes('korean')
-                        ? ['가', '나', '다', '라', '마', '바', '사', '아', '자', '하', '네', '요']
-                        : ['é', 'è', 'ê', 'ë', 'à', 'â', 'ç', 'ù', 'û', 'ü', 'ô', 'î', 'ï', 'œ', '«', '»'];
-                      return (
-                        <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-3 shadow-[3px_3px_0px_#0D1B3E] flex flex-wrap items-center gap-1.5">
-                          <span className="text-[11px] font-black uppercase tracking-wider text-[#0D1B3E]/75 mr-1">
-                            Virtual Keyboard ({selectedLanguage || 'French'}):
-                          </span>
-                          {keys.map((ch) => (
-                            <button
-                              key={ch}
-                              type="button"
-                              onMouseDown={(e) => {
-                                e.preventDefault();
-                                const el = document.activeElement as HTMLInputElement | HTMLTextAreaElement | null;
-                                if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) {
-                                  const start = el.selectionStart ?? el.value.length;
-                                  const end = el.selectionEnd ?? el.value.length;
-                                  const next = el.value.slice(0, start) + ch + el.value.slice(end);
-                                  const nativeSetter = Object.getOwnPropertyDescriptor(
-                                    el.tagName === 'TEXTAREA' ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype,
-                                    'value'
-                                  )?.set;
-                                  nativeSetter?.call(el, next);
-                                  el.dispatchEvent(new Event('input', { bubbles: true }));
-                                  requestAnimationFrame(() => {
-                                    el.setSelectionRange(start + ch.length, start + ch.length);
-                                  });
-                                } else {
-                                  navigator.clipboard?.writeText(ch).catch(() => {});
-                                }
-                              }}
-                              className="min-w-[32px] h-8 px-2 rounded-lg border border-[#0D1B3E] bg-[#FEF9E7] hover:bg-[#F59E0B] text-xs font-extrabold text-[#0D1B3E] cursor-pointer transition-colors"
-                            >
-                              {ch}
-                            </button>
-                          ))}
-                        </div>
-                      );
-                    })()}
+
 
                     <div>
                       <label className="block text-xs font-extrabold text-[#0D1B3E] mb-1">Session Title</label>
@@ -3516,12 +3623,15 @@ export default function AcademicManagerCurriculumPage() {
                     )}
 
                     {/* Weekend Student PDF */}
-                    {batchScheduleType === 'WEEKEND' && (
                     <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-3.5 sm:p-4 shadow-[3px_3px_0px_#0D1B3E] space-y-3 min-w-0">
                       <div className="flex items-center justify-between">
                         <div>
-                          <h3 className="text-sm font-black text-[#0D1B3E]">Weekend Student PDF</h3>
-                          <p className="text-xs font-medium text-[#0D1B3E]/70">Handout/workbook for weekend batch</p>
+                          <h3 className="text-sm font-black text-[#0D1B3E]">
+                            {batchScheduleType === 'WEEKEND' ? 'Weekend Student PDF' : 'Weekday Student PDF'}
+                          </h3>
+                          <p className="text-xs font-medium text-[#0D1B3E]/70">
+                            Handout/workbook for {batchScheduleType === 'WEEKEND' ? 'weekend' : 'weekday'} batch
+                          </p>
                         </div>
                         <div className="w-8 h-8 rounded-lg bg-[#FCE7F3] border border-[#0D1B3E] flex items-center justify-center shrink-0">
                           <BookOpen className="w-4 h-4 text-[#0D1B3E]" />
@@ -3552,7 +3662,6 @@ export default function AcademicManagerCurriculumPage() {
                           })
                         )}
                     </div>
-                    )}
 
                     {/* Tutor Deck */}
                     <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-3.5 sm:p-4 shadow-[3px_3px_0px_#0D1B3E] space-y-3 min-w-0">
@@ -3624,6 +3733,8 @@ export default function AcademicManagerCurriculumPage() {
                               <Plus className="w-3.5 h-3.5" /> Add {meta.label}
                             </button>
                           </div>
+
+                          {renderVirtualKeyboard(skill)}
 
                           <div className="space-y-3">
                             {drafts.map((draft, idx) => {
@@ -4517,6 +4628,101 @@ export default function AcademicManagerCurriculumPage() {
                   Next Session ({activeSessionNumber + 1}) <ArrowRight className="w-4 h-4" />
                 </button>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+      {lsrwPreview && (
+        <div className="fixed inset-0 z-50 bg-[#0D1B3E]/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6">
+          <div className="w-full max-w-3xl max-h-[85dvh] bg-[#FFFDF5] text-[#0D1B3E] border-2 border-[#0D1B3E] rounded-2xl shadow-[6px_6px_0px_#0D1B3E] flex flex-col overflow-hidden">
+            <div className="flex items-center justify-between px-4 py-3 bg-[#FEF3C7] border-b-2 border-[#0D1B3E] shrink-0">
+              <div className="min-w-0">
+                <h3 className="font-black text-sm sm:text-base truncate">{lsrwPreview.title}</h3>
+                <p className="text-[11px] font-bold text-[#0D1B3E]/70">
+                  {lsrwPreview.items.length} {lsrwPreview.items.length === 1 ? 'Activity' : 'Activities'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLsrwPreview(null)}
+                className="p-1.5 rounded-xl border-2 border-[#0D1B3E] bg-white hover:bg-rose-100 cursor-pointer shrink-0"
+                aria-label="Close Preview"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-4 sm:p-5 overflow-y-auto space-y-4">
+              {lsrwPreview.items.map((it, idx) => (
+                <div
+                  key={it.id || idx}
+                  className="bg-white rounded-xl border-2 border-[#0D1B3E] p-4 space-y-3 shadow-[2px_2px_0px_#0D1B3E]"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="px-2.5 py-0.5 rounded-full bg-[#FEF3C7] border border-[#0D1B3E] text-[11px] font-black">
+                      {LSRW_META[lsrwPreview.skill].label} #{idx + 1}
+                    </span>
+                    {it.title && <span className="font-black text-sm text-[#0D1B3E]">{it.title}</span>}
+                  </div>
+                  {it.speakingPrompt && (
+                    <div className="p-3 rounded-xl bg-[#FEF9E7] border border-[#0D1B3E]/30 text-xs sm:text-sm font-medium whitespace-pre-wrap">
+                      {it.speakingPrompt}
+                    </div>
+                  )}
+                  {it.text && (
+                    <div className="p-3 rounded-xl bg-[#FFFDF5] border border-[#0D1B3E]/20 text-xs sm:text-sm font-medium whitespace-pre-wrap">
+                      {stripHtml(it.text)}
+                    </div>
+                  )}
+                  {it.questions.length > 0 && (
+                    <div className="space-y-2.5 pt-1">
+                      <p className="text-[11px] font-black uppercase tracking-wider text-[#0D1B3E]/70">
+                        Questions ({it.questions.length})
+                      </p>
+                      {it.questions.map((q, qIdx) => (
+                        <div
+                          key={qIdx}
+                          className="p-3 rounded-xl bg-[#FEF9E7]/60 border border-[#0D1B3E]/30 space-y-2"
+                        >
+                          <div className="flex items-start gap-2 text-xs sm:text-sm font-extrabold">
+                            <span className="px-2 py-0.5 rounded bg-[#0D1B3E] text-[#FEF3C7] text-[10px] font-black shrink-0">
+                              {q.type}
+                            </span>
+                            <span>
+                              {qIdx + 1}. {q.prompt}
+                            </span>
+                          </div>
+                          {q.options && q.options.length > 0 && (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pl-1">
+                              {q.options.map((opt, oIdx) => {
+                                const isCorrect = q.correctIndex === oIdx;
+                                return (
+                                  <div
+                                    key={oIdx}
+                                    className={`px-2.5 py-1.5 rounded-lg border text-xs font-bold flex items-center justify-between gap-2 ${
+                                      isCorrect
+                                        ? 'bg-[#D1FAE5] border-emerald-700 text-emerald-950'
+                                        : 'bg-white border-[#0D1B3E]/25 text-[#0D1B3E]'
+                                    }`}
+                                  >
+                                    <span>
+                                      {String.fromCharCode(65 + oIdx)}. {opt}
+                                    </span>
+                                    {isCorrect && (
+                                      <span className="text-[10px] font-black uppercase text-emerald-800 shrink-0">
+                                        ✓ Correct
+                                      </span>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))}
             </div>
           </div>
         </div>

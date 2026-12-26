@@ -949,7 +949,10 @@ export class PortalsDataController {
 
     const pg = this.parsePagination(page, limit, cursor);
     try {
-      const where = effectiveTenantId ? { tenantId: effectiveTenantId } : undefined;
+      const where: any = {
+        ...(effectiveTenantId ? { tenantId: effectiveTenantId } : {}),
+        ...(userRole === 'STUDENT' ? { status: 'PUBLISHED' } : {}),
+      };
       const [dbData, total] = await Promise.all([
         this.prisma.courses.findMany({
           where,
@@ -1013,6 +1016,14 @@ export class PortalsDataController {
           enrolledStudents: 0,
           completionRate: 0,
           courseFee: meta.courseFee ?? null,
+          feeStatus: meta.feeStatus || (meta.courseFee !== undefined && meta.courseFee !== null ? 'ASSIGNED' : 'UNASSIGNED'),
+          taxPercent: meta.taxPercent ?? null,
+          discountCapPercent: meta.discountCapPercent ?? null,
+          installmentAllowed: meta.installmentAllowed ?? false,
+          installmentCount: meta.installmentCount ?? null,
+          installmentAmount: meta.installmentAmount ?? null,
+          feeNotes: meta.feeNotes || '',
+          feeUpdatedAt: meta.feeUpdatedAt || null,
           status: c.status || 'PUBLISHED',
           createdAt: c.createdAt,
         };
@@ -4129,6 +4140,111 @@ export class PortalsDataController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @Patch('courses/:id/fee')
+  async assignCourseFee(
+    @Req() req: any,
+    @Param('id') id: string,
+    @Body()
+    payload: {
+      courseFee: number;
+      taxPercent?: number;
+      discountCapPercent?: number;
+      installmentAllowed?: boolean;
+      installmentCount?: number;
+      installmentAmount?: number;
+      feeNotes?: string;
+    },
+  ) {
+    const userRole = (req.user?.role || '').toUpperCase();
+    if (!['FINANCE', 'SUPER_ADMIN', 'ADMIN_HEAD'].includes(userRole)) {
+      throw new ForbiddenException('Only Finance, Admin Head, or Super Admin can assign course fees.');
+    }
+
+    const courseId = String(id || '').trim();
+    if (!courseId) {
+      throw new BadRequestException('Course id is required.');
+    }
+
+    const rawFee = payload?.courseFee;
+    if (rawFee === undefined || rawFee === null || rawFee === ('' as any) || !Number.isFinite(Number(rawFee)) || Number(rawFee) < 0) {
+      throw new BadRequestException('courseFee must be a valid number >= 0.');
+    }
+    const courseFee = Number(rawFee);
+
+    const existing = await this.prisma.courses.findUnique({ where: { id: courseId } }).catch(() => null);
+    if (!existing) {
+      throw new NotFoundException(`Course ${courseId} not found.`);
+    }
+
+    let existingMeta: Record<string, any> = {};
+    if (existing.description) {
+      try {
+        const parsed = JSON.parse(existing.description);
+        if (parsed && typeof parsed === 'object') existingMeta = parsed;
+      } catch {
+        existingMeta = { summary: existing.description };
+      }
+    }
+
+    const feeUpdatedAt = new Date().toISOString();
+    const updatedMeta: Record<string, any> = {
+      ...existingMeta,
+      courseFee,
+      feeStatus: 'ASSIGNED',
+      taxPercent:
+        payload?.taxPercent !== undefined && payload?.taxPercent !== null && Number.isFinite(Number(payload.taxPercent))
+          ? Number(payload.taxPercent)
+          : existingMeta.taxPercent ?? 0,
+      discountCapPercent:
+        payload?.discountCapPercent !== undefined &&
+        payload?.discountCapPercent !== null &&
+        Number.isFinite(Number(payload.discountCapPercent))
+          ? Number(payload.discountCapPercent)
+          : existingMeta.discountCapPercent ?? 0,
+      installmentAllowed:
+        payload?.installmentAllowed !== undefined
+          ? Boolean(payload.installmentAllowed)
+          : Boolean(existingMeta.installmentAllowed ?? false),
+      installmentCount:
+        payload?.installmentCount !== undefined && payload?.installmentCount !== null && Number.isFinite(Number(payload.installmentCount))
+          ? Math.max(1, Math.round(Number(payload.installmentCount)))
+          : existingMeta.installmentCount ?? null,
+      installmentAmount:
+        payload?.installmentAmount !== undefined && payload?.installmentAmount !== null && Number.isFinite(Number(payload.installmentAmount))
+          ? Number(payload.installmentAmount)
+          : existingMeta.installmentAmount ?? null,
+      feeNotes: payload?.feeNotes !== undefined ? String(payload.feeNotes) : existingMeta.feeNotes ?? '',
+      feeUpdatedAt,
+    };
+
+    const updated = await this.prisma.courses.update({
+      where: { id: courseId },
+      data: {
+        status: 'PUBLISHED',
+        description: JSON.stringify(updatedMeta),
+      },
+    });
+
+    await this.prisma
+      .$executeRawUnsafe(
+        `UPDATE "Courses" SET "courseFee" = $1 WHERE id = $2`,
+        courseFee,
+        courseId,
+      )
+      .catch(() => null);
+
+    PortalsDataController.broadcastEvent('COURSES_UPDATED');
+
+    return {
+      status: 'success',
+      data: {
+        ...updated,
+        ...updatedMeta,
+      },
+    };
+  }
+
+  @UseGuards(JwtAuthGuard)
   @Post('courses')
   async createCourse(@Req() req: any, @Body() payload: any) {
     const tenantId = await this.resolveTenantForWrite(
@@ -4277,7 +4393,7 @@ export class PortalsDataController {
           humanSpeakingMinutes: Number(payload.humanSpeakingMinutes) || 10,
           aiSpeakingPracticeDaily: Number(payload.aiSpeakingPracticeDaily) || 3,
           languageId,
-          status: payload?.status === 'DRAFT' ? 'DRAFT' : 'PUBLISHED',
+          status: 'DRAFT',
           isActive: true,
         },
       });
@@ -4404,7 +4520,7 @@ export class PortalsDataController {
             data: [],
           };
         }
-        andClauses.push({ id: { in: enrolledBatchIds } });
+        andClauses.push({ id: { in: enrolledBatchIds }, course: { status: 'PUBLISHED' } });
       }
       if (effectiveTenantId) {
         andClauses.push({

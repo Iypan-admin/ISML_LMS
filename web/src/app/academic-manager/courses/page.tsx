@@ -402,15 +402,22 @@ export default function AcademicManagerCoursesPage() {
                           </div>
                         </td>
                         <td className="py-3.5 px-4">
-                          {Number((row as any).feeAmount ?? 0) > 0 ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border border-[#0D1B3E] bg-[#D1FAE5] text-[#0D1B3E]">
-                              Fee Set (₹{Number((row as any).feeAmount).toLocaleString('en-IN')})
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border border-[#0D1B3E] bg-[#FEF3C7] text-[#0D1B3E]">
-                              Fee Pending (Finance)
-                            </span>
-                          )}
+                          {(() => {
+                            const feeVal = Number((row as any).courseFee ?? (row as any).feeAmount ?? 0);
+                            const isAssigned = (row as any).feeStatus === 'ASSIGNED' || feeVal > 0;
+                            if (isAssigned) {
+                              return (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border border-[#0D1B3E] bg-[#D1FAE5] text-[#0D1B3E]">
+                                  {feeVal > 0 ? `Fee Set (₹${feeVal.toLocaleString('en-IN')})` : 'Fee Assigned'}
+                                </span>
+                              );
+                            }
+                            return (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border border-[#0D1B3E] bg-[#FEF3C7] text-[#0D1B3E]">
+                                Fee Pending (Finance)
+                              </span>
+                            );
+                          })()}
                         </td>
                         <td className="py-3.5 px-4">
                           <span

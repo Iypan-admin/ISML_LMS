@@ -166,7 +166,7 @@ export default function AcademicManagerDashboardPage() {
         aiSpeakingTimesPerDay: 3,
         targetLevel: 'A1',
         duration: isSchoolMode ? '60 Hours (Academic Term)' : '3 Months (90 Days Fast-Track)',
-        completionRate: 35 + ((i * 20) % 50),
+        completionRate: Number(c.completionRate ?? 0),
         status: c.status === 'PUBLISHED' ? 'PUBLISHED' : 'DRAFT',
       }));
     }

@@ -78,48 +78,7 @@ export default function SuperAdminHeader() {
               </div>
             </Link>
 
-            {/* Compact Segment & Campus Dropdowns */}
-            <div className="flex items-center gap-1 sm:gap-1.5 bg-slate-100/90 p-1 rounded-xl border border-slate-200/80">
-              <select
-                id="header-segment-select"
-                value={institutionCategory}
-                onChange={(e) => setInstitutionCategory(e.target.value as 'ALL' | 'COLLEGE' | 'SCHOOL')}
-                className={`px-2 py-1 rounded-lg text-[11px] font-bold outline-none cursor-pointer border transition-colors ${
-                  institutionCategory === 'COLLEGE'
-                    ? 'bg-[#0052CC] text-white border-[#0052CC]'
-                    : institutionCategory === 'SCHOOL'
-                      ? 'bg-emerald-600 text-white border-emerald-600'
-                      : String(institutionCategory) === 'RETAIL'
-                        ? 'bg-violet-600 text-white border-violet-600'
-                        : 'bg-slate-800 text-white border-slate-800'
-                }`}
-                title="Select Segment"
-              >
-                <option value="ALL" className="bg-white text-slate-800">All</option>
-                <option value="COLLEGE" className="bg-white text-slate-800">College</option>
-                <option value="SCHOOL" className="bg-white text-slate-800">School</option>
-              </select>
-
-              {/* Clean Campus Scope Dropdown */}
-              {institutionCategory !== 'ALL' && (
-                <select
-                  id="header-college-select-desktop"
-                  value={selectedCollegeId}
-                  onChange={(e) => setSelectedCollegeId(e.target.value)}
-                  className="bg-white border border-slate-200/80 rounded-lg px-2 py-1 text-slate-700 font-semibold text-[11px] outline-none cursor-pointer truncate max-w-[110px] sm:max-w-[180px] lg:max-w-[220px]"
-                  title={`Select ${isSchoolMode ? 'School' : 'College'} Scope`}
-                >
-                  <option value={OVERALL_COLLEGE_ID}>
-                    {isSchoolMode ? 'All Schools' : 'All Colleges'}
-                  </option>
-                  {filteredInstitutions.map((inst) => (
-                    <option key={inst.id} value={inst.id}>
-                      {inst.name}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </div>
+            {/* Segment & Campus Dropdowns removed */}
           </div>
 
           {/* ─── Center: Desktop Global Search Bar ─── */}

@@ -40,6 +40,13 @@ export const FINANCE_MANAGER_NAV_SECTIONS: FinanceMenuSection[] = [
         iconName: 'Users',
         description: 'Student-wise billing profiles, term installments & balance dues',
       },
+      {
+        id: 'FM_COURSE_FEES',
+        label: 'Course Fees',
+        route: '/finance-manager/courses',
+        iconName: 'Receipt',
+        description: 'Assign & manage base course fees, GST, discount caps & installments',
+      },
     ],
   },
   {

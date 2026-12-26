@@ -453,20 +453,55 @@ export default function StudentFeesPage() {
       }
 
       const enrolledCourse = retailData?.enrolledCourse;
-      const coursesList =
-        resolvedCatalog.length > 0
-          ? enrolledCourse
-            ? resolvedCatalog.some((c: any) => c.id === enrolledCourse.id)
-              ? resolvedCatalog.map((c: any) =>
-                  c.id === enrolledCourse.id
-                    ? { ...c, courseFee: Number(c.courseFee || enrolledCourse.courseFee || 0) }
-                    : c,
-                )
-              : [{ ...enrolledCourse, displayName: enrolledCourse.name }, ...resolvedCatalog]
-            : resolvedCatalog
-          : enrolledCourse
-          ? [{ ...enrolledCourse, displayName: enrolledCourse.name }]
-          : [];
+      const enrolledCoursesRaw: any[] = Array.isArray(retailData?.enrolledCourses)
+        ? retailData.enrolledCourses
+        : enrolledCourse
+        ? [enrolledCourse]
+        : [];
+
+      let coursesList: any[] = [];
+      if (enrolledCoursesRaw.length > 0) {
+        coursesList = enrolledCoursesRaw.map((ec: any) => {
+          const catMatch = resolvedCatalog.find(
+            (c: any) =>
+              c.id === ec.id ||
+              (ec.name && (c.name?.toLowerCase().trim() === ec.name.toLowerCase().trim() || c.displayName?.toLowerCase().trim() === ec.name.toLowerCase().trim())),
+          );
+          const feeAmount = Number(ec.courseFee || catMatch?.courseFee || matchedFee?.totalFees || 0);
+          return {
+            ...(catMatch || {}),
+            ...ec,
+            displayName: ec.displayName || ec.name || catMatch?.displayName || catMatch?.name || 'Enrolled Course',
+            courseFee: feeAmount,
+          };
+        });
+      } else if (matchedFee) {
+        const catMatch = resolvedCatalog.find(
+          (c: any) =>
+            c.id === matchedFee.courseId ||
+            (matchedFee.program && (c.name?.toLowerCase().trim() === matchedFee.program.toLowerCase().trim() || c.displayName?.toLowerCase().trim() === matchedFee.program.toLowerCase().trim())),
+        );
+        coursesList = [
+          {
+            ...(catMatch || {}),
+            id: matchedFee.courseId || catMatch?.id || currentStudent.courseId || 'crs-default',
+            name: matchedFee.program || catMatch?.name || currentStudent.courseName || 'Enrolled Course',
+            displayName: matchedFee.program || catMatch?.displayName || currentStudent.courseName || 'Enrolled Course',
+            courseFee: Number(matchedFee.totalFees || catMatch?.courseFee || 0),
+            duration: catMatch?.duration || '80 Hours',
+          },
+        ];
+      } else if (currentStudent.courseId || currentStudent.courseName) {
+        const sCourseLower = (currentStudent.courseName || '').toLowerCase().trim();
+        const catMatch = resolvedCatalog.find(
+          (c: any) =>
+            (currentStudent.courseId && c.id === currentStudent.courseId) ||
+            (sCourseLower && (c.name?.toLowerCase().trim() === sCourseLower || c.displayName?.toLowerCase().trim() === sCourseLower)),
+        );
+        if (catMatch) {
+          coursesList = [{ ...catMatch, courseFee: Number(catMatch.courseFee || 0) }];
+        }
+      }
 
       const sCourse = currentStudent.courseName || '';
       const existingSelected = selectedCourseIdRef.current;
