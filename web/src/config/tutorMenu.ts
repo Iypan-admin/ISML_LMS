@@ -56,14 +56,15 @@ export const TUTOR_NAV_SECTIONS: TutorMenuSection[] = [
         iconName: 'CheckSquare',
         description: 'Live roll call, daily present/absent ledger & attendance records',
       },
-      {
-        id: 'TUTOR_DOUBTS',
-        label: 'Doubt Clearance Desk',
-        route: '/tutor/doubts',
-        iconName: 'MessageSquare',
-        badge: 'Q&A',
-        description: 'Resolve student grammar questions, voice audio drills & doubt threads',
-      },
+      // Hidden: Human Tutor Doubt Clearance Desk (AI-only mode)
+      // {
+      //   id: 'TUTOR_DOUBTS',
+      //   label: 'Doubt Clearance Desk',
+      //   route: '/tutor/doubts',
+      //   iconName: 'MessageSquare',
+      //   badge: 'Q&A',
+      //   description: 'Resolve student grammar questions, voice audio drills & doubt threads',
+      // },
       {
         id: 'TUTOR_ASSIGNMENTS',
         label: 'Assignments & Homework',

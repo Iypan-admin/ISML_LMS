@@ -93,7 +93,7 @@ function getIsTutorOnlineIST(): boolean {
 
 export default function StudentDoubtsMessengerPage() {
   const { showError, showSuccess } = useToast();
-  const [activeTab, setActiveTab] = useState<'tutor' | 'ai'>('tutor');
+  const [activeTab, setActiveTab] = useState<'tutor' | 'ai'>('ai');
   const [isTutorOnline, setIsTutorOnline] = useState<boolean>(() => getIsTutorOnlineIST());
   const [contacts, setContacts] = useState<TutorContact[]>([]);
   const [loading, setLoading] = useState(true);
@@ -452,6 +452,7 @@ export default function StudentDoubtsMessengerPage() {
             aria-label="Doubt support mode"
             className="w-full lg:w-auto grid grid-cols-2 lg:inline-flex p-1 rounded-xl bg-[#FEF9E7] dark:bg-[#1E293B] border border-[#0D1B3E]/20 dark:border-[#334155] gap-1"
           >
+            {false && (
             <button
               type="button"
               role="tab"
@@ -482,6 +483,7 @@ export default function StudentDoubtsMessengerPage() {
                 {isTutorOnline ? 'Online • 9 AM–5 PM' : 'Offline • 9 AM–5 PM'}
               </span>
             </button>
+            )}
 
             <button
               type="button"

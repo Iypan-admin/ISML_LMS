@@ -252,15 +252,23 @@ function getViewButtonLabel(kind: MaterialKind | null): string {
   switch (kind) {
     case "pptx":
       return "View PPTX";
+    case "pptx":
     case "docx":
-      return "View DOCX";
-    case "pdf":
-      return "View PDF";
     case "text":
-      return "View Text";
+      return "View Material";
+    case "pdf":
+      return "View Notes";
     default:
-      return "Preview";
+      return "View Material";
   }
+}
+
+function formatStudentMaterialTitle(title: string): string {
+  const trimmed = title.trim();
+  if (/^(weekday|weekend)\s+student\s+pdf$/i.test(trimmed)) {
+    return "Session Study Notes";
+  }
+  return trimmed;
 }
 
 function getRestrictedPdfUrl(url: string): string {
@@ -673,15 +681,21 @@ export default function StudentCurriculumPage() {
   }, [meta, allSessionMaterials]);
 
   const masterSessionPlanner = useMemo(() => {
-    const pUrl = (meta as any).masterPlannerUrl;
-    if (pUrl) {
-      return {
-        title: (meta as any).masterPlannerName || "Master Session Planner",
-        url: pUrl,
-      };
+    const studentPlanner = allSessionMaterials.find(
+      (m) => /student session planner/i.test(m.title) && !/tutor session planner/i.test(m.title)
+    );
+    if (studentPlanner) {
+      return { title: studentPlanner.title, url: studentPlanner.url };
     }
-    const found = allSessionMaterials.find((m) => /master session planner/i.test(m.title));
-    return found ? { title: found.title, url: found.url } : null;
+    const pUrl = (meta as any).masterPlannerUrl;
+    const pName = (meta as any).masterPlannerName || "Student Session Planner";
+    if (pUrl && !/tutor session planner/i.test(pName)) {
+      return { title: pName, url: pUrl };
+    }
+    const legacyPlanner = allSessionMaterials.find(
+      (m) => /master session planner/i.test(m.title) && !/tutor session planner/i.test(m.title)
+    );
+    return legacyPlanner ? { title: legacyPlanner.title, url: legacyPlanner.url } : null;
   }, [meta, allSessionMaterials]);
 
   const isSessionUnlocked = (session: CurriculumSession) =>
@@ -700,6 +714,7 @@ export default function StudentCurriculumPage() {
   const filteredMaterials = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return unlockedMaterials.filter((m) => {
+      if (m.kind === "audio") return false;
       if (selectedModule !== null) {
         const start = (selectedModule - 1) * 8 + 1;
         const end = selectedModule * 8;

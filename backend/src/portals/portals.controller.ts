@@ -10075,11 +10075,14 @@ export class PortalsDataController {
         .catch(() => []),
       this.prisma.batches
         .findMany({
-          where: { status: { not: 'COMPLETED' } },
           select: {
             id: true,
             name: true,
+            code: true,
+            status: true,
             courseId: true,
+            startDate: true,
+            endDate: true,
             maxStudents: true,
             _count: { select: { enrollments: true } },
           },
@@ -10088,6 +10091,49 @@ export class PortalsDataController {
         })
         .catch(() => []),
     ]);
+
+    const publishedCourseMap = new Map<string, any>(
+      courses.map((c: any): [string, any] => [String(c.id), c]),
+    );
+
+    const scheduleRows = await this.prisma.batchSchedules
+      .findMany({
+        where: { batchId: { in: batches.map((b: any) => b.id) } },
+        select: { batchId: true, startTime: true, endTime: true },
+      })
+      .catch(() => [] as any[]);
+    const scheduleMap = new Map<string, any>(
+      scheduleRows.map((s: any): [string, any] => [String(s.batchId), s]),
+    );
+
+    const liveRows = await this.prisma.liveClasses
+      .findMany({
+        where: { batchId: { in: batches.map((b: any) => b.id) } },
+      })
+      .catch(() => [] as any[]);
+    const allocTimingMap = new Map<string, string>();
+    for (const lc of liveRows as any[]) {
+      const fmtTime = (d: any) =>
+        d
+          ? new Date(d).toLocaleTimeString('en-IN', {
+              hour: '2-digit',
+              minute: '2-digit',
+              hour12: true,
+              timeZone: 'Asia/Kolkata',
+            })
+          : '';
+      const slot =
+        lc?.startTime && lc?.endTime
+          ? `${lc.startTime} – ${lc.endTime}`
+          : lc?.scheduledStartTime && lc?.scheduledEndTime
+          ? `${fmtTime(lc.scheduledStartTime)} – ${fmtTime(lc.scheduledEndTime)}`
+          : lc?.scheduledStart && lc?.scheduledEnd
+          ? `${fmtTime(lc.scheduledStart)} – ${fmtTime(lc.scheduledEnd)}`
+          : lc?.timeSlot || lc?.schedule || '';
+      if (lc?.batchId && slot && !allocTimingMap.has(String(lc.batchId))) {
+        allocTimingMap.set(String(lc.batchId), slot);
+      }
+    }
 
     const feeRows = await this.prisma
       .$queryRawUnsafe<any[]>('SELECT id, "courseFee" FROM "Courses"')
@@ -10101,16 +10147,36 @@ export class PortalsDataController {
         ...c,
         courseFee: feeMap.get(String(c.id)) ?? 0,
       })),
-      batches: batches.map((b: any) => {
-        const maxStudents = Number(b.maxStudents ?? 0);
-        const enrolledCount = Number(b._count?.enrollments ?? 0);
-        return {
-          id: b.id,
-          name: b.name,
-          courseId: b.courseId,
-          maxStudents,
-          enrolledCount,
-          isFull: maxStudents > 0 && enrolledCount >= maxStudents,
+      batches: batches
+        .filter((b: any) => publishedCourseMap.has(String(b.courseId)))
+        .map((b: any) => {
+          const maxStudents = Number(b.maxStudents ?? 0);
+          const enrolledCount = Number(b._count?.enrollments ?? 0);
+          const courseObj = publishedCourseMap.get(String(b.courseId));
+          const sched = scheduleMap.get(String(b.id));
+          const batchTiming =
+            sched?.startTime && sched?.endTime
+              ? `${sched.startTime} – ${sched.endTime}`
+              : allocTimingMap.get(String(b.id)) || null;
+          const inferredTrack = String(b.name || '').toUpperCase().includes('WEEKEND')
+            ? 'WEEKEND'
+            : 'WEEKDAY';
+          return {
+            id: b.id,
+            name: b.name,
+            code: b.code,
+            status: b.status,
+            courseId: b.courseId,
+            courseName: courseObj?.name ?? null,
+            languageName: courseObj?.language?.name ?? null,
+            startDate: b.startDate ?? null,
+            endDate: b.endDate ?? null,
+            batchTiming,
+            daysOfWeek: sched?.daysOfWeek ?? null,
+            track: inferredTrack,
+            maxStudents,
+            enrolledCount,
+            isFull: maxStudents > 0 && enrolledCount >= maxStudents,
         };
       }),
     };
@@ -10129,6 +10195,7 @@ export class PortalsDataController {
       courseId?: string;
       batchId?: string;
       language?: string;
+      isAdult?: boolean;
       tenantId?: string;
     },
   ) {
@@ -10207,41 +10274,50 @@ export class PortalsDataController {
         firstName,
         lastName,
         userType: 'STUDENT',
-        status: 'PENDING',
+        status: 'ACTIVE',
         isSuperAdmin: false,
         forcePasswordChange: !body?.password,
         passwordHash,
       },
     });
 
-    await this.prisma.approvalRequests.create({
-      data: {
-        tenantId,
-        institutionId: tenantId,
-        requestType: 'SUBJECT_VERIFICATION',
-        title: `Retail Student Registration: ${firstName} ${lastName}`,
-        description: `Retail student registration for ${email}`,
-        entityType: 'RETAIL_STUDENT',
-        entityId: user.id,
-        currentStatus: 'PENDING',
-        priority: 'NORMAL',
-        requestedByUserId: user.id,
-        submittedPayload: {
-          userId: user.id,
-          tenantId,
-          email,
-          phone: body?.phone || null,
-          firstName,
-          lastName,
-          courseId: body?.courseId || null,
-          batchId: body?.batchId || null,
-          language: body?.language || null,
-          plainPassword,
-        },
-      },
-    });
+    const fullName = (body?.name || `${firstName} ${lastName}`).trim();
+    const welcomeHtml = `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+        <h2>Welcome to ISML LMS, ${fullName}!</h2>
+        <p>Your student account has been created and is now active.</p>
+        <p>Here are your login credentials:</p>
+        <div style="background: #f4f4f5; padding: 16px; border-radius: 8px; margin: 16px 0;">
+          <p style="margin: 4px 0;"><strong>Login ID (Email):</strong> ${email}</p>
+          <p style="margin: 4px 0;"><strong>Temporary Password:</strong> ${plainPassword}</p>
+        </div>
+        <p>Please log in and change your password when prompted.</p>
+      </div>
+    `;
 
-    return { status: 'success', userId: user.id };
+    try {
+      await DurableEmailQueueService.enqueue({
+        to: email,
+        subject: 'Welcome to ISML LMS - Your Login Credentials',
+        html: welcomeHtml,
+        tenantId,
+        emailType: 'RETAIL_WELCOME',
+        idempotencyKey: `retail-welcome-${user.id}`,
+      });
+    } catch (err: any) {
+      this.logger.warn(`Failed to enqueue retail welcome email for ${email}: ${err?.message || err}`);
+    }
+
+    return {
+      status: 'success',
+      data: {
+        email,
+        temporaryPassword: plainPassword,
+        name: fullName,
+        language: body?.language || null,
+        isAdult: body?.isAdult ?? null,
+      },
+    };
   }
 
   private async autoReconcileStudentPayments(params: {
@@ -10454,6 +10530,72 @@ export class PortalsDataController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @Post('student/enroll-batch')
+  async enrollStudentBatch(
+    @Req() req: any,
+    @Body() body: { batchId?: string },
+  ) {
+    const userId = req.user?.userId || req.user?.id || req.user?.sub;
+    if (!userId) {
+      throw new ForbiddenException('Authentication required.');
+    }
+
+    const batchId = typeof body?.batchId === 'string' ? body.batchId.trim() : '';
+    if (!batchId) {
+      throw new BadRequestException('batchId is required.');
+    }
+
+    const batch = await this.prisma.batches.findUnique({
+      where: { id: batchId },
+    });
+
+    if (!batch) {
+      throw new NotFoundException('Batch not found.');
+    }
+
+    const batchCourse = await this.prisma.courses.findUnique({
+      where: { id: batch.courseId },
+      select: { id: true, status: true },
+    });
+
+    if (batchCourse?.status !== 'PUBLISHED') {
+      throw new BadRequestException('Batch course is not published.');
+    }
+
+    const existingEnrollment = await this.prisma.studentBatchEnrollments.findFirst({
+      where: { studentUserId: userId, status: 'ACTIVE' },
+    });
+
+    if (existingEnrollment) {
+      throw new BadRequestException(
+        'You are already enrolled in a batch. Only one batch enrollment is allowed.',
+      );
+    }
+
+    await this.prisma.studentBatchEnrollments.create({
+      data: {
+        status: 'ACTIVE',
+        tenantId: batch.tenantId,
+        studentUserId: userId,
+        batchId: batch.id,
+        enrollmentNumber: `RET-${Math.floor(100000 + Math.random() * 900000)}`,
+      } as any,
+    });
+
+    PortalsDataController.broadcastEvent('STUDENTS_UPDATED');
+    PortalsDataController.broadcastEvent('BATCHES_UPDATED');
+
+    return {
+      status: 'success',
+      data: {
+        batchId: batch.id,
+        batchName: batch.name,
+        track: (batch as any).track || 'WEEKDAY',
+      },
+    };
+  }
+
+  @UseGuards(JwtAuthGuard)
   @Get('retail-status')
   async getRetailStatus(@Req() req: any) {
     const userId = req.user?.userId || req.user?.id || req.user?.sub;
@@ -10608,6 +10750,10 @@ export class PortalsDataController {
         const profileCompletionPct = profile ? Number(profile.profileCompletionPct || 0) : 0;
         const completedFreeClass = Boolean((profile as any)?.academicStatus === 'ACTIVE' && profileCompletionPct >= 50);
         const feePaid = reconResult.feePaid;
+        const dobDate = profile?.dateOfBirth ? new Date(profile.dateOfBirth) : null;
+        const isAdult = dobDate && !isNaN(dobDate.getTime())
+          ? (Date.now() - dobDate.getTime()) / (1000 * 60 * 60 * 24 * 365.25) >= 18
+          : true;
 
         return {
           status: 'success',
@@ -10617,6 +10763,15 @@ export class PortalsDataController {
             enrolledBatch,
             enrolledBatches,
             profileCompletionPct,
+            profileCompletionPercent: profileCompletionPct,
+            profileCompleted: profileCompletionPct === 100,
+            isAdult,
+            city: profile?.city || '',
+            dateOfBirth: dobDate && !isNaN(dobDate.getTime()) ? dobDate.toISOString().split('T')[0] : '',
+            schoolOrCollege: profile?.educationLevel || '',
+            parentName: emergencyContact?.name || '',
+            parentPhone: emergencyContact?.phone || '',
+            parentEmail: (emergencyContact as any)?.email || '',
             completedFreeClass,
             feePaid,
             retailFeePaid: feePaid,
@@ -10637,6 +10792,177 @@ export class PortalsDataController {
         };
       });
     }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('student/profile')
+  async updateStudentProfile(
+    @Req() req: any,
+    @Body()
+    body: {
+      name?: string;
+      phone?: string;
+      city?: string;
+      dateOfBirth?: string;
+      schoolOrCollege?: string;
+      parentName?: string;
+      parentPhone?: string;
+      parentEmail?: string;
+    },
+  ) {
+    const userId = req.user?.userId || req.user?.id || req.user?.sub;
+    if (!userId) {
+      throw new ForbiddenException('Authentication required.');
+    }
+
+    const existingUser = await this.prisma.users
+      .findUnique({
+        where: { id: userId },
+        select: { firstName: true, lastName: true, phone: true, email: true, tenantId: true },
+      })
+      .catch(() => null);
+
+    const tenantId = req.user?.tenantId || existingUser?.tenantId;
+    const userUpdateData: { firstName?: string; lastName?: string; phone?: string } = {};
+    if (body?.name !== undefined && String(body.name).trim()) {
+      const parts = String(body.name).trim().split(/\s+/);
+      userUpdateData.firstName = parts[0] || '';
+      userUpdateData.lastName = parts.slice(1).join(' ');
+    }
+    if (body?.phone !== undefined && String(body.phone).trim()) {
+      userUpdateData.phone = String(body.phone).trim();
+    }
+    if (Object.keys(userUpdateData).length > 0) {
+      await this.prisma.users
+        .update({ where: { id: userId }, data: userUpdateData })
+        .catch(() => null);
+    }
+
+    const [existingProfile, existingContact] = await Promise.all([
+      this.prisma.studentProfiles.findUnique({ where: { userId } }).catch(() => null),
+      this.prisma.emergencyContacts.findFirst({ where: { userId } }).catch(() => null),
+    ]);
+
+    const finalName = body?.name !== undefined
+      ? String(body.name).trim()
+      : `${existingUser?.firstName || ''} ${existingUser?.lastName || ''}`.trim();
+    const finalPhone = body?.phone !== undefined ? String(body.phone).trim() : (existingUser?.phone || '');
+    const finalEmail = existingUser?.email || '';
+    const finalCity = body?.city !== undefined ? String(body.city).trim() : (existingProfile?.city || '');
+    const finalDobStr = body?.dateOfBirth !== undefined
+      ? String(body.dateOfBirth).trim()
+      : existingProfile?.dateOfBirth
+        ? new Date(existingProfile.dateOfBirth).toISOString().split('T')[0]
+        : '';
+    const finalSchool = body?.schoolOrCollege !== undefined
+      ? String(body.schoolOrCollege).trim()
+      : (existingProfile?.educationLevel || '');
+    const finalParentName = body?.parentName !== undefined ? String(body.parentName).trim() : (existingContact?.name || '');
+    const finalParentPhone = body?.parentPhone !== undefined ? String(body.parentPhone).trim() : (existingContact?.phone || '');
+    const finalParentEmail = body?.parentEmail !== undefined ? String(body.parentEmail).trim() : ((existingContact as any)?.email || '');
+
+    const dobDate = finalDobStr ? new Date(finalDobStr) : null;
+    const isAdult = dobDate && !isNaN(dobDate.getTime())
+      ? (Date.now() - dobDate.getTime()) / (1000 * 60 * 60 * 24 * 365.25) >= 18
+      : true;
+
+    const requiredFields = [finalName, finalPhone, finalEmail, finalCity, finalDobStr, finalSchool];
+    if (!isAdult) {
+      requiredFields.push(finalParentName, finalParentPhone, finalParentEmail);
+    }
+    const filledCount = requiredFields.filter((f) => Boolean(f && String(f).trim())).length;
+    const profileCompletionPercent = Math.round((filledCount / requiredFields.length) * 100);
+    const profileCompleted = profileCompletionPercent === 100;
+
+    const dobForDb = dobDate && !isNaN(dobDate.getTime()) ? dobDate : (existingProfile?.dateOfBirth || new Date('2000-01-01'));
+    await this.prisma.studentProfiles.upsert({
+      where: { userId },
+      update: {
+        ...(body?.city !== undefined ? { city: finalCity } : {}),
+        ...(body?.dateOfBirth !== undefined ? { dateOfBirth: dobForDb } : {}),
+        ...(body?.schoolOrCollege !== undefined ? { educationLevel: finalSchool } : {}),
+        profileCompletionPct: profileCompletionPercent,
+      } as any,
+      create: {
+        userId,
+        tenantId,
+        studentCode: `RET-${userId.slice(0, 8).toUpperCase()}`,
+        dateOfBirth: dobForDb,
+        gender: 'OTHER' as any,
+        city: finalCity,
+        educationLevel: finalSchool,
+        profileCompletionPct: profileCompletionPercent,
+      } as any,
+    });
+
+    if (finalParentName || finalParentPhone || finalParentEmail) {
+      if (existingContact) {
+        await this.prisma.emergencyContacts
+          .update({
+            where: { id: existingContact.id },
+            data: {
+              ...(finalParentName ? { name: finalParentName } : {}),
+              ...(finalParentPhone ? { phone: finalParentPhone } : {}),
+              ...(finalParentEmail ? { email: finalParentEmail } : {}),
+            },
+          })
+          .catch(() => null);
+      } else if (finalParentName && finalParentPhone) {
+        await this.prisma.emergencyContacts
+          .create({
+            data: {
+              userId,
+              name: finalParentName,
+              phone: finalParentPhone,
+              relationship: 'Parent',
+              ...(finalParentEmail ? { email: finalParentEmail } : {}),
+            } as any,
+          })
+          .catch(() => null);
+      }
+    }
+
+    if (finalParentEmail) {
+      const normalizedParentEmail = finalParentEmail.toLowerCase().trim();
+      const existingParent = await this.prisma.users
+        .findFirst({ where: { email: normalizedParentEmail } })
+        .catch(() => null);
+      if (!existingParent && tenantId) {
+        const parentParts = (finalParentName || 'Parent').split(/\s+/);
+        const passwordHash = await bcrypt.hash(randomBytes(12).toString('hex'), 10);
+        await this.prisma.users
+          .create({
+            data: {
+              email: normalizedParentEmail,
+              firstName: parentParts[0] || 'Parent',
+              lastName: parentParts.slice(1).join(' ') || 'Guardian',
+              phone: finalParentPhone || undefined,
+              userType: 'PARENT' as any,
+              status: 'ACTIVE' as any,
+              tenantId,
+              passwordHash,
+            },
+          })
+          .catch(() => null);
+      }
+    }
+
+    await (BackendCacheService as any).invalidate?.(`retail_status:${userId}`)?.catch?.(() => null);
+
+    return {
+      status: 'success',
+      data: {
+        profileCompleted,
+        profileCompletionPercent,
+        isAdult,
+        city: finalCity,
+        dateOfBirth: finalDobStr,
+        schoolOrCollege: finalSchool,
+        parentName: finalParentName,
+        parentPhone: finalParentPhone,
+        parentEmail: finalParentEmail,
+      },
+    };
+  }
 
   @UseGuards(JwtAuthGuard)
       @Post('retail-profile')

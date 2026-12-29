@@ -33,6 +33,8 @@ interface ProfileState {
   bloodGroup?: string;
   nationality?: string;
   educationLevel?: string;
+  schoolName?: string;
+  isAdult?: boolean;
   learningGoal?: string;
   addressLine?: string;
   city?: string;
@@ -114,6 +116,12 @@ export default function ProfilePage() {
   });
 
   const [fullNameInput, setFullNameInput] = useState('Student');
+  const [cityInput, setCityInput] = useState('');
+  const [dateOfBirthInput, setDateOfBirthInput] = useState('');
+  const [schoolNameInput, setSchoolNameInput] = useState('');
+  const [parentNameInput, setParentNameInput] = useState('');
+  const [parentPhoneInput, setParentPhoneInput] = useState('');
+  const [parentEmailInput, setParentEmailInput] = useState('');
   const [loading, setLoading] = useState<boolean>(() => {
     if (typeof window === 'undefined') return true;
     try {
@@ -254,6 +262,8 @@ export default function ProfilePage() {
               bloodGroup: p.bloodGroup || prev.bloodGroup,
               nationality: p.nationality || prev.nationality,
               educationLevel: p.educationLevel || prev.educationLevel,
+              schoolName: p.schoolName || p.schoolOrCollege || prev.schoolName,
+              isAdult: typeof data.isAdult === 'boolean' ? data.isAdult : typeof p.isAdult === 'boolean' ? p.isAdult : prev.isAdult,
               learningGoal: p.learningGoal || prev.learningGoal,
               addressLine: p.addressLine || p.address || prev.addressLine,
               city: p.city || prev.city,
@@ -268,6 +278,12 @@ export default function ProfilePage() {
             }));
             if (apiName) setFullNameInput(apiName);
             if (apiPhone) setPhoneInput(apiPhone);
+            if (p.city) setCityInput(p.city);
+            if (p.dateOfBirth) setDateOfBirthInput(String(p.dateOfBirth).slice(0, 10));
+            if (p.schoolName || p.schoolOrCollege) setSchoolNameInput(p.schoolName || p.schoolOrCollege);
+            if (ec.name || p.parentName) setParentNameInput(ec.name || p.parentName);
+            if (ec.phone || p.parentPhone) setParentPhoneInput(ec.phone || p.parentPhone);
+            if (ec.email || p.parentEmail) setParentEmailInput(ec.email || p.parentEmail);
           }
         })
         .catch(() => {});
@@ -306,24 +322,44 @@ export default function ProfilePage() {
 
     const trimmedName = fullNameInput.trim();
     const trimmedPhone = phoneInput.trim();
+    const trimmedCity = cityInput.trim();
+    const trimmedSchool = schoolNameInput.trim();
+    const trimmedParentName = parentNameInput.trim();
+    const trimmedParentPhone = parentPhoneInput.trim();
+    const trimmedParentEmail = parentEmailInput.trim();
 
     if (!trimmedName) {
       setSaveMessage({ type: 'error', text: 'Full Name cannot be empty.' });
       return;
     }
 
+    if (profile.isAdult === false && (!trimmedParentName || !trimmedParentPhone || !trimmedParentEmail)) {
+      setSaveMessage({
+        type: 'error',
+        text: 'Parent / Guardian Name, Phone, and Email are required for students under 18.',
+      });
+      return;
+    }
+
     setSaving(true);
     try {
       const token = getTabToken();
-      const res = await fetch('/api/portals/retail-profile', {
-        method: 'POST',
+      const res = await fetch('/api/portals/student/profile', {
+        method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
+          name: trimmedName,
           fullName: trimmedName,
           phone: trimmedPhone,
+          city: trimmedCity,
+          dateOfBirth: dateOfBirthInput || undefined,
+          schoolName: trimmedSchool,
+          parentName: trimmedParentName,
+          parentPhone: trimmedParentPhone,
+          parentEmail: trimmedParentEmail,
         }),
       });
 
@@ -331,6 +367,14 @@ export default function ProfilePage() {
         const errData = await res.json().catch(() => ({}));
         throw new Error(errData?.message || 'Failed to update profile.');
       }
+
+      const resJson = await res.json().catch(() => ({}));
+      const updatedPct =
+        typeof resJson?.data?.profileCompletionPct === 'number'
+          ? resJson.data.profileCompletionPct
+          : typeof resJson?.profileCompletionPct === 'number'
+            ? resJson.profileCompletionPct
+            : undefined;
 
       // Update localStorage (isml_user) so sidebar/header name updates immediately
       try {
@@ -364,7 +408,34 @@ export default function ProfilePage() {
         ...prev,
         fullName: trimmedName,
         phone: trimmedPhone,
+        city: trimmedCity,
+        dateOfBirth: dateOfBirthInput,
+        schoolName: trimmedSchool,
+        parentName: trimmedParentName,
+        parentPhone: trimmedParentPhone,
+        parentEmail: trimmedParentEmail,
+        profileCompletionPct: updatedPct ?? prev.profileCompletionPct,
       }));
+      if (updatedPct === undefined && token) {
+        fetch('/api/portals/retail-status', {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: 'no-store',
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((json) => {
+            const d = json?.data || json;
+            const pct =
+              typeof d?.profile?.profileCompletionPct === 'number'
+                ? d.profile.profileCompletionPct
+                : typeof d?.profileCompletionPct === 'number'
+                  ? d.profileCompletionPct
+                  : undefined;
+            if (typeof pct === 'number') {
+              setProfile((prev) => ({ ...prev, profileCompletionPct: pct }));
+            }
+          })
+          .catch(() => {});
+      }
       setSaveMessage({ type: 'success', text: 'Profile updated successfully.' });
     } catch (err: any) {
       setSaveMessage({
@@ -585,10 +656,10 @@ export default function ProfilePage() {
                     id="fullName"
                     type="text"
                     value={fullNameInput}
-                    disabled
-                    readOnly
-                    title="Use Edit Full Profile to update"
-                    className="w-full pl-10 pr-4 py-2.5 text-sm font-semibold text-[#0D1B3E]/70 dark:text-slate-300 bg-[#FEF9E7] dark:bg-[#1E293B] border-2 border-[#0D1B3E]/40 dark:border-[#334155] rounded-xl cursor-not-allowed"
+                    onChange={(e) => setFullNameInput(e.target.value)}
+                    required
+                    placeholder="Enter your full name"
+                    className="w-full pl-10 pr-4 py-2.5 text-sm font-semibold text-[#0D1B3E] dark:text-slate-100 bg-white dark:bg-[#0F172A] border-2 border-[#0D1B3E] dark:border-[#334155] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#F59E0B]"
                   />
                 </div>
               </div>
@@ -607,10 +678,9 @@ export default function ProfilePage() {
                     id="phone"
                     type="tel"
                     value={phoneInput}
-                    disabled
-                    readOnly
-                    title="Use Edit Full Profile to update"
-                    className="w-full pl-10 pr-4 py-2.5 text-sm font-semibold text-[#0D1B3E]/70 dark:text-slate-300 bg-[#FEF9E7] dark:bg-[#1E293B] border-2 border-[#0D1B3E]/40 dark:border-[#334155] rounded-xl cursor-not-allowed"
+                    onChange={(e) => setPhoneInput(e.target.value)}
+                    placeholder="Enter your mobile number"
+                    className="w-full pl-10 pr-4 py-2.5 text-sm font-semibold text-[#0D1B3E] dark:text-slate-100 bg-white dark:bg-[#0F172A] border-2 border-[#0D1B3E] dark:border-[#334155] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#F59E0B]"
                   />
                 </div>
               </div>
@@ -689,6 +759,126 @@ export default function ProfilePage() {
               </div>
             </div>
 
+            {/* City, Date of Birth, School / College Name */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="city"
+                  className="block text-xs font-bold text-[#0D1B3E] dark:text-slate-100"
+                >
+                  City
+                </label>
+                <input
+                  id="city"
+                  type="text"
+                  value={cityInput}
+                  onChange={(e) => setCityInput(e.target.value)}
+                  placeholder="Enter your city"
+                  className="w-full px-3.5 py-2.5 text-sm font-semibold text-[#0D1B3E] dark:text-slate-100 bg-white dark:bg-[#0F172A] border-2 border-[#0D1B3E] dark:border-[#334155] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#F59E0B]"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="dateOfBirth"
+                  className="block text-xs font-bold text-[#0D1B3E] dark:text-slate-100"
+                >
+                  Date of Birth
+                </label>
+                <input
+                  id="dateOfBirth"
+                  type="date"
+                  value={dateOfBirthInput}
+                  onChange={(e) => setDateOfBirthInput(e.target.value)}
+                  className="w-full px-3.5 py-2.5 text-sm font-semibold text-[#0D1B3E] dark:text-slate-100 bg-white dark:bg-[#0F172A] border-2 border-[#0D1B3E] dark:border-[#334155] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#F59E0B]"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="schoolName"
+                  className="block text-xs font-bold text-[#0D1B3E] dark:text-slate-100"
+                >
+                  School / College Name
+                </label>
+                <input
+                  id="schoolName"
+                  type="text"
+                  value={schoolNameInput}
+                  onChange={(e) => setSchoolNameInput(e.target.value)}
+                  placeholder="Enter school or college"
+                  className="w-full px-3.5 py-2.5 text-sm font-semibold text-[#0D1B3E] dark:text-slate-100 bg-white dark:bg-[#0F172A] border-2 border-[#0D1B3E] dark:border-[#334155] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#F59E0B]"
+                />
+              </div>
+            </div>
+
+            {/* Parent / Guardian Details */}
+            <div className="pt-2 border-t-2 border-[#0D1B3E]/15 dark:border-[#334155] space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#0D1B3E] dark:text-slate-100">
+                  Parent / Guardian Details
+                </h3>
+                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full border border-[#0D1B3E] dark:border-[#334155] bg-[#FEF3C7] dark:bg-[#1E293B] text-[#0D1B3E] dark:text-amber-300">
+                  {profile.isAdult === false ? 'Required (Under 18)' : 'Optional (18+)'}
+                </span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="parentName"
+                    className="block text-xs font-bold text-[#0D1B3E] dark:text-slate-100"
+                  >
+                    Parent / Guardian Name {profile.isAdult === false && <span className="text-rose-600">*</span>}
+                  </label>
+                  <input
+                    id="parentName"
+                    type="text"
+                    value={parentNameInput}
+                    onChange={(e) => setParentNameInput(e.target.value)}
+                    required={profile.isAdult === false}
+                    placeholder="Guardian full name"
+                    className="w-full px-3.5 py-2.5 text-sm font-semibold text-[#0D1B3E] dark:text-slate-100 bg-white dark:bg-[#0F172A] border-2 border-[#0D1B3E] dark:border-[#334155] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#F59E0B]"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="parentPhone"
+                    className="block text-xs font-bold text-[#0D1B3E] dark:text-slate-100"
+                  >
+                    Parent / Guardian Phone {profile.isAdult === false && <span className="text-rose-600">*</span>}
+                  </label>
+                  <input
+                    id="parentPhone"
+                    type="tel"
+                    value={parentPhoneInput}
+                    onChange={(e) => setParentPhoneInput(e.target.value)}
+                    required={profile.isAdult === false}
+                    placeholder="Guardian phone number"
+                    className="w-full px-3.5 py-2.5 text-sm font-semibold text-[#0D1B3E] dark:text-slate-100 bg-white dark:bg-[#0F172A] border-2 border-[#0D1B3E] dark:border-[#334155] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#F59E0B]"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="parentEmail"
+                    className="block text-xs font-bold text-[#0D1B3E] dark:text-slate-100"
+                  >
+                    Parent / Guardian Email {profile.isAdult === false && <span className="text-rose-600">*</span>}
+                  </label>
+                  <input
+                    id="parentEmail"
+                    type="email"
+                    value={parentEmailInput}
+                    onChange={(e) => setParentEmailInput(e.target.value)}
+                    required={profile.isAdult === false}
+                    placeholder="Guardian email address"
+                    className="w-full px-3.5 py-2.5 text-sm font-semibold text-[#0D1B3E] dark:text-slate-100 bg-white dark:bg-[#0F172A] border-2 border-[#0D1B3E] dark:border-[#334155] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#F59E0B]"
+                  />
+                </div>
+              </div>
+            </div>
+
             {saveMessage && (
               <div
                 className={`flex items-center gap-2 p-3 rounded-xl text-xs font-bold border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] ${
@@ -706,7 +896,16 @@ export default function ProfilePage() {
               </div>
             )}
 
-            {/* Read-only summary; use Edit Full Profile to update onboarding details */}
+            <div className="flex justify-end pt-2">
+              <button
+                type="submit"
+                disabled={saving}
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border-2 border-[#0D1B3E] bg-[#F59E0B] hover:bg-[#D97706] disabled:opacity-60 px-6 py-2.5 text-sm font-black text-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] transition-colors cursor-pointer"
+              >
+                <Save className="w-4 h-4" />
+                <span>{saving ? 'Saving...' : 'Save Profile'}</span>
+              </button>
+            </div>
           </form>
         </div>
       </div>

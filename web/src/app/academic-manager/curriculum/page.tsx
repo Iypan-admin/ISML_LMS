@@ -68,6 +68,7 @@ interface SessionBlock {
   videoUrl: string;
   assignmentLink: string;
   speakingPrompt: string;
+  audience?: string;
 }
 
 interface CurriculumSessionItem {
@@ -704,9 +705,12 @@ export default function AcademicManagerCurriculumPage() {
   const [syllabusPdfUrl, setSyllabusPdfUrl] = useState<string>('');
   const [syllabusPdfName, setSyllabusPdfName] = useState<string>('');
   const [syllabusUploading, setSyllabusUploading] = useState(false);
-  const [masterPlannerUrl, setMasterPlannerUrl] = useState<string>('');
-  const [masterPlannerName, setMasterPlannerName] = useState<string>('');
-  const [masterPlannerUploading, setMasterPlannerUploading] = useState(false);
+  const [tutorPlannerUrl, setTutorPlannerUrl] = useState<string>('');
+  const [tutorPlannerName, setTutorPlannerName] = useState<string>('');
+  const [tutorPlannerUploading, setTutorPlannerUploading] = useState(false);
+  const [studentPlannerUrl, setStudentPlannerUrl] = useState<string>('');
+  const [studentPlannerName, setStudentPlannerName] = useState<string>('');
+  const [studentPlannerUploading, setStudentPlannerUploading] = useState(false);
   const [syllabusModules, setSyllabusModules] = useState<Array<{ id: string; title: string; subTopics: string[] }>>([]);
 
   // Session Planner and LSRW
@@ -874,8 +878,10 @@ export default function AcademicManagerCurriculumPage() {
       setSyllabusOverview('');
       setSyllabusPdfUrl('');
       setSyllabusPdfName('');
-      setMasterPlannerUrl('');
-      setMasterPlannerName('');
+      setTutorPlannerUrl('');
+      setTutorPlannerName('');
+      setStudentPlannerUrl('');
+      setStudentPlannerName('');
       return;
     }
     try {
@@ -883,22 +889,36 @@ export default function AcademicManagerCurriculumPage() {
       setSyllabusOverview(saved);
       let foundPdfUrl = '';
       let foundPdfName = '';
-      let foundPlannerUrl = '';
-      let foundPlannerName = '';
+      let foundTutorPlannerUrl = '';
+      let foundTutorPlannerName = '';
+      let foundStudentPlannerUrl = '';
+      let foundStudentPlannerName = '';
 
       const match = saved.match(/Syllabus PDF:\s*([^\n(]+)\s*\((https?:\/\/[^)]+|\/[^)]+)\)/);
       if (match) {
         foundPdfName = match[1].trim();
         foundPdfUrl = match[2].trim();
       }
-      const plannerMatch = saved.match(/Master Session Planner:\s*([^\n(]+)\s*\((https?:\/\/[^)]+|\/[^)]+)\)/);
-      if (plannerMatch) {
-        foundPlannerName = plannerMatch[1].trim();
-        foundPlannerUrl = plannerMatch[2].trim();
+      const tutorMatch = saved.match(/Tutor Session Planner:\s*([^\n(]+)\s*\((https?:\/\/[^)]+|\/[^)]+)\)/);
+      if (tutorMatch) {
+        foundTutorPlannerName = tutorMatch[1].trim();
+        foundTutorPlannerUrl = tutorMatch[2].trim();
+      }
+      const studentMatch = saved.match(/Student Session Planner:\s*([^\n(]+)\s*\((https?:\/\/[^)]+|\/[^)]+)\)/);
+      if (studentMatch) {
+        foundStudentPlannerName = studentMatch[1].trim();
+        foundStudentPlannerUrl = studentMatch[2].trim();
+      }
+      if (!foundTutorPlannerUrl && !foundStudentPlannerUrl) {
+        const legacyMatch = saved.match(/Master Session Planner:\s*([^\n(]+)\s*\((https?:\/\/[^)]+|\/[^)]+)\)/);
+        if (legacyMatch) {
+          foundTutorPlannerName = legacyMatch[1].trim();
+          foundTutorPlannerUrl = legacyMatch[2].trim();
+        }
       }
 
       // Fallback: hydrate from DB sessions if not in localStorage
-      if (!foundPdfUrl || !foundPlannerUrl) {
+      if (!foundPdfUrl || !foundTutorPlannerUrl || !foundStudentPlannerUrl) {
         for (const row of sessions) {
           if (row.skillType !== 'CONCEPT') continue;
           if (selectedLevel && (row.cefrLevel || '').toUpperCase() !== selectedLevel.toUpperCase()) continue;
@@ -916,19 +936,29 @@ export default function AcademicManagerCurriculumPage() {
               foundPdfUrl = b.fileUrl;
               foundPdfName = b.fileName || b.title || 'Syllabus.pdf';
             }
-            if (!foundPlannerUrl && b.fileUrl && (t.includes('master session planner') || t.includes('planner'))) {
-              foundPlannerUrl = b.fileUrl;
-              foundPlannerName = b.fileName || b.title || 'Master Session Planner';
+            if (!foundTutorPlannerUrl && b.fileUrl && t.includes('tutor session planner')) {
+              foundTutorPlannerUrl = b.fileUrl;
+              foundTutorPlannerName = b.fileName || b.title || 'Tutor Session Planner';
+            }
+            if (!foundStudentPlannerUrl && b.fileUrl && t.includes('student session planner')) {
+              foundStudentPlannerUrl = b.fileUrl;
+              foundStudentPlannerName = b.fileName || b.title || 'Student Session Planner';
+            }
+            if (!foundTutorPlannerUrl && !foundStudentPlannerUrl && b.fileUrl && (t.includes('master session planner') || t.includes('planner'))) {
+              foundTutorPlannerUrl = b.fileUrl;
+              foundTutorPlannerName = b.fileName || b.title || 'Master Session Planner';
             }
           }
-          if (foundPdfUrl && foundPlannerUrl) break;
+          if (foundPdfUrl && foundTutorPlannerUrl && foundStudentPlannerUrl) break;
         }
       }
 
       setSyllabusPdfName(foundPdfName);
       setSyllabusPdfUrl(foundPdfUrl);
-      setMasterPlannerName(foundPlannerName);
-      setMasterPlannerUrl(foundPlannerUrl);
+      setTutorPlannerName(foundTutorPlannerName);
+      setTutorPlannerUrl(foundTutorPlannerUrl);
+      setStudentPlannerName(foundStudentPlannerName);
+      setStudentPlannerUrl(foundStudentPlannerUrl);
     } catch {
       setSyllabusOverview('');
     }
@@ -1248,24 +1278,33 @@ export default function AcademicManagerCurriculumPage() {
     }
   };
 
-  // Master Session Planner upload
-  const handleMasterPlannerUpload = async (file: File) => {
-    setMasterPlannerUploading(true);
+  // Tutor & Student Session Planner upload
+  const handlePlannerUpload = async (file: File, role: 'TUTOR' | 'STUDENT') => {
+    const isTutor = role === 'TUTOR';
+    const label = isTutor ? 'Tutor Session Planner' : 'Student Session Planner';
+    if (isTutor) setTutorPlannerUploading(true);
+    else setStudentPlannerUploading(true);
     setErrorMsg('');
     try {
       const uploaded = await uploadFileToPortal(file);
       if (uploaded) {
-        setMasterPlannerUrl(uploaded.url);
-        setMasterPlannerName(uploaded.fileName);
+        if (isTutor) {
+          setTutorPlannerUrl(uploaded.url);
+          setTutorPlannerName(uploaded.fileName);
+        } else {
+          setStudentPlannerUrl(uploaded.url);
+          setStudentPlannerName(uploaded.fileName);
+        }
         setSyllabusOverview((prev) => {
-          const line = `Master Session Planner: ${uploaded.fileName} (${uploaded.url})`;
+          const line = `${label}: ${uploaded.fileName} (${uploaded.url})`;
           return prev ? `${prev}\n\n${line}` : line;
         });
       }
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Master Session Planner upload failed');
+      setErrorMsg(err instanceof Error ? err.message : `${label} upload failed`);
     } finally {
-      setMasterPlannerUploading(false);
+      if (isTutor) setTutorPlannerUploading(false);
+      else setStudentPlannerUploading(false);
     }
   };
 
@@ -1981,24 +2020,32 @@ export default function AcademicManagerCurriculumPage() {
 
     try {
       const blocksToSave = [...blocks];
-      if (activeSessionNumber === 1 && masterPlannerUrl) {
-        const existingIdx = blocksToSave.findIndex((b) => b.title === 'Master Session Planner');
-        const plannerBlock: SessionBlock = {
-          localKey: existingIdx >= 0 ? blocksToSave[existingIdx].localKey : makeLocalKey(),
-          kind: 'KEY_CONCEPT',
-          title: 'Master Session Planner',
-          content: '',
-          fileName: masterPlannerName || 'Master Session Planner',
-          fileUrl: masterPlannerUrl,
-          uploading: false,
-          videoUrl: '',
-          assignmentLink: '',
-          speakingPrompt: '',
-        };
-        if (existingIdx >= 0) {
-          blocksToSave[existingIdx] = plannerBlock;
-        } else {
-          blocksToSave.push(plannerBlock);
+      if (activeSessionNumber === 1) {
+        const plannerEntries = [
+          { url: tutorPlannerUrl, name: tutorPlannerName, title: 'Tutor Session Planner', audience: 'TUTOR' },
+          { url: studentPlannerUrl, name: studentPlannerName, title: 'Student Session Planner', audience: 'STUDENT' },
+        ];
+        for (const entry of plannerEntries) {
+          if (!entry.url) continue;
+          const existingIdx = blocksToSave.findIndex((b) => b.title === entry.title);
+          const plannerBlock: SessionBlock = {
+            localKey: existingIdx >= 0 ? blocksToSave[existingIdx].localKey : makeLocalKey(),
+            kind: 'KEY_CONCEPT',
+            title: entry.title,
+            audience: entry.audience,
+            content: '',
+            fileName: entry.name || entry.title,
+            fileUrl: entry.url,
+            uploading: false,
+            videoUrl: '',
+            assignmentLink: '',
+            speakingPrompt: '',
+          };
+          if (existingIdx >= 0) {
+            blocksToSave[existingIdx] = plannerBlock;
+          } else {
+            blocksToSave.push(plannerBlock);
+          }
         }
       }
 
@@ -2232,7 +2279,7 @@ export default function AcademicManagerCurriculumPage() {
 
   const canGoNext =
     (step === 1 && Boolean(selectedLanguage && selectedLevel && batchScheduleType)) ||
-    (step === 2 && Boolean(syllabusPdfUrl && masterPlannerUrl)) ||
+    (step === 2 && Boolean(syllabusPdfUrl && (tutorPlannerUrl || studentPlannerUrl))) ||
     (step === 3 && sessions.length > 0);
 
   return (
@@ -3026,7 +3073,7 @@ export default function AcademicManagerCurriculumPage() {
                 const isActive = step === s.id;
                 const isCompleted = step > s.id;
                 const step1Done = Boolean(selectedLanguage && selectedLevel && batchScheduleType);
-                const step2Done = step1Done && Boolean(syllabusPdfUrl && masterPlannerUrl);
+                const step2Done = step1Done && Boolean(syllabusPdfUrl && (tutorPlannerUrl || studentPlannerUrl));
                 const step3Done = step2Done && sessions.length > 0;
                 const clickable =
                   s.id <= step ||
@@ -3284,48 +3331,74 @@ export default function AcademicManagerCurriculumPage() {
                   )}
                 </div>
 
-                <div className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-3.5 sm:p-6 shadow-[3px_3px_0px_#0D1B3E] space-y-4">
-                  <div>
-                    <h2 className="text-base font-black text-[#0D1B3E]">Master Session Planner (80-Session Overview — PDF / XLSX)</h2>
-                    <p className="text-xs font-medium text-[#0D1B3E]/75 mt-0.5">
-                      Upload the master session planner for {activeCourse?.code} ({selectedLevel}).
-                    </p>
-                  </div>
-
-                  <label className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#0D1B3E] bg-[#FEF9E7] hover:bg-[#FEF3C7] p-6 cursor-pointer transition-colors">
-                    <input
-                      type="file"
-                      accept=".pdf,.xlsx,.xls"
-                      className="hidden"
-                      onChange={(e) => {
-                        const f = e.target.files?.[0];
-                        if (f) handleMasterPlannerUpload(f);
-                      }}
-                    />
-                    {masterPlannerUploading ? (
-                      <Loader2 className="w-7 h-7 text-[#0D1B3E] animate-spin mb-2" />
-                    ) : (
-                      <Upload className="w-7 h-7 text-[#0D1B3E] mb-2" />
-                    )}
-                    <span className="text-sm font-extrabold text-[#0D1B3E]">
-                      {masterPlannerUploading ? 'Uploading Master Session Planner...' : 'Click to upload Master Session Planner'}
-                    </span>
-                    <span className="text-xs font-semibold text-[#0D1B3E]/70 mt-0.5">PDF or XLSX up to 25MB</span>
-                  </label>
-
-                  {masterPlannerUrl && renderSmartFilePreview(
-                    masterPlannerUrl,
-                    masterPlannerName || 'Master Session Planner',
-                    () => {
-                      setMasterPlannerUrl('');
-                      setMasterPlannerName('');
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {[
+                    {
+                      role: 'TUTOR' as const,
+                      title: 'Tutor Session Planner (PDF / XLSX)',
+                      subtitle: `Upload the tutor session planner for ${activeCourse?.code} (${selectedLevel}).`,
+                      url: tutorPlannerUrl,
+                      name: tutorPlannerName,
+                      uploading: tutorPlannerUploading,
+                      defaultName: 'Tutor Session Planner',
+                      onClear: () => {
+                        setTutorPlannerUrl('');
+                        setTutorPlannerName('');
+                      },
                     },
-                    () => setPreviewDoc({
-                      url: masterPlannerUrl,
-                      fileName: masterPlannerName || 'Master Session Planner',
-                      title: masterPlannerName || 'Master Session Planner',
-                    })
-                  )}
+                    {
+                      role: 'STUDENT' as const,
+                      title: 'Student Session Planner (PDF / XLSX)',
+                      subtitle: `Upload the student session planner for ${activeCourse?.code} (${selectedLevel}).`,
+                      url: studentPlannerUrl,
+                      name: studentPlannerName,
+                      uploading: studentPlannerUploading,
+                      defaultName: 'Student Session Planner',
+                      onClear: () => {
+                        setStudentPlannerUrl('');
+                        setStudentPlannerName('');
+                      },
+                    },
+                  ].map((planner) => (
+                    <div key={planner.role} className="bg-[#FFFDF5] rounded-2xl border-2 border-[#0D1B3E] p-3.5 sm:p-5 shadow-[3px_3px_0px_#0D1B3E] space-y-4">
+                      <div>
+                        <h2 className="text-base font-black text-[#0D1B3E]">{planner.title}</h2>
+                        <p className="text-xs font-medium text-[#0D1B3E]/75 mt-0.5">{planner.subtitle}</p>
+                      </div>
+
+                      <label className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#0D1B3E] bg-[#FEF9E7] hover:bg-[#FEF3C7] p-6 cursor-pointer transition-colors">
+                        <input
+                          type="file"
+                          accept=".pdf,.xlsx,.xls"
+                          className="hidden"
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            if (f) handlePlannerUpload(f, planner.role);
+                          }}
+                        />
+                        {planner.uploading ? (
+                          <Loader2 className="w-7 h-7 text-[#0D1B3E] animate-spin mb-2" />
+                        ) : (
+                          <Upload className="w-7 h-7 text-[#0D1B3E] mb-2" />
+                        )}
+                        <span className="text-sm font-extrabold text-[#0D1B3E] text-center">
+                          {planner.uploading ? `Uploading ${planner.defaultName}...` : `Click to upload ${planner.defaultName}`}
+                        </span>
+                        <span className="text-xs font-semibold text-[#0D1B3E]/70 mt-0.5">PDF or XLSX up to 25MB</span>
+                      </label>
+
+                      {planner.url && renderSmartFilePreview(
+                        planner.url,
+                        planner.name || planner.defaultName,
+                        planner.onClear,
+                        () => setPreviewDoc({
+                          url: planner.url,
+                          fileName: planner.name || planner.defaultName,
+                          title: planner.name || planner.defaultName,
+                        })
+                      )}
+                    </div>
+                  ))}
                 </div>
               </div>
             </div>
@@ -4272,30 +4345,35 @@ export default function AcademicManagerCurriculumPage() {
                   </div>
                 </div>
 
-                <div className="rounded-xl border-2 border-[#0D1B3E] bg-[#FEF9E7] p-3.5 sm:col-span-2">
-                  <div className="text-xs font-extrabold text-[#0D1B3E]/75">Master Session Planner</div>
-                  <div className="flex items-center justify-between gap-2 mt-1">
-                    <div className="font-black text-[#0D1B3E] truncate">
-                      {masterPlannerUrl ? masterPlannerName || 'File Attached' : 'No file uploaded'}
+                {[
+                  { label: 'Tutor Session Planner', url: tutorPlannerUrl, name: tutorPlannerName },
+                  { label: 'Student Session Planner', url: studentPlannerUrl, name: studentPlannerName },
+                ].map((item) => (
+                  <div key={item.label} className="rounded-xl border-2 border-[#0D1B3E] bg-[#FEF9E7] p-3.5">
+                    <div className="text-xs font-extrabold text-[#0D1B3E]/75">{item.label}</div>
+                    <div className="flex items-center justify-between gap-2 mt-1">
+                      <div className="font-black text-[#0D1B3E] truncate">
+                        {item.url ? item.name || 'File Attached' : 'No file uploaded'}
+                      </div>
+                      {item.url && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPreviewDoc({
+                              url: item.url,
+                              fileName: item.name || item.label,
+                              title: item.name || item.label,
+                            })
+                          }
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FFFDF5] hover:bg-[#F59E0B] text-[#0D1B3E] text-xs font-extrabold border border-[#0D1B3E] shrink-0 cursor-pointer"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          Preview
+                        </button>
+                      )}
                     </div>
-                    {masterPlannerUrl && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setPreviewDoc({
-                            url: masterPlannerUrl,
-                            fileName: masterPlannerName || 'Master Session Planner',
-                            title: masterPlannerName || 'Master Session Planner',
-                          })
-                        }
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FFFDF5] hover:bg-[#F59E0B] text-[#0D1B3E] text-xs font-extrabold border border-[#0D1B3E] shrink-0 cursor-pointer"
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                        Preview
-                      </button>
-                    )}
                   </div>
-                </div>
+                ))}
 
                 <div className="rounded-xl border-2 border-[#0D1B3E] bg-[#FEF9E7] p-3.5 sm:col-span-2 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">

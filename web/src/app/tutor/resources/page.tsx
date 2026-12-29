@@ -629,8 +629,16 @@ export default function TutorResourcesPage() {
   }, [meta.syllabusUrl, meta.syllabusTitle, allMaterials]);
 
   const masterSessionPlanner = useMemo(() => {
-    const found = allMaterials.find((m) => /master session planner/i.test(m.title));
-    return found ? { title: found.title, url: found.url } : null;
+    const tutorPlanner = allMaterials.find(
+      (m) => /tutor session planner/i.test(m.title) && !/student session planner/i.test(m.title)
+    );
+    if (tutorPlanner) {
+      return { title: tutorPlanner.title, url: tutorPlanner.url };
+    }
+    const legacyPlanner = allMaterials.find(
+      (m) => /master session planner/i.test(m.title) && !/student session planner/i.test(m.title)
+    );
+    return legacyPlanner ? { title: legacyPlanner.title, url: legacyPlanner.url } : null;
   }, [allMaterials]);
 
   const filteredMaterials = useMemo(() => {

@@ -3,6 +3,10 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import SpeakingPronunciationLab from "@/components/assignments/SpeakingPronunciationLab";
+import { getTabToken } from "@/lib/tabSession";
+import LanguageVirtualKeyboard, {
+  normalizeKeyboardLanguage,
+} from "@/components/assignments/LanguageVirtualKeyboard";
 import VirtualLanguageKeyboard from "@/components/assignments/VirtualLanguageKeyboard";
 import InAppDocumentPreviewModal from "@/components/common/InAppDocumentPreviewModal";
 import { fastFetch, resilientFetch } from "@/lib/fastCache";
@@ -145,8 +149,73 @@ export default function StudentAssignmentsStudioPage() {
   });
   const [selectedSessionId, setSelectedSessionId] = useState<string>("");
   const [activeLab, setActiveLab] = useState<LsrwKey>("listening");
+  const [enrolledLanguage, setEnrolledLanguage] = useState<string>("French");
+  const [showVirtualKeyboard, setShowVirtualKeyboard] = useState<boolean>(false);
+  const answerTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const token = getTabToken();
+    if (!token) return;
+    fetch("/api/portals/retail-status", {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (!active || !json) return;
+        const data = json?.data || json;
+        const rawLang =
+          data?.language ||
+          data?.enrolledCourse?.language ||
+          data?.enrolledCourse?.name ||
+          (Array.isArray(data?.enrolledCourses) &&
+            (data.enrolledCourses[0]?.language || data.enrolledCourses[0]?.name)) ||
+          data?.enrolledBatch?.name ||
+          "";
+        if (rawLang) {
+          setEnrolledLanguage(normalizeKeyboardLanguage(rawLang));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleInsertVirtualChar = (char: string) => {
+    const activeEl = document.activeElement;
+    const el =
+      activeEl instanceof HTMLTextAreaElement || activeEl instanceof HTMLInputElement
+        ? activeEl
+        : answerTextareaRef.current;
+    if (!el) {
+      const current = answers[activeLab] ?? "";
+      setAnswers((prev) => ({ ...prev, [activeLab]: current + char }));
+      return;
+    }
+    const start = el.selectionStart ?? el.value.length;
+    const end = el.selectionEnd ?? el.value.length;
+    const nextVal = el.value.slice(0, start) + char + el.value.slice(end);
+    const proto =
+      el instanceof HTMLTextAreaElement
+        ? window.HTMLTextAreaElement.prototype
+        : window.HTMLInputElement.prototype;
+    const nativeSetter = Object.getOwnPropertyDescriptor(proto, "value")?.set;
+    if (nativeSetter) {
+      nativeSetter.call(el, nextVal);
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    } else {
+      el.value = nextVal;
+    }
+    requestAnimationFrame(() => {
+      el.focus();
+      el.setSelectionRange(start + char.length, start + char.length);
+    });
+  };
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [mcqAnswers, setMcqAnswers] = useState<Record<string, Record<number, number>>>({});
+  const [writtenAnswers, setWrittenAnswers] = useState<Record<string, Record<number, string>>>({});
   const [uploadedFiles, setUploadedFiles] = useState<Record<string, string>>({});
   const [uploadingKey, setUploadingKey] = useState<string | null>(null);
   const [submittingKey, setSubmittingKey] = useState<string | null>(null);
@@ -1042,7 +1111,7 @@ export default function StudentAssignmentsStudioPage() {
               >
                 <div className="border-b-2 border-[#0D1B3E]/15 pb-3">
                   <p className="text-xs font-bold uppercase tracking-wider text-[#0D1B3E]/70">
-                    Session {activeSession.sessionNumber} • {activeLab} Prompt
+                    Session {activeSession.sessionNumber} • {activeLab} Activity
                   </p>
                   <h2 className="mt-0.5 text-lg font-extrabold capitalize text-[#0D1B3E]">
                     {activeLab} Lab Materials
@@ -1104,7 +1173,7 @@ export default function StudentAssignmentsStudioPage() {
                           )}
                           {item.speakingPrompt && (
                             <div className="rounded-lg border border-[#0D1B3E] bg-[#EDE9FE] p-3 text-sm font-medium text-[#0D1B3E]">
-                              <span className="font-extrabold">Speaking Prompt: </span>
+                              <span className="font-extrabold">Speaking Task: </span>
                               {item.speakingPrompt}
                             </div>
                           )}
@@ -1307,61 +1376,111 @@ export default function StudentAssignmentsStudioPage() {
                             </span>
                           )}
                         </div>
-                        <div className="space-y-3">
-                          {allQuestions.map((q, qIdx) => {
-                            if (q.type === "MCQ" && Array.isArray(q.options)) {
-                              const mcqIdx = mcqQuestions.indexOf(q);
-                              const chosen = selectedMap[mcqIdx];
-                              const isAnswered = chosen !== undefined;
-                              const isCorrect = isAnswered && chosen === q.correctIndex;
-                              return (
-                                <div key={q.id || qIdx} className="space-y-2 rounded-lg border border-[#0D1B3E]/20 bg-[#FFFDF5] p-3">
-                                  <p className="text-sm font-bold text-[#0D1B3E]">
-                                    {qIdx + 1}. {q.prompt}
-                                  </p>
-                                  <div className="space-y-1.5">
-                                      {q.options.map((opt, optIdx) => {
-                                        const isSelected = chosen === optIdx;
-                                        return (
-                                          <button
-                                            key={optIdx}
-                                            type="button"
-                                            disabled={submittedKeys[labKey]}
-                                            onClick={() =>
-                                              setMcqAnswers((prev) => {
-                                                const current = { ...(prev[labKey] ?? {}) };
-                                                if (current[mcqIdx] === optIdx) {
-                                                  delete current[mcqIdx];
-                                                } else {
-                                                  current[mcqIdx] = optIdx;
-                                                }
-                                                return { ...prev, [labKey]: current };
-                                              })
-                                            }
-                                            className={`flex min-h-[44px] w-full items-center justify-between rounded-lg border-2 px-3 py-2 text-left text-xs font-bold transition ${
-                                              isSelected
-                                                ? "border-[#0D1B3E] bg-[#FEF3C7] text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]"
-                                                : "border-[#0D1B3E]/25 bg-[#FFFDF5] text-[#0D1B3E] hover:bg-[#FEF3C7]/60"
-                                            }`}
-                                          >
-                                            <span>{opt}</span>
-                                            {isSelected && <CheckCircle2 className="h-4 w-4 text-[#0D1B3E]" />}
-                                          </button>
-                                        );
-                                      })}
+                        <div className="space-y-4">
+                          {activeItems
+                            .filter((item) => (item.questions?.length ?? 0) > 0)
+                            .map((item, itemIdx) => (
+                              <div key={item.id || itemIdx} className="space-y-3">
+                                {(item.title || item.description) && (
+                                  <div className="rounded-xl border-2 border-[#0D1B3E] bg-[#FFFDF5] px-3.5 py-2.5 shadow-[2px_2px_0px_#0D1B3E]">
+                                    {item.title && (
+                                      <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#0D1B3E]">
+                                        {item.title}
+                                      </h4>
+                                    )}
+                                    {item.description && (
+                                      <p className="mt-1 text-xs font-medium text-[#0D1B3E]/80 leading-relaxed">
+                                        {item.description}
+                                      </p>
+                                    )}
                                   </div>
+                                )}
+                                <div className="space-y-3">
+                                  {(item.questions ?? []).map((q, localIdx) => {
+                                    const qIdx = allQuestions.indexOf(q);
+                                    if (q.type === "MCQ" && Array.isArray(q.options)) {
+                                      const mcqIdx = mcqQuestions.indexOf(q);
+                                      const chosen = selectedMap[mcqIdx];
+                                      const isAnswered = chosen !== undefined;
+                                      const isCorrect = isAnswered && chosen === q.correctIndex;
+                                      return (
+                                        <div key={q.id || `${itemIdx}-${localIdx}`} className="space-y-2 rounded-lg border border-[#0D1B3E]/20 bg-[#FFFDF5] p-3">
+                                          <p className="text-sm font-bold text-[#0D1B3E]">
+                                            {qIdx + 1}. {q.prompt}
+                                          </p>
+                                          <div className="space-y-1.5">
+                                              {q.options.map((opt, optIdx) => {
+                                                const isSelected = chosen === optIdx;
+                                                return (
+                                                  <button
+                                                    key={optIdx}
+                                                    type="button"
+                                                    disabled={submittedKeys[labKey]}
+                                                    onClick={() =>
+                                                      setMcqAnswers((prev) => {
+                                                        const current = { ...(prev[labKey] ?? {}) };
+                                                        if (current[mcqIdx] === optIdx) {
+                                                          delete current[mcqIdx];
+                                                        } else {
+                                                          current[mcqIdx] = optIdx;
+                                                        }
+                                                        return { ...prev, [labKey]: current };
+                                                      })
+                                                    }
+                                                    className={`flex min-h-[44px] w-full items-center justify-between rounded-lg border-2 px-3 py-2 text-left text-xs font-bold transition ${
+                                                      isSelected
+                                                        ? "border-[#0D1B3E] bg-[#FEF3C7] text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E]"
+                                                        : "border-[#0D1B3E]/25 bg-[#FFFDF5] text-[#0D1B3E] hover:bg-[#FEF3C7]/60"
+                                                    }`}
+                                                  >
+                                                    <span>{opt}</span>
+                                                    {isSelected && <CheckCircle2 className="h-4 w-4 text-[#0D1B3E]" />}
+                                                  </button>
+                                                );
+                                              })}
+                                          </div>
+                                        </div>
+                                      );
+                                    }
+                                    return (
+                                      <div key={q.id || `${itemIdx}-${localIdx}`} className="rounded-lg border border-[#0D1B3E] bg-[#FEF3C7] p-3">
+                                        <div className="flex flex-wrap items-center gap-2">
+                                          <p className="text-xs font-extrabold uppercase tracking-wider text-[#0D1B3E]">
+                                            Written Question {qIdx + 1}
+                                          </p>
+                                          {item.description && (
+                                            <span className="inline-flex items-center rounded-full border border-[#0D1B3E] bg-[#FFFDF5] px-2.5 py-0.5 text-[11px] font-bold text-[#0D1B3E]">
+                                              {item.description}
+                                            </span>
+                                          )}
+                                        </div>
+                                        <p className="mt-1 text-sm font-semibold text-[#0D1B3E]">{q.prompt}</p>
+                                        <textarea
+                                          rows={3}
+                                          disabled={submittedKeys[labKey]}
+                                          value={writtenAnswers[labKey]?.[qIdx] ?? ""}
+                                          onChange={(e) => {
+                                            const val = e.target.value;
+                                            setWrittenAnswers((prev) => {
+                                              const nextLab = { ...(prev[labKey] ?? {}), [qIdx]: val };
+                                              const combined = Object.entries(nextLab)
+                                                .sort(([a], [b]) => Number(a) - Number(b))
+                                                .map(([idx, text]) => `Q${Number(idx) + 1}: ${text}`)
+                                                .filter((s) => s.trim().length > 0)
+                                                .join("\n\n");
+                                              setAnswers((ansPrev) => ({ ...ansPrev, [labKey]: combined }));
+                                              return { ...prev, [labKey]: nextLab };
+                                            });
+                                          }}
+                                          placeholder="Type your answer here..."
+                                          className="mt-2.5 w-full rounded-lg border-2 border-[#0D1B3E] bg-[#FFFDF5] p-2.5 text-sm text-[#0D1B3E] placeholder:text-[#0D1B3E]/45 focus:outline-none focus:ring-2 focus:ring-[#F59E0B]/40"
+                                        />
+                                      </div>
+                                    );
+                                  })}
                                 </div>
-                              );
-                            }
-                            return (
-                              <div key={q.id || qIdx} className="rounded-lg border border-[#0D1B3E] bg-[#FEF3C7] p-3">
-                                <p className="text-xs font-extrabold uppercase tracking-wider text-[#0D1B3E]">
-                                  Written Prompt {qIdx + 1}
-                                </p>
-                                <p className="mt-1 text-sm font-semibold text-[#0D1B3E]">{q.prompt}</p>
                               </div>
-                            );
-                          })}
+                            ))}
                         </div>
                       </div>
                     );
@@ -1388,7 +1507,16 @@ export default function StudentAssignmentsStudioPage() {
                         </span>
                       )}
                     </div>
+                    <div className="mt-2">
+                      <LanguageVirtualKeyboard
+                        language={enrolledLanguage}
+                        isOpen={showVirtualKeyboard}
+                        onToggle={() => setShowVirtualKeyboard((v) => !v)}
+                        onInsertChar={handleInsertVirtualChar}
+                      />
+                    </div>
                     <textarea
+                      ref={answerTextareaRef}
                       id="studio-answer"
                       rows={activeLab === "writing" ? 9 : 6}
                       value={answers[labKey] ?? ""}

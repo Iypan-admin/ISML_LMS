@@ -28,6 +28,7 @@ import {
   Zap, 
   KeyRound
 } from 'lucide-react';
+import AuthShowcasePanel from "@/components/auth/AuthShowcasePanel";
 import { authApi } from '@/lib/api';
 
 interface TestingCredential {
@@ -543,65 +544,10 @@ function LoginPageContent() {
       </header>
 
       {/* Main Content */}
-      <div className="relative z-10 flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-10 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-center">
-        {/* Left Hero & Pastel Feature Cards */}
-        <aside className="order-2 lg:order-1 lg:col-span-6 space-y-5">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#FFE4EC] border-2 border-[#0B1B3D] shadow-[3px_3px_0px_#0B1B3D] text-xs font-extrabold text-[#0B1B3D]">
-            <Sparkles className="w-3.5 h-3.5 text-[#0B1B3D]" />
-            AiYpan Multi-Portal SSO
-          </div>
-
-          <div className="space-y-3">
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight leading-[1.1] text-[#0B1B3D]">
-              Welcome Back to <span className="inline-block bg-[#FEF3C7] px-2.5 py-0.5 rounded-xl border-2 border-[#0B1B3D] shadow-[3px_3px_0px_#0B1B3D]">AiYpan</span>
-            </h1>
-            <p className="text-sm sm:text-base font-medium text-[#0B1B3D]/80 leading-relaxed max-w-xl">
-              Access your live classes, interactive LSRW labs, batch schedules, and academic progress from one unified portal.
-            </p>
-          </div>
-
-          {/* 4 Pastel Feature Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-            <div className="p-4 rounded-2xl bg-[#FEF3C7] border-2 border-[#0B1B3D] shadow-[4px_4px_0px_#0B1B3D] flex items-start gap-3">
-              <div className="w-10 h-10 rounded-xl bg-white border-2 border-[#0B1B3D] flex items-center justify-center shrink-0">
-                <GraduationCap className="w-5 h-5 text-[#0B1B3D]" />
-              </div>
-              <div>
-                <p className="text-sm font-extrabold text-[#0B1B3D]">Student &amp; Faculty Hub</p>
-                <p className="text-xs font-medium text-[#0B1B3D]/80 mt-0.5">Seamless access for learners, tutors, and academic teams.</p>
-              </div>
-            </div>
-
-            <div className="p-4 rounded-2xl bg-[#DCFCE7] border-2 border-[#0B1B3D] shadow-[4px_4px_0px_#0B1B3D] flex items-start gap-3">
-              <div className="w-10 h-10 rounded-xl bg-white border-2 border-[#0B1B3D] flex items-center justify-center shrink-0">
-                <ShieldCheck className="w-5 h-5 text-[#0B1B3D]" />
-              </div>
-              <div>
-                <p className="text-sm font-extrabold text-[#0B1B3D]">Secure Role Access</p>
-                <p className="text-xs font-medium text-[#0B1B3D]/80 mt-0.5">Encrypted authentication with instant portal routing.</p>
-              </div>
-            </div>
-
-            <div className="p-4 rounded-2xl bg-[#EDE9FE] border-2 border-[#0B1B3D] shadow-[4px_4px_0px_#0B1B3D] flex items-start gap-3">
-              <div className="w-10 h-10 rounded-xl bg-white border-2 border-[#0B1B3D] flex items-center justify-center shrink-0">
-                <BookOpen className="w-5 h-5 text-[#0B1B3D]" />
-              </div>
-              <div>
-                <p className="text-sm font-extrabold text-[#0B1B3D]">Interactive LSRW Labs</p>
-                <p className="text-xs font-medium text-[#0B1B3D]/80 mt-0.5">Practice listening, speaking, reading &amp; writing daily.</p>
-              </div>
-            </div>
-
-            <div className="p-4 rounded-2xl bg-[#FFE4EC] border-2 border-[#0B1B3D] shadow-[4px_4px_0px_#0B1B3D] flex items-start gap-3">
-              <div className="w-10 h-10 rounded-xl bg-white border-2 border-[#0B1B3D] flex items-center justify-center shrink-0">
-                <Zap className="w-5 h-5 text-[#0B1B3D]" />
-              </div>
-              <div>
-                <p className="text-sm font-extrabold text-[#0B1B3D]">Live Batch Tracking</p>
-                <p className="text-xs font-medium text-[#0B1B3D]/80 mt-0.5">Real-time timetables, attendance &amp; progress insights.</p>
-              </div>
-            </div>
-          </div>
+      <div className="relative z-10 flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-10 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-center">
+        {/* Left Hero & Interactive Showcase */}
+        <aside className="order-2 lg:order-1 lg:col-span-6">
+          <AuthShowcasePanel mode="login" />
         </aside>
 
         {/* Right Login Card */}

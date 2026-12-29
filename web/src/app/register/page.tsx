@@ -1,45 +1,26 @@
 "use client";
 
-import React, { Suspense, useEffect, useMemo, useState } from "react";
+import React, { Suspense, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import AuthShowcasePanel from "@/components/auth/AuthShowcasePanel";
 import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
-  BookOpen,
-  Calendar,
   CheckCircle2,
   ChevronDown,
   Clock,
   Globe,
-  GraduationCap,
+  KeyRound,
   Loader2,
   Mail,
   Phone,
-  ShieldCheck,
   Sparkles,
   User,
   Users,
 } from "lucide-react";
-
-interface CourseOption {
-  id: string;
-  name: string;
-  language?: string;
-  level?: string;
-}
-
-interface BatchOption {
-  id: string;
-  name: string;
-  courseId?: string;
-  schedule?: string;
-  maxStudents?: number;
-  enrolledCount?: number;
-  isFull?: boolean;
-}
 
 const COUNTRY_CODES = [
   { code: "+91", iso: "in", name: "India", minDigits: 10, maxDigits: 10 },
@@ -55,171 +36,29 @@ const COUNTRY_CODES = [
   { code: "+34", iso: "es", name: "Spain", minDigits: 9, maxDigits: 9 },
 ];
 
-const FALLBACK_LANGUAGES = ["French", "German", "Japanese", "Korean", "Spanish"];
-
-const LANGUAGE_META: Record<
-  string,
-  { bg: string; badge: string; tagline: string }
-> = {
-  French: { bg: "bg-white", badge: "FR", tagline: "CEFR A1–C1" },
-  German: { bg: "bg-[#FEF3C7]", badge: "DE", tagline: "Goethe Prep" },
-  Japanese: { bg: "bg-[#FFE4EC]", badge: "JP", tagline: "JLPT N5–N1" },
-  Korean: { bg: "bg-[#DCFCE7]", badge: "KR", tagline: "TOPIK I–II" },
-  Spanish: { bg: "bg-[#EDE9FE]", badge: "ES", tagline: "DELE A1–B2" },
-};
-
-const FALLBACK_COURSES: CourseOption[] = [
-  { id: "course-fr-a1", name: "French CEFR A1 (Beginner)", language: "French", level: "A1" },
-  { id: "course-de-a1", name: "German Goethe A1 Prep", language: "German", level: "A1" },
-  { id: "course-jp-n5", name: "Japanese JLPT N5 Elementary", language: "Japanese", level: "N5" },
-  { id: "course-ko-1", name: "Korean TOPIK I Beginner", language: "Korean", level: "Level 1" },
-  { id: "course-es-a1", name: "Spanish DELE A1 Diploma", language: "Spanish", level: "A1" },
-];
-
-const FALLBACK_BATCHES: BatchOption[] = [
-  { id: "batch-wd-morn", name: "Weekday Morning", schedule: "07:30 AM – 09:00 AM IST (MON, WED, FRI)" },
-  { id: "batch-wd-eve", name: "Weekday Evening", schedule: "06:30 PM – 08:00 PM IST (TUE, THU, SAT)" },
-  { id: "batch-we-morn", name: "Weekend Morning", schedule: "10:00 AM – 12:00 PM IST (SAT, SUN)" },
-];
-
-function formatBatchLabel(batch: BatchOption): string {
-  const base = batch.schedule && batch.schedule.trim()
-    ? `${batch.name} • ${batch.schedule.trim()}`
-    : batch.name;
-  if (batch.isFull) return `${base} (Batch Full)`;
-  if (batch.maxStudents && batch.maxStudents > 0) {
-    const left = Math.max(0, batch.maxStudents - (batch.enrolledCount ?? 0));
-    return `${base} (${left} seats left)`;
-  }
-  return base;
-}
+const LANGUAGES = ["French", "German", "Spanish", "Japanese", "Korean"];
 
 function RetailRegisterContent() {
   const searchParams = useSearchParams();
   const paramLanguage = searchParams.get("language") || "";
-  const paramCourseId = searchParams.get("courseId") || "";
-  const paramBatchId = searchParams.get("batchId") || "";
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [countryCode, setCountryCode] = useState("+91");
   const [showCountryMenu, setShowCountryMenu] = useState(false);
   const [phone, setPhone] = useState("");
-  const [language, setLanguage] = useState(paramLanguage || "French");
-  const [courseId, setCourseId] = useState(paramCourseId || "");
-  const [batchId, setBatchId] = useState(paramBatchId || "");
-
-  const [courses, setCourses] = useState<CourseOption[]>(FALLBACK_COURSES);
-  const [batches, setBatches] = useState<BatchOption[]>(FALLBACK_BATCHES);
-  const [loadingOptions, setLoadingOptions] = useState(true);
+  const [language, setLanguage] = useState(
+    LANGUAGES.includes(paramLanguage) ? paramLanguage : ""
+  );
+  const [isAdult, setIsAdult] = useState<boolean | null>(null);
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-
-    async function loadOptions() {
-      try {
-        const res = await fetch("/api/portals/public/retail-catalog").catch(() => null);
-        if (!active) return;
-
-        if (res && res.ok) {
-          const json = await res.json().catch(() => null);
-          const rawCourses = Array.isArray(json?.courses) ? json.courses : [];
-          const rawBatches = Array.isArray(json?.batches) ? json.batches : [];
-
-          if (rawCourses.length > 0) {
-            const mappedCourses: CourseOption[] = rawCourses.map((c: any) => {
-              const langName =
-                typeof c.language === "object" && c.language !== null
-                  ? c.language.name || c.language.code
-                  : c.language;
-              return {
-                id: String(c.id || c.code || c.name),
-                name: String(c.name || c.title || c.courseName || "Course"),
-                language: langName ? String(langName) : undefined,
-                level: c.level ? String(c.level) : undefined,
-              };
-            });
-            setCourses(mappedCourses);
-          }
-
-          if (rawBatches.length > 0) {
-            const mappedBatches: BatchOption[] = rawBatches.map((b: any) => ({
-              id: String(b.id || b.code || b.name),
-              name: String(b.name || b.batchName || b.title || "Batch"),
-              courseId: b.courseId ? String(b.courseId) : undefined,
-              schedule: b.schedule ? String(b.schedule) : undefined,
-              maxStudents: b.maxStudents !== undefined ? Number(b.maxStudents) : undefined,
-              enrolledCount: b.enrolledCount !== undefined ? Number(b.enrolledCount) : undefined,
-              isFull: Boolean(b.isFull),
-            }));
-            setBatches(mappedBatches);
-          }
-        }
-      } finally {
-        if (active) setLoadingOptions(false);
-      }
-    }
-
-    loadOptions();
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  const languageOptions = useMemo(() => {
-    const fromCourses = courses
-      .map((c) => c.language)
-      .filter((l): l is string => Boolean(l));
-    return Array.from(new Set([...FALLBACK_LANGUAGES, ...fromCourses]));
-  }, [courses]);
-
-  // Sync URL ?language=... if it matches an available language
-  useEffect(() => {
-    if (paramLanguage) {
-      const match = languageOptions.find(
-        (l) => l.toLowerCase() === paramLanguage.trim().toLowerCase()
-      );
-      if (match) setLanguage(match);
-    }
-  }, [paramLanguage, languageOptions]);
-
-  const filteredCourses = useMemo(() => {
-    const byLang = courses.filter(
-      (c) => !c.language || c.language.toLowerCase() === language.toLowerCase()
-    );
-    return byLang.length > 0 ? byLang : courses;
-  }, [courses, language]);
-
-  useEffect(() => {
-    if (filteredCourses.length === 0) return;
-    if (paramCourseId && filteredCourses.some((c) => c.id === paramCourseId)) {
-      setCourseId(paramCourseId);
-      return;
-    }
-    if (!filteredCourses.some((c) => c.id === courseId)) {
-      setCourseId(filteredCourses[0].id);
-    }
-  }, [filteredCourses, courseId, paramCourseId]);
-
-  const filteredBatches = useMemo(() => {
-    const byCourse = batches.filter((b) => !b.courseId || b.courseId === courseId);
-    return byCourse.length > 0 ? byCourse : batches;
-  }, [batches, courseId]);
-
-  useEffect(() => {
-    if (filteredBatches.length === 0) return;
-    if (paramBatchId && filteredBatches.some((b) => b.id === paramBatchId)) {
-      setBatchId(paramBatchId);
-      return;
-    }
-    if (!filteredBatches.some((b) => b.id === batchId)) {
-      setBatchId(filteredBatches[0].id);
-    }
-  }, [filteredBatches, batchId, paramBatchId]);
+  const [credentials, setCredentials] = useState<{
+    loginId?: string;
+    password?: string;
+  } | null>(null);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -247,19 +86,12 @@ function RetailRegisterContent() {
       setError(`Please enter a valid ${reqText} mobile number for ${selectedCountry.name} (${selectedCountry.code}).`);
       return;
     }
-    if (!language || !courseId || !batchId) {
-      setError("Please select your language, course, and batch.");
+    if (!language) {
+      setError("Please select your preferred language.");
       return;
     }
 
     const fullPhone = `${countryCode}${phoneDigits}`;
-    const selectedCourse = courses.find((c) => c.id === courseId);
-    const selectedBatch = batches.find((b) => b.id === batchId);
-
-    if (selectedBatch?.isFull) {
-      setError(`Batch "${selectedBatch.name}" is full. Please select another available batch.`);
-      return;
-    }
 
     setSubmitting(true);
     try {
@@ -272,10 +104,7 @@ function RetailRegisterContent() {
           email: trimmedEmail,
           phone: fullPhone,
           language,
-          courseId,
-          courseName: selectedCourse?.name,
-          batchId,
-          batchName: selectedBatch?.name,
+          isAdult,
         }),
       });
 
@@ -284,6 +113,20 @@ function RetailRegisterContent() {
         throw new Error(data?.message || data?.error || `HTTP ${res.status}`);
       }
 
+      const loginId =
+        data?.loginId ||
+        data?.credentials?.loginId ||
+        data?.userId ||
+        data?.username ||
+        data?.email ||
+        trimmedEmail;
+      const password =
+        data?.password ||
+        data?.credentials?.password ||
+        data?.tempPassword ||
+        undefined;
+
+      setCredentials({ loginId, password });
       setSubmitted(true);
     } catch (err: any) {
       setError(toFriendlyError(err?.message || ""));
@@ -322,103 +165,74 @@ function RetailRegisterContent() {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-10 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-start">
-        {/* Left Hero / Benefits Panel */}
-        <aside className="order-2 lg:order-1 lg:col-span-5 space-y-5 lg:pt-2">
-          <div className="bg-gradient-to-br from-[#FEF3C7] via-[#FFE4EC] to-[#EDE9FE] border-2 border-[#0B1B3D] rounded-3xl p-6 sm:p-7 shadow-[5px_5px_0px_#0B1B3D] space-y-4">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border-2 border-[#0B1B3D] text-xs font-extrabold text-[#0B1B3D] shadow-[2px_2px_0px_#0B1B3D]">
-              <Sparkles className="w-3.5 h-3.5 text-[#FF9500]" />
-              Live Instructor-Led Batches
-            </div>
-
-            <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight leading-[1.15] text-[#0B1B3D]">
-              Start Your Global Language Quest
-            </h1>
-            <p className="text-sm sm:text-base font-medium text-[#0B1B3D]/80 leading-relaxed">
-              Join structured, interactive AiYpan batches built for real-world fluency and international certifications.
-            </p>
-
-            <div className="flex flex-wrap gap-2 pt-1">
-              {[
-                { code: "FR", name: "French", bg: "bg-white" },
-                { code: "DE", name: "German", bg: "bg-[#FEF3C7]" },
-                { code: "JP", name: "Japanese", bg: "bg-[#FFE4EC]" },
-                { code: "KR", name: "Korean", bg: "bg-[#DCFCE7]" },
-                { code: "ES", name: "Spanish", bg: "bg-[#EDE9FE]" },
-              ].map((item) => (
-                <span
-                  key={item.code}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full ${item.bg} border-2 border-[#0B1B3D] text-xs font-extrabold text-[#0B1B3D] shadow-[2px_2px_0px_#0B1B3D]`}
-                >
-                  <span>{item.code}</span>
-                  <span className="font-semibold">{item.name}</span>
-                </span>
-              ))}
-            </div>
-          </div>
-
-          <div className="space-y-3">
-            <div className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-[#FFE4EC]/65 border-2 border-[#0B1B3D]">
-              <div className="w-9 h-9 rounded-xl bg-white border-2 border-[#0B1B3D] flex items-center justify-center shrink-0">
-                <Users className="w-4.5 h-4.5 text-[#0B1B3D]" />
-              </div>
-              <div>
-                <p className="text-sm font-extrabold text-[#0B1B3D]">Small-Group Live Batches</p>
-                <p className="text-xs font-medium text-[#0B1B3D]/75">
-                  Interactive speaking practice with certified trainers.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-[#DCFCE7]/65 border-2 border-[#0B1B3D]">
-              <div className="w-9 h-9 rounded-xl bg-white border-2 border-[#0B1B3D] flex items-center justify-center shrink-0">
-                <Clock className="w-4.5 h-4.5 text-[#0B1B3D]" />
-              </div>
-              <div>
-                <p className="text-sm font-extrabold text-[#0B1B3D]">Flexible Weekday &amp; Weekend Slots</p>
-                <p className="text-xs font-medium text-[#0B1B3D]/75">
-                  Pick a batch schedule that fits your routine.
-                </p>
-              </div>
-            </div>
-          </div>
+      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-10 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-center">
+        {/* Left Hero / Interactive Showcase */}
+        <aside className="order-2 lg:order-1 lg:col-span-6">
+          <AuthShowcasePanel mode="register" />
         </aside>
 
         {/* Right Registration Card */}
-        <section className="order-1 lg:order-2 lg:col-span-7 flex justify-center lg:justify-end">
+        <section className="order-1 lg:order-2 lg:col-span-6 flex justify-center lg:justify-end">
           <div className="max-w-xl w-full bg-white border-2 border-[#0B1B3D] rounded-3xl p-5 sm:p-7 shadow-[6px_6px_0px_#0B1B3D]">
             {submitted ? (
-              <div className="py-8 text-center space-y-5">
-                <div className="w-16 h-16 rounded-2xl bg-[#DCFCE7] border-2 border-[#0B1B3D] shadow-[4px_4px_0px_#0B1B3D] flex items-center justify-center mx-auto">
-                  <CheckCircle2 className="w-8 h-8 text-[#0B1B3D]" />
+              <div className="p-5 sm:p-6 rounded-2xl bg-[#D1FAE5] border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] text-center space-y-5">
+                <div className="w-14 h-14 rounded-2xl bg-[#FFFDF5] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] flex items-center justify-center mx-auto">
+                  <CheckCircle2 className="w-7 h-7 text-[#0D1B3E]" />
                 </div>
                 <div className="space-y-2 max-w-md mx-auto">
-                  <h2 className="text-2xl font-extrabold text-[#0B1B3D]">
-                    Registration Submitted!
+                  <h2 className="text-2xl font-black text-[#0D1B3E]">
+                    Registration Complete!
                   </h2>
-                  <p className="text-sm font-medium text-[#0B1B3D]/80 leading-relaxed">
-                    Thank you, <span className="font-extrabold text-[#0B1B3D]">{fullName}</span>! Your{" "}
-                    <span className="font-extrabold text-[#0B1B3D]">{language}</span> batch registration has been received. Our admissions team will review and email your AiYpan Student Portal credentials shortly.
+                  <p className="text-sm font-semibold text-[#0D1B3E]/90 leading-relaxed">
+                    We have shared your Login ID &amp; Password to your email (
+                    <span className="font-black text-[#0D1B3E] underline decoration-2">{email}</span>
+                    ). Please check your inbox (or spam folder) and sign in.
                   </p>
                 </div>
-                <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
+
+                {credentials && (credentials.loginId || credentials.password) && (
+                  <div className="max-w-sm mx-auto text-left p-4 rounded-2xl bg-[#FFFDF5] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] space-y-2.5">
+                    <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#0D1B3E]">
+                      <KeyRound className="w-4 h-4 text-[#F59E0B]" />
+                      Your Instant Portal Credentials
+                    </div>
+                    {credentials.loginId && (
+                      <div className="flex items-center justify-between gap-2 bg-[#FEF3C7]/60 px-3 py-2 rounded-xl border-2 border-[#0D1B3E]">
+                        <span className="text-xs font-bold text-[#0D1B3E]/70">Login ID</span>
+                        <span className="text-sm font-extrabold text-[#0D1B3E] select-all">
+                          {credentials.loginId}
+                        </span>
+                      </div>
+                    )}
+                    {credentials.password && (
+                      <div className="flex items-center justify-between gap-2 bg-[#FEF3C7]/60 px-3 py-2 rounded-xl border-2 border-[#0D1B3E]">
+                        <span className="text-xs font-bold text-[#0D1B3E]/70">Password</span>
+                        <span className="text-sm font-extrabold text-[#0D1B3E] font-mono select-all">
+                          {credentials.password}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div className="pt-1 flex flex-col sm:flex-row items-center justify-center gap-3">
                   <Link
                     href="/login"
-                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#FF9500] hover:bg-[#F59E0B] text-[#0B1B3D] text-sm font-extrabold border-2 border-[#0B1B3D] shadow-[4px_4px_0px_#0B1B3D] hover:-translate-y-0.5 transition-transform"
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-[#0D1B3E] text-sm font-extrabold border-2 border-[#0D1B3E] shadow-[4px_4px_0px_#0D1B3E] hover:-translate-y-0.5 transition-transform"
                   >
-                    Go to Student Login
-                    <ArrowRight className="w-4 h-4" />
+                    Go to Login →
                   </Link>
                   <button
                     type="button"
                     onClick={() => {
                       setSubmitted(false);
+                      setCredentials(null);
                       setFullName("");
                       setEmail("");
                       setPhone("");
                       setError(null);
                     }}
-                    className="w-full sm:w-auto inline-flex items-center justify-center px-5 py-3 rounded-xl bg-[#FFFDF7] hover:bg-[#FEF3C7] text-[#0B1B3D] text-sm font-bold border-2 border-[#0B1B3D] shadow-[3px_3px_0px_#0B1B3D] transition-colors"
+                    className="w-full sm:w-auto inline-flex items-center justify-center px-5 py-3 rounded-xl bg-[#FFFDF5] hover:bg-[#FEF3C7] text-[#0D1B3E] text-sm font-bold border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] transition-colors cursor-pointer"
                   >
                     Register another student
                   </button>
@@ -571,11 +385,15 @@ function RetailRegisterContent() {
                         <Globe className="w-4 h-4 text-[#0B1B3D]/70 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                         <select
                           id="language"
+                          required
                           value={language}
                           onChange={(e) => setLanguage(e.target.value)}
                           className="w-full h-11 pl-10 pr-10 appearance-none rounded-xl bg-[#FEF3C7]/75 border-2 border-[#0B1B3D] text-sm font-bold text-[#0B1B3D] shadow-[2px_2px_0px_#0B1B3D] focus:bg-[#FEF3C7] focus:outline-none focus:ring-2 focus:ring-[#FF9500] cursor-pointer"
                         >
-                          {languageOptions.map((lang) => (
+                          <option value="" className="bg-white text-slate-400 font-semibold">
+                            -- Select Language --
+                          </option>
+                          {LANGUAGES.map((lang) => (
                             <option key={lang} value={lang} className="bg-white text-[#0B1B3D] font-semibold">
                               {lang}
                             </option>
@@ -586,81 +404,41 @@ function RetailRegisterContent() {
                     </div>
 
                     <div>
-                      <label
-                        htmlFor="course"
-                        className="block text-xs font-bold text-[#0B1B3D] mb-1.5"
-                      >
-                        Course / Level *
-                      </label>
-                      <div className="relative">
-                        <BookOpen className="w-4 h-4 text-[#0B1B3D]/70 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                        <select
-                          id="course"
-                          value={courseId}
-                          onChange={(e) => setCourseId(e.target.value)}
-                          disabled={loadingOptions}
-                          className="w-full h-11 pl-10 pr-10 appearance-none rounded-xl bg-[#EDE9FE]/75 border-2 border-[#0B1B3D] text-sm font-bold text-[#0B1B3D] shadow-[2px_2px_0px_#0B1B3D] focus:bg-[#EDE9FE] focus:outline-none focus:ring-2 focus:ring-[#FF9500] disabled:opacity-60 cursor-pointer"
+                      <span className="block text-xs font-bold text-[#0B1B3D] mb-1.5">
+                        Age Group *
+                      </span>
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setIsAdult(true)}
+                          className={`h-11 px-3 rounded-xl border-2 border-[#0B1B3D] text-xs font-extrabold transition-all cursor-pointer ${
+                            isAdult === true
+                              ? "bg-[#DCFCE7] text-[#0B1B3D] shadow-[2px_2px_0px_#0B1B3D]"
+                              : "bg-[#FFFDF7] text-[#0B1B3D]/70 hover:bg-[#FEF3C7]/50"
+                          }`}
                         >
-                          {filteredCourses.map((course) => (
-                            <option key={course.id} value={course.id} className="bg-white text-[#0B1B3D] font-semibold">
-                              {course.name}
-                            </option>
-                          ))}
-                        </select>
-                        <ChevronDown className="w-4 h-4 text-[#0B1B3D] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                          I am 18+
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setIsAdult(false)}
+                          className={`h-11 px-3 rounded-xl border-2 border-[#0B1B3D] text-xs font-extrabold transition-all cursor-pointer ${
+                            isAdult === false
+                              ? "bg-[#EDE9FE] text-[#0B1B3D] shadow-[2px_2px_0px_#0B1B3D]"
+                              : "bg-[#FFFDF7] text-[#0B1B3D]/70 hover:bg-[#FEF3C7]/50"
+                          }`}
+                        >
+                          Under 18
+                        </button>
                       </div>
                     </div>
-                  </div>
-
-                  <div>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <label
-                        htmlFor="batch"
-                        className="block text-xs font-bold text-[#0B1B3D]"
-                      >
-                        Preferred Batch &amp; Timings *
-                      </label>
-                      {loadingOptions && (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0B1B3D]/70">
-                          <Loader2 className="w-3 h-3 animate-spin" />
-                          Loading...
-                        </span>
-                      )}
-                    </div>
-                    <div className="relative">
-                      <Calendar className="w-4 h-4 text-[#0B1B3D]/70 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <select
-                        id="batch"
-                        value={batchId}
-                        onChange={(e) => setBatchId(e.target.value)}
-                        disabled={loadingOptions}
-                        className="w-full h-11 pl-10 pr-10 appearance-none rounded-xl bg-[#DCFCE7]/75 border-2 border-[#0B1B3D] text-sm font-bold text-[#0B1B3D] shadow-[2px_2px_0px_#0B1B3D] focus:bg-[#DCFCE7] focus:outline-none focus:ring-2 focus:ring-[#FF9500] disabled:opacity-60 cursor-pointer"
-                      >
-                        {filteredBatches.map((batch) => (
-                          <option
-                            key={batch.id}
-                            value={batch.id}
-                            disabled={batch.isFull}
-                            className="bg-white text-[#0B1B3D] font-semibold disabled:text-gray-400"
-                          >
-                            {formatBatchLabel(batch)}
-                          </option>
-                        ))}
-                      </select>
-                      <ChevronDown className="w-4 h-4 text-[#0B1B3D] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    </div>
-                    {filteredBatches.length > 0 && filteredBatches.every((b) => b.isFull) && (
-                      <p className="mt-1.5 text-xs font-bold text-[#DC2626]">
-                        All batches for this course are currently full. Please choose another course or contact support.
-                      </p>
-                    )}
                   </div>
                 </div>
 
                 {/* Submit CTA */}
                 <button
                   type="submit"
-                  disabled={submitting}
+                  disabled={submitting || !Boolean(fullName.trim() && email.trim() && phone.trim() && language && isAdult !== null)}
                   className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-6 rounded-xl bg-[#FF9500] hover:bg-[#F59E0B] text-[#0B1B3D] text-base font-extrabold border-2 border-[#0B1B3D] shadow-[4px_4px_0px_#0B1B3D] hover:-translate-y-0.5 active:translate-y-0 transition-all disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   {submitting ? (

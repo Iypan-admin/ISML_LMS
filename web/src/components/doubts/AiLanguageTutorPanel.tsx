@@ -279,8 +279,87 @@ export default function AiLanguageTutorPanel() {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, isSending]);
 
+  const [enrolledLanguages, setEnrolledLanguages] = useState<TutorLanguage[]>([]);
+  const [enrolledLevels, setEnrolledLevels] = useState<TutorLevel[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    const token = getTabToken();
+    if (!token) return;
+    fetch('/api/portals/retail-status', {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: 'no-store',
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (!active || !json) return;
+        const data = json?.data || json;
+        const courses: any[] = [];
+        if (Array.isArray(data?.enrolledCourses)) courses.push(...data.enrolledCourses);
+        if (data?.enrolledCourse) courses.push(data.enrolledCourse);
+
+        const matchedLangs = new Set<TutorLanguage>();
+        const matchedLvls = new Set<TutorLevel>();
+
+        const tryMatchLang = (raw?: string) => {
+          if (!raw) return;
+          const lower = String(raw).toLowerCase();
+          for (const l of LANGUAGES) {
+            if (lower.includes(l.value.toLowerCase())) {
+              matchedLangs.add(l.value);
+            }
+          }
+        };
+
+        const tryMatchLvl = (raw?: string) => {
+          if (!raw) return;
+          const upper = String(raw).toUpperCase();
+          if (upper.includes('A1') || upper.includes('N5')) matchedLvls.add('A1/N5');
+          if (upper.includes('A2') || upper.includes('N4')) matchedLvls.add('A2/N4');
+          if (upper.includes('B1') || upper.includes('N3')) matchedLvls.add('B1/N3');
+          if (upper.includes('B2') || upper.includes('N2')) matchedLvls.add('B2/N2');
+          if (upper.includes('C1') || upper.includes('N1')) matchedLvls.add('C1/N1');
+        };
+
+        tryMatchLang(data?.language);
+        tryMatchLang(data?.enrolledBatch?.name);
+        tryMatchLvl(data?.level);
+        tryMatchLvl(data?.enrolledBatch?.name);
+
+        for (const c of courses) {
+          tryMatchLang(c?.language || c?.name || c?.title);
+          tryMatchLvl(c?.level || c?.subLevel || c?.name || c?.title);
+        }
+
+        const langsArr = Array.from(matchedLangs);
+        const lvlsArr = Array.from(matchedLvls);
+        if (langsArr.length > 0) {
+          setEnrolledLanguages(langsArr);
+          setLanguage(langsArr[0]);
+        }
+        if (lvlsArr.length > 0) {
+          setEnrolledLevels(lvlsArr);
+          setLevel(lvlsArr[0]);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [setLanguage, setLevel]);
+
+  const visibleLanguages =
+    enrolledLanguages.length > 0
+      ? LANGUAGES.filter((l) => enrolledLanguages.includes(l.value))
+      : LANGUAGES;
+
+  const visibleLevels =
+    enrolledLevels.length > 0
+      ? LEVELS.filter((lvl) => enrolledLevels.includes(lvl.value))
+      : LEVELS;
+
   const activeLangMeta =
-    LANGUAGES.find((l) => l.value === language) || LANGUAGES[0];
+    visibleLanguages.find((l) => l.value === language) || visibleLanguages[0] || LANGUAGES[0];
   const starterChips = STARTER_CHIPS[language];
 
   const handleCopy = async (id: string, text: string) => {
@@ -393,47 +472,7 @@ export default function AiLanguageTutorPanel() {
     <div className="flex-1 flex flex-col min-h-0 bg-[#FFFBEB] overflow-x-hidden">
       {/* Controls Bar: Language Selector, Level Selector & Clear Chat */}
       <div className="px-3 sm:px-6 py-2.5 sm:py-3 bg-[#FFFDF5] border-b border-[#0D1B3E]/15 flex flex-wrap items-center justify-between gap-2 sm:gap-3 shrink-0">
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-          {/* Language Selector */}
-          <div className="flex items-center gap-1.5">
-            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0D1B3E]/70">
-              <Globe2 className="w-3.5 h-3.5 text-[#0D1B3E]" />
-              <span className="hidden sm:inline">Language:</span>
-            </span>
-            <select
-              aria-label="Select target language"
-              value={language}
-              onChange={(e) => setLanguage(e.target.value as TutorLanguage)}
-              className="px-2 py-1.5 text-[11px] sm:text-xs font-bold text-[#0D1B3E] bg-[#FEF3C7] border border-[#0D1B3E]/25 rounded-xl focus:outline-none focus:border-[#0D1B3E] cursor-pointer"
-            >
-              {LANGUAGES.map((lang) => (
-                <option key={lang.value} value={lang.value}>
-                  {lang.code} • {lang.value}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Level Selector */}
-          <div className="flex items-center gap-1.5">
-            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0D1B3E]/70">
-              <GraduationCap className="w-3.5 h-3.5 text-[#0D1B3E]" />
-              <span className="hidden sm:inline">Level:</span>
-            </span>
-            <select
-              aria-label="Select proficiency level"
-              value={level}
-              onChange={(e) => setLevel(e.target.value as TutorLevel)}
-              className="px-2 py-1.5 text-[11px] sm:text-xs font-bold text-[#0D1B3E] bg-[#EDE9FE] border border-[#0D1B3E]/25 rounded-xl focus:outline-none focus:border-[#0D1B3E] cursor-pointer"
-            >
-              {LEVELS.map((lvl) => (
-                <option key={lvl.value} value={lvl.value}>
-                  {lvl.label}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3" />
 
         {/* Right Status & Clear Chat */}
         <div className="flex items-center gap-2">

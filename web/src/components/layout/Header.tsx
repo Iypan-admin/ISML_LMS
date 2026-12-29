@@ -31,7 +31,7 @@ import {
   Mic,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { getTabUser, performSecureLogout } from '@/lib/tabSession';
+import { getTabToken, getTabUser, performSecureLogout } from '@/lib/tabSession';
 import { useLiveClassCount } from '@/hooks/useLiveClassCount';
 import { ChevronDown, CreditCard, KeyRound } from 'lucide-react';
 const currentStudent = {
@@ -81,6 +81,11 @@ export default function Header() {
   const [newPassword, setNewPassword] = useState('');
   const [passwordSaved, setPasswordSaved] = useState(false);
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
+  const [hasBatch, setHasBatch] = useState<boolean>(true);
+  const [showBatchGateModal, setShowBatchGateModal] = useState<boolean>(false);
+  const [profileCompleted, setProfileCompleted] = useState<boolean>(true);
+  const [profileCompletionPct, setProfileCompletionPct] = useState<number>(0);
+  const [showProfileGateModal, setShowProfileGateModal] = useState<boolean>(false);
   const unreadCount = 0;
   const liveClassCount = useLiveClassCount();
   const hasLiveClass = liveClassCount > 0;
@@ -120,6 +125,99 @@ export default function Header() {
       // ignore storage errors
     }
   }, []);
+
+  useEffect(() => {
+    const exempt =
+      pathname?.startsWith('/student/select-batch') ||
+      pathname?.startsWith('/profile') ||
+      pathname?.startsWith('/login') ||
+      pathname?.startsWith('/register');
+    if (exempt) {
+      setHasBatch(true);
+      setShowBatchGateModal(false);
+      setProfileCompleted(true);
+      setShowProfileGateModal(false);
+      return;
+    }
+
+    const u = getTabUser();
+    const role = String(u?.role || '').toUpperCase();
+    if (!u || (role && role !== 'STUDENT')) {
+      setHasBatch(true);
+      setShowBatchGateModal(false);
+      setProfileCompleted(true);
+      setShowProfileGateModal(false);
+      return;
+    }
+
+    let active = true;
+    async function checkBatchStatus() {
+      try {
+        const token = getTabToken();
+        const res = await fetch('/api/portals/retail-status', {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+          cache: 'no-store',
+        });
+        if (!res.ok || !active) return;
+        const json = await res.json();
+        const data = json?.data || json;
+        const enrolled =
+          (Array.isArray(data?.enrolledCourses) && data.enrolledCourses.length > 0) ||
+          Boolean(data?.batchId) ||
+          Boolean(data?.enrolledBatch?.id) ||
+          (Array.isArray(data?.enrolledBatches) && data.enrolledBatches.length > 0);
+        if (!active) return;
+        setHasBatch(enrolled);
+        setShowBatchGateModal(!enrolled);
+
+        const pct =
+          typeof data?.profileCompletionPercent === 'number'
+            ? data.profileCompletionPercent
+            : typeof data?.profileCompletionPct === 'number'
+              ? data.profileCompletionPct
+              : typeof data?.profile?.profileCompletionPct === 'number'
+                ? data.profile.profileCompletionPct
+                : 0;
+        const isCompleted =
+          typeof data?.profileCompleted === 'boolean' ? data.profileCompleted : pct >= 100;
+        setProfileCompletionPct(pct);
+        setProfileCompleted(isCompleted);
+      } catch {}
+    }
+    checkBatchStatus();
+    return () => {
+      active = false;
+    };
+  }, [pathname]);
+
+  useEffect(() => {
+    const exempt =
+      pathname?.startsWith('/student/select-batch') ||
+      pathname?.startsWith('/profile') ||
+      pathname?.startsWith('/login') ||
+      pathname?.startsWith('/register');
+    if (exempt || !hasBatch || profileCompleted) return;
+
+    const handleCaptureClick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+      if (target.closest('[data-gate-modal="true"]')) return;
+      if (target.closest('header, nav')) return;
+      const mainEl = target.closest('main');
+      if (!mainEl) return;
+      const interactive = target.closest('button, a[href]');
+      if (!interactive) return;
+
+      e.preventDefault();
+      e.stopPropagation();
+      setShowProfileGateModal(true);
+    };
+
+    document.addEventListener('click', handleCaptureClick, true);
+    return () => {
+      document.removeEventListener('click', handleCaptureClick, true);
+    };
+  }, [pathname, hasBatch, profileCompleted]);
 
   useEffect(() => {
     setShowAccountMenu(false);
@@ -511,6 +609,95 @@ export default function Header() {
               >
                 <LogOut className="w-4 h-4" />
                 <span>Sign Out</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Global Student Batch Gate Sticky Banner */}
+      {!hasBatch && (
+        <div className="sticky top-16 z-30 w-full bg-[#FEF08A] border-b-2 border-[#0D1B3E] px-4 py-2.5">
+          <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs sm:text-sm font-bold text-[#0D1B3E]">
+            <span>No batch selected yet — Pick your Weekday/Weekend batch &amp; time slot</span>
+            <Link
+              href="/student/select-batch"
+              className="shrink-0 px-4 py-1.5 rounded-xl bg-[#A7F3D0] hover:bg-[#6EE7B7] border-2 border-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] font-black text-xs text-[#0D1B3E]"
+            >
+              Choose Batch →
+            </Link>
+          </div>
+        </div>
+      )}
+
+      {/* Global Student Batch Gate Modal */}
+      {showBatchGateModal && (
+        <div data-gate-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md rounded-3xl bg-[#FFFDF7] border-2 border-[#0D1B3E] shadow-[6px_6px_0px_#0D1B3E] p-6 relative">
+            <button
+              type="button"
+              onClick={() => setShowBatchGateModal(false)}
+              aria-label="Close modal"
+              className="absolute top-4 right-4 p-1.5 rounded-lg border-2 border-[#0D1B3E] bg-white hover:bg-slate-100 text-[#0D1B3E]"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            <h3 className="text-xl font-black text-[#0D1B3E]">Choose which batch you want</h3>
+            <p className="mt-2 text-xs sm:text-sm font-semibold text-[#0D1B3E]/75">
+              You haven&apos;t enrolled in a batch yet — pick your Weekday or Weekend batch to get started.
+            </p>
+            <div className="mt-6 flex flex-col sm:flex-row gap-3">
+              <Link
+                href="/student/select-batch"
+                onClick={() => setShowBatchGateModal(false)}
+                className="flex-1 py-3 px-4 rounded-xl bg-[#A7F3D0] hover:bg-[#6EE7B7] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] text-center text-sm font-black text-[#0D1B3E]"
+              >
+                Choose Batch →
+              </Link>
+              <button
+                type="button"
+                onClick={() => setShowBatchGateModal(false)}
+                className="py-3 px-4 rounded-xl bg-white border-2 border-[#0D1B3E] text-xs font-extrabold text-[#0D1B3E]"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Global Student Profile Completion Gate Modal */}
+      {showProfileGateModal && (
+        <div data-gate-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md rounded-3xl bg-[#FFFDF7] border-2 border-[#0D1B3E] shadow-[6px_6px_0px_#0D1B3E] p-6 relative">
+            <button
+              type="button"
+              onClick={() => setShowProfileGateModal(false)}
+              aria-label="Close modal"
+              className="absolute top-4 right-4 p-1.5 rounded-lg border-2 border-[#0D1B3E] bg-white hover:bg-slate-100 text-[#0D1B3E]"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            <h3 className="text-xl font-black text-[#0D1B3E]">
+              Complete your profile 100% to unlock &amp; use this feature
+            </h3>
+            <p className="mt-2 text-xs sm:text-sm font-semibold text-[#0D1B3E]/75">
+              You can browse pages, but interactive actions are locked until your student profile is 100% complete.
+            </p>
+            <div className="mt-6 flex flex-col sm:flex-row gap-3">
+              <Link
+                href="/profile"
+                onClick={() => setShowProfileGateModal(false)}
+                className="flex-1 py-3 px-4 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] text-center text-sm font-black text-[#0D1B3E]"
+              >
+                Complete Profile ({profileCompletionPct}%) →
+              </Link>
+              <button
+                type="button"
+                onClick={() => setShowProfileGateModal(false)}
+                className="py-3 px-4 rounded-xl bg-white border-2 border-[#0D1B3E] text-xs font-extrabold text-[#0D1B3E]"
+              >
+                Close
               </button>
             </div>
           </div>

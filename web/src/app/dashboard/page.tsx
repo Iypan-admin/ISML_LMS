@@ -94,6 +94,9 @@ export default function DashboardPage() {
   const resolvedEnrolledBatchIdsRef = useRef<string[]>([]);
   const resolvedBatchNameRef = useRef<string>('');
   const [showProfileModal, setShowProfileModal] = useState<boolean>(false);
+  const [showBatchSelectModal, setShowBatchSelectModal] = useState<boolean>(false);
+  const [showProfileGateModal, setShowProfileGateModal] = useState<boolean>(false);
+  const [profileCompleted, setProfileCompleted] = useState<boolean>(true);
   const [savingProfile, setSavingProfile] = useState<boolean>(false);
   const [profileForm, setProfileForm] = useState({
     fullName: '',
@@ -220,6 +223,20 @@ export default function DashboardPage() {
               }
             }
           } catch {}
+        }
+        const enrolledCoursesList = Array.isArray(data.enrolledCourses) ? data.enrolledCourses : [];
+        const hasEnrolledBatch =
+          enrolledCoursesList.length > 0 ||
+          Boolean(data.batchId) ||
+          retailBatches.length > 0 ||
+          resolvedEnrolledBatchIdsRef.current.length > 0;
+        if (!hasEnrolledBatch) {
+          setShowBatchSelectModal(true);
+        }
+        if (typeof data.profileCompleted === 'boolean') {
+          setProfileCompleted(data.profileCompleted);
+        } else if (typeof data.profileCompletionPct === 'number') {
+          setProfileCompleted(data.profileCompletionPct >= 100);
         }
       }
       if (data && data.isRetail) {
@@ -678,6 +695,12 @@ export default function DashboardPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-[#0D1B3E]/10 dark:divide-[#334155]">
                 <Link
                   href="/live-classes"
+                  onClick={(e) => {
+                    if (!profileCompleted) {
+                      e.preventDefault();
+                      setShowProfileGateModal(true);
+                    }
+                  }}
                   className="group p-4 flex items-center justify-between gap-3 bg-[#FEF9E7]/40 dark:bg-[#131C31] hover:bg-[#FEF3C7]/60 dark:hover:bg-[#1E293B] transition-colors min-h-[78px]"
                 >
                   <div className="flex items-center gap-3 min-w-0">
@@ -742,6 +765,12 @@ export default function DashboardPage() {
 
                 <Link
                   href="/assignments"
+                  onClick={(e) => {
+                    if (!profileCompleted) {
+                      e.preventDefault();
+                      setShowProfileGateModal(true);
+                    }
+                  }}
                   className="group min-h-[44px] p-4 flex items-center justify-between gap-3 hover:bg-[#FEF3C7]/60 dark:hover:bg-[#1E293B] transition-colors sm:border-b sm:border-[#0D1B3E]/15 sm:dark:border-[#334155]"
                 >
                   <div className="flex items-center gap-3 min-w-0">
@@ -1270,6 +1299,82 @@ export default function DashboardPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Batch Selection Pop-up Modal */}
+      {showBatchSelectModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md rounded-3xl bg-[#FFFDF7] border-2 border-[#0D1B3E] shadow-[6px_6px_0px_#0D1B3E] p-6 relative">
+            <button
+              type="button"
+              onClick={() => setShowBatchSelectModal(false)}
+              aria-label="Close modal"
+              className="absolute top-4 right-4 p-1.5 rounded-lg border-2 border-[#0D1B3E] bg-white hover:bg-slate-100 text-[#0D1B3E]"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            <div className="w-12 h-12 rounded-2xl bg-[#FEF08A] border-2 border-[#0D1B3E] flex items-center justify-center mb-4">
+              <Calendar className="w-6 h-6 text-[#0D1B3E]" />
+            </div>
+            <h3 className="text-xl font-black text-[#0D1B3E]">Select your batch to get started</h3>
+            <p className="mt-2 text-xs sm:text-sm font-semibold text-[#0D1B3E]/75">
+              You haven&apos;t enrolled in a batch yet. Pick a Weekday or Weekend schedule that works best for you.
+            </p>
+            <div className="mt-6 flex flex-col sm:flex-row gap-3">
+              <Link
+                href="/student/select-batch"
+                className="flex-1 py-3 px-4 rounded-xl bg-[#A7F3D0] hover:bg-[#6EE7B7] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] text-center text-sm font-black text-[#0D1B3E] flex items-center justify-center gap-2"
+              >
+                Choose Batch →
+              </Link>
+              <button
+                type="button"
+                onClick={() => setShowBatchSelectModal(false)}
+                className="py-3 px-4 rounded-xl bg-white border-2 border-[#0D1B3E] text-xs font-extrabold text-[#0D1B3E]"
+              >
+                Later
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Profile Completion Gate Modal */}
+      {showProfileGateModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md rounded-3xl bg-[#FFFDF7] border-2 border-[#0D1B3E] shadow-[6px_6px_0px_#0D1B3E] p-6 relative">
+            <button
+              type="button"
+              onClick={() => setShowProfileGateModal(false)}
+              aria-label="Close modal"
+              className="absolute top-4 right-4 p-1.5 rounded-lg border-2 border-[#0D1B3E] bg-white hover:bg-slate-100 text-[#0D1B3E]"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            <div className="w-12 h-12 rounded-2xl bg-[#FCE7F3] border-2 border-[#0D1B3E] flex items-center justify-center mb-4">
+              <User className="w-6 h-6 text-[#0D1B3E]" />
+            </div>
+            <h3 className="text-xl font-black text-[#0D1B3E]">Complete your Profile</h3>
+            <p className="mt-2 text-xs sm:text-sm font-semibold text-[#0D1B3E]/75">
+              Please complete your student profile before accessing Live Classes or LSRW Practice.
+            </p>
+            <div className="mt-6 flex flex-col sm:flex-row gap-3">
+              <Link
+                href="/profile"
+                className="flex-1 py-3 px-4 rounded-xl bg-[#FEF08A] hover:bg-[#FDE047] border-2 border-[#0D1B3E] shadow-[3px_3px_0px_#0D1B3E] text-center text-sm font-black text-[#0D1B3E] flex items-center justify-center gap-2"
+              >
+                Complete your Profile →
+              </Link>
+              <button
+                type="button"
+                onClick={() => setShowProfileGateModal(false)}
+                className="py-3 px-4 rounded-xl bg-white border-2 border-[#0D1B3E] text-xs font-extrabold text-[#0D1B3E]"
+              >
+                Close
+              </button>
+            </div>
           </div>
         </div>
       )}
