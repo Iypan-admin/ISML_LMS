@@ -21,6 +21,7 @@ import {
   Users,
 } from "lucide-react";
 import { getTabToken } from "@/lib/tabSession";
+import { fastCache } from "@/lib/fastCache";
 
 type StepId = 1 | 2 | 3 | 4;
 
@@ -171,35 +172,58 @@ export default function CompleteStudentProfilePage() {
         base.avatarUrl = u.avatarUrl || base.avatarUrl;
       }
 
-      const cachedProfile = localStorage.getItem("isml_retail_profile_cache");
+      const cachedProfile =
+        sessionStorage.getItem("isml_retail_profile_cache") ||
+        localStorage.getItem("isml_retail_profile_cache");
       if (cachedProfile) {
         const cached = JSON.parse(cachedProfile);
         const p = cached?.profile || cached;
         const ec = cached?.emergencyContact;
+        const cu = cached?.user;
+        if (cu) {
+          base.fullName =
+            (cu.firstName || cu.lastName
+              ? `${cu.firstName || ""} ${cu.lastName || ""}`.trim()
+              : "") || base.fullName;
+          base.email = cu.email || base.email;
+          base.phone = cu.phone || base.phone;
+        }
         if (p) {
           base.fullName = p.fullName || base.fullName;
           base.email = p.email || base.email;
           base.phone = p.phone || base.phone;
           base.dateOfBirth = p.dateOfBirth
             ? String(p.dateOfBirth).slice(0, 10)
-            : base.dateOfBirth;
-          base.gender = p.gender || base.gender;
+            : cached?.dateOfBirth
+              ? String(cached.dateOfBirth).slice(0, 10)
+              : base.dateOfBirth;
+          base.gender =
+            (p.gender === "MALE"
+              ? "Male"
+              : p.gender === "FEMALE"
+                ? "Female"
+                : p.gender === "OTHER"
+                  ? "Other"
+                  : p.gender) || base.gender;
           base.bloodGroup = p.bloodGroup || base.bloodGroup;
           base.nationality = p.nationality || base.nationality;
           base.avatarUrl = p.avatarUrl || base.avatarUrl;
           base.addressLine = p.addressLine || p.address || base.addressLine;
-          base.city = p.city || base.city;
+          base.city = p.city || cached?.city || base.city;
           base.state = p.state || base.state;
           base.pincode = p.pincode || base.pincode;
-          base.educationLevel = p.educationLevel || base.educationLevel;
+          base.educationLevel =
+            p.educationLevel ||
+            cached?.schoolOrCollege ||
+            p.schoolOrCollege ||
+            p.schoolName ||
+            base.educationLevel;
           base.learningGoal = p.learningGoal || base.learningGoal;
         }
-        if (ec) {
-          base.parentName = ec.name || base.parentName;
-          base.parentRelation = ec.relationship || base.parentRelation;
-          base.parentPhone = ec.phone || base.parentPhone;
-          base.parentEmail = ec.email || base.parentEmail;
-        }
+        base.parentName = ec?.name || cached?.parentName || p?.parentName || base.parentName;
+        base.parentRelation = ec?.relationship || p?.parentRelation || base.parentRelation;
+        base.parentPhone = ec?.phone || cached?.parentPhone || p?.parentPhone || base.parentPhone;
+        base.parentEmail = ec?.email || cached?.parentEmail || p?.parentEmail || base.parentEmail;
       }
     } catch {}
 
@@ -220,18 +244,24 @@ export default function CompleteStudentProfilePage() {
         }));
       }
 
-      const cachedProfile = localStorage.getItem("isml_retail_profile_cache");
+      const cachedProfile =
+        sessionStorage.getItem("isml_retail_profile_cache") ||
+        localStorage.getItem("isml_retail_profile_cache");
       if (cachedProfile) {
         const cached = JSON.parse(cachedProfile);
         const p = cached?.profile || cached;
         const ec = cached?.emergencyContact;
-        if (p || ec) {
+        if (p || ec || cached) {
           setForm((prev) => ({
             ...prev,
             fullName: p?.fullName || prev.fullName,
             email: p?.email || prev.email,
             phone: p?.phone || prev.phone,
-            dateOfBirth: p?.dateOfBirth ? String(p.dateOfBirth).slice(0, 10) : prev.dateOfBirth,
+            dateOfBirth: p?.dateOfBirth
+              ? String(p.dateOfBirth).slice(0, 10)
+              : cached?.dateOfBirth
+                ? String(cached.dateOfBirth).slice(0, 10)
+                : prev.dateOfBirth,
             gender:
               (p?.gender === "MALE"
                 ? "Male"
@@ -244,15 +274,20 @@ export default function CompleteStudentProfilePage() {
             nationality: p?.nationality || prev.nationality,
             avatarUrl: p?.avatarUrl || prev.avatarUrl,
             addressLine: p?.addressLine || p?.address || prev.addressLine,
-            city: p?.city || prev.city,
+            city: p?.city || cached?.city || prev.city,
             state: p?.state || prev.state,
             pincode: p?.pincode || prev.pincode,
-            educationLevel: p?.educationLevel || prev.educationLevel,
+            educationLevel:
+              p?.educationLevel ||
+              cached?.schoolOrCollege ||
+              p?.schoolOrCollege ||
+              p?.schoolName ||
+              prev.educationLevel,
             learningGoal: p?.learningGoal || prev.learningGoal,
-            parentName: ec?.name || prev.parentName,
-            parentRelation: ec?.relationship || prev.parentRelation,
-            parentPhone: ec?.phone || prev.parentPhone,
-            parentEmail: ec?.email || prev.parentEmail,
+            parentName: ec?.name || cached?.parentName || p?.parentName || prev.parentName,
+            parentRelation: ec?.relationship || p?.parentRelation || prev.parentRelation,
+            parentPhone: ec?.phone || cached?.parentPhone || p?.parentPhone || prev.parentPhone,
+            parentEmail: ec?.email || cached?.parentEmail || p?.parentEmail || prev.parentEmail,
           }));
         }
       }
@@ -269,12 +304,11 @@ export default function CompleteStudentProfilePage() {
         const p = data?.profile;
         const ec = data?.emergencyContact;
         const u = data?.user;
-        if (p || ec || u) {
+        if (data && typeof data === "object" && (p || ec || u)) {
           try {
-            localStorage.setItem(
-              "isml_retail_profile_cache",
-              JSON.stringify({ profile: p, emergencyContact: ec, user: u })
-            );
+            const serialized = JSON.stringify(data);
+            sessionStorage.setItem("isml_retail_profile_cache", serialized);
+            localStorage.setItem("isml_retail_profile_cache", serialized);
           } catch {}
           setForm((prev) => ({
             ...prev,
@@ -284,7 +318,11 @@ export default function CompleteStudentProfilePage() {
               prev.fullName,
             email: u?.email || p?.email || prev.email,
             phone: u?.phone || p?.phone || prev.phone,
-            dateOfBirth: p?.dateOfBirth ? String(p.dateOfBirth).slice(0, 10) : prev.dateOfBirth,
+            dateOfBirth: p?.dateOfBirth
+              ? String(p.dateOfBirth).slice(0, 10)
+              : data?.dateOfBirth
+                ? String(data.dateOfBirth).slice(0, 10)
+                : prev.dateOfBirth,
             gender:
               (p?.gender === "MALE"
                 ? "Male"
@@ -297,15 +335,20 @@ export default function CompleteStudentProfilePage() {
             nationality: p?.nationality || prev.nationality,
             avatarUrl: p?.avatarUrl || prev.avatarUrl,
             addressLine: p?.addressLine || p?.address || prev.addressLine,
-            city: p?.city || prev.city,
+            city: p?.city || data?.city || prev.city,
             state: p?.state || prev.state,
             pincode: p?.pincode || prev.pincode,
-            educationLevel: p?.educationLevel || prev.educationLevel,
+            educationLevel:
+              p?.educationLevel ||
+              data?.schoolOrCollege ||
+              p?.schoolOrCollege ||
+              p?.schoolName ||
+              prev.educationLevel,
             learningGoal: p?.learningGoal || prev.learningGoal,
-            parentName: ec?.name || prev.parentName,
+            parentName: ec?.name || data?.parentName || prev.parentName,
             parentRelation: ec?.relationship || prev.parentRelation,
-            parentPhone: ec?.phone || prev.parentPhone,
-            parentEmail: ec?.email || prev.parentEmail,
+            parentPhone: ec?.phone || data?.parentPhone || prev.parentPhone,
+            parentEmail: ec?.email || data?.parentEmail || prev.parentEmail,
           }));
         }
       })
@@ -377,7 +420,7 @@ export default function CompleteStudentProfilePage() {
           "Content-Type": "application/json",
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, schoolOrCollege: form.educationLevel }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
@@ -385,11 +428,71 @@ export default function CompleteStudentProfilePage() {
         setSaving(false);
         return;
       }
+      const resJson = await res.json().catch(() => ({}));
+      const resData = resJson?.data || resJson;
+      const savedPct =
+        typeof resData?.profileCompletionPct === "number"
+          ? resData.profileCompletionPct
+          : typeof resData?.profileCompletionPercent === "number"
+            ? resData.profileCompletionPercent
+            : completionPct;
+      fastCache.clear("/api/portals/retail-status");
+      fastCache.clear("/api/portals/student/profile");
       try {
-        localStorage.setItem(
-          "isml_retail_profile_cache",
-          JSON.stringify({ profile: form, emergencyContact: { name: form.parentName, relationship: form.parentRelation, phone: form.parentPhone, email: form.parentEmail } })
-        );
+        const cachedRaw =
+          sessionStorage.getItem("isml_retail_profile_cache") ||
+          localStorage.getItem("isml_retail_profile_cache");
+        const cachedObj = cachedRaw ? JSON.parse(cachedRaw) : {};
+        const nameParts = form.fullName.trim().split(/\s+/);
+        const updatedCache = JSON.stringify({
+          ...cachedObj,
+          city: form.city,
+          dateOfBirth: form.dateOfBirth,
+          schoolOrCollege: form.educationLevel,
+          parentName: form.parentName,
+          parentPhone: form.parentPhone,
+          parentEmail: form.parentEmail,
+          profileCompletionPct: savedPct,
+          profileCompletionPercent: savedPct,
+          user: {
+            ...(cachedObj?.user || {}),
+            firstName: nameParts[0] || "",
+            lastName: nameParts.slice(1).join(" "),
+            phone: form.phone,
+            email: form.email,
+          },
+          profile: {
+            ...(cachedObj?.profile || {}),
+            ...form,
+            address: form.addressLine,
+            profileCompletionPct: savedPct,
+          },
+          emergencyContact: {
+            ...(cachedObj?.emergencyContact || {}),
+            name: form.parentName,
+            relationship: form.parentRelation,
+            phone: form.parentPhone,
+            email: form.parentEmail,
+          },
+        });
+        sessionStorage.setItem("isml_retail_profile_cache", updatedCache);
+        localStorage.setItem("isml_retail_profile_cache", updatedCache);
+        const storedUser = localStorage.getItem("isml_user");
+        if (storedUser) {
+          const parsedUser = JSON.parse(storedUser);
+          localStorage.setItem(
+            "isml_user",
+            JSON.stringify({
+              ...parsedUser,
+              name: form.fullName.trim(),
+              firstName: nameParts[0] || "",
+              lastName: nameParts.slice(1).join(" "),
+              phone: form.phone.trim(),
+              avatarUrl: form.avatarUrl || parsedUser.avatarUrl,
+            })
+          );
+        }
+        window.dispatchEvent(new Event("storage"));
       } catch {}
       if (step < 4) {
         setStep((s) => (s + 1) as StepId);
@@ -452,25 +555,82 @@ export default function CompleteStudentProfilePage() {
           "Content-Type": "application/json",
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
-        body: JSON.stringify({ ...form, profileCompletionPct: completionPct }),
+        body: JSON.stringify({
+          ...form,
+          schoolOrCollege: form.educationLevel,
+          profileCompletionPct: completionPct,
+        }),
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
         throw new Error(err?.message || "Unable to save profile right now.");
       }
+      const resJson = await res.json().catch(() => ({}));
+      const resData = resJson?.data || resJson;
+      const savedPct =
+        typeof resData?.profileCompletionPct === "number"
+          ? resData.profileCompletionPct
+          : typeof resData?.profileCompletionPercent === "number"
+            ? resData.profileCompletionPercent
+            : completionPct;
+      fastCache.clear("/api/portals/retail-status");
+      fastCache.clear("/api/portals/student/profile");
       try {
-        localStorage.setItem(
-          "isml_retail_profile_cache",
-          JSON.stringify({
-            profile: form,
-            emergencyContact: {
-              name: form.parentName,
-              relationship: form.parentRelation,
-              phone: form.parentPhone,
-              email: form.parentEmail,
-            },
-          })
-        );
+        const cachedRaw =
+          sessionStorage.getItem("isml_retail_profile_cache") ||
+          localStorage.getItem("isml_retail_profile_cache");
+        const cachedObj = cachedRaw ? JSON.parse(cachedRaw) : {};
+        const nameParts = form.fullName.trim().split(/\s+/);
+        const updatedCache = JSON.stringify({
+          ...cachedObj,
+          city: form.city,
+          dateOfBirth: form.dateOfBirth,
+          schoolOrCollege: form.educationLevel,
+          parentName: form.parentName,
+          parentPhone: form.parentPhone,
+          parentEmail: form.parentEmail,
+          profileCompletionPct: savedPct,
+          profileCompletionPercent: savedPct,
+          profileCompleted: savedPct === 100,
+          user: {
+            ...(cachedObj?.user || {}),
+            firstName: nameParts[0] || "",
+            lastName: nameParts.slice(1).join(" "),
+            phone: form.phone,
+            email: form.email,
+          },
+          profile: {
+            ...(cachedObj?.profile || {}),
+            ...form,
+            address: form.addressLine,
+            profileCompletionPct: savedPct,
+          },
+          emergencyContact: {
+            ...(cachedObj?.emergencyContact || {}),
+            name: form.parentName,
+            relationship: form.parentRelation,
+            phone: form.parentPhone,
+            email: form.parentEmail,
+          },
+        });
+        sessionStorage.setItem("isml_retail_profile_cache", updatedCache);
+        localStorage.setItem("isml_retail_profile_cache", updatedCache);
+        const storedUser = localStorage.getItem("isml_user");
+        if (storedUser) {
+          const parsedUser = JSON.parse(storedUser);
+          localStorage.setItem(
+            "isml_user",
+            JSON.stringify({
+              ...parsedUser,
+              name: form.fullName.trim(),
+              firstName: nameParts[0] || "",
+              lastName: nameParts.slice(1).join(" "),
+              phone: form.phone.trim(),
+              avatarUrl: form.avatarUrl || parsedUser.avatarUrl,
+            })
+          );
+        }
+        window.dispatchEvent(new Event("storage"));
       } catch {}
       setSavedMsg("Profile 100% completed! AI Speaking Practice is now unlocked.");
       setTimeout(() => router.push("/dashboard"), 1200);
@@ -907,6 +1067,11 @@ export default function CompleteStudentProfilePage() {
                       placeholder="e.g. 600001"
                       className={inputCls}
                     />
+                    {form.pincode.trim().length > 0 && !/^\d{6}$/.test(form.pincode.trim()) && (
+                      <p className="mt-1 text-xs font-bold text-rose-600 dark:text-rose-400">
+                        6-digit pincode required
+                      </p>
+                    )}
                   </div>
                 </div>
               </section>
@@ -968,6 +1133,11 @@ export default function CompleteStudentProfilePage() {
                       placeholder="10-digit mobile number"
                       className={inputCls}
                     />
+                    {form.parentPhone.trim().length > 0 && !/^\d{10}$/.test(form.parentPhone.trim()) && (
+                      <p className="mt-1 text-xs font-bold text-rose-600 dark:text-rose-400">
+                        10-digit mobile number required
+                      </p>
+                    )}
                   </div>
                   <div>
                     <label className={labelCls}>Parent / Guardian Email</label>
@@ -1135,7 +1305,7 @@ export default function CompleteStudentProfilePage() {
                 <button
                   type="button"
                   onClick={handleNext}
-                  disabled={saving || Boolean(validateStep(step))}
+                  disabled={saving}
                   className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl border-2 border-[#0D1B3E] dark:border-[#334155] bg-[#F59E0B] px-6 py-2.5 text-sm font-extrabold text-[#0D1B3E] dark:text-[#0D1B3E] shadow-[2px_2px_0px_#0D1B3E] dark:shadow-[2px_2px_0px_#020617] hover:bg-[#FBBF24] disabled:opacity-50 disabled:cursor-not-allowed transition"
                 >
                   Next Step

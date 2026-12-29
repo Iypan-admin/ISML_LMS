@@ -8091,20 +8091,133 @@ export class PortalsDataController {
           });
 
           if (user) {
+            const [enrollments, emergencyContact] = await Promise.all([
+              typeof this.prisma.studentBatchEnrollments?.findMany === 'function'
+                ? this.prisma.studentBatchEnrollments
+                  .findMany({
+                    where: { studentUserId: user.id, status: 'ACTIVE' },
+                    include: {
+                      batch: {
+                        select: {
+                          id: true,
+                          name: true,
+                          code: true,
+                          courseId: true,
+                        },
+                      },
+                    },
+                    orderBy: { joinedAt: 'desc' },
+                  })
+                  .catch(() => [])
+                : Promise.resolve([]),
+              this.prisma.emergencyContacts
+                .findFirst({ where: { userId: user.id } })
+                .catch(() => null),
+            ]);
+
+            const enrolledBatchesMap = new Map<string, any>();
+            for (const enr of Array.isArray(enrollments) ? enrollments : []) {
+              const b = (enr as any)?.batch;
+              if (b?.id && !enrolledBatchesMap.has(b.id)) {
+                enrolledBatchesMap.set(b.id, b);
+              }
+            }
+            const enrolledBatches = Array.from(enrolledBatchesMap.values());
+            const primaryBatch = enrolledBatches[0] || null;
+
+            const [course, mainBatchTutor] = await Promise.all([
+              primaryBatch?.courseId
+                ? this.prisma.courses
+                  .findUnique({
+                    where: { id: primaryBatch.courseId },
+                    select: { id: true, name: true, displayName: true, code: true },
+                  })
+                  .catch(() => null)
+                : Promise.resolve(null),
+              primaryBatch?.id && typeof this.prisma.batchTutors?.findFirst === 'function'
+                ? this.prisma.batchTutors
+                  .findFirst({
+                    where: { batchId: primaryBatch.id, tutorRole: 'MAIN_TUTOR' as any },
+                  })
+                  .catch(() => null)
+                : Promise.resolve(null),
+            ]);
+
+            let mainTutorName: string | null = null;
+            if (mainBatchTutor?.tutorUserId) {
+              const tutorUser = await this.prisma.users
+                .findUnique({
+                  where: { id: mainBatchTutor.tutorUserId },
+                  select: { firstName: true, lastName: true },
+                })
+                .catch(() => null);
+              if (tutorUser) {
+                mainTutorName = `${tutorUser.firstName || ''} ${tutorUser.lastName || ''}`.trim() || null;
+              }
+            }
+
+            const sp = user.studentProfile;
+            const fullName = `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email;
+            const dobDate = sp?.dateOfBirth ? new Date(sp.dateOfBirth) : null;
+            const dobStr = dobDate && !isNaN(dobDate.getTime()) ? dobDate.toISOString().split('T')[0] : '';
+            const cityVal = sp?.city || sp?.address || '';
+            const schoolVal = sp?.educationLevel || '';
+            const parentNameVal = emergencyContact?.name || '';
+            const parentPhoneVal = emergencyContact?.phone || '';
+            const parentEmailVal = (emergencyContact as any)?.email || '';
+
+            const completion = sp
+              ? this.computeStudentProfileCompletion({
+                  name: fullName,
+                  phone: user.phone || '',
+                  email: user.email || '',
+                  city: cityVal,
+                  dateOfBirth: dobStr,
+                  schoolOrCollege: schoolVal,
+                  parentName: parentNameVal,
+                  parentPhone: parentPhoneVal,
+                  parentEmail: parentEmailVal,
+                })
+              : { profileCompletionPercent: 0, profileCompleted: false, isAdult: true };
+
             return {
               status: 'success',
               data: {
                 id: user.id,
-                name: `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email,
+                name: fullName,
                 email: user.email,
                 mobile: user.phone || null,
-                rollNo: user.studentProfile?.studentCode || null,
-                avatarUrl: null,
+                phone: user.phone || null,
+                rollNo: sp?.studentCode || null,
+                avatarUrl: sp?.avatarUrl || null,
                 collegeName: user.tenant?.name || null,
                 academicYear: null,
-                enrolledCourse: null,
+                enrolledCourse: course?.displayName || course?.name || null,
+                enrolledCourseId: course?.id || null,
+                batchId: primaryBatch?.id || null,
+                batchName: primaryBatch?.name || null,
+                enrolledBatch: primaryBatch,
+                enrolledBatches,
                 subLevel: null,
-                mainTutor: null,
+                mainTutor: mainTutorName,
+                city: cityVal,
+                address: sp?.address || '',
+                state: sp?.state || '',
+                pincode: sp?.pincode || '',
+                dateOfBirth: dobStr,
+                gender: sp?.gender || null,
+                bloodGroup: sp?.bloodGroup || null,
+                nationality: sp?.nationality || null,
+                educationLevel: schoolVal,
+                schoolOrCollege: schoolVal,
+                learningGoal: sp?.learningGoal || '',
+                parentName: parentNameVal,
+                parentPhone: parentPhoneVal,
+                parentEmail: parentEmailVal,
+                isAdult: completion.isAdult,
+                profileCompleted: completion.profileCompleted,
+                profileCompletionPct: completion.profileCompletionPercent,
+                profileCompletionPercent: completion.profileCompletionPercent,
               },
             };
           }
@@ -10595,6 +10708,43 @@ export class PortalsDataController {
     };
   }
 
+  private computeStudentProfileCompletion(input: {
+    name?: string | null;
+    phone?: string | null;
+    email?: string | null;
+    city?: string | null;
+    dateOfBirth?: string | null;
+    schoolOrCollege?: string | null;
+    parentName?: string | null;
+    parentPhone?: string | null;
+    parentEmail?: string | null;
+  }): { profileCompletionPercent: number; profileCompleted: boolean; isAdult: boolean } {
+    const dobDate = input.dateOfBirth ? new Date(input.dateOfBirth) : null;
+    const isAdult =
+      dobDate && !isNaN(dobDate.getTime())
+        ? (Date.now() - dobDate.getTime()) / (1000 * 60 * 60 * 24 * 365.25) >= 18
+        : true;
+
+    const requiredFields = [
+      input.name,
+      input.phone,
+      input.email,
+      input.city,
+      input.dateOfBirth,
+      input.schoolOrCollege,
+    ];
+    if (!isAdult) {
+      requiredFields.push(input.parentName, input.parentPhone, input.parentEmail);
+    }
+    const filledCount = requiredFields.filter((f) => Boolean(f && String(f).trim())).length;
+    const profileCompletionPercent = Math.round((filledCount / requiredFields.length) * 100);
+    return {
+      profileCompletionPercent,
+      profileCompleted: profileCompletionPercent === 100,
+      isAdult,
+    };
+  }
+
   @UseGuards(JwtAuthGuard)
   @Get('retail-status')
   async getRetailStatus(@Req() req: any) {
@@ -10691,20 +10841,20 @@ export class PortalsDataController {
         const enrolledBatches = Array.from(enrolledBatchesMap.values());
         const enrolledBatch = (retailEnrollment as any)?.batch || enrolledBatches[0] || null;
         const approvalPayload: any = retailApproval?.submittedPayload || {};
-        let targetCourseId = approvalPayload.courseId || (retailEnrollment as any)?.batch?.courseId || null;
+        let targetCourseId = approvalPayload.courseId || (enrolledBatch as any)?.courseId || null;
 
-        if (isRetail && !targetCourseId && retailEnrollment?.batchId && typeof this.prisma.batches?.findUnique === 'function') {
+        if (!targetCourseId && enrolledBatch?.id && typeof this.prisma.batches?.findUnique === 'function') {
           const batch = await this.prisma.batches
-            .findUnique({ where: { id: retailEnrollment.batchId }, select: { courseId: true } })
+            .findUnique({ where: { id: enrolledBatch.id }, select: { courseId: true } })
             .catch(() => null);
           targetCourseId = batch?.courseId || null;
         }
 
         const [courseMeta, reconResult] = await Promise.all([
-          isRetail && targetCourseId
+          targetCourseId
             ? Promise.all([
               this.prisma.courses
-                .findUnique({ where: { id: targetCourseId }, select: { id: true, name: true } })
+                .findUnique({ where: { id: targetCourseId }, select: { id: true, name: true, displayName: true } })
                 .catch(() => null),
               this.prisma
                 .$queryRawUnsafe<any[]>('SELECT "courseFee" FROM "Courses" WHERE id = $1 LIMIT 1', targetCourseId)
@@ -10722,38 +10872,55 @@ export class PortalsDataController {
         ]);
 
         let enrolledCourse: { id: string; name: string; courseFee: number } | null = null;
-        if (isRetail) {
-          const [course, feeRows] = courseMeta;
-          if (course) {
-            const dbFee = Number(feeRows?.[0]?.courseFee || 0);
-            const fee = dbFee || Number(approvalPayload.courseFee || 0);
-            enrolledCourse = {
-              id: course.id,
-              name: course.name,
-              courseFee: fee,
-            };
-          } else if (targetCourseId && (approvalPayload.courseName || approvalPayload.courseFee)) {
-            enrolledCourse = {
-              id: targetCourseId,
-              name: approvalPayload.courseName || 'Enrolled Course',
-              courseFee: Number(approvalPayload.courseFee || 0),
-            };
-          } else if (approvalPayload.courseName || approvalPayload.courseFee) {
-            enrolledCourse = {
-              id: 'retail-course',
-              name: approvalPayload.courseName || 'Enrolled Course',
-              courseFee: Number(approvalPayload.courseFee || 0),
-            };
-          }
+        const [course, feeRows] = courseMeta;
+        if (course) {
+          const dbFee = Number(feeRows?.[0]?.courseFee || 0);
+          const fee = dbFee || Number(approvalPayload.courseFee || 0);
+          enrolledCourse = {
+            id: course.id,
+            name: course.displayName || course.name,
+            courseFee: fee,
+          };
+        } else if (isRetail && targetCourseId && (approvalPayload.courseName || approvalPayload.courseFee)) {
+          enrolledCourse = {
+            id: targetCourseId,
+            name: approvalPayload.courseName || 'Enrolled Course',
+            courseFee: Number(approvalPayload.courseFee || 0),
+          };
+        } else if (isRetail && (approvalPayload.courseName || approvalPayload.courseFee)) {
+          enrolledCourse = {
+            id: 'retail-course',
+            name: approvalPayload.courseName || 'Enrolled Course',
+            courseFee: Number(approvalPayload.courseFee || 0),
+          };
         }
 
-        const profileCompletionPct = profile ? Number(profile.profileCompletionPct || 0) : 0;
+        const fullName = `${user?.firstName || ''} ${user?.lastName || ''}`.trim();
+        const dobDate = profile?.dateOfBirth ? new Date(profile.dateOfBirth) : null;
+        const dobStr = dobDate && !isNaN(dobDate.getTime()) ? dobDate.toISOString().split('T')[0] : '';
+        const cityVal = profile?.city || profile?.address || '';
+        const schoolVal = profile?.educationLevel || '';
+        const parentNameVal = emergencyContact?.name || '';
+        const parentPhoneVal = emergencyContact?.phone || '';
+        const parentEmailVal = (emergencyContact as any)?.email || '';
+
+        const completion = profile
+          ? this.computeStudentProfileCompletion({
+              name: fullName,
+              phone: user?.phone || '',
+              email: user?.email || '',
+              city: cityVal,
+              dateOfBirth: dobStr,
+              schoolOrCollege: schoolVal,
+              parentName: parentNameVal,
+              parentPhone: parentPhoneVal,
+              parentEmail: parentEmailVal,
+            })
+          : { profileCompletionPercent: 0, profileCompleted: false, isAdult: true };
+
+        const profileCompletionPct = completion.profileCompletionPercent;
         const completedFreeClass = Boolean((profile as any)?.academicStatus === 'ACTIVE' && profileCompletionPct >= 50);
         const feePaid = reconResult.feePaid;
-        const dobDate = profile?.dateOfBirth ? new Date(profile.dateOfBirth) : null;
-        const isAdult = dobDate && !isNaN(dobDate.getTime())
-          ? (Date.now() - dobDate.getTime()) / (1000 * 60 * 60 * 24 * 365.25) >= 18
-          : true;
 
         return {
           status: 'success',
@@ -10764,14 +10931,14 @@ export class PortalsDataController {
             enrolledBatches,
             profileCompletionPct,
             profileCompletionPercent: profileCompletionPct,
-            profileCompleted: profileCompletionPct === 100,
-            isAdult,
-            city: profile?.city || '',
-            dateOfBirth: dobDate && !isNaN(dobDate.getTime()) ? dobDate.toISOString().split('T')[0] : '',
-            schoolOrCollege: profile?.educationLevel || '',
-            parentName: emergencyContact?.name || '',
-            parentPhone: emergencyContact?.phone || '',
-            parentEmail: (emergencyContact as any)?.email || '',
+            profileCompleted: completion.profileCompleted,
+            isAdult: completion.isAdult,
+            city: cityVal,
+            dateOfBirth: dobStr,
+            schoolOrCollege: schoolVal,
+            parentName: parentNameVal,
+            parentPhone: parentPhoneVal,
+            parentEmail: parentEmailVal,
             completedFreeClass,
             feePaid,
             retailFeePaid: feePaid,
@@ -10780,6 +10947,7 @@ export class PortalsDataController {
             profile: profile
               ? {
                 ...profile,
+                profileCompletionPct,
                 firstName: user?.firstName || '',
                 lastName: user?.lastName || '',
                 phone: user?.phone || '',
@@ -10800,10 +10968,15 @@ export class PortalsDataController {
     @Body()
     body: {
       name?: string;
+      fullName?: string;
       phone?: string;
       city?: string;
+      address?: string;
+      addressLine?: string;
       dateOfBirth?: string;
       schoolOrCollege?: string;
+      schoolName?: string;
+      educationLevel?: string;
       parentName?: string;
       parentPhone?: string;
       parentEmail?: string;
@@ -10822,9 +10995,10 @@ export class PortalsDataController {
       .catch(() => null);
 
     const tenantId = req.user?.tenantId || existingUser?.tenantId;
+    const incomingName = body?.name !== undefined ? body.name : body?.fullName;
     const userUpdateData: { firstName?: string; lastName?: string; phone?: string } = {};
-    if (body?.name !== undefined && String(body.name).trim()) {
-      const parts = String(body.name).trim().split(/\s+/);
+    if (incomingName !== undefined && String(incomingName).trim()) {
+      const parts = String(incomingName).trim().split(/\s+/);
       userUpdateData.firstName = parts[0] || '';
       userUpdateData.lastName = parts.slice(1).join(' ');
     }
@@ -10842,57 +11016,74 @@ export class PortalsDataController {
       this.prisma.emergencyContacts.findFirst({ where: { userId } }).catch(() => null),
     ]);
 
-    const finalName = body?.name !== undefined
-      ? String(body.name).trim()
+    const finalName = incomingName !== undefined
+      ? String(incomingName).trim()
       : `${existingUser?.firstName || ''} ${existingUser?.lastName || ''}`.trim();
     const finalPhone = body?.phone !== undefined ? String(body.phone).trim() : (existingUser?.phone || '');
     const finalEmail = existingUser?.email || '';
-    const finalCity = body?.city !== undefined ? String(body.city).trim() : (existingProfile?.city || '');
+    const finalCity = body?.city !== undefined
+      ? String(body.city).trim()
+      : (existingProfile?.city || existingProfile?.address || '');
+    const incomingAddress = body?.addressLine !== undefined ? body.addressLine : body?.address;
     const finalDobStr = body?.dateOfBirth !== undefined
       ? String(body.dateOfBirth).trim()
       : existingProfile?.dateOfBirth
         ? new Date(existingProfile.dateOfBirth).toISOString().split('T')[0]
         : '';
-    const finalSchool = body?.schoolOrCollege !== undefined
-      ? String(body.schoolOrCollege).trim()
+    const incomingSchool =
+      body?.schoolOrCollege !== undefined
+        ? body.schoolOrCollege
+        : body?.schoolName !== undefined
+          ? body.schoolName
+          : body?.educationLevel;
+    const finalSchool = incomingSchool !== undefined
+      ? String(incomingSchool).trim()
       : (existingProfile?.educationLevel || '');
     const finalParentName = body?.parentName !== undefined ? String(body.parentName).trim() : (existingContact?.name || '');
     const finalParentPhone = body?.parentPhone !== undefined ? String(body.parentPhone).trim() : (existingContact?.phone || '');
     const finalParentEmail = body?.parentEmail !== undefined ? String(body.parentEmail).trim() : ((existingContact as any)?.email || '');
 
-    const dobDate = finalDobStr ? new Date(finalDobStr) : null;
-    const isAdult = dobDate && !isNaN(dobDate.getTime())
-      ? (Date.now() - dobDate.getTime()) / (1000 * 60 * 60 * 24 * 365.25) >= 18
-      : true;
-
-    const requiredFields = [finalName, finalPhone, finalEmail, finalCity, finalDobStr, finalSchool];
-    if (!isAdult) {
-      requiredFields.push(finalParentName, finalParentPhone, finalParentEmail);
-    }
-    const filledCount = requiredFields.filter((f) => Boolean(f && String(f).trim())).length;
-    const profileCompletionPercent = Math.round((filledCount / requiredFields.length) * 100);
-    const profileCompleted = profileCompletionPercent === 100;
-
-    const dobForDb = dobDate && !isNaN(dobDate.getTime()) ? dobDate : (existingProfile?.dateOfBirth || new Date('2000-01-01'));
-    await this.prisma.studentProfiles.upsert({
-      where: { userId },
-      update: {
-        ...(body?.city !== undefined ? { city: finalCity } : {}),
-        ...(body?.dateOfBirth !== undefined ? { dateOfBirth: dobForDb } : {}),
-        ...(body?.schoolOrCollege !== undefined ? { educationLevel: finalSchool } : {}),
-        profileCompletionPct: profileCompletionPercent,
-      } as any,
-      create: {
-        userId,
-        tenantId,
-        studentCode: `RET-${userId.slice(0, 8).toUpperCase()}`,
-        dateOfBirth: dobForDb,
-        gender: 'OTHER' as any,
+    const { profileCompletionPercent, profileCompleted, isAdult } =
+      this.computeStudentProfileCompletion({
+        name: finalName,
+        phone: finalPhone,
+        email: finalEmail,
         city: finalCity,
-        educationLevel: finalSchool,
-        profileCompletionPct: profileCompletionPercent,
-      } as any,
-    });
+        dateOfBirth: finalDobStr,
+        schoolOrCollege: finalSchool,
+        parentName: finalParentName,
+        parentPhone: finalParentPhone,
+        parentEmail: finalParentEmail,
+      });
+
+    const dobDate = finalDobStr ? new Date(finalDobStr) : null;
+    const dobForDb = dobDate && !isNaN(dobDate.getTime()) ? dobDate : (existingProfile?.dateOfBirth || new Date('2000-01-01'));
+    try {
+      await this.prisma.studentProfiles.upsert({
+        where: { userId },
+        update: {
+          ...(body?.city !== undefined ? { city: finalCity } : {}),
+          ...(incomingAddress !== undefined ? { address: String(incomingAddress).trim() } : {}),
+          ...(body?.dateOfBirth !== undefined ? { dateOfBirth: dobForDb } : {}),
+          ...(incomingSchool !== undefined ? { educationLevel: finalSchool } : {}),
+          profileCompletionPct: profileCompletionPercent,
+        },
+        create: {
+          userId,
+          tenantId,
+          studentCode: `RET-${userId.slice(0, 8).toUpperCase()}`,
+          dateOfBirth: dobForDb,
+          gender: 'OTHER' as any,
+          city: finalCity,
+          ...(incomingAddress !== undefined ? { address: String(incomingAddress).trim() } : {}),
+          educationLevel: finalSchool,
+          profileCompletionPct: profileCompletionPercent,
+        },
+      });
+    } catch (err: any) {
+      console.error('[updateStudentProfile] studentProfiles.upsert failed:', err?.message || err);
+      throw new InternalServerErrorException(err?.message || 'Failed to save student profile');
+    }
 
     if (finalParentName || finalParentPhone || finalParentEmail) {
       if (existingContact) {
@@ -10906,16 +11097,17 @@ export class PortalsDataController {
             },
           })
           .catch(() => null);
-      } else if (finalParentName && finalParentPhone) {
+      } else if (finalParentName && finalParentPhone && tenantId) {
         await this.prisma.emergencyContacts
           .create({
             data: {
+              tenantId,
               userId,
               name: finalParentName,
               phone: finalParentPhone,
-              relationship: 'Parent',
               ...(finalParentEmail ? { email: finalParentEmail } : {}),
-            } as any,
+              relationship: 'Parent',
+            },
           })
           .catch(() => null);
       }
@@ -10953,6 +11145,7 @@ export class PortalsDataController {
       data: {
         profileCompleted,
         profileCompletionPercent,
+        profileCompletionPct: profileCompletionPercent,
         isAdult,
         city: finalCity,
         dateOfBirth: finalDobStr,
@@ -10978,6 +11171,8 @@ export class PortalsDataController {
         bloodGroup?: string;
         nationality?: string;
         educationLevel?: string;
+        schoolOrCollege?: string;
+        schoolName?: string;
         learningGoal?: string;
         phone?: string;
         address?: string;
@@ -10997,13 +11192,19 @@ export class PortalsDataController {
       if(!userId) {
         throw new ForbiddenException('Authentication required.');
       }
-    let tenantId = req.user?.tenantId;
-      if(!tenantId) {
-        const dbUser = await this.prisma.users
-          .findUnique({ where: { id: userId }, select: { tenantId: true } })
-          .catch(() => null);
-        tenantId = dbUser?.tenantId;
-      }
+
+    const [existingUser, existingProfile, existingContact] = await Promise.all([
+      this.prisma.users
+        .findUnique({
+          where: { id: userId },
+          select: { firstName: true, lastName: true, phone: true, email: true, tenantId: true },
+        })
+        .catch(() => null),
+      this.prisma.studentProfiles.findUnique({ where: { userId } }).catch(() => null),
+      this.prisma.emergencyContacts.findFirst({ where: { userId } }).catch(() => null),
+    ]);
+
+    const tenantId = req.user?.tenantId || existingUser?.tenantId;
 
     const userUpdateData: { phone?: string; firstName?: string; lastName?: string } = {};
     if (body?.phone !== undefined && String(body.phone).trim()) {
@@ -11031,21 +11232,60 @@ export class PortalsDataController {
         .catch(() => null);
     }
 
-    const fields = [body?.dateOfBirth, body?.gender, body?.phone, body?.parentName, body?.parentPhone];
-    const filledCount = fields.filter((f) => Boolean(f && String(f).trim())).length;
-    const profileCompletionPct = Math.round((filledCount / fields.length) * 100);
+    const finalFirstName = userUpdateData.firstName ?? existingUser?.firstName ?? '';
+    const finalLastName = userUpdateData.lastName ?? existingUser?.lastName ?? '';
+    const finalName = body?.fullName !== undefined
+      ? String(body.fullName).trim()
+      : `${finalFirstName} ${finalLastName}`.trim();
+    const finalPhone = userUpdateData.phone ?? existingUser?.phone ?? '';
+    const finalEmail = existingUser?.email || '';
+    const finalCity = body?.city !== undefined
+      ? String(body.city).trim()
+      : (existingProfile?.city || existingProfile?.address || '');
+    const finalDobStr = body?.dateOfBirth !== undefined
+      ? String(body.dateOfBirth).trim()
+      : existingProfile?.dateOfBirth
+        ? new Date(existingProfile.dateOfBirth).toISOString().split('T')[0]
+        : '';
+    const incomingSchool =
+      body?.educationLevel !== undefined
+        ? body.educationLevel
+        : body?.schoolOrCollege !== undefined
+          ? body.schoolOrCollege
+          : body?.schoolName;
+    const finalSchool = incomingSchool !== undefined
+      ? String(incomingSchool).trim()
+      : (existingProfile?.educationLevel || '');
+    const finalParentName = body?.parentName !== undefined ? String(body.parentName).trim() : (existingContact?.name || '');
+    const finalParentPhone = body?.parentPhone !== undefined ? String(body.parentPhone).trim() : (existingContact?.phone || '');
+    const finalParentEmail = body?.parentEmail !== undefined ? String(body.parentEmail).trim() : ((existingContact as any)?.email || '');
 
-    const dob = body?.dateOfBirth ? new Date(body.dateOfBirth) : new Date('2000-01-01');
-    const rawGender = String(body?.gender || 'OTHER').toUpperCase().trim();
+    const { profileCompletionPercent, profileCompleted, isAdult } =
+      this.computeStudentProfileCompletion({
+        name: finalName,
+        phone: finalPhone,
+        email: finalEmail,
+        city: finalCity,
+        dateOfBirth: finalDobStr,
+        schoolOrCollege: finalSchool,
+        parentName: finalParentName,
+        parentPhone: finalParentPhone,
+        parentEmail: finalParentEmail,
+      });
+    const profileCompletionPct = profileCompletionPercent;
+
+    const dobDate = finalDobStr ? new Date(finalDobStr) : null;
+    const dob = dobDate && !isNaN(dobDate.getTime()) ? dobDate : (existingProfile?.dateOfBirth || new Date('2000-01-01'));
+    const rawGender = String(body?.gender || existingProfile?.gender || 'OTHER').toUpperCase().trim();
     const gender = (['MALE', 'FEMALE', 'OTHER'].includes(rawGender) ? rawGender : 'OTHER') as any;
 
     const optionalProfileFields = {
       ...(body?.bloodGroup ? { bloodGroup: body.bloodGroup.toUpperCase() as any } : {}),
       ...(body?.nationality !== undefined ? { nationality: body.nationality } : {}),
-      ...(body?.educationLevel !== undefined ? { educationLevel: body.educationLevel } : {}),
+      ...(incomingSchool !== undefined ? { educationLevel: finalSchool } : {}),
       ...(body?.learningGoal !== undefined ? { learningGoal: body.learningGoal } : {}),
       ...((body?.addressLine ?? body?.address) !== undefined ? { address: body?.addressLine ?? body?.address } : {}),
-      ...(body?.city !== undefined ? { city: body.city } : {}),
+      ...(body?.city !== undefined ? { city: finalCity } : {}),
       ...(body?.state !== undefined ? { state: body.state } : {}),
       ...(body?.pincode !== undefined ? { pincode: body.pincode } : {}),
       ...(body?.avatarUrl !== undefined ? { avatarUrl: body.avatarUrl } : {}),
@@ -11075,43 +11315,44 @@ export class PortalsDataController {
       throw new InternalServerErrorException(err?.message || 'Failed to save student profile');
     }
 
-    if (body?.parentName && body?.parentPhone) {
-      const existingContact = await this.prisma.emergencyContacts
-        .findFirst({ where: { userId } })
-        .catch(() => null);
-
+    if (finalParentName || finalParentPhone || finalParentEmail) {
       if (existingContact) {
         await this.prisma.emergencyContacts
           .update({
             where: { id: existingContact.id },
             data: {
-              name: body.parentName,
-              phone: body.parentPhone,
-              relationship: body.parentRelation || 'Parent',
-              ...(body?.parentEmail !== undefined ? { email: body.parentEmail } : {}),
+              ...(finalParentName ? { name: finalParentName } : {}),
+              ...(finalParentPhone ? { phone: finalParentPhone } : {}),
+              relationship: body?.parentRelation || existingContact.relationship || 'Parent',
+              ...(finalParentEmail ? { email: finalParentEmail } : {}),
             },
           })
           .catch(() => null);
-      } else {
+      } else if (finalParentName && finalParentPhone && tenantId) {
         await this.prisma.emergencyContacts
           .create({
             data: {
               tenantId,
               userId,
-              name: body.parentName,
-              phone: body.parentPhone,
-              relationship: body.parentRelation || 'Parent',
-              ...(body?.parentEmail !== undefined ? { email: body.parentEmail } : {}),
+              name: finalParentName,
+              phone: finalParentPhone,
+              relationship: body?.parentRelation || 'Parent',
+              ...(finalParentEmail ? { email: finalParentEmail } : {}),
             },
           })
           .catch(() => null);
       }
     }
 
+    await (BackendCacheService as any).invalidate?.(`retail_status:${userId}`)?.catch?.(() => null);
+
     return {
       status: 'success',
       data: {
         profileCompletionPct,
+        profileCompletionPercent,
+        profileCompleted,
+        isAdult,
       },
     };
   }

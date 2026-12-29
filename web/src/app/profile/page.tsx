@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { getTabToken, performSecureLogout } from '@/lib/tabSession';
+import { fastCache } from '@/lib/fastCache';
 
 interface ProfileState {
   fullName: string;
@@ -91,24 +92,39 @@ export default function ProfilePage() {
         phone: cu.phone || u.phone || u.mobile || p.phone || '',
         avatarUrl: p.avatarUrl || '',
         gender: p.gender || '',
-        dateOfBirth: p.dateOfBirth ? String(p.dateOfBirth).slice(0, 10) : '',
+        dateOfBirth: p.dateOfBirth
+          ? String(p.dateOfBirth).slice(0, 10)
+          : c?.dateOfBirth
+            ? String(c.dateOfBirth).slice(0, 10)
+            : '',
         bloodGroup: p.bloodGroup || '',
         nationality: p.nationality || '',
-        educationLevel: p.educationLevel || '',
+        educationLevel: p.educationLevel || c?.schoolOrCollege || '',
+        schoolName: p.schoolName || p.schoolOrCollege || p.educationLevel || c?.schoolOrCollege || '',
         learningGoal: p.learningGoal || '',
         addressLine: p.addressLine || p.address || '',
-        city: p.city || '',
+        city: p.city || c?.city || p.addressLine1 || '',
         state: p.state || '',
         pincode: p.pincode || '',
-        parentName: ec.name || p.parentName || '',
+        parentName: ec.name || p.parentName || c?.parentName || '',
         parentRelation: ec.relationship || p.parentRelation || '',
-        parentPhone: ec.phone || p.parentPhone || '',
-        parentEmail: ec.email || p.parentEmail || '',
+        parentPhone: ec.phone || p.parentPhone || c?.parentPhone || '',
+        parentEmail: ec.email || p.parentEmail || c?.parentEmail || '',
         courseBatch:
-          [c?.enrolledCourse?.name, c?.enrolledBatch?.name].filter(Boolean).join(' • ') ||
-          fallback.courseBatch,
+          [
+            typeof c?.enrolledCourse === 'string' ? c.enrolledCourse : c?.enrolledCourse?.name,
+            c?.enrolledBatch?.name || c?.batchName,
+          ]
+            .filter(Boolean)
+            .join(' • ') || fallback.courseBatch,
         profileCompletionPct:
-          typeof p.profileCompletionPct === 'number' ? p.profileCompletionPct : 0,
+          typeof p.profileCompletionPct === 'number'
+            ? p.profileCompletionPct
+            : typeof c?.profileCompletionPct === 'number'
+              ? c.profileCompletionPct
+              : typeof c?.profileCompletionPercent === 'number'
+                ? c.profileCompletionPercent
+                : 0,
       };
     } catch {
       return fallback;
@@ -154,6 +170,31 @@ export default function ProfilePage() {
         [cu.firstName || u.firstName, cu.lastName || u.lastName].filter(Boolean).join(' ').trim() ||
         p.fullName ||
         'Student';
+      const cDob = p.dateOfBirth
+        ? String(p.dateOfBirth).slice(0, 10)
+        : c?.dateOfBirth
+          ? String(c.dateOfBirth).slice(0, 10)
+          : '';
+      const cCity = p.city || c?.city || p.addressLine1 || '';
+      const cSchool = p.schoolName || p.schoolOrCollege || p.educationLevel || c?.schoolOrCollege || '';
+      const cParentName = ec.name || p.parentName || c?.parentName || '';
+      const cParentPhone = ec.phone || p.parentPhone || c?.parentPhone || '';
+      const cParentEmail = ec.email || p.parentEmail || c?.parentEmail || '';
+      const cCourseBatch = [
+        typeof c?.enrolledCourse === 'string' ? c.enrolledCourse : c?.enrolledCourse?.name,
+        c?.enrolledBatch?.name || c?.batchName,
+      ]
+        .filter(Boolean)
+        .join(' • ');
+      const cCompletion =
+        typeof p.profileCompletionPct === 'number'
+          ? p.profileCompletionPct
+          : typeof c?.profileCompletionPct === 'number'
+            ? c.profileCompletionPct
+            : typeof c?.profileCompletionPercent === 'number'
+              ? c.profileCompletionPercent
+              : undefined;
+
       setProfile((prev) => ({
         ...prev,
         fullName: name,
@@ -161,28 +202,33 @@ export default function ProfilePage() {
         phone: cu.phone || u.phone || u.mobile || p.phone || prev.phone,
         avatarUrl: p.avatarUrl || prev.avatarUrl,
         gender: p.gender || prev.gender,
-        dateOfBirth: p.dateOfBirth ? String(p.dateOfBirth).slice(0, 10) : prev.dateOfBirth,
+        dateOfBirth: cDob || prev.dateOfBirth,
         bloodGroup: p.bloodGroup || prev.bloodGroup,
         nationality: p.nationality || prev.nationality,
-        educationLevel: p.educationLevel || prev.educationLevel,
+        educationLevel: p.educationLevel || cSchool || prev.educationLevel,
+        schoolName: cSchool || prev.schoolName,
+        isAdult: typeof c?.isAdult === 'boolean' ? c.isAdult : prev.isAdult,
         learningGoal: p.learningGoal || prev.learningGoal,
         addressLine: p.addressLine || p.address || prev.addressLine,
-        city: p.city || prev.city,
+        city: cCity || prev.city,
         state: p.state || prev.state,
         pincode: p.pincode || prev.pincode,
-        parentName: ec.name || p.parentName || prev.parentName,
+        parentName: cParentName || prev.parentName,
         parentRelation: ec.relationship || p.parentRelation || prev.parentRelation,
-        parentPhone: ec.phone || p.parentPhone || prev.parentPhone,
-        parentEmail: ec.email || p.parentEmail || prev.parentEmail,
-        courseBatch: c?.enrolledCourse?.name || prev.courseBatch,
-        profileCompletionPct:
-          typeof p.profileCompletionPct === 'number'
-            ? p.profileCompletionPct
-            : prev.profileCompletionPct,
+        parentPhone: cParentPhone || prev.parentPhone,
+        parentEmail: cParentEmail || prev.parentEmail,
+        courseBatch: cCourseBatch || prev.courseBatch,
+        profileCompletionPct: cCompletion ?? prev.profileCompletionPct,
       }));
       setFullNameInput(name);
       const phoneVal = cu.phone || u.phone || u.mobile || p.phone || '';
       if (phoneVal) setPhoneInput(phoneVal);
+      if (cCity) setCityInput(cCity);
+      if (cDob) setDateOfBirthInput(cDob);
+      if (cSchool) setSchoolNameInput(cSchool);
+      if (cParentName) setParentNameInput(cParentName);
+      if (cParentPhone) setParentPhoneInput(cParentPhone);
+      if (cParentEmail) setParentEmailInput(cParentEmail);
     } catch {}
   }, []);
   const [phoneInput, setPhoneInput] = useState(() => profile.phone || '');
@@ -251,6 +297,18 @@ export default function ProfilePage() {
                   : undefined;
 
             const ec = data.emergencyContact || {};
+            const apiCity = p.city || data.city || p.addressLine1 || '';
+            const apiDob = p.dateOfBirth
+              ? String(p.dateOfBirth).slice(0, 10)
+              : data.dateOfBirth
+                ? String(data.dateOfBirth).slice(0, 10)
+                : '';
+            const apiSchool =
+              p.schoolName || p.schoolOrCollege || p.educationLevel || data.schoolOrCollege || '';
+            const apiParentName = ec.name || p.parentName || data.parentName || '';
+            const apiParentPhone = ec.phone || p.parentPhone || data.parentPhone || '';
+            const apiParentEmail = ec.email || p.parentEmail || data.parentEmail || '';
+
             setProfile((prev) => ({
               ...prev,
               fullName: apiName || prev.fullName,
@@ -258,58 +316,91 @@ export default function ProfilePage() {
               phone: apiPhone || prev.phone,
               avatarUrl: p.avatarUrl || prev.avatarUrl,
               gender: p.gender || prev.gender,
-              dateOfBirth: p.dateOfBirth ? String(p.dateOfBirth).slice(0, 10) : prev.dateOfBirth,
+              dateOfBirth: apiDob || prev.dateOfBirth,
               bloodGroup: p.bloodGroup || prev.bloodGroup,
               nationality: p.nationality || prev.nationality,
-              educationLevel: p.educationLevel || prev.educationLevel,
-              schoolName: p.schoolName || p.schoolOrCollege || prev.schoolName,
+              educationLevel: p.educationLevel || apiSchool || prev.educationLevel,
+              schoolName: apiSchool || prev.schoolName,
               isAdult: typeof data.isAdult === 'boolean' ? data.isAdult : typeof p.isAdult === 'boolean' ? p.isAdult : prev.isAdult,
               learningGoal: p.learningGoal || prev.learningGoal,
               addressLine: p.addressLine || p.address || prev.addressLine,
-              city: p.city || prev.city,
+              city: apiCity || prev.city,
               state: p.state || prev.state,
               pincode: p.pincode || prev.pincode,
-              parentName: ec.name || prev.parentName,
+              parentName: apiParentName || prev.parentName,
               parentRelation: ec.relationship || prev.parentRelation,
-              parentPhone: ec.phone || prev.parentPhone,
-              parentEmail: ec.email || prev.parentEmail,
+              parentPhone: apiParentPhone || prev.parentPhone,
+              parentEmail: apiParentEmail || prev.parentEmail,
               courseBatch: courseBatchLabel || prev.courseBatch,
               profileCompletionPct: apiCompletion ?? prev.profileCompletionPct,
             }));
             if (apiName) setFullNameInput(apiName);
             if (apiPhone) setPhoneInput(apiPhone);
-            if (p.city) setCityInput(p.city);
-            if (p.dateOfBirth) setDateOfBirthInput(String(p.dateOfBirth).slice(0, 10));
-            if (p.schoolName || p.schoolOrCollege) setSchoolNameInput(p.schoolName || p.schoolOrCollege);
-            if (ec.name || p.parentName) setParentNameInput(ec.name || p.parentName);
-            if (ec.phone || p.parentPhone) setParentPhoneInput(ec.phone || p.parentPhone);
-            if (ec.email || p.parentEmail) setParentEmailInput(ec.email || p.parentEmail);
+            if (apiCity) setCityInput(apiCity);
+            if (apiDob) setDateOfBirthInput(apiDob);
+            if (apiSchool) setSchoolNameInput(apiSchool);
+            if (apiParentName) setParentNameInput(apiParentName);
+            if (apiParentPhone) setParentPhoneInput(apiParentPhone);
+            if (apiParentEmail) setParentEmailInput(apiParentEmail);
           }
         })
         .catch(() => {});
     }
 
     // 3. Fetch student academic profile (course / batch, rollNo, avatar)
-    fetch('/api/portals/student/profile', { headers })
+    fetch('/api/portals/student/profile', { headers, cache: 'no-store' })
       .then((r) => r.json())
       .then((json) => {
         if (json?.status === 'success' && json?.data) {
           const d = json.data;
-          const courseParts = [d.enrolledCourse, d.subLevel, d.batchName].filter(Boolean);
-          const courseBatchLabel =
-            courseParts.length > 0 ? courseParts.join(' • ') : 'Not assigned';
+          const courseParts = [
+            d.enrolledCourse,
+            d.subLevel,
+            d.batchName || d.enrolledBatch?.name,
+          ].filter(Boolean);
+          const courseBatchLabel = courseParts.length > 0 ? courseParts.join(' • ') : '';
+          const dDob = d.dateOfBirth ? String(d.dateOfBirth).slice(0, 10) : '';
+          const dSchool = d.schoolOrCollege || d.educationLevel || '';
+          const dPct =
+            typeof d.profileCompletionPct === 'number'
+              ? d.profileCompletionPct
+              : typeof d.profileCompletionPercent === 'number'
+                ? d.profileCompletionPercent
+                : undefined;
 
           setProfile((prev) => ({
             ...prev,
             fullName: d.name || prev.fullName,
             email: d.email || prev.email,
-            phone: d.phone || prev.phone,
+            phone: d.phone || d.mobile || prev.phone,
             rollNo: d.rollNo || prev.rollNo,
             avatarUrl: d.avatarUrl || prev.avatarUrl,
-            courseBatch: courseBatchLabel,
+            gender: d.gender || prev.gender,
+            dateOfBirth: dDob || prev.dateOfBirth,
+            bloodGroup: d.bloodGroup || prev.bloodGroup,
+            nationality: d.nationality || prev.nationality,
+            educationLevel: d.educationLevel || dSchool || prev.educationLevel,
+            schoolName: dSchool || prev.schoolName,
+            learningGoal: d.learningGoal || prev.learningGoal,
+            addressLine: d.address || d.addressLine || prev.addressLine,
+            city: d.city || prev.city,
+            state: d.state || prev.state,
+            pincode: d.pincode || prev.pincode,
+            parentName: d.parentName || prev.parentName,
+            parentPhone: d.parentPhone || prev.parentPhone,
+            parentEmail: d.parentEmail || prev.parentEmail,
+            isAdult: typeof d.isAdult === 'boolean' ? d.isAdult : prev.isAdult,
+            courseBatch: courseBatchLabel || prev.courseBatch,
+            profileCompletionPct: dPct ?? prev.profileCompletionPct,
           }));
           if (d.name) setFullNameInput(d.name);
-          if (d.phone) setPhoneInput(d.phone);
+          if (d.phone || d.mobile) setPhoneInput(d.phone || d.mobile);
+          if (d.city) setCityInput(d.city);
+          if (dDob) setDateOfBirthInput(dDob);
+          if (dSchool) setSchoolNameInput(dSchool);
+          if (d.parentName) setParentNameInput(d.parentName);
+          if (d.parentPhone) setParentPhoneInput(d.parentPhone);
+          if (d.parentEmail) setParentEmailInput(d.parentEmail);
         }
       })
       .catch(() => {})
@@ -356,6 +447,7 @@ export default function ProfilePage() {
           phone: trimmedPhone,
           city: trimmedCity,
           dateOfBirth: dateOfBirthInput || undefined,
+          schoolOrCollege: trimmedSchool,
           schoolName: trimmedSchool,
           parentName: trimmedParentName,
           parentPhone: trimmedParentPhone,
@@ -368,15 +460,20 @@ export default function ProfilePage() {
         throw new Error(errData?.message || 'Failed to update profile.');
       }
 
-      const resJson = await res.json().catch(() => ({}));
-      const updatedPct =
-        typeof resJson?.data?.profileCompletionPct === 'number'
-          ? resJson.data.profileCompletionPct
-          : typeof resJson?.profileCompletionPct === 'number'
-            ? resJson.profileCompletionPct
-            : undefined;
+      fastCache.clear('/api/portals/retail-status');
+      fastCache.clear('/api/portals/student/profile');
 
-      // Update localStorage (isml_user) so sidebar/header name updates immediately
+      const resJson = await res.json().catch(() => ({}));
+      const resData = resJson?.data || resJson;
+      const updatedPct =
+        typeof resData?.profileCompletionPct === 'number'
+          ? resData.profileCompletionPct
+          : typeof resData?.profileCompletionPercent === 'number'
+            ? resData.profileCompletionPercent
+            : undefined;
+      const updatedIsAdult = typeof resData?.isAdult === 'boolean' ? resData.isAdult : profile.isAdult;
+
+      // Update localStorage (isml_user & isml_retail_profile_cache) so sidebar/header/wizard stay in sync
       try {
         const stored = localStorage.getItem('isml_user');
         const parsed = stored ? JSON.parse(stored) : {};
@@ -391,11 +488,43 @@ export default function ProfilePage() {
         localStorage.setItem('isml_user', JSON.stringify(updatedUser));
         const cachedRaw = sessionStorage.getItem('isml_retail_profile_cache') || localStorage.getItem('isml_retail_profile_cache');
         const cachedObj = cachedRaw ? JSON.parse(cachedRaw) : {};
+        const nextPct = updatedPct ?? cachedObj?.profileCompletionPct ?? profile.profileCompletionPct;
         const updatedCache = JSON.stringify({
           ...cachedObj,
           name: trimmedName,
           fullName: trimmedName,
           phone: trimmedPhone,
+          city: trimmedCity,
+          dateOfBirth: dateOfBirthInput || cachedObj?.dateOfBirth || '',
+          schoolOrCollege: trimmedSchool,
+          parentName: trimmedParentName,
+          parentPhone: trimmedParentPhone,
+          parentEmail: trimmedParentEmail,
+          isAdult: updatedIsAdult,
+          profileCompletionPct: nextPct,
+          profileCompletionPercent: nextPct,
+          user: {
+            ...(cachedObj?.user || {}),
+            firstName: nameParts[0] || '',
+            lastName: nameParts.slice(1).join(' '),
+            phone: trimmedPhone,
+          },
+          profile: {
+            ...(cachedObj?.profile || {}),
+            fullName: trimmedName,
+            phone: trimmedPhone,
+            city: trimmedCity,
+            dateOfBirth: dateOfBirthInput || cachedObj?.profile?.dateOfBirth || '',
+            educationLevel: trimmedSchool,
+            schoolOrCollege: trimmedSchool,
+            profileCompletionPct: nextPct,
+          },
+          emergencyContact: {
+            ...(cachedObj?.emergencyContact || {}),
+            name: trimmedParentName,
+            phone: trimmedParentPhone,
+            email: trimmedParentEmail,
+          },
         });
         sessionStorage.setItem('isml_retail_profile_cache', updatedCache);
         localStorage.setItem('isml_retail_profile_cache', updatedCache);
@@ -410,13 +539,15 @@ export default function ProfilePage() {
         phone: trimmedPhone,
         city: trimmedCity,
         dateOfBirth: dateOfBirthInput,
+        educationLevel: trimmedSchool || prev.educationLevel,
         schoolName: trimmedSchool,
         parentName: trimmedParentName,
         parentPhone: trimmedParentPhone,
         parentEmail: trimmedParentEmail,
+        isAdult: updatedIsAdult,
         profileCompletionPct: updatedPct ?? prev.profileCompletionPct,
       }));
-      if (updatedPct === undefined && token) {
+      if (token) {
         fetch('/api/portals/retail-status', {
           headers: { Authorization: `Bearer ${token}` },
           cache: 'no-store',
@@ -424,14 +555,23 @@ export default function ProfilePage() {
           .then((r) => (r.ok ? r.json() : null))
           .then((json) => {
             const d = json?.data || json;
-            const pct =
-              typeof d?.profile?.profileCompletionPct === 'number'
-                ? d.profile.profileCompletionPct
-                : typeof d?.profileCompletionPct === 'number'
+            if (d && typeof d === 'object') {
+              try {
+                const serialized = JSON.stringify(d);
+                sessionStorage.setItem('isml_retail_profile_cache', serialized);
+                localStorage.setItem('isml_retail_profile_cache', serialized);
+              } catch {}
+              const pct =
+                typeof d?.profileCompletionPct === 'number'
                   ? d.profileCompletionPct
-                  : undefined;
-            if (typeof pct === 'number') {
-              setProfile((prev) => ({ ...prev, profileCompletionPct: pct }));
+                  : typeof d?.profileCompletionPercent === 'number'
+                    ? d.profileCompletionPercent
+                    : typeof d?.profile?.profileCompletionPct === 'number'
+                      ? d.profile.profileCompletionPct
+                      : undefined;
+              if (typeof pct === 'number') {
+                setProfile((prev) => ({ ...prev, profileCompletionPct: pct }));
+              }
             }
           })
           .catch(() => {});
